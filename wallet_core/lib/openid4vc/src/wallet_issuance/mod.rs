@@ -1,8 +1,8 @@
 pub mod authorization;
 mod authorization_endpoints;
 pub mod credential;
-mod credential_request_encryption;
 pub mod discovery;
+mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
 
@@ -61,7 +61,7 @@ use wscd::wia::WiaClient;
 use self::authorization::OAuthError;
 use self::authorization_endpoints::AuthorizationEndpointsError;
 use self::credential::CredentialWithMetadata;
-pub use self::credential_request_encryption::CredentialRequestEncryptionMetadataError;
+pub use self::encryption::CredentialRequestEncryptionMetadataError;
 use self::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::client_auth::ClientAttestationChallengeError;

@@ -27,7 +27,7 @@ use wscd::wia::WiaClient;
 use super::AuthorizationSession;
 use super::WalletIssuanceError;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
+use super::encryption::CredentialRequestEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -386,7 +386,7 @@ mod tests {
     use super::super::AuthorizationSession;
     use super::super::WalletIssuanceError;
     use super::super::authorization_endpoints::AuthorizationEndpoints;
-    use super::super::credential_request_encryption::CredentialRequestEncryptionParameters;
+    use super::super::encryption::CredentialRequestEncryptionParameters;
     use super::super::issuer_registration::IssuerRegistration;
     use super::super::mock::RecordingWiaClient;
     use super::HttpAuthorizationSession;

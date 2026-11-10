@@ -83,7 +83,7 @@ use super::credential::IssuedCredentialCopies;
 use super::credential::IssuedCredentialMetadata;
 use super::credential::MdocCopy;
 use super::credential::SdJwtCopy;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
+use super::encryption::CredentialRequestEncryptionParameters;
 use super::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::authorization_details::IssuerAuthorizationDetails;
