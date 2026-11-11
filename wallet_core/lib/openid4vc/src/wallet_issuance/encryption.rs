@@ -123,7 +123,7 @@ impl CredentialRequestEncryption {
             }
         };
 
-        // Amongst the supported encryption algorithm, pick one based on preference.
+        // Amongst the supported encryption algorithms, pick one based on preference.
         let Some(encryption_algorithm) = JweEncryptionAlgorithm::find_preferred_known(&self.enc_values_supported)
         else {
             if self.encryption_required {
