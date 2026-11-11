@@ -61,7 +61,7 @@ use wscd::wia::WiaClient;
 use self::authorization::OAuthError;
 use self::authorization_endpoints::AuthorizationEndpointsError;
 use self::credential::CredentialWithMetadata;
-pub use self::encryption::CredentialRequestEncryptionMetadataError;
+pub use self::encryption::EncryptionMetadataError;
 use self::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::client_auth::ClientAttestationChallengeError;
@@ -426,8 +426,8 @@ pub enum WalletIssuanceError {
     #[error("could not verify Authorization Server support for Attestation-Based Client Authentication: {0}")]
     ClientAttestationMetadata(#[source] ClientAttestationMetadataError),
 
-    #[error("could not determine credential request encryption parameters from issuer metadata: {0}")]
-    CredentialRequestEncryptionMetadata(#[source] CredentialRequestEncryptionMetadataError),
+    #[error("could not determine credential request / response encryption parameters from issuer metadata: {0}")]
+    CredentialEncryptionMetadata(#[source] EncryptionMetadataError),
 
     #[error("could not determine Attestation-Based Client Authentication challenge mechanism: {0}")]
     ClientAttestationChallengeMechanism(#[source] ClientAttestationChallengeMechanismError),

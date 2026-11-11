@@ -15,19 +15,20 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::jwe::JweCompressionAlgorithm;
 use crate::jwe::JweEncryptionAlgorithm;
 use crate::metadata::issuer_metadata::CredentialRequestEncryption;
+use crate::metadata::issuer_metadata::IssuerMetadata;
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
-pub enum CredentialRequestEncryptionMetadataError {
+pub enum EncryptionMetadataError {
     #[error(
-        "no suitable JWK candidate received: {}",
+        "no suitable request encryption JWK candidate received: {}",
         .0.iter().join(", ")
     )]
     #[category(pd)]
     NoSupportedJwk(VecNonEmpty<CredentialRequestJwkError>),
 
-    #[error("no supported encryption algorithm found among those listed: {}", .0.iter().join(", "))]
+    #[error("no supported request encryption algorithm found among those listed: {}", .0.iter().join(", "))]
     #[category(pd)]
-    NoSupportedEncryptionAlgorithm(NESet<JweEncryptionAlgorithm>),
+    NoSupportedRequestEncryptionAlgorithm(NESet<JweEncryptionAlgorithm>),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +38,15 @@ pub enum CredentialRequestJwkError {
 
     #[error("JWK does not have a \"kid\" value")]
     MissingKid,
+}
+
+/// Data type that is the result of selecting both the Credential Request and Response parameters amongst those offered
+/// by the Issuer in its Issuer Metadata. The Wallet uses these parameters when sending Credential Requests and
+/// receiving Credential Responses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Constructor)]
+pub(crate) struct CredentialMessageEncryptionParameters {
+    pub request_parameters: CredentialRequestEncryptionParameters,
+    // TODO (PVW-6446): Include Credential Response encryption algorithm.
 }
 
 /// Data type that is the result of selecting a Credential Request encryption JWK to use amongst those present in the
@@ -54,14 +64,30 @@ pub(crate) struct CredentialRequestEncryptionParameters {
     pub compression: Option<CompressionAlgorithm>,
 }
 
+impl IssuerMetadata {
+    pub(crate) fn select_encryption_parameters(
+        &self,
+    ) -> Result<Option<CredentialMessageEncryptionParameters>, EncryptionMetadataError> {
+        let request_parameters = self
+            .credential_request_encryption
+            .as_ref()
+            .and_then(|request_encryption| request_encryption.select_encryption_parameters().transpose())
+            .transpose()?;
+
+        let parameters = request_parameters.map(CredentialMessageEncryptionParameters::new);
+
+        Ok(parameters)
+    }
+}
+
 impl CredentialRequestEncryption {
     /// Selection algorithm for the JWKs present in the `credential_request_encryption` section of the Issuer Metadata.
     /// If the metadata indicates that request encryption is mandatory through the `encryption_required` field, this
     /// will return an error if none of the JWKs contain a valid and supported public key. If encryption is optional,
     /// this method will return `None`.
-    pub(crate) fn select_encryption_parameters(
+    fn select_encryption_parameters(
         &self,
-    ) -> Result<Option<CredentialRequestEncryptionParameters>, CredentialRequestEncryptionMetadataError> {
+    ) -> Result<Option<CredentialRequestEncryptionParameters>, EncryptionMetadataError> {
         // Find the first JWK that both contains a `kid` value and is supported and internally consistent, while
         // collecting an error for each JWK that does not meet these criteria. Note that, according to the OpenID4VCI
         // spec, every advertised Credential Request encryption JWK must have a `kid` value. For our purposes it is only
@@ -88,11 +114,9 @@ impl CredentialRequestEncryption {
             if self.encryption_required {
                 // If no supported JWK is found and encryption is mandatory, return an error containing all of the JWK
                 // errors encountered.
-                return Err(CredentialRequestEncryptionMetadataError::NoSupportedJwk(
-                    jwk_errors
-                        .try_into()
-                        .expect("self.jwks.keys is non-empty and none of the JWKs parsed successfully"),
-                ));
+                return Err(EncryptionMetadataError::NoSupportedJwk(jwk_errors.try_into().expect(
+                    "self.jwks.keys is non-empty and none of the JWKs parsed successfully",
+                )));
             } else {
                 // If encryption is optional, succeed and return no encryption parameters.
                 return Ok(None);
@@ -104,11 +128,9 @@ impl CredentialRequestEncryption {
         else {
             if self.encryption_required {
                 // Return an error if all of them are unsupported and encryption is mandatory.
-                return Err(
-                    CredentialRequestEncryptionMetadataError::NoSupportedEncryptionAlgorithm(
-                        self.enc_values_supported.clone(),
-                    ),
-                );
+                return Err(EncryptionMetadataError::NoSupportedRequestEncryptionAlgorithm(
+                    self.enc_values_supported.clone(),
+                ));
             } else {
                 // If encryption is optional, return no encryption parameters.
                 return Ok(None);
@@ -134,6 +156,7 @@ impl CredentialRequestEncryption {
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
+    use std::collections::HashMap;
     use std::collections::HashSet;
 
     use jwe::algorithm::EncryptionAlgorithm;
@@ -154,10 +177,13 @@ mod tests {
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
 
-    use super::CredentialRequestEncryptionMetadataError;
+    use super::EncryptionMetadataError;
     use crate::jwe::JweEncryptionAlgorithm;
     use crate::jwks::Jwks;
     use crate::metadata::issuer_metadata::CredentialRequestEncryption;
+    use crate::metadata::issuer_metadata::CredentialResponseEncryption;
+    use crate::metadata::issuer_metadata::IssuerEndpoints;
+    use crate::metadata::issuer_metadata::IssuerMetadata;
 
     fn ec_key(curve: EcCurve, index: Option<usize>) -> Key {
         let encoded_point = SecretKey::generate().public_key().to_sec1_point(false);
@@ -220,28 +246,53 @@ mod tests {
         )
     }
 
+    fn issuer_metadata(
+        credential_request_encryption: Option<CredentialRequestEncryption>,
+        credential_response_encryption: Option<CredentialResponseEncryption>,
+    ) -> IssuerMetadata {
+        // Include the encryption parameters in bare-minimum Issuer Metadata.
+        let credential_issuer = "https://example.com/issuer".parse().unwrap();
+        let endpoints = IssuerEndpoints::new_mock(&credential_issuer);
+
+        IssuerMetadata {
+            credential_issuer: "https://example.com/issuer".parse().unwrap(),
+            authorization_servers: None,
+            endpoints,
+            credential_request_encryption,
+            credential_response_encryption,
+            batch_credential_issuance: None,
+            display: None,
+            issuer_info: None,
+            credential_configurations_supported: HashMap::new(),
+        }
+    }
+
     #[rstest]
     fn test_ok(#[values(false, true)] encryption_required: bool) {
         // Given a list of JWKs, the selection procedure should choose the first one that is supported and validates
         // correctly.
-        let parameters = credential_request_encryption(
+        let credential_request_encryption = credential_request_encryption(
             vec_nonempty![invalid_ec_key(0), rsa_key(1), valid_ec_key(2), valid_ec_key(3)],
             encryption_required,
-        )
-        .select_encryption_parameters()
-        .expect("selecting parameters from credential request encryption metadata should succeed")
-        .expect("a public key should be selected");
+        );
+        let parameters = issuer_metadata(Some(credential_request_encryption), None)
+            .select_encryption_parameters()
+            .expect("selecting parameters from credential request encryption metadata should succeed")
+            .expect("a public key should be selected");
 
-        assert_eq!(parameters.public_key.id(), Some("ec-key-2"));
-        assert_eq!(parameters.encryption_algorithm, EncryptionAlgorithm::A256Gcm);
-        assert_eq!(parameters.compression, None);
+        assert_eq!(parameters.request_parameters.public_key.id(), Some("ec-key-2"));
+        assert_eq!(
+            parameters.request_parameters.encryption_algorithm,
+            EncryptionAlgorithm::A256Gcm
+        );
+        assert_eq!(parameters.request_parameters.compression, None);
     }
 
     #[rstest]
     fn test_error_no_supported_jwk(#[values(false, true)] encryption_required: bool) {
         // If all of the JWKs are lacking a `kid`, are invalid or use unsupported algorithms, the selection procedure
         // should return an error only if encryption is mandatory. Otherwise, it should return `None`.
-        let result = credential_request_encryption(
+        let credential_request_encryption = credential_request_encryption(
             vec_nonempty![
                 ec_key_without_kid(),
                 invalid_ec_key(1),
@@ -252,8 +303,8 @@ mod tests {
                 ec_key_without_kid(),
             ],
             encryption_required,
-        )
-        .select_encryption_parameters();
+        );
+        let result = issuer_metadata(Some(credential_request_encryption), None).select_encryption_parameters();
 
         if encryption_required {
             let error =
@@ -261,7 +312,7 @@ mod tests {
 
             assert_matches!(
                 error,
-                CredentialRequestEncryptionMetadataError::NoSupportedJwk(errors) if errors.len().get() == 7
+                EncryptionMetadataError::NoSupportedJwk(errors) if errors.len().get() == 7
             );
         } else {
             let parameters =
@@ -272,19 +323,19 @@ mod tests {
     }
 
     #[rstest]
-    fn test_error_no_supported_encryption_algorithm(#[values(false, true)] encryption_required: bool) {
+    fn test_error_no_supported_request_encryption_algorithm(#[values(false, true)] encryption_required: bool) {
         // If the metadata only contains unsupported encryption algorithms, the selection procedure should return an
         // error only if encryption is mandatory. Otherwise, it should return `None`.
         let enc_values_supported = nes![
             JweEncryptionAlgorithm::Unknown("foo".to_string()),
             JweEncryptionAlgorithm::Unknown("bar".to_string())
         ];
-        let result = credential_request_encryption_with_algs(
+        let credential_request_encryption = credential_request_encryption_with_algs(
             vec_nonempty![valid_ec_key(0), valid_ec_key(1), valid_ec_key(2)],
             enc_values_supported.clone(),
             encryption_required,
-        )
-        .select_encryption_parameters();
+        );
+        let result = issuer_metadata(Some(credential_request_encryption), None).select_encryption_parameters();
 
         if encryption_required {
             let error =
@@ -292,7 +343,7 @@ mod tests {
 
             assert_matches!(
                 error,
-                CredentialRequestEncryptionMetadataError::NoSupportedEncryptionAlgorithm(algs)
+                EncryptionMetadataError::NoSupportedRequestEncryptionAlgorithm(algs)
                     if algs == enc_values_supported
             );
         } else {

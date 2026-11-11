@@ -34,7 +34,7 @@ use super::IssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::encryption::CredentialRequestEncryptionParameters;
+use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -620,7 +620,7 @@ where
             IssuerEndpoints,
             IssuerRegistration,
             NonZeroU8,
-            Option<CredentialRequestEncryptionParameters>,
+            Option<CredentialMessageEncryptionParameters>,
             CredentialOfferFlow,
         ),
         WalletIssuanceError,
@@ -642,14 +642,6 @@ where
             .try_into()
             .expect("IssuerMetadata batch size is capped to BATCH_SIZE_MAX, which is u8");
 
-        let IssuerMetadata {
-            credential_issuer,
-            endpoints: issuer_endpoints,
-            credential_request_encryption,
-            mut credential_configurations_supported,
-            ..
-        } = issuer_metadata;
-
         // Select the public key and other Credential Request encryption parameters based on the contents of the Issuer
         // Metadata. There are three cases in which request encryption is not used:
         //
@@ -661,10 +653,16 @@ where
         //    supports and request encryption is optional.
         //
         // Note that the Wallet chooses to always apply request encryption when there is a valid JWK.
-        let encryption_parameters = credential_request_encryption
-            .and_then(|encryption| encryption.select_encryption_parameters().transpose())
-            .transpose()
-            .map_err(WalletIssuanceError::CredentialRequestEncryptionMetadata)?;
+        let encryption_parameters = issuer_metadata
+            .select_encryption_parameters()
+            .map_err(WalletIssuanceError::CredentialEncryptionMetadata)?;
+
+        let IssuerMetadata {
+            credential_issuer,
+            endpoints: issuer_endpoints,
+            mut credential_configurations_supported,
+            ..
+        } = issuer_metadata;
 
         // Collect the indices of all Credential Configuration IDs that appear in the Credential Offer, but not in the
         // Issuer Metadata. If any are missing we can use these indices to collect the owned values for returning the
@@ -771,7 +769,7 @@ where
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         token_endpoint: Url,
         challenge_endpoint: Option<Url>,
         wia_client: &impl WiaClient,

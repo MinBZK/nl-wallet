@@ -2211,6 +2211,7 @@ mod tests {
             .unwrap()
             .pre_authorized_code;
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
+        let encryption_parameters = issuer_metadata.select_encryption_parameters().unwrap();
         let mut session = HttpIssuanceSession::create(
             message_client,
             credential_configs,
@@ -2218,15 +2219,7 @@ mod tests {
             issuer_metadata.endpoints,
             IssuerRegistration::new_mock(),
             batch_size,
-            Some(
-                issuer_metadata
-                    .credential_request_encryption
-                    .as_ref()
-                    .unwrap()
-                    .select_encryption_parameters()
-                    .unwrap()
-                    .unwrap(),
-            ),
+            encryption_parameters,
             oauth_metadata.oauth_metadata.token_endpoint,
             ClientAttestationChallengeMechanism::ChallengeEndpoint(
                 oauth_metadata

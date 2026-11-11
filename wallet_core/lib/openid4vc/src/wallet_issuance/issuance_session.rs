@@ -109,6 +109,7 @@ use crate::token::CredentialPreview;
 use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
+use crate::wallet_issuance::encryption::CredentialMessageEncryptionParameters;
 
 #[derive(Debug)]
 pub struct HttpIssuanceSession<H = HttpVcMessageClient> {
@@ -816,7 +817,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         token_endpoint: Url,
         client_auth_challenge: ClientAttestationChallengeMechanism,
         token_request: VciTokenRequest,
@@ -887,11 +888,13 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             }
         };
 
+        let credential_request_encrypter = encryption_parameters.map(|parameters| parameters.request_parameters.into());
+
         let session_state = IssuanceState {
             access_token: token_response.oauth_response.access_token,
             issuer_endpoints,
             batch_size,
-            credential_request_encrypter: encryption_parameters.map(CredentialRequestEncrypter::from),
+            credential_request_encrypter,
             offered_credentials,
             metadata,
             issuer_registration,

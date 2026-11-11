@@ -27,7 +27,7 @@ use wscd::wia::WiaClient;
 use super::AuthorizationSession;
 use super::WalletIssuanceError;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::encryption::CredentialRequestEncryptionParameters;
+use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -84,7 +84,7 @@ pub struct HttpAuthorizationSession<P = S256PkcePair> {
     issuer_endpoints: IssuerEndpoints,
     issuer_registration: IssuerRegistration,
     batch_size: NonZeroU8,
-    encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+    encryption_parameters: Option<CredentialMessageEncryptionParameters>,
     token_endpoint: Url,
     client_attestation_challenge: ClientAttestationChallengeMechanism,
     authorization_server: IssuerIdentifier,
@@ -103,7 +103,7 @@ pub struct HttpAuthorizationSessionData {
     issuer_endpoints: IssuerEndpoints,
     issuer_registration: IssuerRegistration,
     batch_size: NonZeroU8,
-    encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+    encryption_parameters: Option<CredentialMessageEncryptionParameters>,
     token_endpoint: Url,
     client_attestation_challenge: ClientAttestationChallengeMechanism,
     authorization_server: IssuerIdentifier,
@@ -125,7 +125,7 @@ impl<P: PkcePair> HttpAuthorizationSession<P> {
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         auth_endpoints: AuthorizationEndpoints,
         client_id: String,
         redirect_uri: Url,
@@ -386,7 +386,7 @@ mod tests {
     use super::super::AuthorizationSession;
     use super::super::WalletIssuanceError;
     use super::super::authorization_endpoints::AuthorizationEndpoints;
-    use super::super::encryption::CredentialRequestEncryptionParameters;
+    use super::super::encryption::CredentialMessageEncryptionParameters;
     use super::super::issuer_registration::IssuerRegistration;
     use super::super::mock::RecordingWiaClient;
     use super::HttpAuthorizationSession;
@@ -397,6 +397,7 @@ mod tests {
     use crate::metadata::issuer_metadata::CredentialConfigurationId;
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::mock::MOCK_WALLET_CLIENT_ID;
+    use crate::wallet_issuance::encryption::CredentialRequestEncryptionParameters;
 
     const ISSUER_URL: &str = "https://example.com";
     const TOKEN_ENDPOINT: &str = "/issuance/token";
@@ -846,15 +847,16 @@ mod tests {
             )],
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let encryption_parameters = CredentialRequestEncryptionParameters::new(
-            JwePublicKey::new(
-                Some("key".to_string()),
-                SecretKey::generate().public_key(),
-                EcdhAlgorithm::EcdhEs,
-            ),
-            EncryptionAlgorithm::A128Gcm,
-            None,
-        );
+        let encryption_parameters =
+            CredentialMessageEncryptionParameters::new(CredentialRequestEncryptionParameters::new(
+                JwePublicKey::new(
+                    Some("key".to_string()),
+                    SecretKey::generate().public_key(),
+                    EcdhAlgorithm::EcdhEs,
+                ),
+                EncryptionAlgorithm::A128Gcm,
+                None,
+            ));
         let persisted = HttpAuthorizationSessionData {
             credential_configurations: issuer_metadata.credential_configurations_supported,
             credential_issuer: issuer_metadata.credential_issuer,
