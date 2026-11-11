@@ -10,7 +10,7 @@
 
 test-flutter:
   extends: .flutter
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
@@ -32,7 +32,7 @@ test-flutter:
 
 test-flutter-ui:
   extends: [.flutter, .env-macos-runner]
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
@@ -55,7 +55,7 @@ test-flutter-ui:
 # Checks .arb files for unused keys, indicating an update to Lokalise might be in order
 verify-flutter-localizations:
   extends: .flutter
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
@@ -70,7 +70,7 @@ verify-flutter-localizations:
 # (parenthetical headings, duplicate titles, question headings missing '?') do not fail.
 verify-help-content:
   extends: .flutter
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
@@ -80,7 +80,7 @@ verify-help-content:
 # (freezed, json_serializable, mockito) for all workspace packages.
 verify-flutter-codegen:
   extends: .flutter
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
@@ -91,7 +91,7 @@ verify-flutter-codegen:
 
 test-flutter-rust-bridge-codegen:
   extends: [.rust, .flutter]
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-flutter, rules]
   script:
     - ../scripts/generate-flutter-rust-bridge.sh
     - git diff

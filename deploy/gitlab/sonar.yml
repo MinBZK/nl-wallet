@@ -13,6 +13,7 @@
 
 sonar-rust:
   extends: .default-sonar
+  rules: !reference [.rules-rust, rules]
   needs:
     - job: lint-rust
       artifacts: true
@@ -41,6 +42,7 @@ sonar-rust:
 
 sonar-flutter:
   extends: .default-sonar
+  rules: !reference [.rules-flutter, rules]
   needs:
     - job: test-flutter
       artifacts: true
@@ -68,6 +70,7 @@ sonar-flutter:
 
 sonar-admin-portal:
   extends: .default-sonar
+  rules: !reference [.rules-admin, rules]
   needs:
     - job: build-admin-portal
       artifacts: true
@@ -86,6 +89,7 @@ sonar-admin-portal:
 
 sonar-wallet-web:
   extends: .default-sonar
+  rules: !reference [.rules-web, rules]
   needs:
     - job: build-wallet-web
       artifacts: true
@@ -125,6 +129,7 @@ sonar-ios:
 
 sonar-android:
   extends: .default-sonar
+  rules: !reference [test-android, rules]
   needs:
     - job: test-android
       artifacts: true

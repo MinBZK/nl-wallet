@@ -1,0 +1,151 @@
+# MR jobs follow their source inputs. Main, schedules and child pipelines keep
+# their existing rules. GitLab compares MR changes against the target branch;
+# do not set compare_to (merged-results pipelines have a synthetic commit).
+#
+# Add the ci:full MR label and start a new MR pipeline (or set the CI variable
+# MR_FULL_PIPELINE=true) to run every check and expose the existing manual
+# app/image/deployment jobs with all prerequisites.
+# Shared CI/tooling changes also select the full MR pipeline automatically.
+.merge-request-full:
+  rules:
+    - &full-mr
+      if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($MR_FULL_PIPELINE == "true" || $CI_MERGE_REQUEST_LABELS =~ /(^|,)ci:full(,|$)/)'
+      interruptible: true
+      variables:
+        CACHE_POLICY: pull
+    - &shared-mr
+      if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      interruptible: true
+      variables:
+        CACHE_POLICY: pull
+      changes:
+        - .gitlab-ci.yml
+        - deploy/**/*
+        - scripts/**/*
+        - fastlane/**/*
+        - .cargo/**/*
+        - .bundle/**/*
+        - Gemfile
+        - Gemfile.lock
+        - pubspec.yaml
+        - pubspec.lock
+        - .node-version
+        - .prettierrc
+        - .editorconfig
+        - .gitattributes
+        - .gitignore
+        - .envrc
+        - rust-toolchain.toml
+        - flake.nix
+        - flake.lock
+
+.merge-request-full-manual:
+  rules:
+    - <<: *full-mr
+      when: manual
+      allow_failure: true
+    - <<: *shared-mr
+      when: manual
+      allow_failure: true
+
+.default-or-full-merge-request:
+  rules:
+    - !reference [.default-branch, rules]
+    - !reference [.merge-request-full, rules]
+
+.default-or-full-merge-request-manual:
+  rules:
+    - !reference [.default-branch, rules]
+    - !reference [.merge-request-full-manual, rules]
+
+.default-manual-or-full-merge-request-manual:
+  rules:
+    - !reference [.default-branch-manual, rules]
+    - !reference [.merge-request-full-manual, rules]
+
+# Keep the Rust workspace together: shared crates, Cargo features, native code,
+# migrations and test fixtures can affect multiple binaries and test suites.
+.rules-rust:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - &rust-mr
+      if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      interruptible: true
+      variables:
+        CACHE_POLICY: pull
+      changes: [wallet_core/**/*]
+
+.rules-rust-mr-only:
+  rules:
+    - !reference [.merge-request-full, rules]
+    - *rust-mr
+
+.rules-flutter:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      # Rust API changes must also validate the checked-in Flutter bindings.
+      changes: [wallet_app/**/*, wallet_core/**/*]
+
+.rules-rust-compilation:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      # Cross-compilation checks remain broader than the native test projects.
+      changes:
+        - wallet_core/**/*
+        - wallet_app/android/**/*
+        - wallet_app/ios/**/*
+        - wallet_app/packages/wallet_core/**/*
+        - wallet_app/flutter_rust_bridge.yaml
+
+.rules-web:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes: [wallet_web/**/*, wallet_core/**/*]
+
+.rules-web-bindings:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes: [wallet_core/**/*, wallet_web/lib/models/**/*]
+
+.rules-admin:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes: [wallet_admin_portal/**/*]
+
+.rules-documentation:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes:
+        - wallet_docs/**/*
+        - "**/*.md"
+        - "**/*.rst"
+        - LICENSES/**/*
+        # Sphinx's LTC linker reads test IDs from these source directories.
+        - wallet_app/test/**/*
+        - wallet_core/tests_integration/**/*
+        - uiautomation/**/*
+        - browsertests/**/*
+
+.rules-browser-tests:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes: [browsertests/**/*]
+
+.rules-ui-automation:
+  rules:
+    - !reference [.merge-request-full, rules]
+    - <<: *rust-mr
+      changes: [uiautomation/**/*]
+
+.rules-testreporting:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *rust-mr
+      changes: [testreporting/**/*]

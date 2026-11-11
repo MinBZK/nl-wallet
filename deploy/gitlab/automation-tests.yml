@@ -1,6 +1,6 @@
 browsertests-format-lint:
   stage: build
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-browser-tests, rules]
   needs: []
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
   script:
@@ -140,7 +140,7 @@ run-performance-test-ont-existing-deploy:
   extends: .run-performance-test-ont-base
   rules:
     - !reference [.on-schedule-nightly-performance-test, rules]
-    - !reference [.default-manual-or-merge-request-manual, rules]
+    - !reference [.default-manual-or-full-merge-request-manual, rules]
   needs:
     - job: build-performance-test
       artifacts: true

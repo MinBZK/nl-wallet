@@ -62,7 +62,7 @@
 
 build-ios-app-ont:
   extends: .build-ios-app
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-ios-app, needs]
     - job: build-env-ont
@@ -84,7 +84,7 @@ build-ios-app-adhoc-ont:
 
 build-ios-simulator-app-ont:
   extends: .build-ios-app
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - job: build-env-ont
       artifacts: true

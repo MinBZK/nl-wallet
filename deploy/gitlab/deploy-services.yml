@@ -20,7 +20,7 @@
 
 create-deployment-ont:
   extends: .create-deployment
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-full-merge-request, rules]
   variables:
     DEPLOY_ENV: ont
 
@@ -80,7 +80,7 @@ create-deployment-pub:
 
 deploy-apps-ont:
   extends: .deploy-apps
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - job: create-deployment-ont
       artifacts: false

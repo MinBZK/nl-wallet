@@ -6,7 +6,7 @@
 lint-rust:
   extends: .rust
   stage: test
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-rust, rules]
   needs: []
   variables:
     CARGO_BUILD_WARNINGS: "deny"
@@ -69,7 +69,7 @@ manual-check-rust-feature-powerset:
 
 test-rust:
   extends: .test-rust
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-rust, rules]
   variables:
     SKIP_WALLET_WEB: "true"
     SKIP_KEYCLOAK: "true"
@@ -121,7 +121,7 @@ test-rust:
 test-rust-doctest:
   extends: .rust
   stage: test
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-rust, rules]
   needs: []
   before_script:
     - set -euxo pipefail
@@ -130,7 +130,7 @@ test-rust-doctest:
     - RUST_BACKTRACE=1 cargo test --doc --locked
 
 .test-rust-compilation:
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-rust-compilation, rules]
   stage: test
   needs: []
   variables:
@@ -154,13 +154,13 @@ test-rust-compilation-ios:
 
 test-compilation-performance-test:
   extends: [.test-rust-compilation, .rust]
-  rules: !reference [.merge-request, rules]
+  rules: !reference [.rules-rust-mr-only, rules]
   script:
     - cargo check --package "tests_integration" --bin performance_test --features performance_test,allow_insecure_url
 
 test-sea-orm-generate-entity:
   extends: .test-rust
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-rust, rules]
   variables:
     SKIP_WALLET_WEB: "true"
     SKIP_KEYCLOAK: "true"
@@ -182,7 +182,7 @@ test-sea-orm-generate-entity:
   extends: .rust
   stage: build
   rules:
-    - !reference [.default-or-merge-request, rules]
+    - !reference [.rules-rust, rules]
   needs:
     - job: test-rust
       artifacts: false
@@ -396,7 +396,7 @@ build-performance-test:
   extends: [.build-binary, .env-k8s]
   rules:
     - !reference [.on-schedule-nightly-performance-test, rules]
-    - !reference [.default-or-merge-request-manual, rules]
+    - !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-binary, needs]
     - job: build-env-ont

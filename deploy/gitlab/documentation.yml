@@ -1,7 +1,7 @@
 build-documentation:
   stage: build
   allow_failure: true
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.rules-documentation, rules]
   needs: []
   script:
     - cd wallet_docs

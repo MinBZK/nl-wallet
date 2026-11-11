@@ -1,7 +1,7 @@
 automation-compile-check:
   stage: test
   needs: []
-  rules: !reference [.merge-request, rules]
+  rules: !reference [.rules-ui-automation, rules]
   script:
     - java -version
     - cd uiautomation
@@ -102,7 +102,10 @@ automation-tests-load-device-config:
   stage: init
   rules:
     - !reference [.on-schedule-automation, rules]
-    - !reference [.default-or-merge-request, rules]
+    - !reference [test-ios-platform-support-device, rules]
+    - !reference [test-android-platform-support-device, rules]
+    - !reference [test-ios-wallet-device, rules]
+    - !reference [test-android-wallet-device, rules]
   script:
     - |
       SECRET_JSON=$(kubectl get secret nl-wallet-macmini -o json)

@@ -2,7 +2,7 @@ test-android:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android-emulator:${BUILD_TAG}"
   tags:
     - linux
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [test-android-platform-support-device, rules]
   stage: test
   needs: []
   artifacts:
@@ -114,7 +114,7 @@ test-android:
 
 build-android-app-ont:
   extends: [.env-k8s, .build-android-app]
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-android-app, needs]
     - job: build-env-ont

@@ -4,7 +4,7 @@ dependency-check:
   stage: qa
   rules:
     - !reference [.on-schedule-scan, rules]
-    - !reference [.default-branch, rules]
+    - !reference [.default-or-full-merge-request, rules]
     # On merge requests, only run when files that this job scans change
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
