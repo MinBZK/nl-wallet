@@ -398,6 +398,7 @@ mod tests {
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::mock::MOCK_WALLET_CLIENT_ID;
     use crate::wallet_issuance::encryption::CredentialRequestEncryptionParameters;
+    use crate::wallet_issuance::encryption::CredentialResponseEncryptionParameters;
 
     const ISSUER_URL: &str = "https://example.com";
     const TOKEN_ENDPOINT: &str = "/issuance/token";
@@ -847,8 +848,8 @@ mod tests {
             )],
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let encryption_parameters =
-            CredentialMessageEncryptionParameters::new(CredentialRequestEncryptionParameters::new(
+        let encryption_parameters = CredentialMessageEncryptionParameters::new(
+            CredentialRequestEncryptionParameters::new(
                 JwePublicKey::new(
                     Some("key".to_string()),
                     SecretKey::generate().public_key(),
@@ -856,7 +857,12 @@ mod tests {
                 ),
                 EncryptionAlgorithm::A128Gcm,
                 None,
-            ));
+            ),
+            Some(CredentialResponseEncryptionParameters::new(
+                EcdhAlgorithm::EcdhEsA256kw,
+                EncryptionAlgorithm::A256Gcm,
+            )),
+        );
         let persisted = HttpAuthorizationSessionData {
             credential_configurations: issuer_metadata.credential_configurations_supported,
             credential_issuer: issuer_metadata.credential_issuer,

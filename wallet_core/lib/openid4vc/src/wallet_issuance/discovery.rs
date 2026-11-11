@@ -642,8 +642,11 @@ where
             .try_into()
             .expect("IssuerMetadata batch size is capped to BATCH_SIZE_MAX, which is u8");
 
-        // Select the public key and other Credential Request encryption parameters based on the contents of the Issuer
-        // Metadata. There are three cases in which request encryption is not used:
+        // Select parameters for both Credential Request and Credential Response encryption, based on the contents of
+        // the Issuer Metadata. This consists of choosing a public key amongst those offered for the Credential Request
+        // and a selecting a set of algorithms for either message.
+        //
+        // Note that there are three cases in which request encryption is not used:
         //
         // 1. When the `credential_request_encryption` field is not present in the Issuer Metadata.
         // 2. When all of the JWKs contained in the `credential_request_encryption` field are unsupported or lack a
@@ -652,7 +655,12 @@ where
         // 3. The `credential_request_encryption` field does not contain a `enc_values_supported` value that the Wallet
         //    supports and request encryption is optional.
         //
-        // Note that the Wallet chooses to always apply request encryption when there is a valid JWK.
+        // In all other cases, the Wallet will choose to apply request encryption, even if the Issuer Metadata indicates
+        // that this is optional.
+        //
+        // Similarly, the Wallet will request Credential Response encryption from the Issuer in the Credential Request,
+        // unless the `credential_response_encryption` field is not present in the Issuer Metadata, or if it supports
+        // none of the advertised algorithms.
         let encryption_parameters = issuer_metadata
             .select_encryption_parameters()
             .map_err(WalletIssuanceError::CredentialEncryptionMetadata)?;
