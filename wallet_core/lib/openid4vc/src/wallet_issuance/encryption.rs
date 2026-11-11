@@ -1,3 +1,4 @@
+use derive_more::Constructor;
 use error_category::ErrorCategory;
 use itertools::Itertools;
 use jwe::algorithm::CompressionAlgorithm;
@@ -42,7 +43,7 @@ pub enum CredentialRequestJwkError {
 /// Issuer Metadata. The Wallet uses the values within this type to encrypt Credential Requests before sending them to
 /// the Issuer.
 #[serde_as]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Constructor)]
 pub(crate) struct CredentialRequestEncryptionParameters {
     pub public_key: JwePublicKey,
 
@@ -51,20 +52,6 @@ pub(crate) struct CredentialRequestEncryptionParameters {
 
     #[serde_as(as = "Option<DisplayFromStr>")]
     pub compression: Option<CompressionAlgorithm>,
-}
-
-impl CredentialRequestEncryptionParameters {
-    pub fn new(
-        public_key: JwePublicKey,
-        encryption_algorithm: EncryptionAlgorithm,
-        compression: Option<CompressionAlgorithm>,
-    ) -> Self {
-        Self {
-            public_key,
-            encryption_algorithm,
-            compression,
-        }
-    }
 }
 
 impl CredentialRequestEncryption {
