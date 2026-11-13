@@ -265,6 +265,15 @@ pub async fn revoke_solution<R, F, H>(
 where
     F: WalletFlags,
 {
+    system_revoke_solution(user_state).await
+}
+
+pub async fn system_revoke_solution<R, F, H>(
+    user_state: &UserState<R, F, H, impl SecureEcdsaKey, impl StatusListService>,
+) -> Result<(), RevocationError>
+where
+    F: WalletFlags,
+{
     user_state
         .flags
         .set_solution_revoked()
