@@ -28,6 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::message::SignedCose;
 use crate::message::UnverifiedCose;
 use crate::serialization::cbor_serialize;
 
@@ -112,13 +113,13 @@ pub(crate) fn x5chain_from_header(header: &Header) -> Result<VecNonEmpty<Borrowi
     }
 }
 
-impl<T> UnverifiedCose<CoseSign1, T> {
+impl<T> SignedCose<CoseSign1, T> {
     pub async fn sign(payload: &T, unprotected_header: Header, private_key: &impl EcdsaKey) -> Result<Self, CoseError>
     where
         T: Serialize,
     {
         let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        Ok(sign_cose(payload, unprotected_header, private_key).await?.into())
+        Ok(Self::new(sign_cose(payload, unprotected_header, private_key).await?))
     }
 
     pub(crate) async fn sign_with_protected_header(
@@ -131,11 +132,9 @@ impl<T> UnverifiedCose<CoseSign1, T> {
         T: Serialize,
     {
         let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        Ok(
-            sign_cose_with_headers(payload, protected_header, unprotected_header, private_key)
-                .await?
-                .into(),
-        )
+        Ok(Self::new(
+            sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?,
+        ))
     }
 
     /// Sign a COSE payload and include the key pair's certificate in the unprotected `x5chain` header.
@@ -164,7 +163,9 @@ impl<T> UnverifiedCose<CoseSign1, T> {
 
         Self::sign_with_protected_header(payload, protected_header, Header::default(), key_pair).await
     }
+}
 
+impl<T> UnverifiedCose<CoseSign1, T> {
     /// Get the certificate chain from the unprotected `x5chain` header parameter.
     pub fn unprotected_x5chain(&self) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
         x5chain_from_header(&self.as_ref().unprotected)
@@ -198,7 +199,7 @@ impl<T> UnverifiedCose<CoseSign1, T> {
 
     /// Verify the certificate path from the protected `x5chain` header and the COSE signature, enforce
     /// [`CoseTyp::TYP`] on the protected `typ` header, then deserialize the authenticated payload. This is the
-    /// counterpart of [`Self::sign_with_typ_and_certificate`].
+    /// counterpart of [`SignedCose::sign_with_typ_and_certificate`].
     ///
     /// Requires `x5chain` in the protected header, as the working draft ISO 18013-5 second edition v4 (12.3.6.3)
     /// requires for the MSO revocation list; the 2021 edition does not define revocation lists. Note that this differs
@@ -381,9 +382,10 @@ mod tests {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
-        let cose = UnverifiedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
+        let cose = SignedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
-            .unwrap();
+            .unwrap()
+            .into_unverified();
 
         assert_eq!(cose.protected_x5chain().unwrap().first(), key_pair.certificate());
         assert_matches!(
@@ -397,9 +399,10 @@ mod tests {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
-        let cose = UnverifiedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
+        let cose = SignedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
-            .unwrap();
+            .unwrap()
+            .into_unverified();
         let payload = cose
             .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
@@ -420,9 +423,10 @@ mod tests {
         protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
 
         let cose =
-            UnverifiedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
+            SignedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
                 .await
-                .unwrap();
+                .unwrap()
+                .into_unverified();
 
         let error = cose
             .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
@@ -443,9 +447,10 @@ mod tests {
         protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
         let unprotected_header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
         let cose =
-            UnverifiedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
+            SignedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
                 .await
-                .unwrap();
+                .unwrap()
+                .into_unverified();
 
         let error = cose
             .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)

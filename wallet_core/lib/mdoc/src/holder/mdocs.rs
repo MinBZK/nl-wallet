@@ -116,7 +116,7 @@ mod test {
     use crate::iso::mdocs::MobileSecurityObjectVersion;
     use crate::iso::mdocs::ValidityInfo;
     use crate::utils::cose::CoseKey;
-    use crate::utils::cose::UnverifiedCose;
+    use crate::utils::cose::SignedCose;
     use crate::utils::serialization::TaggedBytes;
 
     impl Mdoc {
@@ -163,10 +163,11 @@ mod test {
             };
 
             let mso_tagged = TaggedBytes(mso);
-            let issuer_auth = UnverifiedCose::sign_with_certificate(&mso_tagged, &issuer_key_pair)
+            let issuer_auth = SignedCose::sign_with_certificate(&mso_tagged, &issuer_key_pair)
                 .now_or_never()
                 .unwrap()
-                .unwrap();
+                .unwrap()
+                .into_unverified();
 
             let TaggedBytes(mso) = mso_tagged;
             let issuer_signed = IssuerSigned {

@@ -6,6 +6,7 @@ pub use ::cose::COSE_X5CHAIN_HEADER_LABEL;
 pub use ::cose::Cose;
 pub use ::cose::CoseError;
 pub use ::cose::CoseKey;
+pub use ::cose::SignedCose;
 pub use ::cose::UnverifiedCose;
 use coset::CoseMac0;
 use coset::CoseMac0Builder;
@@ -169,7 +170,7 @@ mod tests {
 
     use super::ClonePayload;
     use super::CoseError;
-    use super::UnverifiedCose;
+    use super::SignedCose;
     use super::sign_coses_without_payload;
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,7 +187,10 @@ mod tests {
             string: "Hello, world!".to_owned(),
         };
 
-        let cose = UnverifiedCose::sign(&payload, Header::default(), &key).await.unwrap();
+        let cose = SignedCose::sign(&payload, Header::default(), &key)
+            .await
+            .unwrap()
+            .into_unverified();
         let payload_bytes = cose.as_ref().payload.clone().unwrap();
 
         let without_payload = cose.clone_without_payload();

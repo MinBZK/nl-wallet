@@ -252,3 +252,32 @@ impl<C, T> From<C> for UnverifiedCose<C, T> {
         Self(cose, PhantomData)
     }
 }
+
+/// A freshly signed COSE message, which can only be obtained by signing a payload.
+///
+/// This type cannot be deserialized or constructed from a raw COSE message. Convert it into an [`UnverifiedCose`] for
+/// transport or verification.
+#[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
+pub struct SignedCose<C, T>(UnverifiedCose<C, T>);
+
+impl<C, T> SignedCose<C, T> {
+    pub(crate) fn new(cose: C) -> Self {
+        Self(cose.into())
+    }
+
+    pub fn into_unverified(self) -> UnverifiedCose<C, T> {
+        self.0
+    }
+}
+
+impl<C: Clone, T> Clone for SignedCose<C, T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<C, T> From<SignedCose<C, T>> for UnverifiedCose<C, T> {
+    fn from(cose: SignedCose<C, T>) -> Self {
+        cose.into_unverified()
+    }
+}

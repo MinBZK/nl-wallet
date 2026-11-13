@@ -33,6 +33,7 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::COSE_X5CHAIN_HEADER_LABEL;
 use crate::Cose;
 use crate::CoseError;
+use crate::SignedCose;
 use crate::UnverifiedCose;
 use crate::serialization::cbor_deserialize;
 use crate::x5chain_from_header;
@@ -297,9 +298,10 @@ where
             )
             .build();
 
-        let cose = UnverifiedCose::sign_with_protected_header(payload, protected_header, Header::default(), key_pair)
+        let cose = SignedCose::sign_with_protected_header(payload, protected_header, Header::default(), key_pair)
             .await
-            .map_err(WrprcCwtError::Cose)?;
+            .map_err(WrprcCwtError::Cose)?
+            .into_unverified();
 
         Ok(Self(UnverifiedWrprcCwt::try_from(cose)?))
     }
@@ -455,9 +457,10 @@ mod tests {
     }
 
     async fn sign_with_header(header: Header, key_pair: &KeyPair) -> UnverifiedCose<CoseSign1, ToyMessage> {
-        UnverifiedCose::sign_with_protected_header(&ToyMessage::default(), header, Header::default(), key_pair)
+        SignedCose::sign_with_protected_header(&ToyMessage::default(), header, Header::default(), key_pair)
             .await
             .unwrap()
+            .into_unverified()
     }
 
     #[tokio::test]
@@ -709,10 +712,10 @@ mod tests {
         let unprotected = HeaderBuilder::new()
             .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .build();
-        let cose =
-            UnverifiedCose::sign_with_protected_header(&ToyMessage::default(), protected, unprotected, &key_pair)
-                .await
-                .unwrap();
+        let cose = SignedCose::sign_with_protected_header(&ToyMessage::default(), protected, unprotected, &key_pair)
+            .await
+            .unwrap()
+            .into_unverified();
         assert_matches!(
             UnverifiedWrprcCwt::try_from(cose),
             Err(WrprcCwtError::UnprotectedHeaderParameter(Label::Int(
@@ -746,10 +749,10 @@ mod tests {
 
         let protected = valid_wrprc_protected_header(&key_pair, None);
         let unprotected = HeaderBuilder::new().add_critical(iana::HeaderParameter::Alg).build();
-        let cose =
-            UnverifiedCose::sign_with_protected_header(&ToyMessage::default(), protected, unprotected, &key_pair)
-                .await
-                .unwrap();
+        let cose = SignedCose::sign_with_protected_header(&ToyMessage::default(), protected, unprotected, &key_pair)
+            .await
+            .unwrap()
+            .into_unverified();
         assert_matches!(
             UnverifiedWrprcCwt::try_from(cose),
             Err(WrprcCwtError::UnprotectedHeaderParameter(Label::Int(

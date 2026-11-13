@@ -1505,7 +1505,7 @@ mod tests {
     use attestation_types::status_claim::StatusListClaim;
     use base64::prelude::*;
     use chrono::Utc;
-    use cose::UnverifiedCose;
+    use cose::SignedCose;
     use crypto::server_keys::KeyPair;
     use crypto::server_keys::generate::Ca;
     use derive_more::Constructor;
@@ -3165,10 +3165,11 @@ mod tests {
                     certificate: None,
                 }));
                 let mso_tagged = TaggedBytes(mso);
-                let issuer_auth = UnverifiedCose::sign_with_certificate(&mso_tagged, &signer.issuer_key)
+                let issuer_auth = SignedCose::sign_with_certificate(&mso_tagged, &signer.issuer_key)
                     .now_or_never()
                     .unwrap()
-                    .unwrap();
+                    .unwrap()
+                    .into_unverified();
 
                 let issuer_signed = IssuerSigned {
                     name_spaces: issuer_signed.name_spaces,

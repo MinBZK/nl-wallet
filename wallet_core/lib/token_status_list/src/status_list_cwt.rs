@@ -9,8 +9,8 @@ use cose::CborIndexedFields;
 use cose::CborIntMap;
 use cose::CoseError;
 use cose::CoseTyp;
+use cose::SignedCose;
 use cose::TaggedCoseSign1;
-use cose::UnverifiedCose;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
 use derive_more::AsRef;
@@ -40,7 +40,9 @@ pub struct StatusListCwt(TaggedCoseSign1<CborIntMap<StatusListCwtClaims>>);
 impl StatusListCwt {
     pub async fn sign(claims: StatusListTokenClaims, keypair: &KeyPair<impl EcdsaKey>) -> Result<Self, CoseError> {
         let claims = CborIntMap(StatusListCwtClaims::from(claims));
-        let cose = UnverifiedCose::sign_with_typ_and_certificate(&claims, keypair).await?;
+        let cose = SignedCose::sign_with_typ_and_certificate(&claims, keypair)
+            .await?
+            .into_unverified();
         Ok(Self(Required(cose)))
     }
 
@@ -336,6 +338,7 @@ mod test {
 
     use ciborium::Value;
     use cose::COSE_TYP_HEADER_LABEL;
+    use cose::UnverifiedCose;
     use cose::cbor_serialize;
     use coset::CoseSign1;
     use coset::Label;

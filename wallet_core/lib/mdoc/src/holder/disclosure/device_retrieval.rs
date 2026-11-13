@@ -89,6 +89,7 @@ pub mod test {
 
     use super::*;
     use crate::iso::device_retrieval::ReaderAuthenticationBytes;
+    use crate::utils::cose::SignedCose;
     use crate::utils::cose::UnverifiedCose;
 
     /// Create a `DocRequest` including reader authentication,
@@ -102,12 +103,13 @@ pub mod test {
         let items_request = items_request.into();
         let reader_auth_keyed = ReaderAuthenticationKeyed::new(session_transcript, &items_request);
 
-        let cose = UnverifiedCose::<_, ReaderAuthenticationBytes>::sign_with_certificate(
+        let cose = SignedCose::<_, ReaderAuthenticationBytes>::sign_with_certificate(
             &TaggedBytes(CborSeq(reader_auth_keyed)),
             key_pair,
         )
         .await
-        .unwrap();
+        .unwrap()
+        .into_unverified();
 
         // Remove the payload from the COSE sign1 message
         let cose: UnverifiedCose<_, ReaderAuthenticationBytes> = CoseSign1 {

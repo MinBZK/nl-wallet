@@ -9,6 +9,7 @@ use serde::de::Deserializer;
 use serde::ser;
 use serde::ser::Serializer;
 
+use crate::SignedCose;
 use crate::UnverifiedCose;
 
 #[derive(thiserror::Error, Debug, ErrorCategory)]
@@ -53,6 +54,15 @@ where
 {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serialize_as_cbor_value(self.as_ref(), serializer)
+    }
+}
+
+impl<C, T> Serialize for SignedCose<C, T>
+where
+    C: AsCborValue + Clone,
+{
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.as_ref().serialize(serializer)
     }
 }
 
