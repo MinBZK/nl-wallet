@@ -17,7 +17,9 @@ use wallet_provider_domain::repository::WalletUserRepository;
 
 use crate::account_server::UserState;
 use crate::admin_portal::LoggedInUser;
+use crate::flags::WalletFlags;
 use crate::revocation::RevocationError;
+use crate::revocation::system_revoke_solution;
 use crate::revocation::system_revoke_wallets_by_recovery_code_list;
 use crate::revocation::system_revoke_wallets_by_wallet_id;
 
@@ -56,4 +58,17 @@ where
     R: TransactionStarter<TransactionType = T> + WalletUserRepository<TransactionType = T>,
 {
     system_revoke_wallets_by_recovery_code_list(recovery_codes, user_state, time).await
+}
+
+#[audited]
+pub async fn revoke_solution<R, F, H>(
+    #[audit] task_id: Uuid,
+    #[audit_user] approved_by: &LoggedInUser,
+    user_state: &UserState<R, F, H, impl SecureEcdsaKey, impl StatusListService>,
+    #[auditor] audit_log: &impl AuditLog,
+) -> Result<(), RevocationError>
+where
+    F: WalletFlags,
+{
+    system_revoke_solution(user_state).await
 }

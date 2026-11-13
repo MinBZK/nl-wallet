@@ -32,7 +32,9 @@ use super::LoggedInUser;
 use super::MissingPrivileges;
 use crate::account_server::UserState;
 use crate::admin_portal::execution::block_users;
+use crate::admin_portal::execution::revoke_solution;
 use crate::admin_portal::execution::revoke_wallets;
+use crate::flags::WalletFlags;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RetrieveTaskError {
@@ -201,7 +203,7 @@ where
             // validated by their type.
             TaskPayload::BlockUser(_) => {}
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
-            TaskPayload::RevokeSolution(_) => todo!("PVW-6178"),
+            TaskPayload::RevokeSolution(_) => {}
         }
 
         let task = self
@@ -367,6 +369,7 @@ where
         audit_log: &impl AuditLog,
     ) -> Result<AdminTask, ExecuteTaskError>
     where
+        F: WalletFlags,
         TX: Committable,
         UR: TransactionStarter<TransactionType = TX> + WalletUserRepository<TransactionType = TX>,
     {
@@ -404,7 +407,10 @@ where
                 }
             }
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
-            TaskPayload::RevokeSolution(_) => todo!("PVW-6178"),
+            TaskPayload::RevokeSolution(_) => match revoke_solution(task_id, approver, user_state, audit_log).await {
+                Ok(()) => (true, "revoked solution".to_string()),
+                Err(error) => (false, error.to_string()),
+            },
         };
 
         let execution = ExecuteAdminTask {
@@ -461,7 +467,12 @@ where
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
+    use std::num::NonZeroUsize;
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::Ordering;
 
+    use attestation_types::status_claim::StatusClaim;
     use audit_log::model::mock::InMemoryAuditLog;
     use audit_log::model::mock::MockAuditLog;
     use chrono::DateTime;
@@ -473,10 +484,14 @@ mod tests {
     use p256::ecdsa::SigningKey;
     use rstest::fixture;
     use rstest::rstest;
+    use token_status_list::status_list_service::ObtainClaimError;
     use token_status_list::status_list_service::mock::MockStatusListService;
+    use utils::date_time_seconds::DateTimeSeconds;
+    use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
     use uuid::Uuid;
     use wallet_provider_domain::model::admin_task::BlockUserParameters;
+    use wallet_provider_domain::model::admin_task::RevokeSolutionParameters;
     use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
     use wallet_provider_domain::model::admin_task::TaskStatus;
     use wallet_provider_domain::model::admin_task::TaskType;
@@ -1209,6 +1224,90 @@ mod tests {
         assert_eq!(executed.execution_successful, Some(true));
         assert_eq!(executed.execution_details.as_deref(), Some("revoked 2 wallet(s)"));
         assert!(audit_log.contains_match(|log: &String| log.contains("recovery_codes")));
+    }
+
+    struct TestStatusList {
+        fail: bool,
+        published: Arc<AtomicBool>,
+    }
+
+    impl StatusListService for TestStatusList {
+        type Error = std::io::Error;
+
+        async fn obtain_status_claims(
+            &self,
+            _batch_id: Uuid,
+            _expires: Option<DateTimeSeconds>,
+            _copies: NonZeroUsize,
+        ) -> Result<VecNonEmpty<StatusClaim>, ObtainClaimError<Self::Error>> {
+            panic!("unexpected status claim request")
+        }
+
+        fn start_refresh_job(&self) -> tokio::task::AbortHandle {
+            panic!("unexpected refresh job")
+        }
+
+        async fn republish_all(&self, force: bool) -> Result<(), Self::Error> {
+            assert!(!force);
+            self.published.store(true, Ordering::SeqCst);
+            if self.fail {
+                Err(std::io::Error::other("publication failed"))
+            } else {
+                Ok(())
+            }
+        }
+
+        async fn revoke_attestation_batches(&self, _batch_ids: Vec<Uuid>) -> Result<(), Self::Error> {
+            panic!("unexpected batch revocation")
+        }
+    }
+
+    #[rstest]
+    #[case::success(false, true, "revoked solution")]
+    #[case::publication_failure(true, false, "error revoking WIA: publication failed")]
+    #[tokio::test]
+    async fn execute_revoke_solution_stores_result(
+        now: DateTime<Utc>,
+        task_id: Uuid,
+        #[case] fail: bool,
+        #[case] expected_successful: bool,
+        #[case] expected_details: &str,
+    ) {
+        let approved = AdminTask {
+            payload: TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
+            ..task_in(State::Approved, task_id)
+        };
+        let mut repository = MockAdminPortalRepository::new();
+        expect_transaction(&mut repository);
+        expect_find_task(&mut repository, task_id, Some(approved.clone()));
+        expect_store_execution_result(&mut repository, approved, now);
+
+        let published = Arc::new(AtomicBool::new(false));
+        let user_state = user_state(
+            MockTransactionalWalletUserRepository::new(),
+            StubWalletFlags::default(),
+            setup_hsm().await,
+            Kid::try_from("0").unwrap(),
+            TrustAnchors::empty(),
+            TestStatusList {
+                fail,
+                published: Arc::clone(&published),
+            },
+        );
+        let audit_log = InMemoryAuditLog::default();
+        let approver = user(REVIEWER, &[TaskType::RevokeSolution]);
+        let service = service(repository, now, task_id);
+        let executed = service
+            .execute_task(task_id, &approver, &user_state, &audit_log)
+            .await
+            .expect("task result should be stored");
+
+        assert!(published.load(Ordering::SeqCst));
+        assert!(user_state.flags.solution_is_revoked());
+        assert_eq!(executed.executed_at, Some(now));
+        assert_eq!(executed.execution_successful, Some(expected_successful));
+        assert_eq!(executed.execution_details.as_deref(), Some(expected_details));
+        assert!(audit_log.contains_match(|log: &String| log.contains(&task_id.to_string())));
     }
 
     #[rstest]
