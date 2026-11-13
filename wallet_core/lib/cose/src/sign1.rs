@@ -28,7 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
-use crate::message::TypedCose;
+use crate::message::UnverifiedCose;
 use crate::serialization::cbor_serialize;
 
 /// COSE header label for `x5chain`, defined in RFC 9360.
@@ -60,7 +60,7 @@ impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
 /// ```
 ///
 /// <https://www.rfc-editor.org/rfc/rfc9052.html#section-4.2>
-pub type TaggedCoseSign1<T> = Required<TypedCose<CoseSign1, T>, { iana::CborTag::CoseSign1 as u64 }>;
+pub type TaggedCoseSign1<T> = Required<UnverifiedCose<CoseSign1, T>, { iana::CborTag::CoseSign1 as u64 }>;
 
 pub fn header_with_x5chain(chain: &VecNonEmpty<&BorrowingCertificate>) -> Header {
     let encode_certificate = |certificate: &&BorrowingCertificate| Value::Bytes(certificate.to_vec());
@@ -112,7 +112,7 @@ pub(crate) fn x5chain_from_header(header: &Header) -> Result<VecNonEmpty<Borrowi
     }
 }
 
-impl<T> TypedCose<CoseSign1, T> {
+impl<T> UnverifiedCose<CoseSign1, T> {
     pub async fn sign(payload: &T, unprotected_header: Header, private_key: &impl EcdsaKey) -> Result<Self, CoseError>
     where
         T: Serialize,
@@ -381,7 +381,7 @@ mod tests {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
-        let cose = TypedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
+        let cose = UnverifiedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
             .unwrap();
 
@@ -397,7 +397,7 @@ mod tests {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
-        let cose = TypedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
+        let cose = UnverifiedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
             .unwrap();
         let payload = cose
@@ -420,7 +420,7 @@ mod tests {
         protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
 
         let cose =
-            TypedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
+            UnverifiedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
                 .await
                 .unwrap();
 
@@ -443,7 +443,7 @@ mod tests {
         protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
         let unprotected_header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
         let cose =
-            TypedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
+            UnverifiedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
                 .await
                 .unwrap();
 

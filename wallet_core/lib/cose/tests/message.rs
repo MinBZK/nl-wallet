@@ -10,7 +10,7 @@ use cose::Cose;
 use cose::CoseError;
 use cose::CoseTyp;
 use cose::TaggedCoseSign1;
-use cose::TypedCose;
+use cose::UnverifiedCose;
 use cose::header_with_x5chain;
 use coset::CoseSign1;
 use coset::CoseSign1Builder;
@@ -65,11 +65,11 @@ impl CoseTyp for ToyMessage {
 
 struct NonSerdePayload;
 
-fn create_signed_message(_message: &ToyMessage) -> (TypedCose<CoseSign1, ToyMessage>, PublicKey) {
+fn create_signed_message(_message: &ToyMessage) -> (UnverifiedCose<CoseSign1, ToyMessage>, PublicKey) {
     let key = SigningKey::generate();
     let public_key = PublicKey::from(*key.verifying_key());
 
-    let cose = TypedCose::sign(&ToyMessage::default(), Header::default(), &key)
+    let cose = UnverifiedCose::sign(&ToyMessage::default(), Header::default(), &key)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -78,7 +78,7 @@ fn create_signed_message(_message: &ToyMessage) -> (TypedCose<CoseSign1, ToyMess
 
 fn create_signed_message_and_modify_algorithm(
     alg: Option<coset::iana::Algorithm>,
-) -> (TypedCose<CoseSign1, ToyMessage>, PublicKey) {
+) -> (UnverifiedCose<CoseSign1, ToyMessage>, PublicKey) {
     let (mut cose, public_key) = create_signed_message(&ToyMessage::default());
     cose.as_mut().protected.header.alg = alg.map(coset::Algorithm::Assigned);
     (cose, public_key)
@@ -86,11 +86,11 @@ fn create_signed_message_and_modify_algorithm(
 
 #[test]
 fn typed_cose_clone_and_serde_do_not_require_payload_traits() {
-    let cose = TypedCose::<CoseSign1, NonSerdePayload>::from(CoseSign1Builder::new().build());
+    let cose = UnverifiedCose::<CoseSign1, NonSerdePayload>::from(CoseSign1Builder::new().build());
     let cloned = cose.clone();
     let mut encoded = Vec::new();
     ciborium::ser::into_writer(&cloned, &mut encoded).unwrap();
-    let decoded: TypedCose<CoseSign1, NonSerdePayload> = ciborium::de::from_reader(encoded.as_slice()).unwrap();
+    let decoded: UnverifiedCose<CoseSign1, NonSerdePayload> = ciborium::de::from_reader(encoded.as_slice()).unwrap();
 
     assert_eq!(decoded.as_ref().payload, cose.as_ref().payload);
     assert_eq!(decoded.as_ref().signature, cose.as_ref().signature);
@@ -152,7 +152,7 @@ fn reads_unprotected_header_parameters() {
         .value(42, 0.into())
         .text_value("Hello".to_owned(), "World".into())
         .build();
-    let cose = TypedCose::sign(&ToyMessage::default(), header, &key)
+    let cose = UnverifiedCose::sign(&ToyMessage::default(), header, &key)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -176,7 +176,7 @@ fn reads_unprotected_header_parameters() {
 fn signs_and_verifies_with_certificate() {
     let ca = Ca::generate_mock();
     let key_pair = ca.generate_issuer_mock().unwrap();
-    let cose = TypedCose::sign_with_certificate(&ToyMessage::default(), &key_pair)
+    let cose = UnverifiedCose::sign_with_certificate(&ToyMessage::default(), &key_pair)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -197,7 +197,7 @@ fn signs_and_verifies_with_certificate() {
 async fn signs_with_typ_and_certificate_in_protected_header() {
     let ca = Ca::generate_mock();
     let key_pair = ca.generate_issuer_mock().unwrap();
-    let cose = TypedCose::sign_with_typ_and_certificate(&ToyMessage::default(), &key_pair)
+    let cose = UnverifiedCose::sign_with_typ_and_certificate(&ToyMessage::default(), &key_pair)
         .await
         .unwrap();
 
@@ -235,7 +235,7 @@ async fn verifies_certificate_and_crl() {
     let ca = Ca::generate_mock();
     let key_pair = ca.generate_wrpac_verifier_mock_with_crl().unwrap();
     let crl_verifier = MockCertificateCrlVerifier::new_for_ca(&ca);
-    let cose = TypedCose::sign_with_certificate(&ToyMessage::default(), &key_pair)
+    let cose = UnverifiedCose::sign_with_certificate(&ToyMessage::default(), &key_pair)
         .await
         .unwrap();
 
@@ -260,7 +260,7 @@ async fn crl_verification_requires_distribution_point(#[case] include_root: bool
     if include_root {
         certs.push(&ca_certificate);
     }
-    let cose = TypedCose::sign(
+    let cose = UnverifiedCose::sign(
         &ToyMessage::default(),
         header_with_x5chain(&certs),
         key_pair.private_key(),
@@ -285,9 +285,10 @@ async fn verifies_trust_anchor_in_x5chain() {
     let key_pair = ca.generate_issuer_mock().unwrap();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![key_pair.certificate(), &ca_certificate]);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
+            .await
+            .unwrap();
 
     assert_eq!(
         cose.verify_against_trust_anchors(
@@ -311,9 +312,10 @@ async fn crl_verification_accepts_trust_anchor_in_x5chain() {
     let crl_verifier = MockCertificateCrlVerifier::new_for_ca(&ca);
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![key_pair.certificate(), &ca_certificate]);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
+            .await
+            .unwrap();
 
     assert_eq!(
         cose.verify_against_trust_anchors_with_crl(&ca.to_trust_anchors(), &crl_verifier, &TimeGenerator, None)
@@ -335,9 +337,10 @@ async fn rejects_trust_anchor_as_leaf(#[case] check_crl: bool) {
     let ca = Ca::generate_mock();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![&ca_certificate]);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, &ca.to_signing_key().unwrap())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, &ca.to_signing_key().unwrap())
+            .await
+            .unwrap();
     let trust_anchors = ca.to_trust_anchors();
 
     let result = if check_crl {
@@ -368,9 +371,10 @@ async fn rejects_untrusted_root_in_x5chain(#[case] check_crl: bool) {
     let key_pair = ca.generate_wrpac_verifier_mock_with_crl().unwrap();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![key_pair.certificate(), &ca_certificate]);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
+            .await
+            .unwrap();
     let other_ca = Ca::generate(DistinguishedName::create_mock("other-ca"), Default::default()).unwrap();
     let trust_anchors = other_ca.to_trust_anchors();
 
@@ -400,9 +404,10 @@ async fn rejects_invalid_signature_with_trust_anchor_in_x5chain(#[case] check_cr
     let key_pair = ca.generate_wrpac_verifier_mock_with_crl().unwrap();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![key_pair.certificate(), &ca_certificate]);
-    let mut cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
-        .await
-        .unwrap();
+    let mut cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
+            .await
+            .unwrap();
     cose.as_mut().signature[0] ^= u8::MAX;
     let trust_anchors = ca.to_trust_anchors();
 
@@ -446,9 +451,10 @@ async fn verifies_certificate_chain_with_intermediate(#[case] include_root: bool
         certs.push(&root_certificate);
     }
     let header = header_with_x5chain(&certs);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, leaf_key_pair.private_key())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, leaf_key_pair.private_key())
+            .await
+            .unwrap();
 
     assert_eq!(
         cose.verify_against_trust_anchors(
@@ -478,9 +484,10 @@ async fn rejects_missing_intermediate_certificate() {
         )
         .unwrap();
     let header = header_with_x5chain(&vec_nonempty![leaf_key_pair.certificate()]);
-    let cose: TypedCose<_, ToyMessage> = TypedCose::sign(&ToyMessage::default(), header, leaf_key_pair.private_key())
-        .await
-        .unwrap();
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::sign(&ToyMessage::default(), header, leaf_key_pair.private_key())
+            .await
+            .unwrap();
 
     assert_matches!(
         cose.verify_against_trust_anchors(
@@ -519,7 +526,7 @@ fn sign_cose(message: &ToyMessage, algorithm: iana::Algorithm, signer: impl Fn(V
 
 fn verify_cose(cose: CoseSign1, public_key: &PublicKey, message: &ToyMessage) {
     assert!(cose.verify(public_key).is_ok());
-    let cose: TypedCose<_, ToyMessage> = TypedCose::from(cose);
+    let cose: UnverifiedCose<_, ToyMessage> = UnverifiedCose::from(cose);
     assert!(cose.verify(public_key).is_ok());
     assert_eq!(cose.verify_and_parse(public_key).unwrap(), *message);
 }
@@ -593,7 +600,8 @@ fn brainpool_algorithm_mismatch_with_public_key_is_rejected(
     #[case] algorithm: iana::Algorithm,
 ) {
     // The key and algorithm are checked before the signature, so it does not need to be valid.
-    let cose: TypedCose<_, ToyMessage> = TypedCose::from(sign_cose(&ToyMessage::default(), algorithm, |_| vec![]));
+    let cose: UnverifiedCose<_, ToyMessage> =
+        UnverifiedCose::from(sign_cose(&ToyMessage::default(), algorithm, |_| vec![]));
 
     assert_matches!(
         cose.verify(&public_key),
@@ -650,7 +658,7 @@ fn typed_cose_verifies_all_rsa_pss<D: sha2::digest::Digest + sha2::digest::Fixed
 #[tokio::test]
 async fn tagged_cose_sign1_requires_tag() {
     let key = SigningKey::generate();
-    let cose = TypedCose::sign(&ToyMessage::default(), Header::default(), &key)
+    let cose = UnverifiedCose::sign(&ToyMessage::default(), Header::default(), &key)
         .await
         .unwrap();
 

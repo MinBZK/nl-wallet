@@ -6,7 +6,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use cose::CoseError;
 use cose::CoseKey;
-use cose::TypedCose;
+use cose::UnverifiedCose;
 use coset::CoseSign1;
 use crypto::keys::AsPublicKeyRef;
 use crypto::keys::EcdsaKey;
@@ -399,8 +399,8 @@ impl CredentialPayload {
         };
 
         let mso = TaggedBytes(mso);
-        let issuer_auth: TypedCose<CoseSign1, TaggedBytes<MobileSecurityObject>> =
-            TypedCose::sign_with_certificate(&mso, issuer_keypair)
+        let issuer_auth: UnverifiedCose<CoseSign1, TaggedBytes<MobileSecurityObject>> =
+            UnverifiedCose::sign_with_certificate(&mso, issuer_keypair)
                 .await
                 .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
         let TaggedBytes(mso) = mso;

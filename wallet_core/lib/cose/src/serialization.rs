@@ -9,7 +9,7 @@ use serde::de::Deserializer;
 use serde::ser;
 use serde::ser::Serializer;
 
-use crate::TypedCose;
+use crate::UnverifiedCose;
 
 #[derive(thiserror::Error, Debug, ErrorCategory)]
 #[category(pd)]
@@ -47,7 +47,7 @@ pub(crate) fn deserialize_as_cbor_value<'de, T: AsCborValue, D: Deserializer<'de
     T::from_cbor_value(Value::deserialize(deserializer)?).map_err(de::Error::custom)
 }
 
-impl<C, T> Serialize for TypedCose<C, T>
+impl<C, T> Serialize for UnverifiedCose<C, T>
 where
     C: AsCborValue + Clone,
 {
@@ -56,7 +56,7 @@ where
     }
 }
 
-impl<'de, C, T> Deserialize<'de> for TypedCose<C, T>
+impl<'de, C, T> Deserialize<'de> for UnverifiedCose<C, T>
 where
     C: AsCborValue,
 {

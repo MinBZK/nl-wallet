@@ -180,26 +180,26 @@ impl Cose for CoseMac0 {
 
 /// A COSE message coupled to the Rust type of its CBOR payload.
 #[derive(derive_more::Debug, PartialEq, Eq, AsMut, AsRef)]
-pub struct TypedCose<C, T>(
+pub struct UnverifiedCose<C, T>(
     #[as_mut]
     #[as_ref]
     C,
     PhantomData<T>,
 );
 
-impl<C, T> TypedCose<C, T> {
+impl<C, T> UnverifiedCose<C, T> {
     pub fn into_inner(self) -> C {
         self.0
     }
 }
 
-impl<C: Clone, T> Clone for TypedCose<C, T> {
+impl<C: Clone, T> Clone for UnverifiedCose<C, T> {
     fn clone(&self) -> Self {
         Self(self.0.clone(), PhantomData)
     }
 }
 
-impl<C, T> TypedCose<C, T>
+impl<C, T> UnverifiedCose<C, T>
 where
     C: Cose,
 {
@@ -223,7 +223,7 @@ where
     }
 }
 
-impl<C, T> TypedCose<C, T>
+impl<C, T> UnverifiedCose<C, T>
 where
     C: Cose,
     T: DeserializeOwned,
@@ -235,7 +235,7 @@ where
 
     /// Parse the payload without verifying the COSE signature or MAC.
     ///
-    /// The authenticity of the returned payload is not established. Prefer [`TypedCose::verify_and_parse`].
+    /// The authenticity of the returned payload is not established. Prefer [`UnverifiedCose::verify_and_parse`].
     pub fn dangerous_parse_unverified(&self) -> Result<T, CoseError> {
         cbor_deserialize(self.as_ref().payload().ok_or(CoseError::MissingPayload)?).map_err(CoseError::Cbor)
     }
@@ -247,7 +247,7 @@ where
     }
 }
 
-impl<C, T> From<C> for TypedCose<C, T> {
+impl<C, T> From<C> for UnverifiedCose<C, T> {
     fn from(cose: C) -> Self {
         Self(cose, PhantomData)
     }

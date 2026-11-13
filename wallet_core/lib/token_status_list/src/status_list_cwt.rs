@@ -10,7 +10,7 @@ use cose::CborIntMap;
 use cose::CoseError;
 use cose::CoseTyp;
 use cose::TaggedCoseSign1;
-use cose::TypedCose;
+use cose::UnverifiedCose;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
 use derive_more::AsRef;
@@ -40,7 +40,7 @@ pub struct StatusListCwt(TaggedCoseSign1<CborIntMap<StatusListCwtClaims>>);
 impl StatusListCwt {
     pub async fn sign(claims: StatusListTokenClaims, keypair: &KeyPair<impl EcdsaKey>) -> Result<Self, CoseError> {
         let claims = CborIntMap(StatusListCwtClaims::from(claims));
-        let cose = TypedCose::sign_with_typ_and_certificate(&claims, keypair).await?;
+        let cose = UnverifiedCose::sign_with_typ_and_certificate(&claims, keypair).await?;
         Ok(Self(Required(cose)))
     }
 
@@ -433,7 +433,7 @@ mod test {
         let token = StatusListCwt::sign(claims, &keypair).await.unwrap();
 
         let tagged = cbor_serialize(&token).unwrap();
-        let cose = TypedCose::<CoseSign1, Value>::from(CoseSign1::from_tagged_slice(&tagged).unwrap());
+        let cose = UnverifiedCose::<CoseSign1, Value>::from(CoseSign1::from_tagged_slice(&tagged).unwrap());
         let typ = cose
             .protected_header()
             .rest
