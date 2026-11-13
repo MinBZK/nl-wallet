@@ -94,7 +94,7 @@ pub enum KeyHolderType {
         environment: apple_app_attest::AttestationEnvironment,
         app_identifier: apple_app_attest::AppIdentifier,
     },
-    #[cfg(feature = "mock_attested_key_google")]
+    #[cfg(feature = "test")]
     Google {
         ca_chain: android_attest::mock_chain::MockCaChain,
     },
@@ -139,7 +139,7 @@ impl MockHardwareAttestedKeyHolder {
         let next_counter = match self.holder_type {
             #[cfg(feature = "mock_attested_key_apple")]
             KeyHolderType::Apple { .. } => Some(Arc::new(AtomicU32::from(1))),
-            #[cfg(feature = "mock_attested_key_google")]
+            #[cfg(feature = "test")]
             KeyHolderType::Google { .. } => None,
         };
         let existing_state = self.key_states.write().insert(
@@ -170,7 +170,7 @@ impl MockHardwareAttestedKeyHolder {
 
                 (AttestedKey::Apple(key), state)
             }
-            #[cfg(feature = "mock_attested_key_google")]
+            #[cfg(feature = "test")]
             KeyHolderType::Google { .. } => {
                 let mut key = MockGoogleAttestedKey::new_random(Arc::clone(&self.key_states), key_identifier.clone());
                 key.has_error = has_error;
@@ -263,7 +263,7 @@ impl AttestedKeyHolder for MockHardwareAttestedKeyHolder {
 
                 KeyWithAttestation::Apple { key, attestation_data }
             }
-            #[cfg(feature = "mock_attested_key_google")]
+            #[cfg(feature = "test")]
             KeyHolderType::Google { ca_chain } => {
                 let (mut key, certificate_chain, app_attestation_token) =
                     self.mock_google_attest(key_identifier.clone(), ca_chain, challenge);
@@ -321,7 +321,7 @@ impl AttestedKeyHolder for MockHardwareAttestedKeyHolder {
 
                         AttestedKey::Apple(key)
                     }
-                    #[cfg(feature = "mock_attested_key_google")]
+                    #[cfg(feature = "test")]
                     (KeyHolderType::Google { .. }, None) => {
                         let key = MockGoogleAttestedKey {
                             key_states: Arc::clone(&self.key_states),
@@ -502,7 +502,7 @@ mod apple {
     }
 }
 
-#[cfg(feature = "mock_attested_key_google")]
+#[cfg(feature = "test")]
 mod google {
     use android_attest::attestation_extension::key_description::KeyDescription;
     use android_attest::mock_chain::MockCaChain;
@@ -512,19 +512,19 @@ mod google {
     use super::*;
 
     impl MockHardwareAttestedKeyHolder {
-        #[cfg(feature = "mock_attested_key_google")]
+        #[cfg(feature = "test")]
         /// Create a key holder that produces mock Google attested keys by generating a self-signed Google CA chain.
         pub fn generate_google_for_ca(ca_chain: MockCaChain) -> Self {
             Self::new(KeyHolderType::Google { ca_chain })
         }
 
-        #[cfg(feature = "mock_attested_key_google")]
+        #[cfg(feature = "test")]
         /// Create a key holder that produces mock Google attested keys by generating a self-signed Google CA chain.
         pub fn generate_google() -> Self {
             Self::generate_google_for_ca(MockCaChain::generate(1))
         }
 
-        #[cfg(feature = "mock_attested_key_google")]
+        #[cfg(feature = "test")]
         pub(super) fn state_from_google_key(key: &MockGoogleAttestedKey) -> AttestedKeyState {
             AttestedKeyState::Attested {
                 signing_key: SharedSigningKey::new(Arc::clone(&key.signing_key)),
@@ -800,7 +800,7 @@ mod persistent {
         }
     }
 
-    #[cfg(all(test, feature = "mock_utils"))]
+    #[cfg(all(test, feature = "test"))]
     mod tests {
         use apple_app_attest::AppIdentifier;
         use apple_app_attest::AttestationEnvironment;
@@ -839,7 +839,7 @@ mod persistent {
 }
 
 // Only run these tests when both Apple and Google mock attested keys are enabled.
-#[cfg(all(feature = "mock_attested_key", test))]
+#[cfg(all(feature = "test", test))]
 mod tests {
     use android_attest::root_public_key::RootPublicKey;
     use apple_app_attest::AppIdentifier;

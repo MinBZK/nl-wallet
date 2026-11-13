@@ -77,8 +77,8 @@ rstest.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 tower = { workspace = true, features = ["util"] }
 
-attestation_data = { path = "../../lib/attestation_data", features = ["mock"] }
+attestation_data = { path = "../../lib/attestation_data", features = ["test"] }
 oauth = { path = "../../lib/oauth", features = ["mock"] }
-openid4vc = { path = "../../lib/openid4vc", features = ["mock", "test"] }
+openid4vc = { path = "../../lib/openid4vc", features = ["test"] }
 sd_jwt_vc_metadata = { path = "../../lib/sd_jwt_vc_metadata", features = ["example_constructors"] }
 utils = { path = "../../lib/utils", features = ["mock_time"] }

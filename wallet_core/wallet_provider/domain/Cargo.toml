@@ -12,7 +12,7 @@ doctest = false
 
 [features]
 # Include mock implementations and constructors for testing
-mock = ["dep:hmac", "dep:rand", "hsm/mock"]
+mock = ["dep:hmac", "dep:rand", "hsm/test"]
 utoipa = ["utoipa/chrono", "wallet_account/utoipa"]
 
 [dependencies]

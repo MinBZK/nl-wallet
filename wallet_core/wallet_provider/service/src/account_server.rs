@@ -1911,7 +1911,7 @@ pub mod mock_play_integrity {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::collections::HashSet;
     use std::sync::LazyLock;

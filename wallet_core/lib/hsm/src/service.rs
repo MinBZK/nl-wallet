@@ -80,7 +80,7 @@ pub enum HsmError {
     #[error("AES-SIV keys resolve to the same key: {0}")]
     AesSivKeysEqual(#[source] AesSivKeysEqualError),
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "test")]
     #[error("hmac error: {0}")]
     Hmac(#[from] hmac::digest::MacError),
 }
@@ -191,7 +191,7 @@ impl HandleType {
     }
 }
 
-#[cfg(any(feature = "test", feature = "mock"))]
+#[cfg(feature = "test")]
 #[derive(Debug, Clone, Copy)]
 pub enum AesKeyUsage {
     Encrypt,

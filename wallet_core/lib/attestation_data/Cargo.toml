@@ -13,20 +13,19 @@ doctest = false
 [[test]]
 name = "registration_certificate"
 path = "tests/registration_certificate.rs"
-required-features = ["mock"]
+required-features = ["test"]
 
 [features]
-examples = ["attestation_types/test_pid_constants"]
-example_credential_payloads = ["attestation_types/mock", "attestation_types/test_pid_constants", "dep:rand_core"]
-mock = [
-    "attestation_types/test_pid_constants",
-    "crypto/mock",
+# Include mock implementations, example credential payloads and test credentials
+test = [
+    "attestation_types/test",
+    "crypto/test",
     "dep:futures",
     "dep:rand_core",
-    "example_credential_payloads",
     "mdoc/test",
+    "sd_jwt_vc_metadata/example_constructors",
+    "utils/mock_time",
 ]
-test_credential = ["dep:futures", "mock", "sd_jwt_vc_metadata/example_constructors", "utils/mock_time"]
 
 [dependencies]
 base64.workspace = true
@@ -72,9 +71,9 @@ serde_json.workspace = true
 serde_valid.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 
-attestation_types = { path = "../attestation_types", features = ["test_pid_constants"] }
-crypto = { path = "../crypto", features = ["generate", "mock"] }
-dcql = { path = "../dcql", features = ["mock"] }
-sd_jwt = { path = "../sd_jwt", features = ["examples"] }
+attestation_types = { path = "../attestation_types", features = ["test"] }
+crypto = { path = "../crypto", features = ["generate", "test"] }
+dcql = { path = "../dcql", features = ["test"] }
+sd_jwt = { path = "../sd_jwt", features = ["test"] }
 sd_jwt_vc_metadata = { path = "../sd_jwt_vc_metadata", features = ["example_constructors"] }
 utils = { path = "../utils", features = ["mock_time"] }

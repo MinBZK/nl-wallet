@@ -59,6 +59,6 @@ regex.workspace = true
 rstest.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 
-crypto = { path = "../crypto", features = ["generate", "mock"] }
+crypto = { path = "../crypto", features = ["generate", "test"] }
 http_utils = { path = "../http_utils", features = ["httpmock"] }
 utils = { path = "../utils", features = ["mock_time"] }

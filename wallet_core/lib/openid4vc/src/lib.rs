@@ -36,8 +36,8 @@ pub mod nonce;
 pub mod server_state;
 pub mod store;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod test;

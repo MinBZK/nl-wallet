@@ -1,11 +1,8 @@
 pub mod hardware;
 
-#[cfg(feature = "mock_close_proximity_disclosure")]
+#[cfg(feature = "test")]
 pub mod mock;
-#[cfg(any(
-    all(feature = "mock_close_proximity_disclosure", test),
-    feature = "hardware_integration_test"
-))]
+#[cfg(any(all(feature = "test", test), feature = "hardware_integration_test"))]
 pub mod test;
 
 use async_trait::async_trait;
@@ -15,7 +12,7 @@ pub use crate::bridge::close_proximity_disclosure::CloseProximityDisclosureChann
 pub use crate::bridge::close_proximity_disclosure::CloseProximityDisclosureError;
 pub use crate::bridge::close_proximity_disclosure::CloseProximityDisclosureUpdate;
 
-#[cfg_attr(feature = "mock_close_proximity_disclosure", mockall::automock)]
+#[cfg_attr(feature = "test", mockall::automock)]
 pub trait CloseProximityDisclosureClient {
     async fn start_qr_handover()
     -> Result<(String, mpsc::Receiver<CloseProximityDisclosureUpdate>), CloseProximityDisclosureError>;

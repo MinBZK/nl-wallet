@@ -62,7 +62,7 @@ impl Display for ClaimPath {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use std::num::ParseIntError;
     use std::str::FromStr;

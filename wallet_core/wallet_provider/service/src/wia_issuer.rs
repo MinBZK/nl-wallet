@@ -104,7 +104,7 @@ where
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use crypto::server_keys::generate::Ca;
     use p256::ecdsa::SigningKey;

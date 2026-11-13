@@ -13,8 +13,8 @@ doctest = false
 [features]
 mock = [
     "chrono/now",
-    "attestation_types/mock",
-    "crypto/mock",
+    "attestation_types/test",
+    "crypto/test",
     "crypto/generate",
     "utils/mock_time",
 ] # Include the IssuanceMockRemoteWscd and MockWiaClient types.
@@ -44,6 +44,6 @@ derive_more = { workspace = true, features = ["as_ref"] }
 rstest.workspace = true
 serde_json.workspace = true
 
-attestation_types = { path = "../attestation_types", features = ["mock"] }
-crypto = { path = "../crypto", features = ["mock", "generate"] }
+attestation_types = { path = "../attestation_types", features = ["test"] }
+crypto = { path = "../crypto", features = ["test", "generate"] }
 utils = { path = "../utils", features = ["mock_time"] }

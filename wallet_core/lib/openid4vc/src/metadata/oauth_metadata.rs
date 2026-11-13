@@ -28,7 +28,7 @@ impl WellKnownMetadata for IssuerAuthorizationServerMetadata {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 impl IssuerAuthorizationServerMetadata {
     /// Construct a new `IssuerAuthorizationServerMetadata` based on the Issuer's URL and some standardized or
     /// reasonable defaults.

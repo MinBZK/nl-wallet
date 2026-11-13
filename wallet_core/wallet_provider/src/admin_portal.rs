@@ -441,7 +441,7 @@ pub async fn fetch_metadata(req: Request, next: Next) -> Result<Response, Status
 }
 
 #[derive(Debug, Deserialize)]
-#[cfg_attr(feature = "web_test", derive(Serialize))]
+#[cfg_attr(feature = "test_support", derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTaskRequest {
     #[serde(flatten)]
@@ -450,14 +450,14 @@ pub struct CreateTaskRequest {
 }
 
 #[derive(Debug, Deserialize)]
-#[cfg_attr(feature = "web_test", derive(Serialize))]
+#[cfg_attr(feature = "test_support", derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct WithdrawTaskRequest {
     pub withdrawal_comment: String,
 }
 
 #[derive(Debug, Deserialize)]
-#[cfg_attr(feature = "web_test", derive(Serialize))]
+#[cfg_attr(feature = "test_support", derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewTaskRequest {
     pub verdict: ReviewVerdict,
@@ -465,7 +465,7 @@ pub struct ReviewTaskRequest {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "web_test", derive(Deserialize))]
+#[cfg_attr(feature = "test_support", derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct TaskResponse {
     pub task_id: Uuid,
@@ -612,14 +612,14 @@ async fn list_tasks(
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "web_test", derive(Serialize))]
+#[cfg_attr(feature = "test_support", derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckWalletRequest {
     pub wallet_id: WalletId,
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "web_test", derive(Deserialize))]
+#[cfg_attr(feature = "test_support", derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckWalletResponse {
     pub status: WalletRevocationState,
@@ -642,7 +642,7 @@ async fn check_wallet(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "web_test", derive(Deserialize))]
+#[cfg_attr(feature = "test_support", derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub enum RecoveryCodeStatus {
     // wallets exist, and the recovery_code is NOT denied
@@ -654,7 +654,7 @@ pub enum RecoveryCodeStatus {
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
-#[cfg_attr(feature = "web_test", derive(Deserialize))]
+#[cfg_attr(feature = "test_support", derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckRecoveryCodeResponse {
     status: RecoveryCodeStatus,
@@ -695,7 +695,7 @@ impl From<RecoveryCodeSummary> for CheckRecoveryCodeResponse {
 }
 
 #[derive(derive_more::Debug, Deserialize)]
-#[cfg_attr(feature = "web_test", derive(Serialize))]
+#[cfg_attr(feature = "test_support", derive(Serialize))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckRecoveryCodeRequest {
     #[debug("<redacted>")]

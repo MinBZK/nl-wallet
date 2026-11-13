@@ -715,7 +715,7 @@ pub struct CredentialMetadata {
     pub claims: Option<VecNonEmpty<CredentialClaim>>,
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use attestation_data::metadata::AttestationClaims;
     use attestation_types::claim_path::ClaimPath;

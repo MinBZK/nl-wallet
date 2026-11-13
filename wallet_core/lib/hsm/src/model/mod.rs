@@ -59,14 +59,14 @@ pub trait Hsm {
     ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
-#[cfg(any(feature = "test", feature = "mock"))]
+#[cfg(feature = "test")]
 pub trait TestHsm: Hsm {
     async fn generate_generic_secret_key(&self, identifier: &str) -> Result<(), Self::Error>;
     async fn generate_aes_key(&self, identifier: &str, usage: crate::service::AesKeyUsage) -> Result<(), Self::Error>;
     async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(), Self::Error>;
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use std::error::Error;
     use std::marker::PhantomData;

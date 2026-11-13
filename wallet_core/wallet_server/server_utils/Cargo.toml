@@ -28,9 +28,14 @@ postgres = [
     "sea-orm/with-json",
 ]
 # Include and run integration tests that depend on an external PostgreSQL database
-db_test = ["dep:parking_lot", "openid4vc/test", "postgres", "test", "utils/mock_time"]
-
-test = ["tokio/macros", "tokio/rt-multi-thread"]
+db_test = [
+    "dep:parking_lot",
+    "openid4vc/test",
+    "postgres",
+    "tokio/macros",
+    "tokio/rt-multi-thread",
+    "utils/mock_time",
+]
 
 [dependencies]
 anyhow.workspace = true
@@ -68,5 +73,5 @@ utils.path = "../../lib/utils"
 
 
 [dev-dependencies]
-attestation_data = { path = "../../lib/attestation_data", features = ["mock"] }
+attestation_data = { path = "../../lib/attestation_data", features = ["test"] }
 db_test.path = "../../lib/db_test"

@@ -95,7 +95,7 @@ impl KeyWithKid for InstructionResultSigning {
 impl WalletCertificateSigningKey for WalletCertificateSigning {}
 impl InstructionResultSigningKey for InstructionResultSigning {}
 
-#[cfg(any(test, feature = "mock_secure_keys"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use p256::ecdsa::SigningKey;
 

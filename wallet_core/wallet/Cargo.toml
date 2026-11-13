@@ -33,9 +33,8 @@ fake_attestation = [
 # Various test related functionality of Wallet types and dependencies
 test = [
     "dep:mockall",
-    "openid4vc/mock",
-    "platform_support/mock_hw_keystore",
-    "platform_support/mock_close_proximity_disclosure",
+    "openid4vc/test",
+    "platform_support/test",
 ]
 # Test scenarios embedded in the native device test runner; never enabled by the app.
 hardware_integration_test = [
@@ -44,15 +43,13 @@ hardware_integration_test = [
     "dep:cose",
     "dep:hex",
     "apple_app_attest/mock",
-    "attestation_data/mock",
+    "attestation_data/test",
     "crypto/generate",
-    "crypto/mock",
-    "crypto/mock_secure_keys",
-    "dcql/mock",
+    "crypto/test",
+    "dcql/test",
     "jwt/test",
     "mdoc/test",
-    "openid4vc/example_constructors",
-    "platform_support/mock_attested_key",
+    "platform_support/test",
     "token_status_list/mock",
     "wallet_account/server",
     "tokio/time",
@@ -145,23 +142,20 @@ ssri.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 
 apple_app_attest = { path = "../lib/apple_app_attest", features = ["mock"] }
-attestation_types = { path = "../lib/attestation_types", features = ["mock"] }
-attestation_data = { path = "../lib/attestation_data", features = ["example_credential_payloads", "mock"] }
+attestation_types = { path = "../lib/attestation_types", features = ["test"] }
+attestation_data = { path = "../lib/attestation_data", features = ["test"] }
 cose.path = "../lib/cose"
-crypto = { path = "../lib/crypto", features = ["mock", "mock_secure_keys"] }
-dcql = { path = "../lib/dcql", features = ["mock"] }
+crypto = { path = "../lib/crypto", features = ["test"] }
+dcql = { path = "../lib/dcql", features = ["test"] }
 http_utils = { path = "../lib/http_utils", features = ["httpmock", "test"] }
 jwt = { path = "../lib/jwt", features = ["test"] }
 openid4vc = { path = "../lib/openid4vc", features = [
-    "mock",
     "test",
-    "example_credential_payloads",
-    "example_constructors",
 ] }
-mdoc = { path = "../lib/mdoc", features = ["examples", "test"] }
+mdoc = { path = "../lib/mdoc", features = ["test"] }
 # enable the "mock" feature for platform_support when running tests
-platform_support = { path = "platform_support", features = ["mock"] }
-sd_jwt = { path = "../lib/sd_jwt", features = ["examples", "mock", "test"] }
+platform_support = { path = "platform_support", features = ["test"] }
+sd_jwt = { path = "../lib/sd_jwt", features = ["test"] }
 sd_jwt_vc_metadata = { path = "../lib/sd_jwt_vc_metadata", features = ["example_constructors"] }
 wallet_account = { path = "../wallet_provider/wallet_account", features = ["client", "server", "mock"] }
 wallet_configuration = { path = "configuration", features = ["test"] }

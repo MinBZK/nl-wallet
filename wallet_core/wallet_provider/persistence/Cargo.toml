@@ -62,7 +62,7 @@ db_test = [
     "test",
 ]
 # Include code used for testing
-test = ["async-dropper/simple", "dep:async-trait", "dep:android_attest", "dep:db_test", "dep:rand_core", "hsm/mock"]
+test = ["async-dropper/simple", "dep:async-trait", "dep:android_attest", "dep:db_test", "dep:rand_core", "hsm/test"]
 
 [dependencies]
 chrono = { workspace = true, features = ["now"] }

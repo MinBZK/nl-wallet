@@ -292,7 +292,7 @@ where
     Ok(())
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::sync::LazyLock;
 

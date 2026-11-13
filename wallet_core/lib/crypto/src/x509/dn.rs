@@ -54,7 +54,7 @@ impl DistinguishedName {
     }
 }
 
-#[cfg(any(test, feature = "generate", feature = "mock"))]
+#[cfg(any(test, feature = "generate", feature = "test"))]
 impl DistinguishedName {
     pub fn new(common_name: String, country_name: String) -> Self {
         Self {
@@ -183,7 +183,7 @@ impl TryFrom<DistinguishedName> for rcgen::DistinguishedName {
     }
 }
 
-#[cfg(any(test, all(feature = "generate", feature = "mock")))]
+#[cfg(any(test, all(feature = "generate", feature = "test")))]
 impl DistinguishedName {
     pub fn create_mock(common_name: &str) -> Self {
         Self::new(common_name.to_string(), "NL".to_string())

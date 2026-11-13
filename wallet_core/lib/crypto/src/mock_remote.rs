@@ -100,7 +100,7 @@ impl DisclosureMockRemoteWscd {
         }
     }
 
-    #[cfg(feature = "examples")]
+    #[cfg(feature = "test")]
     pub fn new_example() -> Self {
         use crate::examples::EXAMPLE_KEY_IDENTIFIER;
         use crate::examples::Examples;

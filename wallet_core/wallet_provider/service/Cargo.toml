@@ -32,40 +32,39 @@ required-features = ["db_test"]
 spoof_integrity_verdict_hash = []
 # Exposes the MockPlayIntegrityClient type, which can be used for testing or local development.
 mock_play_integrity = ["android_attest/mock"]
-# Implement InstructionResultSigningKey and related traits on SigningKey
-mock_secure_keys = ["crypto/mock_secure_keys", "jwt/test"]
-# Include mock implementations and constructors for testing
-mock = [
+# Include mock implementations and constructors for testing, and implement InstructionResultSigningKey and related
+# traits on SigningKey
+test = [
     "dep:anyhow",
     "apple_app_attest/mock",
-    "attestation_data/mock",
-    "attestation_types/test_pid_constants",
+    "attestation_data/test",
+    "attestation_types/test",
     "crypto/generate",
-    "crypto/mock_secure_keys",
+    "crypto/test",
+    "jwt/test",
     "mock_play_integrity",
     "platform_support/mock_attested_key_apple",
-    "sd_jwt/examples",
+    "sd_jwt/test",
     "token_status_list/mock",
     "wallet_account/client",
     "wallet_provider_domain/mock",
     "wallet_provider_persistence/mock",
     "wscd/mock",
 ]
+# Include and run test that depend on an external PostgreSQL database
 db_test = [
     "dep:db_test",
     "dep:tempfile",
     "audit_log/mock",
-    "jwt/test",
-    "mock",
-    "mock_secure_keys",
     "status_lists/revocation_helper",
+    "test",
     "tokio/macros",
     "tokio/rt-multi-thread",
     "tokio/time",
     "tracing-subscriber/ansi",
     "tracing-subscriber/env-filter",
     "wallet_provider_persistence/test",
-] # Include and run test that depend on an external PostgreSQL database
+]
 
 [dependencies]
 base64.workspace = true
@@ -133,14 +132,14 @@ tracing-test.workspace = true
 
 android_attest = { path = "../../lib/android_attest", features = ["mock"] }
 apple_app_attest = { path = "../../lib/apple_app_attest", features = ["mock"] }
-attestation_data = { path = "../../lib/attestation_data", features = ["mock"] }
-attestation_types = { path = "../../lib/attestation_types", features = ["test_pid_constants"] }
+attestation_data = { path = "../../lib/attestation_data", features = ["test"] }
+attestation_types = { path = "../../lib/attestation_types", features = ["test"] }
 audit_log = { path = "../audit_log", features = ["mock"] }
-crypto = { path = "../../lib/crypto", features = ["mock_secure_keys"] }
+crypto = { path = "../../lib/crypto", features = ["test"] }
 http_utils = { path = "../../lib/http_utils", features = ["httpmock"] }
 jwt = { path = "../../lib/jwt", features = ["test"] }
 platform_support = { path = "../../wallet/platform_support", features = ["mock_attested_key_apple"] }
-sd_jwt = { path = "../../lib/sd_jwt", features = ["examples"] }
+sd_jwt = { path = "../../lib/sd_jwt", features = ["test"] }
 token_status_list = { path = "../../lib/token_status_list", features = ["verification", "mock"] }
 utils = { path = "../../lib/utils", features = ["mock_time"] }
 wallet_account = { path = "../wallet_account", features = ["client", "server"] }

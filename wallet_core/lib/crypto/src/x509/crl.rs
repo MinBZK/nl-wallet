@@ -37,7 +37,7 @@ pub enum CrlFetchError {
     #[error("CRL response exceeds maximum size of {MAX_CRL_SIZE} bytes")]
     #[category(critical)]
     TooLarge,
-    #[cfg(any(test, feature = "mock"))]
+    #[cfg(any(test, feature = "test"))]
     #[error("no mock CRL configured for URL: {0}")]
     MockCrlNotFound(Box<Url>),
 }
@@ -427,7 +427,7 @@ fn ttl_from_next_update(crl: &CertificateRevocationList, time: &impl Generator<D
     Some(Duration::from_secs(remaining))
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::collections::HashMap;
     use std::sync::LazyLock;

@@ -32,14 +32,14 @@ pub struct StatusListClaim {
     pub uri: Url,
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 impl StatusClaim {
     pub fn new_mock() -> Self {
         StatusClaim::StatusList(StatusListClaim::new_mock())
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 impl StatusListClaim {
     pub fn new_mock() -> Self {
         StatusListClaim {
