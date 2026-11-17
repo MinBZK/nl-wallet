@@ -18,6 +18,7 @@ use derive_more::Debug;
 use futures::TryFutureExt;
 use futures::future::try_join_all;
 use futures::try_join;
+use http::HeaderMap;
 use http::HeaderValue;
 use http::header;
 use http_utils::reqwest::APPLICATION_JWT;
@@ -31,6 +32,7 @@ use jwt::nonce::Nonce;
 use mdoc::MIN_ATTR_RANDOM_LENGTH;
 use mdoc::holder::Mdoc;
 use mdoc::utils::serialization::TaggedBytes;
+use mime::Mime;
 use nonempty_collections::NEMap;
 use nonempty_collections::NESet;
 use oauth::dpop::DPOP_HEADER_NAME;
@@ -91,7 +93,7 @@ use crate::client_auth::ClientAttestationChallengeMechanism;
 use crate::client_auth::fetch_client_auth_challenge;
 use crate::credential::CredentialRequest;
 use crate::credential::CredentialRequestIdentifier;
-use crate::credential::CredentialResponse;
+use crate::credential::CredentialResponseContents;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
 use crate::credential::SdJwtCredential;
@@ -155,7 +157,7 @@ pub trait VcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<CredentialResponse, WalletIssuanceError>;
+    ) -> Result<CredentialResponseContents, WalletIssuanceError>;
 }
 
 #[derive(Debug)]
@@ -185,9 +187,16 @@ impl HttpVcMessageClient {
 
         Ok(dpop_nonce)
     }
-
     fn dpop_auth_header(access_token: &AccessToken) -> String {
         format!("DPoP {}", access_token.as_ref())
+    }
+
+    fn has_jwt_content_type(headers: &HeaderMap) -> bool {
+        headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|content_type| content_type.to_str().ok())
+            .and_then(|content_type| content_type.parse::<Mime>().ok())
+            .is_some_and(|content_type| content_type.essence_str() == APPLICATION_JWT)
     }
 }
 
@@ -297,7 +306,7 @@ impl VcMessageClient for HttpVcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<CredentialResponse, WalletIssuanceError> {
+    ) -> Result<CredentialResponseContents, WalletIssuanceError> {
         self.http_client
             .post(url, |builder| {
                 let builder = builder
@@ -312,7 +321,7 @@ impl VcMessageClient for HttpVcMessageClient {
                 }
             })
             .map_err(WalletIssuanceError::CredentialRequestHttp)
-            .and_then(|response| async {
+            .and_then(async |response| {
                 // If the HTTP response code is 4xx or 5xx, parse the JSON as an error
                 let status = response.status();
 
@@ -322,15 +331,26 @@ impl VcMessageClient for HttpVcMessageClient {
                         .await
                         .map_err(WalletIssuanceError::CredentialRequestHttp)?;
 
-                    Err(WalletIssuanceError::CredentialRequest(Box::new(error)))
+                    return Err(WalletIssuanceError::CredentialRequest(Box::new(error)));
+                }
+
+                let body = if Self::has_jwt_content_type(response.headers()) {
+                    let jwe = response
+                        .text()
+                        .await
+                        .map_err(WalletIssuanceError::CredentialRequestHttp)?;
+
+                    CredentialResponseContents::Encrypted(jwe)
                 } else {
                     let response = response
                         .json()
                         .await
                         .map_err(WalletIssuanceError::CredentialRequestHttp)?;
 
-                    Ok(response)
-                }
+                    CredentialResponseContents::Plain(response)
+                };
+
+                Ok(body)
             })
             .await
     }
@@ -1090,7 +1110,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             None => CredentialRequestBody::Plain(&credential_request),
         };
 
-        let credential_response = self
+        let credential_response_contents = self
             .message_client
             .request_credential(
                 url,
@@ -1099,6 +1119,13 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                 &self.session_state.access_token,
             )
             .await?;
+
+        let credential_response = match credential_response_contents {
+            CredentialResponseContents::Plain(credential_response) => credential_response,
+            CredentialResponseContents::Encrypted(_) => {
+                todo!("PVW-6446: Implement encrypted Credential Response processing")
+            }
+        };
 
         // Extract the credentials from the request and verify each of the copies.
         let credentials = credential_response
@@ -1678,6 +1705,7 @@ mod tests {
     use super::*;
     use crate::authorization_details::AuthorizationDetails;
     use crate::credential::CredentialRequestProofs;
+    use crate::credential::CredentialResponse;
     use crate::metadata::issuer_metadata::CredentialFormat;
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
@@ -3042,7 +3070,7 @@ mod tests {
             self.other_issuer_key = Some((index, self.issuer_ca.generate_pid_issuer_mock().unwrap()));
         }
 
-        pub fn response_from_request<'a>(&self, request: &CredentialRequestBody<'a>) -> CredentialResponse {
+        pub fn response_from_request<'a>(&self, request: &CredentialRequestBody<'a>) -> CredentialResponseContents {
             let credential_request = match (request, &self.credential_request_decrypter) {
                 (CredentialRequestBody::Plain(request), None) => Cow::Borrowed(*request),
                 (CredentialRequestBody::Encrypted(jwe), Some((decrypter, compression))) => {
@@ -3109,7 +3137,7 @@ mod tests {
             &self,
             credential_id: &CredentialId,
             holder_pubkeys: impl IntoNonEmptyIterator<Item = &'a PublicKey>,
-        ) -> CredentialResponse {
+        ) -> CredentialResponseContents {
             let format = *self
                 .formats_by_credential_id
                 .get(credential_id)
@@ -3207,7 +3235,7 @@ mod tests {
                 }
             };
 
-            CredentialResponse::new_immediate(credentials)
+            CredentialResponseContents::Plain(CredentialResponse::new_immediate(credentials))
         }
     }
 
@@ -3405,7 +3433,10 @@ mod tests {
             move |_url, credential_request, _dpop_header, _access_token_header| {
                 // Build a normal response first, to reuse its holder-key and attribute handling, then replace its
                 // status with an identifier list and re-sign it.
-                let response = signer.response_from_request(&credential_request);
+                let CredentialResponseContents::Plain(response) = signer.response_from_request(&credential_request)
+                else {
+                    panic!("response should be unencrypted")
+                };
                 let Credentials::MsoMdoc(mdoc_credentials) = response.into_immediate_credentials().unwrap() else {
                     panic!("response should contain mdoc credentials");
                 };
@@ -3429,7 +3460,9 @@ mod tests {
                 };
                 let credentials = Credentials::MsoMdoc(vec_nonempty![MdocCredential::new(issuer_signed)]);
 
-                Ok(CredentialResponse::new_immediate(credentials))
+                Ok(CredentialResponseContents::Plain(CredentialResponse::new_immediate(
+                    credentials,
+                )))
             },
         );
 
@@ -4330,7 +4363,7 @@ mod tests {
                     interval: Duration::from_hours(24),
                 };
 
-                Ok(credential_response)
+                Ok(CredentialResponseContents::Plain(credential_response))
             },
         );
 
@@ -4365,10 +4398,13 @@ mod tests {
         );
 
         let holder_pubkey = PublicKey::from(*SigningKey::generate().verifying_key());
-        let credentials = signer
-            .response_from_holder_pubkeys(&credential_id, vec_nonempty![&holder_pubkey])
-            .into_immediate_credentials()
-            .unwrap();
+
+        let CredentialResponseContents::Plain(response) =
+            signer.response_from_holder_pubkeys(&credential_id, vec_nonempty![&holder_pubkey])
+        else {
+            panic!("response should be unencrypted")
+        };
+        let credentials = response.into_immediate_credentials().unwrap();
 
         let metadata = metadata
             .into_iter()

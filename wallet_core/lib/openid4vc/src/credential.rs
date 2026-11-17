@@ -127,6 +127,14 @@ pub struct CredentialResponseEncryption {
     pub zip: Option<JweCompressionAlgorithm>,
 }
 
+/// Wraps the contents of the Credential Response, either un-encrypted as [`CredentialResponse`] or already serialized
+/// and encrypted as a JWE.
+#[derive(Debug, Clone)]
+pub enum CredentialResponseContents {
+    Plain(CredentialResponse),
+    Encrypted(String),
+}
+
 /// A Credential Response, see: <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3>.
 #[serde_as]
 #[skip_serializing_none]

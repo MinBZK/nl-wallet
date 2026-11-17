@@ -86,6 +86,7 @@ use crate::credential::CredentialRequest;
 use crate::credential::CredentialRequestIdentifier;
 use crate::credential::CredentialRequestProofs;
 use crate::credential::CredentialResponse;
+use crate::credential::CredentialResponseContents;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
 use crate::credential::SdJwtCredential;
@@ -1001,7 +1002,7 @@ where
         dpop: Dpop,
         credential_request_jwe: &str,
         time: &G,
-    ) -> Result<CredentialResponse, CredentialRequestError>
+    ) -> Result<CredentialResponseContents, CredentialRequestError>
     where
         G: Generator<DateTime<Utc>>,
     {
@@ -1453,7 +1454,7 @@ impl Session<AccessTokenIssued> {
         issuer_data: &IssuerData<K, L>,
         nonce_store: &N,
         time: &G,
-    ) -> Result<CredentialResponse, CredentialRequestError>
+    ) -> Result<CredentialResponseContents, CredentialRequestError>
     where
         K: EcdsaKey,
         L: StatusListService,
@@ -1535,7 +1536,9 @@ impl Session<AccessTokenIssued> {
         )
         .await?;
 
-        Ok(CredentialResponse::new_immediate(credentials))
+        let response = CredentialResponseContents::Plain(CredentialResponse::new_immediate(credentials));
+
+        Ok(response)
     }
 }
 
@@ -1814,7 +1817,6 @@ mod tests {
     use crate::cleanup::CLEANUP_INTERVAL;
     use crate::cleanup::start_cleanup_task;
     use crate::client_auth::ClientAttestationChallengeMechanism;
-    use crate::credential::CredentialResponse;
     use crate::credential_configurations::CredentialConfigurationFormat;
     use crate::errors::CredentialErrorCode;
     use crate::errors::CredentialPreviewErrorCode;
@@ -2154,7 +2156,7 @@ mod tests {
             credential_request: CredentialRequestBody<'a>,
             dpop_header: &Dpop,
             access_token: &AccessToken,
-        ) -> Result<CredentialResponse, WalletIssuanceError> {
+        ) -> Result<CredentialResponseContents, WalletIssuanceError> {
             let CredentialRequestBody::Encrypted(credential_request_jwe) = credential_request else {
                 panic!("credential request should be encrypted");
             };
@@ -2714,10 +2716,15 @@ mod tests {
                 CredentialRequestFailure::None,
             );
 
-        let response = issuer
+        let response_contents = issuer
             .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
             .await
             .expect("processing CredentialRequest should succeed");
+
+        let response = match response_contents {
+            CredentialResponseContents::Plain(response) => response,
+            CredentialResponseContents::Encrypted(_) => todo!("PVW-6446: Implement Credential Response encryption"),
+        };
 
         let time = MockTimeGenerator::default();
 

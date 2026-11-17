@@ -28,10 +28,12 @@ use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::authorization::Credentials;
 use crypto::keys::EcdsaKeySend;
 use http::header::ACCEPT;
+use http::header::CONTENT_TYPE;
 use http::header::WWW_AUTHENTICATE;
 use http::request::Parts;
 use http_utils::mediatype::MediaType;
 use http_utils::mediatype::find_content_type_from_accept;
+use http_utils::reqwest::APPLICATION_JWT;
 use oauth::authorization::PushedAuthorizationRequest;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::dpop::DPOP_HEADER_NAME;
@@ -46,6 +48,7 @@ use openid4vc::authorization_code_flow::AuthorizationCodeFlow;
 use openid4vc::authorizing_issuer::AuthorizingIssuer;
 use openid4vc::client_auth::AttestationChallenge;
 use openid4vc::credential::CredentialResponse;
+use openid4vc::credential::CredentialResponseContents;
 use openid4vc::credential_offer::CredentialOffer;
 use openid4vc::errors::CredentialErrorCode;
 use openid4vc::errors::CredentialPreviewErrorCode;
@@ -337,7 +340,7 @@ async fn credential<K, L, S, N>(
     TypedHeader(Authorization(authorization_header)): TypedHeader<Authorization<DpopBearer>>,
     TypedHeader(DpopHeader(dpop)): TypedHeader<DpopHeader>,
     credential_request_jwe: String,
-) -> Result<Json<CredentialResponse>, CredentialErrorResponse>
+) -> Result<CredentialResponseBody, CredentialErrorResponse>
 where
     K: EcdsaKeySend,
     L: StatusListService,
@@ -355,7 +358,33 @@ where
     // issuer should respond with a 202 status code in case of a deferred `CredentialResponse`. As we do not support
     // deferred responses, the status code is always 200.
 
-    Ok(Json(response))
+    Ok(response.into())
+}
+
+/// The HTTP body of a Credential Response, which is either transmitted in plain JSON or encrypted in a JWE.
+#[derive(Debug)]
+enum CredentialResponseBody {
+    Plain(Json<CredentialResponse>),
+    Encrypted(String),
+}
+
+impl From<CredentialResponseContents> for CredentialResponseBody {
+    fn from(value: CredentialResponseContents) -> Self {
+        match value {
+            CredentialResponseContents::Plain(response) => Self::Plain(Json(response)),
+            CredentialResponseContents::Encrypted(jwe) => Self::Encrypted(jwe),
+        }
+    }
+}
+
+impl IntoResponse for CredentialResponseBody {
+    fn into_response(self) -> Response {
+        match self {
+            // Note that the `IntoResponse` implementation on `Json` already sets the correct `Content-Type` header.
+            Self::Plain(json) => json.into_response(),
+            Self::Encrypted(jwe) => ([(CONTENT_TYPE, APPLICATION_JWT)], jwe).into_response(),
+        }
+    }
 }
 
 struct CredentialErrorResponse(ErrorResponse<CredentialErrorCode>);
