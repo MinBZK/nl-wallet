@@ -2,8 +2,11 @@ use std::marker::PhantomData;
 
 use ciborium::value::Value;
 use coset::CoseMac0;
+use coset::CoseMac0Builder;
 use coset::CoseSign1;
+use coset::CoseSign1Builder;
 use coset::Header;
+use coset::HeaderBuilder;
 use coset::Label;
 use coset::ProtectedHeader;
 use coset::iana;
@@ -199,6 +202,63 @@ impl<C: Clone, T> Clone for UnverifiedCose<C, T> {
     }
 }
 
+/// Replace or remove the payload of a COSE message, for messages of which the payload is transported separately.
+pub trait ClonePayload {
+    fn clone_with_payload(&self, bytes: Vec<u8>) -> Self;
+    fn clone_without_payload(&self) -> Self;
+}
+
+impl<C, T> ClonePayload for UnverifiedCose<C, T>
+where
+    C: ClonePayload,
+{
+    fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
+        Self(self.0.clone_with_payload(bytes), PhantomData)
+    }
+
+    fn clone_without_payload(&self) -> Self {
+        Self(self.0.clone_without_payload(), PhantomData)
+    }
+}
+
+impl ClonePayload for CoseSign1 {
+    fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
+        CoseSign1Builder::new()
+            .signature(self.signature.clone())
+            .protected(self.protected.header.clone())
+            .unprotected(self.unprotected.clone())
+            .payload(bytes)
+            .build()
+    }
+
+    fn clone_without_payload(&self) -> Self {
+        CoseSign1Builder::new()
+            .signature(self.signature.clone())
+            .protected(self.protected.header.clone())
+            .unprotected(self.unprotected.clone())
+            .build()
+    }
+}
+
+impl ClonePayload for CoseMac0 {
+    fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
+        CoseMac0Builder::new()
+            .tag(self.tag.clone())
+            .protected(self.protected.header.clone())
+            .unprotected(self.unprotected.clone())
+            .payload(bytes)
+            .build()
+    }
+
+    fn clone_without_payload(&self) -> Self {
+        CoseMac0Builder::new()
+            .tag(self.tag.clone())
+            .protected(self.protected.header.clone())
+            .unprotected(self.unprotected.clone())
+            .build()
+    }
+}
+
 impl<C, T> UnverifiedCose<C, T>
 where
     C: Cose,
@@ -267,6 +327,20 @@ impl<C, T> SignedCose<C, T> {
 
     pub fn into_unverified(self) -> UnverifiedCose<C, T> {
         self.0
+    }
+}
+
+impl<T> SignedCose<CoseMac0, T> {
+    /// Authenticate `payload` with HMAC 256/256 and return the COSE message without that payload.
+    pub fn mac_without_payload(payload: Vec<u8>, key: &hmac::Key) -> Self {
+        let cose = CoseMac0Builder::new()
+            .payload(payload)
+            .protected(HeaderBuilder::new().algorithm(iana::Algorithm::HMAC_256_256).build())
+            .create_tag(&[], |data| hmac::sign(key, data).as_ref().into())
+            .build()
+            .clone_without_payload();
+
+        Self::new(cose)
     }
 }
 

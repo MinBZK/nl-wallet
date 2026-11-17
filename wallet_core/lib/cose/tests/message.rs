@@ -6,6 +6,7 @@ use bp384::BrainpoolP384r1;
 use ciborium::tag::Required;
 use cose::COSE_TYP_HEADER_LABEL;
 use cose::COSE_X5CHAIN_HEADER_LABEL;
+use cose::ClonePayload;
 use cose::Cose;
 use cose::CoseError;
 use cose::CoseTyp;
@@ -126,6 +127,25 @@ fn signed_cose_serializes_as_verifiable_message() {
             .unwrap(),
         ToyMessage::default()
     );
+}
+
+#[tokio::test]
+async fn remove_add_payload() {
+    let key = SigningKey::generate();
+    let payload = ToyMessage::default();
+
+    let cose = SignedCose::sign(&payload, Header::default(), &key)
+        .await
+        .unwrap()
+        .into_unverified();
+    let payload_bytes = cose.as_ref().payload.clone().unwrap();
+
+    let without_payload = cose.clone_without_payload();
+    assert!(without_payload.as_ref().payload.is_none());
+
+    let with_payload = without_payload.clone_with_payload(payload_bytes);
+    let public_key = PublicKey::from(*key.verifying_key());
+    assert_eq!(with_payload.verify_and_parse(&public_key).unwrap(), payload);
 }
 
 #[test]
