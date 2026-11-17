@@ -2627,6 +2627,7 @@ mod tests {
                     prepared_credential.credential_configuration_id.clone(),
                 ),
                 key_attestation,
+                None,
             )
         } else {
             let identifier = if failure == CredentialRequestFailure::UnknownCredentialIdentifier {
@@ -2638,6 +2639,7 @@ mod tests {
             CredentialRequest::new(
                 CredentialRequestIdentifier::CredentialIdentifier(identifier),
                 key_attestation,
+                None,
             )
         };
 

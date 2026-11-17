@@ -31,6 +31,7 @@ use derive_more::Constructor;
 use error_category::ErrorCategory;
 use itertools::Either;
 use itertools::Itertools;
+use jwe::error::JweJsonDecryptionError;
 use jwe::error::JweJsonEncryptionError;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
@@ -190,6 +191,24 @@ pub enum WalletIssuanceError {
     #[error("public key contained in mdoc not equal to expected value")]
     #[category(critical)]
     PublicKeyMismatch,
+
+    #[error("could not decrypt Credential Response received from issuer: {0}")]
+    #[category(pd)]
+    CredentialResponseDecryption(#[source] JweJsonDecryptionError),
+
+    #[error(
+        "the issuer did not encrypt the Credential Response, while credential_response_encryption was included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    CredentialResponseNotEncrypted,
+
+    #[error(
+        "the issuer encrypted the Credential Response, while credential_response_encryption was not included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    UnexpectedEncryptedCredentialResponse,
 
     #[error("deferred issuance is not supported")]
     #[category(expected)]

@@ -1740,6 +1740,7 @@ async fn pre_authorized_code_flow_credential_request() {
     let credential_request = CredentialRequest::new(
         CredentialRequestIdentifier::CredentialIdentifier(credential_id.clone()),
         key_attestation,
+        None,
     );
 
     let credential_request_encrypter = JweEncrypter::from(
@@ -1874,6 +1875,7 @@ async fn pre_authorized_code_flow_credential_request() {
     let credential_request = CredentialRequest::new(
         CredentialRequestIdentifier::CredentialIdentifier(credential_id),
         key_attestation,
+        None,
     );
     let credential_request_jwe = credential_request
         .encrypt(&credential_request_encrypter, EncryptionAlgorithm::A128Gcm, None)
