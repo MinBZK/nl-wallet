@@ -302,6 +302,7 @@ pub mod mock {
 mod tests {
     use std::assert_matches;
 
+    use cose::UnverifiedCose;
     use cose::header_with_x5chain;
     use coset::CoseSign1Builder;
     use coset::HeaderBuilder;
@@ -344,7 +345,7 @@ mod tests {
             .build();
 
         let issuer_signed = IssuerSigned {
-            issuer_auth: issuer_auth.into(),
+            issuer_auth: UnverifiedCose::try_new(issuer_auth).unwrap(),
             ..issuer_signed
         };
 

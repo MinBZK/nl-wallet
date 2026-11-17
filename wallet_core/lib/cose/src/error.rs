@@ -30,6 +30,10 @@ pub enum CoseError {
     #[category(pd)]
     UnexpectedTyp(&'static str, Option<Box<ciborium::Value>>),
 
+    #[error("invalid COSE header: {0}")]
+    #[category(pd)]
+    Header(#[source] Box<dyn std::error::Error + Send + Sync + 'static>),
+
     #[error("mismatch between COSE algorithm and public key: {0:?}")]
     #[category(pd)]
     MismatchAlgorithmWithPublicKey(iana::Algorithm),

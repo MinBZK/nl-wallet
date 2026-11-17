@@ -73,6 +73,7 @@ mod test {
 
     use super::DeviceResponse;
     use super::Example;
+    use crate::utils::cose::UnverifiedCose;
 
     impl DeviceResponse {
         pub async fn example_resigned(ca: &Ca) -> Self {
@@ -83,8 +84,9 @@ mod test {
                 let new_key = ca.generate_issuer_mock().unwrap();
                 let new_cert = new_key.certificate();
 
-                doc.issuer_signed.issuer_auth.as_mut().unprotected =
-                    cose::header_with_x5chain(&vec_nonempty![new_cert]);
+                let mut issuer_auth = doc.issuer_signed.issuer_auth.clone().into_inner();
+                issuer_auth.unprotected = cose::header_with_x5chain(&vec_nonempty![new_cert]);
+                doc.issuer_signed.issuer_auth = UnverifiedCose::try_new(issuer_auth).unwrap();
 
                 doc.issuer_signed.resign(&new_key).await.unwrap();
             }

@@ -436,7 +436,7 @@ mod test {
         let token = StatusListCwt::sign(claims, &keypair).await.unwrap();
 
         let tagged = cbor_serialize(&token).unwrap();
-        let cose = UnverifiedCose::<CoseSign1, Value>::from(CoseSign1::from_tagged_slice(&tagged).unwrap());
+        let cose = UnverifiedCose::<CoseSign1, Value>::try_new(CoseSign1::from_tagged_slice(&tagged).unwrap()).unwrap();
         let typ = cose
             .protected_header()
             .rest

@@ -84,13 +84,12 @@ impl DocRequest {
 
 #[cfg(any(test, feature = "test"))]
 pub mod test {
-    use coset::CoseSign1;
     use crypto::server_keys::KeyPair;
 
     use super::*;
+    use crate::iso::device_retrieval::ReaderAuth;
     use crate::iso::device_retrieval::ReaderAuthenticationBytes;
     use crate::utils::cose::SignedCose;
-    use crate::utils::cose::UnverifiedCose;
 
     /// Create a `DocRequest` including reader authentication,
     /// based on a `SessionTranscript` and `KeyPair`.
@@ -111,14 +110,7 @@ pub mod test {
         .unwrap()
         .into_unverified();
 
-        // Remove the payload from the COSE sign1 message
-        let cose: UnverifiedCose<_, ReaderAuthenticationBytes> = CoseSign1 {
-            payload: None,
-            ..cose.into_inner()
-        }
-        .into();
-
-        let reader_auth = Some(cose.into_inner().into());
+        let reader_auth = Some(ReaderAuth::try_new(cose.clone_without_payload().into_inner()).unwrap());
 
         // Create and encrypt the `DeviceRequest`.
         DocRequest {

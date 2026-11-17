@@ -11,13 +11,14 @@ use coset::Label;
 use coset::ProtectedHeader;
 use coset::iana;
 use crypto::keys::PublicKey;
-use derive_more::AsMut;
 use derive_more::AsRef;
 use p256::ecdsa::signature::Verifier as _;
 use ring::hmac;
 use serde::de::DeserializeOwned;
 
 use crate::error::CoseError;
+use crate::header::CoseHeaderError;
+use crate::header::NoHeader;
 use crate::serialization::cbor_deserialize;
 
 /// The algorithms with which this crate can verify a `COSE_Sign1` message.
@@ -181,24 +182,64 @@ impl Cose for CoseMac0 {
     }
 }
 
-/// A COSE message coupled to the Rust type of its CBOR payload.
-#[derive(derive_more::Debug, PartialEq, Eq, AsMut, AsRef)]
-pub struct UnverifiedCose<C, T>(
-    #[as_mut]
+/// A COSE message coupled to the Rust type of its CBOR payload and to the parameters its profile reads from the
+/// protected header (`P`) and the unprotected header (`U`), which are parsed together with the message.
+///
+/// Neither the payload nor the headers are authenticated until the message has been verified.
+#[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
+pub struct UnverifiedCose<C, T, P = NoHeader, U = NoHeader> {
     #[as_ref]
-    C,
-    PhantomData<T>,
-);
+    cose: C,
+    protected: P,
+    unprotected: U,
+    payload_type: PhantomData<T>,
+}
 
-impl<C, T> UnverifiedCose<C, T> {
+impl<C, T, P, U> UnverifiedCose<C, T, P, U> {
     pub fn into_inner(self) -> C {
-        self.0
+        self.cose
+    }
+
+    /// The parameters parsed from the protected header, without the signature or MAC of the message being verified.
+    pub fn dangerous_protected_header(&self) -> &P {
+        &self.protected
+    }
+
+    /// The parameters parsed from the unprotected header, which is not covered by the signature or MAC of the
+    /// message.
+    pub fn unprotected_header(&self) -> &U {
+        &self.unprotected
     }
 }
 
-impl<C: Clone, T> Clone for UnverifiedCose<C, T> {
+impl<C, T, P, U, PE, UE> UnverifiedCose<C, T, P, U>
+where
+    C: Cose,
+    P: TryFrom<Header, Error = PE>,
+    U: TryFrom<Header, Error = UE>,
+{
+    /// Couple a COSE message to its payload type, converting its headers to the header types of its profile.
+    pub fn try_new(cose: C) -> Result<Self, CoseHeaderError<PE, UE>> {
+        let protected = P::try_from(cose.protected().header.clone()).map_err(CoseHeaderError::Protected)?;
+        let unprotected = U::try_from(cose.unprotected().to_owned()).map_err(CoseHeaderError::Unprotected)?;
+
+        Ok(Self {
+            cose,
+            protected,
+            unprotected,
+            payload_type: PhantomData,
+        })
+    }
+}
+
+impl<C: Clone, T, P: Clone, U: Clone> Clone for UnverifiedCose<C, T, P, U> {
     fn clone(&self) -> Self {
-        Self(self.0.clone(), PhantomData)
+        Self {
+            cose: self.cose.clone(),
+            protected: self.protected.clone(),
+            unprotected: self.unprotected.clone(),
+            payload_type: PhantomData,
+        }
     }
 }
 
@@ -208,16 +249,28 @@ pub trait ClonePayload {
     fn clone_without_payload(&self) -> Self;
 }
 
-impl<C, T> ClonePayload for UnverifiedCose<C, T>
+impl<C, T, P, U> ClonePayload for UnverifiedCose<C, T, P, U>
 where
     C: ClonePayload,
+    P: Clone,
+    U: Clone,
 {
     fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
-        Self(self.0.clone_with_payload(bytes), PhantomData)
+        Self {
+            cose: self.cose.clone_with_payload(bytes),
+            protected: self.protected.clone(),
+            unprotected: self.unprotected.clone(),
+            payload_type: PhantomData,
+        }
     }
 
     fn clone_without_payload(&self) -> Self {
-        Self(self.0.clone_without_payload(), PhantomData)
+        Self {
+            cose: self.cose.clone_without_payload(),
+            protected: self.protected.clone(),
+            unprotected: self.unprotected.clone(),
+            payload_type: PhantomData,
+        }
     }
 }
 
@@ -259,7 +312,7 @@ impl ClonePayload for CoseMac0 {
     }
 }
 
-impl<C, T> UnverifiedCose<C, T>
+impl<C, T, P, U> UnverifiedCose<C, T, P, U>
 where
     C: Cose,
 {
@@ -283,7 +336,7 @@ where
     }
 }
 
-impl<C, T> UnverifiedCose<C, T>
+impl<C, T, P, U> UnverifiedCose<C, T, P, U>
 where
     C: Cose,
     T: DeserializeOwned,
@@ -307,26 +360,21 @@ where
     }
 }
 
-impl<C, T> From<C> for UnverifiedCose<C, T> {
-    fn from(cose: C) -> Self {
-        Self(cose, PhantomData)
-    }
-}
-
 /// A freshly signed COSE message, which can only be obtained by signing a payload.
 ///
 /// This type cannot be deserialized or constructed from a raw COSE message. Convert it into an [`UnverifiedCose`] for
 /// transport or verification.
 #[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
-pub struct SignedCose<C, T>(UnverifiedCose<C, T>);
+pub struct SignedCose<C, T, P = NoHeader, U = NoHeader>(UnverifiedCose<C, T, P, U>);
 
 impl<C, T> SignedCose<C, T> {
     pub(crate) fn new(cose: C) -> Self {
-        Self(cose.into())
-    }
-
-    pub fn into_unverified(self) -> UnverifiedCose<C, T> {
-        self.0
+        Self(UnverifiedCose {
+            cose,
+            protected: NoHeader,
+            unprotected: NoHeader,
+            payload_type: PhantomData,
+        })
     }
 }
 
@@ -344,14 +392,14 @@ impl<T> SignedCose<CoseMac0, T> {
     }
 }
 
-impl<C: Clone, T> Clone for SignedCose<C, T> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
+impl<C, T, P, U> SignedCose<C, T, P, U> {
+    pub fn into_unverified(self) -> UnverifiedCose<C, T, P, U> {
+        self.0
     }
 }
 
-impl<C, T> From<SignedCose<C, T>> for UnverifiedCose<C, T> {
-    fn from(cose: SignedCose<C, T>) -> Self {
-        cose.into_unverified()
+impl<C: Clone, T, P: Clone, U: Clone> Clone for SignedCose<C, T, P, U> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
     }
 }

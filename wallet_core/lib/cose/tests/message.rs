@@ -82,14 +82,15 @@ fn create_signed_message(_message: &ToyMessage) -> (UnverifiedCose<CoseSign1, To
 fn create_signed_message_and_modify_algorithm(
     alg: Option<coset::iana::Algorithm>,
 ) -> (UnverifiedCose<CoseSign1, ToyMessage>, PublicKey) {
-    let (mut cose, public_key) = create_signed_message(&ToyMessage::default());
-    cose.as_mut().protected.header.alg = alg.map(coset::Algorithm::Assigned);
-    (cose, public_key)
+    let (cose, public_key) = create_signed_message(&ToyMessage::default());
+    let mut cose = cose.into_inner();
+    cose.protected.header.alg = alg.map(coset::Algorithm::Assigned);
+    (UnverifiedCose::try_new(cose).unwrap(), public_key)
 }
 
 #[test]
 fn typed_cose_clone_and_serde_do_not_require_payload_traits() {
-    let cose = UnverifiedCose::<CoseSign1, NonSerdePayload>::from(CoseSign1Builder::new().build());
+    let cose = UnverifiedCose::<CoseSign1, NonSerdePayload>::try_new(CoseSign1Builder::new().build()).unwrap();
     let cloned = cose.clone();
     let mut encoded = Vec::new();
     ciborium::ser::into_writer(&cloned, &mut encoded).unwrap();
@@ -151,17 +152,22 @@ async fn remove_add_payload() {
 #[test]
 fn invalid_signature_is_rejected() {
     let payload = ToyMessage::default();
-    let (mut cose, public_key) = create_signed_message(&payload);
+    let (cose, public_key) = create_signed_message(&payload);
+    let mut cose = cose.into_inner();
 
-    cose.as_mut().signature[0] ^= u8::MAX;
+    cose.signature[0] ^= u8::MAX;
     assert_matches!(
-        cose.verify(&public_key),
+        UnverifiedCose::<_, ToyMessage>::try_new(cose.clone())
+            .unwrap()
+            .verify(&public_key),
         Err(CoseError::Esp256SignatureVerificationFailed(_))
     );
 
-    cose.as_mut().signature.pop();
+    cose.signature.pop();
     assert_matches!(
-        cose.verify(&public_key),
+        UnverifiedCose::<_, ToyMessage>::try_new(cose)
+            .unwrap()
+            .verify(&public_key),
         Err(CoseError::Esp256SignatureVerificationFailed(_))
     );
 }
@@ -452,12 +458,13 @@ async fn rejects_invalid_signature_with_trust_anchor_in_x5chain(#[case] check_cr
     let key_pair = ca.generate_wrpac_verifier_mock_with_crl().unwrap();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = header_with_x5chain(&vec_nonempty![key_pair.certificate(), &ca_certificate]);
-    let mut cose: UnverifiedCose<_, ToyMessage> =
-        SignedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
-            .await
-            .unwrap()
-            .into_unverified();
-    cose.as_mut().signature[0] ^= u8::MAX;
+    let mut cose = SignedCose::sign(&ToyMessage::default(), header, key_pair.private_key())
+        .await
+        .unwrap()
+        .into_unverified()
+        .into_inner();
+    cose.signature[0] ^= u8::MAX;
+    let cose = UnverifiedCose::<_, ToyMessage>::try_new(cose).unwrap();
     let trust_anchors = ca.to_trust_anchors();
 
     let result = if check_crl {
@@ -577,7 +584,7 @@ fn sign_cose(message: &ToyMessage, algorithm: iana::Algorithm, signer: impl Fn(V
 
 fn verify_cose(cose: CoseSign1, public_key: &PublicKey, message: &ToyMessage) {
     assert!(cose.verify(public_key).is_ok());
-    let cose: UnverifiedCose<_, ToyMessage> = UnverifiedCose::from(cose);
+    let cose = UnverifiedCose::<_, ToyMessage>::try_new(cose).unwrap();
     assert!(cose.verify(public_key).is_ok());
     assert_eq!(cose.verify_and_parse(public_key).unwrap(), *message);
 }
@@ -651,8 +658,8 @@ fn brainpool_algorithm_mismatch_with_public_key_is_rejected(
     #[case] algorithm: iana::Algorithm,
 ) {
     // The key and algorithm are checked before the signature, so it does not need to be valid.
-    let cose: UnverifiedCose<_, ToyMessage> =
-        UnverifiedCose::from(sign_cose(&ToyMessage::default(), algorithm, |_| vec![]));
+    let cose =
+        UnverifiedCose::<_, ToyMessage>::try_new(sign_cose(&ToyMessage::default(), algorithm, |_| vec![])).unwrap();
 
     assert_matches!(
         cose.verify(&public_key),
