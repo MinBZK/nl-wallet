@@ -1,8 +1,8 @@
 pub mod hardware;
 
-#[cfg(feature = "test")]
+#[cfg(feature = "mock_hw_keystore")]
 pub mod mock;
-#[cfg(any(all(feature = "test", test), feature = "hardware_integration_test"))]
+#[cfg(any(all(feature = "mock_hw_keystore", test), feature = "hardware_integration_test"))]
 pub mod test;
 
 use std::error::Error;

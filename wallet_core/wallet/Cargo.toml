@@ -34,7 +34,8 @@ fake_attestation = [
 test = [
     "dep:mockall",
     "openid4vc/test",
-    "platform_support/test",
+    "platform_support/mock_hw_keystore",
+    "platform_support/mock_close_proximity_disclosure",
 ]
 # Test scenarios embedded in the native device test runner; never enabled by the app.
 hardware_integration_test = [
@@ -49,7 +50,7 @@ hardware_integration_test = [
     "dcql/test",
     "jwt/test",
     "mdoc/test",
-    "platform_support/test",
+    "platform_support/mock_attested_key",
     "token_status_list/mock",
     "wallet_account/server",
     "tokio/time",
@@ -154,7 +155,7 @@ openid4vc = { path = "../lib/openid4vc", features = [
 ] }
 mdoc = { path = "../lib/mdoc", features = ["test"] }
 # enable the "mock" feature for platform_support when running tests
-platform_support = { path = "platform_support", features = ["test"] }
+platform_support = { path = "platform_support", features = ["mock"] }
 sd_jwt = { path = "../lib/sd_jwt", features = ["test"] }
 sd_jwt_vc_metadata = { path = "../lib/sd_jwt_vc_metadata", features = ["example_constructors"] }
 wallet_account = { path = "../wallet_provider/wallet_account", features = ["client", "server", "mock"] }
