@@ -22,6 +22,7 @@ use p256::NistP256;
 use p256::ecdsa::Signature;
 use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::AssociatedOid;
+use r2d2_cryptoki::PooledSession;
 use sec1::EcParameters;
 use sec1::der::Decode;
 use sec1::der::Encode;
@@ -98,43 +99,35 @@ impl HsmError {
 type Result<T> = std::result::Result<T, HsmError>;
 
 /// SecretKeyHandle that wraps ObjectHandle for secret keys
-///
-/// Note that this struct doesn't derive Copy (ObjectHandle does) on purpose to
-/// leverage the type system to detect when handles are destroyed.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SecretKeyHandle(ObjectHandle);
 
 /// PrivateKeyHandle that wraps ObjectHandle for private keys
-///
-/// Note that this struct doesn't derive Copy (ObjectHandle does) on purpose to
-/// leverage the type system to detect when handles are destroyed.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub struct PrivateKeyHandle(ObjectHandle);
 
 /// PublicKeyHandle that wraps ObjectHandle for public keys
-///
-/// Note that this struct doesn't derive Copy (ObjectHandle does) on purpose to
-/// leverage the type system to detect when handles are destroyed.
+#[derive(Clone, Copy)]
 pub struct PublicKeyHandle(ObjectHandle);
 
-pub trait KeyHandle: Send + 'static {
-    fn to_object_handle(&self) -> ObjectHandle;
+pub trait KeyHandle: Copy + Send + 'static {
+    fn to_object_handle(self) -> ObjectHandle;
 }
 
 impl KeyHandle for SecretKeyHandle {
-    fn to_object_handle(&self) -> ObjectHandle {
+    fn to_object_handle(self) -> ObjectHandle {
         self.0
     }
 }
 
 impl KeyHandle for PrivateKeyHandle {
-    fn to_object_handle(&self) -> ObjectHandle {
+    fn to_object_handle(self) -> ObjectHandle {
         self.0
     }
 }
 
 impl KeyHandle for PublicKeyHandle {
-    fn to_object_handle(&self) -> ObjectHandle {
+    fn to_object_handle(self) -> ObjectHandle {
         self.0
     }
 }
@@ -160,6 +153,7 @@ pub const AES_BLOCK_SIZE: usize = 16;
 const AES_CTR_COUNTER_BITS: u64 = (AES_BLOCK_SIZE * 8) as u64;
 const AES_GCM_IV_BYTES_SIZE: usize = 12;
 
+#[derive(Clone, Copy)]
 enum HandleType {
     Secret,
     Public,
@@ -167,7 +161,7 @@ enum HandleType {
 }
 
 impl HandleType {
-    fn to_object_class(&self) -> ObjectClass {
+    fn to_object_class(self) -> ObjectClass {
         match self {
             HandleType::Secret => ObjectClass::SECRET_KEY,
             HandleType::Public => ObjectClass::PUBLIC_KEY,
@@ -194,13 +188,10 @@ impl AesKeyUsage {
 }
 
 pub(crate) trait Pkcs11Client {
-    async fn generate_session_signing_key_pair(&self) -> Result<(PublicKeyHandle, PrivateKeyHandle)>;
     async fn get_secret_key_handle(&self, identifier: &str) -> Result<SecretKeyHandle>;
     async fn get_private_key_handle(&self, identifier: &str) -> Result<PrivateKeyHandle>;
     async fn get_public_key_handle(&self, identifier: &str) -> Result<PublicKeyHandle>;
-    async fn get_verifying_key(&self, public_key_handle: &PublicKeyHandle) -> Result<VerifyingKey>;
-    /// Delete key (takes ownership since the handle is invalid after deletion)
-    async fn delete_key(&self, key_handle: impl KeyHandle) -> Result<()>;
+    async fn get_verifying_key(&self, public_key_handle: PublicKeyHandle) -> Result<VerifyingKey>;
     async fn sign<KH: SignVerifyKeyHandle>(&self, key_handle: &KH, data: &[u8]) -> Result<Vec<u8>>;
     async fn verify<KH: SignVerifyKeyHandle>(&self, key_handle: &KH, data: &[u8], signature: Vec<u8>) -> Result<()>;
     async fn encrypt_gcm(&self, key_handle: &SecretKeyHandle, data: Vec<u8>)
@@ -227,12 +218,6 @@ pub(crate) trait Pkcs11Client {
         key_handle: &SecretKeyHandle,
         data: impl AsRef<[u8]> + Send + 'static,
     ) -> Result<[u8; AES_BLOCK_SIZE]>;
-    async fn wrap_key(
-        &self,
-        wrapping_key: &SecretKeyHandle,
-        key: &PrivateKeyHandle,
-        public_key: VerifyingKey,
-    ) -> Result<WrappedKey>;
 }
 
 #[cfg(feature = "test")]
@@ -275,23 +260,127 @@ impl Pkcs11Hsm {
         )
     }
 
-    async fn get_key_handle(&self, identifier: &str, handle_type: HandleType) -> Result<ObjectHandle> {
+    /// Runs `operation` on a blocking thread, with one session from the pool. Everything that has to happen in the
+    /// same session, such as looking up a key and then using it, belongs in a single call.
+    ///
+    /// The session is handed over by value, so that `operation` can keep it for cleanup that outlives the call.
+    pub(crate) async fn with_session<T, F>(&self, operation: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(Pkcs11Session) -> Result<T> + Send + 'static,
+    {
         let pool = self.pool.clone();
-        let identifier = String::from(identifier);
 
         spawn::blocking(move || {
-            let session = pool.get()?;
-            let object_handles = session.find_objects(&[
-                Attribute::Class(handle_type.to_object_class()),
-                Attribute::Label(identifier.clone().into()),
-            ])?;
-            let object_handle = object_handles
-                .first()
-                .copied()
-                .ok_or(HsmError::KeyNotFound(identifier))?;
-            Ok(object_handle)
+            let session = Pkcs11Session(pool.get()?);
+            operation(session)
         })
         .await
+    }
+
+    async fn get_key_handle(&self, identifier: &str, handle_type: HandleType) -> Result<ObjectHandle> {
+        let identifier = String::from(identifier);
+
+        self.with_session(move |session| session.find_key(identifier, handle_type))
+            .await
+    }
+
+    async fn generate_wrapped_key(&self, wrapping_key_identifier: &str) -> Result<WrappedKey> {
+        let wrapping_key_identifier = wrapping_key_identifier.to_owned();
+
+        self.with_session(move |session| {
+            let wrapping_key = session.find_key(wrapping_key_identifier, HandleType::Secret)?;
+            let (public_key, private_key) = session.generate_session_signing_key_pair()?;
+
+            let result = session.read_verifying_key(public_key).and_then(|verifying_key| {
+                let wrapped_private_key =
+                    session
+                        .0
+                        .wrap_key(&Mechanism::AesKeyWrapPad, wrapping_key, private_key.to_object_handle())?;
+                Ok(WrappedKey::new(wrapped_private_key, verifying_key))
+            });
+
+            // Delete the key pair again without waiting for that to complete
+            tokio::task::spawn_blocking(move || {
+                if let Err(err) = session.0.destroy_object(private_key.to_object_handle()) {
+                    tracing::warn!("failed to delete private key: {err:?}");
+                }
+                if let Err(err) = session.0.destroy_object(public_key.to_object_handle()) {
+                    tracing::warn!("failed to delete public key: {err:?}");
+                }
+            });
+
+            result
+        })
+        .await
+    }
+}
+
+/// A PKCS#11 session, with the synchronous operations that can be performed on it. Use
+/// [`Pkcs11Hsm::with_session()`] to get one.
+///
+/// For now this only holds the key lookup and what the wrapped key operations need. The other
+/// operations still take a session from the pool per call, through [`Pkcs11Client`], and key handles are not
+/// tied to their session yet.
+pub(crate) struct Pkcs11Session(PooledSession);
+
+impl Pkcs11Session {
+    fn find_key(&self, identifier: String, handle_type: HandleType) -> Result<ObjectHandle> {
+        self.0
+            .find_objects(&[
+                Attribute::Class(handle_type.to_object_class()),
+                Attribute::Label(identifier.clone().into()),
+            ])?
+            .first()
+            .copied()
+            .ok_or(HsmError::KeyNotFound(identifier))
+    }
+
+    /// Generates an ephemeral P-256 key pair as session objects, for wrapping. The private key is extractable, so
+    /// that it can be wrapped, but cannot be used for signing directly.
+    fn generate_session_signing_key_pair(&self) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
+        let mut ec_params = vec![];
+        EcParameters::NamedCurve(NistP256::OID)
+            .encode_to_vec(&mut ec_params)
+            .map_err(|error| HsmError::Sec1(Box::new(error)))?;
+
+        let pub_key_template = &[
+            Attribute::EcParams(ec_params),
+            Attribute::Token(false),
+            Attribute::Private(true),
+        ];
+        let priv_key_template = &[
+            Attribute::Token(false),
+            Attribute::Private(true),
+            Attribute::Extractable(true),
+            Attribute::Derive(false),
+            Attribute::Sign(false),
+        ];
+
+        let (public_handle, private_handle) =
+            self.0
+                .generate_key_pair(&Mechanism::EccKeyPairGen, pub_key_template, priv_key_template)?;
+
+        Ok((PublicKeyHandle(public_handle), PrivateKeyHandle(private_handle)))
+    }
+
+    fn read_verifying_key(&self, public_key: PublicKeyHandle) -> Result<VerifyingKey> {
+        let attr = self
+            .0
+            .get_attributes(public_key.to_object_handle(), &[AttributeType::EcPoint])?
+            .first()
+            .cloned()
+            .ok_or(HsmError::AttributeNotFound(AttributeType::EcPoint.to_string()))?;
+
+        match attr {
+            Attribute::EcPoint(ec_point) => {
+                let octet_string =
+                    <&OctetStringRef>::from_der(&ec_point).map_err(|error| HsmError::Sec1(Box::new(error)))?;
+                let public_key = VerifyingKey::from_sec1_bytes(octet_string.as_bytes())?;
+                Ok(public_key)
+            }
+            _ => Err(HsmError::AttributeNotFound(AttributeType::EcPoint.to_string())),
+        }
     }
 }
 
@@ -318,22 +407,12 @@ impl Hsm for Pkcs11Hsm {
         wrapped_key: WrappedKey,
         prehashed_data: [u8; 32],
     ) -> Result<Signature> {
-        let pool = self.pool.clone();
         let wrapping_key_identifier = String::from(wrapping_key_identifier);
 
-        spawn::blocking(move || {
-            let session = pool.get()?;
+        self.with_session(move |session| {
+            let wrapping_key_handle = session.find_key(wrapping_key_identifier, HandleType::Secret)?;
 
-            let wrapping_key_handle = session
-                .find_objects(&[
-                    Attribute::Class(HandleType::Secret.to_object_class()),
-                    Attribute::Label(wrapping_key_identifier.clone().into()),
-                ])?
-                .first()
-                .copied()
-                .ok_or(HsmError::KeyNotFound(wrapping_key_identifier))?;
-
-            let unwrapped_key = session.unwrap_key(
+            let unwrapped_key = session.0.unwrap_key(
                 &Mechanism::AesKeyWrapPad,
                 wrapping_key_handle,
                 wrapped_key.wrapped_private_key(),
@@ -345,11 +424,11 @@ impl Hsm for Pkcs11Hsm {
                 ],
             )?;
 
-            let signature_result = session.sign(&Mechanism::Ecdsa, unwrapped_key, &prehashed_data);
+            let signature_result = session.0.sign(&Mechanism::Ecdsa, unwrapped_key, &prehashed_data);
 
             // Delete the unwrapped key again without waiting for that to complete
             tokio::task::spawn_blocking(move || {
-                if let Err(err) = session.destroy_object(unwrapped_key) {
+                if let Err(err) = session.0.destroy_object(unwrapped_key) {
                     tracing::warn!("failed to delete private key: {err:?}");
                 }
             });
@@ -361,7 +440,7 @@ impl Hsm for Pkcs11Hsm {
 
     async fn get_verifying_key(&self, identifier: &str) -> Result<VerifyingKey> {
         let handle = self.get_public_key_handle(identifier).await?;
-        Pkcs11Client::get_verifying_key(self, &handle).await
+        Pkcs11Client::get_verifying_key(self, handle).await
     }
 
     async fn sign_ecdsa(&self, identifier: &str, data: &[u8]) -> std::result::Result<Signature, Self::Error> {
@@ -508,39 +587,6 @@ impl TestPkcs11Client for Pkcs11Hsm {
 
 impl Pkcs11Client for Pkcs11Hsm {
     #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn generate_session_signing_key_pair(&self) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
-        let pool = self.pool.clone();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-
-            let mut ec_params = vec![];
-            EcParameters::NamedCurve(NistP256::OID)
-                .encode_to_vec(&mut ec_params)
-                .map_err(|error| HsmError::Sec1(Box::new(error)))?;
-
-            let pub_key_template = &[
-                Attribute::EcParams(ec_params),
-                Attribute::Token(false),
-                Attribute::Private(true),
-            ];
-            let priv_key_template = &[
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Extractable(true),
-                Attribute::Derive(false),
-                Attribute::Sign(false),
-            ];
-
-            let (public_handle, private_handle) =
-                session.generate_key_pair(&Mechanism::EccKeyPairGen, pub_key_template, priv_key_template)?;
-
-            Ok((PublicKeyHandle(public_handle), PrivateKeyHandle(private_handle)))
-        })
-        .await
-    }
-
-    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
     async fn get_secret_key_handle(&self, identifier: &str) -> Result<SecretKeyHandle> {
         self.get_key_handle(identifier, HandleType::Secret)
             .await
@@ -562,41 +608,9 @@ impl Pkcs11Client for Pkcs11Hsm {
     }
 
     #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn get_verifying_key(&self, public_key_handle: &PublicKeyHandle) -> Result<VerifyingKey> {
-        let pool = self.pool.clone();
-        let object_handle = public_key_handle.to_object_handle();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-            let attr = session
-                .get_attributes(object_handle, &[AttributeType::EcPoint])?
-                .first()
-                .cloned()
-                .ok_or(HsmError::AttributeNotFound(AttributeType::EcPoint.to_string()))?;
-
-            match attr {
-                Attribute::EcPoint(ec_point) => {
-                    let octet_string =
-                        <&OctetStringRef>::from_der(&ec_point).map_err(|error| HsmError::Sec1(Box::new(error)))?;
-                    let public_key = VerifyingKey::from_sec1_bytes(octet_string.as_bytes())?;
-                    Ok(public_key)
-                }
-                _ => Err(HsmError::AttributeNotFound(AttributeType::EcPoint.to_string())),
-            }
-        })
-        .await
-    }
-
-    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn delete_key(&self, key_handle: impl KeyHandle) -> Result<()> {
-        let pool = self.pool.clone();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-            session.destroy_object(key_handle.to_object_handle())?;
-            Ok(())
-        })
-        .await
+    async fn get_verifying_key(&self, public_key_handle: PublicKeyHandle) -> Result<VerifyingKey> {
+        self.with_session(move |session| session.read_verifying_key(public_key_handle))
+            .await
     }
 
     #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
@@ -723,25 +737,6 @@ impl Pkcs11Client for Pkcs11Hsm {
         })
         .await
     }
-
-    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn wrap_key(
-        &self,
-        wrapping_key: &SecretKeyHandle,
-        key: &PrivateKeyHandle,
-        public_key: VerifyingKey,
-    ) -> Result<WrappedKey> {
-        let pool = self.pool.clone();
-        let wrapping_key_handle = wrapping_key.to_object_handle();
-        let key_handle = key.to_object_handle();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-            let wrapped_key_bytes = session.wrap_key(&Mechanism::AesKeyWrapPad, wrapping_key_handle, key_handle)?;
-            Ok(WrappedKey::new(wrapped_key_bytes, public_key))
-        })
-        .await
-    }
 }
 
 impl AesSivBackend for Pkcs11Hsm {
@@ -798,33 +793,5 @@ impl Pkcs11Hsm {
             Ok(SecretKeyHandle(handle))
         })
         .await
-    }
-}
-
-impl Pkcs11Hsm {
-    async fn generate_wrapped_key(&self, wrapping_key_identifier: &str) -> Result<WrappedKey> {
-        // TODO: PVW-5862 handles can be used in different sessions that are
-        // either connected to a different PKCS11 device or the session can be
-        // closed by the pool which will cause the deletion of session objects.
-        let wrapping_handle = self.get_secret_key_handle(wrapping_key_identifier).await?;
-        let (public_handle, private_handle) = self.generate_session_signing_key_pair().await?;
-        let verifying_key = Pkcs11Client::get_verifying_key(self, &public_handle).await?;
-
-        let result = self.wrap_key(&wrapping_handle, &private_handle, verifying_key).await;
-
-        self.clone().delete_keypair_in_background(private_handle, public_handle);
-
-        result
-    }
-
-    fn delete_keypair_in_background(self, private_key_handle: PrivateKeyHandle, public_key_handle: PublicKeyHandle) {
-        tokio::spawn(async move {
-            if let Err(err) = Pkcs11Client::delete_key(&self, private_key_handle).await {
-                tracing::warn!("failed to delete private key: {err:?}");
-            }
-            if let Err(err) = Pkcs11Client::delete_key(&self, public_key_handle).await {
-                tracing::warn!("failed to delete public key: {err:?}");
-            }
-        });
     }
 }
