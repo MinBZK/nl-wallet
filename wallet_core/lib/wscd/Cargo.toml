@@ -11,12 +11,12 @@ workspace = true
 doctest = false
 
 [features]
-mock = [
+test = [
     "chrono/now",
     "attestation_types/test",
     "crypto/test",
     "crypto/generate",
-    "utils/mock_time",
+    "utils/test",
 ] # Include the IssuanceMockRemoteWscd and MockWiaClient types.
 
 [dependencies]
@@ -46,4 +46,4 @@ serde_json.workspace = true
 
 attestation_types = { path = "../attestation_types", features = ["test"] }
 crypto = { path = "../crypto", features = ["test", "generate"] }
-utils = { path = "../utils", features = ["mock_time"] }
+utils = { path = "../utils", features = ["test"] }

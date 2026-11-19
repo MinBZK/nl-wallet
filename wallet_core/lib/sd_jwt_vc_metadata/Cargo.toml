@@ -11,7 +11,7 @@ workspace = true
 doctest = false
 
 [features]
-example_constructors = ["dep:crypto"]
+test = ["dep:crypto"]
 
 [dependencies]
 derive_more = { workspace = true, features = ["as_ref", "debug"] }

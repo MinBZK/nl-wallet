@@ -96,4 +96,4 @@ jwe.path = "../jwe"
 jwt.path = "../jwt"
 openid4vc = { path = "../openid4vc", features = ["test"] }
 sd_jwt_vc_metadata.path = "../sd_jwt_vc_metadata"
-wscd = { path = "../wscd", features = ["mock"] }
+wscd = { path = "../wscd", features = ["test"] }

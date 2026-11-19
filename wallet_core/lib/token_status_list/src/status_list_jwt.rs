@@ -147,7 +147,7 @@ pub mod verification {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use base64::Engine;
     use base64::prelude::BASE64_STANDARD;

@@ -51,7 +51,7 @@ hardware_integration_test = [
     "jwt/test",
     "mdoc/test",
     "platform_support/mock_attested_key",
-    "token_status_list/mock",
+    "token_status_list/test",
     "wallet_account/server",
     "tokio/time",
 ]
@@ -157,11 +157,11 @@ mdoc = { path = "../lib/mdoc", features = ["test"] }
 # enable the "mock" feature for platform_support when running tests
 platform_support = { path = "platform_support", features = ["mock"] }
 sd_jwt = { path = "../lib/sd_jwt", features = ["test"] }
-sd_jwt_vc_metadata = { path = "../lib/sd_jwt_vc_metadata", features = ["example_constructors"] }
+sd_jwt_vc_metadata = { path = "../lib/sd_jwt_vc_metadata", features = ["test"] }
 wallet_account = { path = "../wallet_provider/wallet_account", features = ["client", "server", "mock"] }
 wallet_configuration = { path = "configuration", features = ["test"] }
-wscd = { path = "../lib/wscd", features = ["mock"] }
-token_status_list = { path = "../lib/token_status_list", features = ["mock"] }
+wscd = { path = "../lib/wscd", features = ["test"] }
+token_status_list = { path = "../lib/token_status_list", features = ["test"] }
 
 [build-dependencies]
 serde.workspace = true

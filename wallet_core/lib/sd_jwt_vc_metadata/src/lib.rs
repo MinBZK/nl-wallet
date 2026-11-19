@@ -7,5 +7,5 @@ mod chain;
 mod metadata;
 mod normalized;
 
-#[cfg(any(test, feature = "example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples;

@@ -98,4 +98,4 @@ uuid = { workspace = true, features = ["v4"] }
 
 crypto = { path = "../crypto", features = ["generate", "test"] }
 db_test.path = "../db_test"
-utils = { path = "../utils", features = ["mock_time"] }
+utils = { path = "../utils", features = ["test"] }

@@ -18,8 +18,8 @@ test = [
     "attestation_types/test",
     "dep:futures",
     "dep:rand_core",
-    "token_status_list/mock",
-    "utils/mock_time",
+    "token_status_list/test",
+    "utils/test",
 ]
 
 [dependencies]
@@ -62,5 +62,5 @@ tokio = { workspace = true, features = ["rt-multi-thread", "fs", "macros"] }
 tokio-test.workspace = true
 
 crypto = { path = "../crypto", features = ["generate", "test"] }
-token_status_list = { path = "../token_status_list", features = ["mock"] }
-utils = { path = "../utils", features = ["mock_time"] }
+token_status_list = { path = "../token_status_list", features = ["test"] }
+utils = { path = "../utils", features = ["test"] }

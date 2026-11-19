@@ -305,7 +305,7 @@ pub trait WalletUserRepository {
     ) -> Result<u64>;
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use uuid::Uuid;
     use uuid::uuid;

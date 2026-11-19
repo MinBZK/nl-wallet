@@ -12,8 +12,8 @@ doctest = false
 
 [features]
 # Include mock implementations and constructors for testing
-mock = ["dep:hmac", "dep:rand", "hsm/test"]
 utoipa = ["utoipa/chrono", "wallet_account/utoipa"]
+test = ["dep:hmac", "dep:rand", "hsm/test"]
 
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }

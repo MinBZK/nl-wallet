@@ -46,8 +46,6 @@ path = "tests/admin_task.rs"
 required-features = ["db_test"]
 
 [features]
-# Include mock implementations and constructors for testing
-mock = ["dep:dashmap", "dep:mockall", "dep:rand_core", "wallet_provider_domain/mock"]
 # Include and run test that depend on an external PostgreSQL database
 db_test = [
     "dep:db_test",
@@ -58,11 +56,20 @@ db_test = [
     "tokio/rt-multi-thread",
     "tracing-subscriber/ansi",
     "tracing-subscriber/env-filter",
-    "wallet_provider_domain/mock",
     "test",
 ]
-# Include code used for testing
-test = ["async-dropper/simple", "dep:async-trait", "dep:android_attest", "dep:db_test", "dep:rand_core", "hsm/test"]
+# Include mock implementations and other code used for testing
+test = [
+    "async-dropper/simple",
+    "dep:android_attest",
+    "dep:async-trait",
+    "dep:dashmap",
+    "dep:db_test",
+    "dep:mockall",
+    "dep:rand_core",
+    "hsm/test",
+    "wallet_provider_domain/test",
+]
 
 [dependencies]
 chrono = { workspace = true, features = ["now"] }

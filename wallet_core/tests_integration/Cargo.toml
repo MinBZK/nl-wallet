@@ -116,7 +116,7 @@ test_credentials = [
     "dep:attestation_types",
     "dep:sd_jwt_vc_metadata",
     "dep:utils",
-    "pid_issuer/mock",
+    "pid_issuer/test",
 ]
 
 # Allow the disclosure return URL to use http://
@@ -182,7 +182,7 @@ test_common = [
     "wallet/test",
     "wallet_configuration/test",
     "wallet_provider_service/test",
-    "wscd/mock",
+    "wscd/test",
 ]
 
 # Include the fake_auth submodule
@@ -227,7 +227,7 @@ integration_test = [
     "tokio/rt-multi-thread",
     "tokio/sync",
     "tokio/time",
-    "utils?/mock_time",
+    "utils?/test",
     "wallet_account/client",
 ]
 

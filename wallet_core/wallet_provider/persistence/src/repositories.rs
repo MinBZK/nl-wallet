@@ -717,7 +717,7 @@ impl WalletUserRepository for Repositories {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use std::collections::HashMap;
     use std::collections::HashSet;

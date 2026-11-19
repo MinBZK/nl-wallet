@@ -213,7 +213,7 @@ impl From<WalletUser> for WalletUserIsRevoked {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use std::str::FromStr;
 

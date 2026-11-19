@@ -34,7 +34,7 @@ db_test = [
     "postgres",
     "tokio/macros",
     "tokio/rt-multi-thread",
-    "utils/mock_time",
+    "utils/test",
 ]
 
 [dependencies]

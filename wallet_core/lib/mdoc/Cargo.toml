@@ -14,8 +14,8 @@ test = [
     "crypto/generate",
     "crypto/test",
     "dep:regex",
-    "token_status_list/mock",
-    "utils/mock_time",
+    "token_status_list/test",
+    "utils/test",
 ]
 
 [dependencies]
@@ -67,5 +67,5 @@ tokio = { workspace = true, features = ["macros"] }
 
 attestation_types = { path = "../attestation_types", features = ["test"] }
 crypto = { path = "../crypto", features = ["generate", "test"] }
-token_status_list = { path = "../token_status_list", features = ["mock"] }
-utils = { path = "../utils", features = ["mock_time"] }
+token_status_list = { path = "../token_status_list", features = ["test"] }
+utils = { path = "../utils", features = ["test"] }

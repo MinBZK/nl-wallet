@@ -13,7 +13,7 @@ doctest = false
 [features]
 axum = ["axum/json", "uuid/serde"]
 verification = ["dep:http", "dep:http_utils", "dep:reqwest", "dep:rustls-pki-types"]
-mock = ["dep:mockall"]
+test = ["dep:mockall"]
 
 [dependencies]
 base64.workspace = true
@@ -61,4 +61,4 @@ tokio = { workspace = true, features = ["macros"] }
 
 crypto = { path = "../crypto", features = ["generate", "test"] }
 http_utils = { path = "../http_utils", features = ["httpmock"] }
-utils = { path = "../utils", features = ["mock_time"] }
+utils = { path = "../utils", features = ["test"] }
