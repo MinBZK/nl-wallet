@@ -701,15 +701,14 @@ where
             .as_ref()
             .non_selectively_disclosable_claims()
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
-        let requested_claims = request.claim_paths().map(VecNonEmpty::as_slice).collect::<HashSet<_>>();
         let non_requested_claims = non_selectively_disclosable_claims
             .into_iter()
             .filter(|path| {
-                // DCQL normalization represents a trailing SelectAll as a request for the array itself.
-                // Named fields inside array elements still require their own request.
-                let path = path.as_slice();
-                !requested_claims.contains(path)
-                    && !matches!(path, [parent @ .., ClaimPath::SelectAll] if requested_claims.contains(parent))
+                // Selecting a value covers its descendants and the containers needed to reach it.
+                !request.claim_paths().any(|requested| {
+                    path.as_slice().starts_with(requested.as_slice())
+                        || requested.as_slice().starts_with(path.as_slice())
+                })
             })
             .collect_vec();
         if !non_requested_claims.is_empty() {
@@ -3054,8 +3053,11 @@ mod tests {
     #[case::unrequested_street(&[["address", "city"].as_slice()], false, json!([["address", "street"]]))]
     #[case::concealed_street(&[["address", "city"].as_slice()], true, json!([]))]
     #[case::both_requested(&[["address", "city"].as_slice(), ["address", "street"].as_slice()], false, json!([]))]
+    #[case::whole_address(&[["address"].as_slice()], false, json!([]))]
+    #[case::plain_parent_of_requested_city(&[["contact", "location", "city"].as_slice()], true, json!([]))]
+    #[case::plain_sibling_of_requested_city(&[["contact", "location", "city"].as_slice()], false, json!([["contact", "location", "street"]]))]
     #[case::requested_array(&[["countries"].as_slice()], false, json!([]))]
-    #[case::plain_field_in_array(&[["jobs"].as_slice()], false, json!([["jobs", null, "title"]]))]
+    #[case::whole_array_of_objects(&[["jobs"].as_slice()], false, json!([]))]
     #[tokio::test]
     async fn test_nested_non_sd_claims_in_presentation(
         #[case] requested: &[&[&str]],
@@ -3066,6 +3068,7 @@ mod tests {
             SigningKey::generate().verifying_key(),
             json!({
                 "address": {"city": "Utrecht", "street": "Dorpstraat"},
+                "contact": {"location": {"city": "Utrecht", "street": "Dorpstraat"}},
                 "countries": ["NL", "BE"],
                 "jobs": [{"title": "engineer"}],
             }),
@@ -3075,9 +3078,13 @@ mod tests {
         if conceal_street {
             builder = builder
                 .make_concealable(ClaimPath::select_by_keys(&["address", "street"]))
+                .unwrap()
+                .make_concealable(ClaimPath::select_by_keys(&["contact", "location", "street"]))
                 .unwrap();
         }
         let credential = builder
+            .make_concealable(ClaimPath::select_by_keys(&["contact"]))
+            .unwrap()
             .make_concealable(ClaimPath::select_by_keys(&["address"]))
             .unwrap()
             .make_concealable(ClaimPath::select_by_keys(&["countries"]))
