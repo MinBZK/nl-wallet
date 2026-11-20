@@ -1532,9 +1532,6 @@ fn verify_issuer_certificate_chains_consistency(
 /// [`verify_payloads_consistency`] ensures the claims themselves are equal, each claim should be selectively
 /// disclosable in the same way in every copy. This matters for claims of which the metadata allows either, as otherwise
 /// the wallet's check on non-selectively disclosable claims during disclosure would depend on the copy used.
-///
-/// TODO (PVW-6496): this does not cover claims nested in a selectively disclosable claim, as only the issuer-signed
-/// payload is considered.
 fn verify_selective_disclosability_consistency(
     credential_copies: &IssuedCredentialCopies,
 ) -> Result<(), WalletIssuanceError> {
@@ -1544,8 +1541,8 @@ fn verify_selective_disclosability_consistency(
         IssuedCredentialCopies::SdJwt(copies) => {
             let is_consistent = copies
                 .iter()
-                .map(|copy| copy.sd_jwt.sd_jwt().non_selectively_disclosable_claims())
-                .process_results(|mut non_sd_claims| non_sd_claims.all_equal())
+                .map(|copy| copy.sd_jwt.sd_jwt().claim_disclosability())
+                .process_results(|mut copies| copies.all_equal())
                 .map_err(WalletIssuanceError::NonSelectivelyDisclosableClaims)?;
 
             if !is_consistent {
@@ -1633,6 +1630,7 @@ mod tests {
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::claims::ClaimName;
     use sd_jwt::error::ClaimError;
+    use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::test::conceal_and_sign;
     use sd_jwt_vc_metadata::TypeMetadata;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
@@ -4119,6 +4117,52 @@ mod tests {
             .expect_err("selective disclosability should not be consistent");
 
         assert_matches!(error, WalletIssuanceError::CredentialCopiesInconsistent);
+    }
+
+    #[rstest]
+    #[case::object(json!({"city": "Utrecht", "street": "Dorpstraat"}), Some("street"), None)]
+    #[case::array(json!(["first", "second"]), Some("0"), Some("1"))]
+    #[case::equal_arrays(json!(["first", "second"]), Some("0"), Some("0"))]
+    fn test_verify_nested_selective_disclosability_consistency(
+        #[case] address: serde_json::Value,
+        #[case] first_child: Option<&str>,
+        #[case] second_child: Option<&str>,
+    ) {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let issuer_key = ca.generate_pid_issuer_mock().unwrap();
+        let claims = SdJwtVcClaims::example_from_json(
+            SigningKey::generate().verifying_key(),
+            json!({"address": address}),
+            &MockTimeGenerator::default(),
+        );
+        let copy = |child: Option<&str>| {
+            let parent = ClaimPath::select_by_keys(&["address"]);
+            let concealed = child
+                .into_iter()
+                .map(|child| {
+                    let mut path = parent.clone();
+                    path.push(child.parse().unwrap());
+                    path
+                })
+                .chain([parent.clone()])
+                .collect();
+            let signed = conceal_and_sign(&issuer_key, claims.clone(), concealed);
+            SdJwtCopy {
+                key_identifier: String::from("key_identifier"),
+                sd_jwt: signed.into_verified().try_into().unwrap(),
+            }
+        };
+        let first = copy(first_child);
+        let second = copy(second_child);
+        assert_eq!(first.sd_jwt.decoded_claims(), second.sd_jwt.decoded_claims());
+
+        let result =
+            verify_selective_disclosability_consistency(&IssuedCredentialCopies::SdJwt(vec_nonempty![first, second]));
+        if first_child == second_child {
+            result.unwrap();
+        } else {
+            assert_matches!(result, Err(WalletIssuanceError::CredentialCopiesInconsistent));
+        }
     }
 
     fn example_credential_payload() -> CredentialPayload {

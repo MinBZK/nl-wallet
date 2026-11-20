@@ -341,11 +341,22 @@ mod tests {
     }
 
     #[rstest]
-    #[case(all_claims(), vec![])]
-    #[case(selected_claims(), vec![vec_nonempty![ClaimPath::SelectByKey("root_array".to_string())], vec_nonempty![ClaimPath::SelectByKey("root_value".to_string())]])]
+    #[case(all_claims(), json!([
+        ["root_array", null, "array_object_value"],
+        ["root_object", "object_array", null, "nested_object_value"],
+    ]))]
+    #[case(selected_claims(), json!([
+        ["root_value"],
+        ["root_array"],
+        ["root_array", null, "array_object_value"],
+        ["root_object", "object_value"],
+        ["root_object", "object_array"],
+        ["root_object", "object_array", null],
+        ["root_object", "object_array", null, "nested_object_value"],
+    ]))]
     fn test_non_selectively_disclosable_claims(
         #[case] concealed_claims: Vec<VecNonEmpty<ClaimPath>>,
-        #[case] expected: Vec<VecNonEmpty<ClaimPath>>,
+        #[case] expected: serde_json::Value,
     ) {
         let issuer_ca = Ca::generate_issuer_mock_ca().unwrap();
         let issuer_keypair = issuer_ca.generate_issuer_mock().unwrap();
@@ -360,7 +371,7 @@ mod tests {
 
         assert_eq!(
             result.into_iter().collect::<HashSet<_>>(),
-            expected.into_iter().collect::<HashSet<_>>()
+            serde_json::from_value::<HashSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
         );
     }
 

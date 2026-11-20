@@ -17,7 +17,6 @@ use error_category::sentry_capture_error;
 use futures::future::try_join_all;
 use http_utils::client::TlsPinningConfig;
 use indexmap::IndexMap;
-use indexmap::IndexSet;
 use itertools::Itertools;
 use jwt::error::JwtSignError;
 use mdoc::utils::cose::CoseError;
@@ -702,14 +701,21 @@ where
             .as_ref()
             .non_selectively_disclosable_claims()
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
-        let requested_claims = request.claim_paths().cloned().collect::<IndexSet<_>>();
-        let mut non_requested_claims = non_selectively_disclosable_claims
-            .difference(&requested_claims)
-            .peekable();
-        if non_requested_claims.peek().is_some() {
+        let requested_claims = request.claim_paths().map(VecNonEmpty::as_slice).collect::<HashSet<_>>();
+        let non_requested_claims = non_selectively_disclosable_claims
+            .into_iter()
+            .filter(|path| {
+                // DCQL normalization represents a trailing SelectAll as a request for the array itself.
+                // Named fields inside array elements still require their own request.
+                let path = path.as_slice();
+                !requested_claims.contains(path)
+                    && !matches!(path, [parent @ .., ClaimPath::SelectAll] if requested_claims.contains(parent))
+            })
+            .collect_vec();
+        if !non_requested_claims.is_empty() {
             Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(
                 Box::new(organization.clone()),
-                non_requested_claims.cloned().collect(),
+                non_requested_claims,
                 request.credential_types().map(ToString::to_string).collect(),
             ))
         } else {
@@ -1036,9 +1042,12 @@ mod tests {
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
+    use sd_jwt::builder::SdJwtBuilder;
+    use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
     use sd_jwt_vc_metadata::UncheckedTypeMetadata;
     use serde::de::Error;
+    use serde_json::json;
     use update_policy_model::update_policy::VersionState;
     use url::Url;
     use utils::generator::mock::MockTimeGenerator;
@@ -3039,6 +3048,68 @@ mod tests {
         };
 
         assert_eq!(event_count.load(Ordering::Relaxed), expected_event_count);
+    }
+
+    #[rstest]
+    #[case::unrequested_street(&[["address", "city"].as_slice()], false, json!([["address", "street"]]))]
+    #[case::concealed_street(&[["address", "city"].as_slice()], true, json!([]))]
+    #[case::both_requested(&[["address", "city"].as_slice(), ["address", "street"].as_slice()], false, json!([]))]
+    #[case::requested_array(&[["countries"].as_slice()], false, json!([]))]
+    #[case::plain_field_in_array(&[["jobs"].as_slice()], false, json!([["jobs", null, "title"]]))]
+    #[tokio::test]
+    async fn test_nested_non_sd_claims_in_presentation(
+        #[case] requested: &[&[&str]],
+        #[case] conceal_street: bool,
+        #[case] missing: serde_json::Value,
+    ) {
+        let claims = SdJwtVcClaims::example_from_json(
+            SigningKey::generate().verifying_key(),
+            json!({
+                "address": {"city": "Utrecht", "street": "Dorpstraat"},
+                "countries": ["NL", "BE"],
+                "jobs": [{"title": "engineer"}],
+            }),
+            &MockTimeGenerator::default(),
+        );
+        let mut builder = SdJwtBuilder::new(claims);
+        if conceal_street {
+            builder = builder
+                .make_concealable(ClaimPath::select_by_keys(&["address", "street"]))
+                .unwrap();
+        }
+        let credential = builder
+            .make_concealable(ClaimPath::select_by_keys(&["address"]))
+            .unwrap()
+            .make_concealable(ClaimPath::select_by_keys(&["countries"]))
+            .unwrap()
+            .make_concealable(ClaimPath::select_by_keys(&["jobs"]))
+            .unwrap()
+            .finish(&ISSUER_KEY.issuance_key)
+            .await
+            .unwrap()
+            .into_verified();
+        let requests =
+            NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
+        let request = &requests.as_ref()[0];
+        let presentation = request
+            .claim_paths()
+            .fold(credential.into_presentation_builder(), |builder, path| {
+                builder.disclose(path).unwrap()
+            })
+            .finish();
+
+        let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
+            &presentation,
+            request,
+            &Organization::new_mock(),
+        );
+        let missing: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(missing).unwrap();
+        if missing.is_empty() {
+            result.unwrap();
+        } else {
+            assert_matches!(result, Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(_, paths, _)) if
+                paths == missing);
+        }
     }
 
     #[tokio::test]
