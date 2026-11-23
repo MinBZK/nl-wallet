@@ -865,6 +865,7 @@ where
                     not_before: Set(credential.contents.not_before.map(Into::into)),
                     extended_types: Set(ExtendedTypesModel::new(credential.extended_attestation_types)),
                     metadata: Set(credential.metadata.into()),
+                    attestation_type: Set(credential.contents.attestation_type),
                     ..Default::default()
                 })
                 .filter(attestation::Column::Id.eq(attestation_id))
@@ -2933,10 +2934,11 @@ pub(crate) mod tests {
         assert_eq!(fetched_events.len(), 1);
 
         let renewed_parent_type = "urn:example:renewed:parent:1";
+        let renewed_attestation_type = "urn:example:pid:nl:2";
         let (renewed_metadata, expected_metadata, renewed_extended_types) = if with_optional_fields {
             let (vct, integrity, documents) = TypeMetadataDocuments::new_metadata_chain(vec_nonempty![
                 TypeMetadata::empty_example_with_attestation_type(renewed_parent_type),
-                TypeMetadata::example_with_claim_name(&attestation_type, "family_name"),
+                TypeMetadata::example_with_claim_name(renewed_attestation_type, "family_name"),
             ])
             .unwrap();
             let (normalized, documents) = documents.into_normalized(&vct).unwrap();
@@ -2959,9 +2961,11 @@ pub(crate) mod tests {
             )
         };
 
-        // Renew just before the original expiry, with a later expiry or no validity bounds.
+        // Renew just before the original expiry, with another attestation type and a later expiry or no validity
+        // bounds.
         let renewal_time = initial_expiration - Days::new(1);
         let (mut payload, _) = CredentialPayload::nl_pid_example(&MockTimeGenerator::new(renewal_time));
+        payload.contents.attestation_type = renewed_attestation_type.to_string();
         payload.contents.not_before = with_optional_fields.then_some(renewal_time.into());
         payload.contents.expires = with_optional_fields.then_some((initial_expiration + Days::new(365)).into());
         let sd_jwt = decoded_sd_jwt_from_credential_payload(
@@ -3049,15 +3053,19 @@ pub(crate) mod tests {
         );
         assert_ne!(inserted_attestation, updated_attestation);
 
-        // The renewed card must still be available for disclosure after its original expiry.
-        let attestation_types = HashSet::from([attestation_type]);
-        let kinds = credential_kinds(&attestation_types, Format::SdJwt);
+        // The renewed card must still be available for disclosure after its original expiry, by its renewed
+        // attestation type only.
         let after_original_expiry = MockTimeGenerator::new(initial_expiration + Days::new(1));
-        let fetched = storage
-            .fetch_valid_unique_attestations_by_credential_kinds(kinds, after_original_expiry.clone())
-            .await
-            .unwrap();
-        assert_eq!(fetched.len(), 1);
+        for (attestation_type, expected_count) in [(attestation_type, 0), (renewed_attestation_type.to_string(), 1)] {
+            let fetched = storage
+                .fetch_valid_unique_attestations_by_credential_kinds(
+                    credential_kinds(&HashSet::from([attestation_type]), Format::SdJwt),
+                    after_original_expiry.clone(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(fetched.len(), expected_count);
+        }
 
         // Matching uses the renewed extended types, including clearing them for fallback metadata.
         for (extended_types, expected_count) in [
