@@ -201,7 +201,7 @@ where
             // validated by their type.
             TaskPayload::BlockUser(_) => {}
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
-            TaskPayload::RevokeSolution {} => todo!("PVW-6178"),
+            TaskPayload::RevokeSolution(_) => todo!("PVW-6178"),
         }
 
         let task = self
@@ -404,7 +404,7 @@ where
                 }
             }
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
-            TaskPayload::RevokeSolution {} => todo!("PVW-6178"),
+            TaskPayload::RevokeSolution(_) => todo!("PVW-6178"),
         };
 
         let execution = ExecuteAdminTask {

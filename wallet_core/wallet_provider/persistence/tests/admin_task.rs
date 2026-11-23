@@ -13,6 +13,7 @@ use wallet_provider_domain::model::admin_task::CreateAdminTask;
 use wallet_provider_domain::model::admin_task::ExecuteAdminTask;
 use wallet_provider_domain::model::admin_task::ReviewAdminTask;
 use wallet_provider_domain::model::admin_task::ReviewVerdict;
+use wallet_provider_domain::model::admin_task::RevokeSolutionParameters;
 use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
 use wallet_provider_domain::model::admin_task::TaskListView;
 use wallet_provider_domain::model::admin_task::TaskPayload;
@@ -66,7 +67,7 @@ fn task_payload(task_type: TaskType) -> TaskPayload {
             .into(),
         }),
         TaskType::UnblockUser => TaskPayload::UnblockUser {},
-        TaskType::RevokeSolution => TaskPayload::RevokeSolution {},
+        TaskType::RevokeSolution => TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
     }
 }
 
@@ -261,9 +262,11 @@ impl TestDatabase {
 }
 
 #[rstest]
+#[case::revoke_wallet(TaskType::RevokeWallet)]
+#[case::revoke_solution(TaskType::RevokeSolution)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-async fn test_insert_and_find_task_by_id(#[future(awt)] db: TestDatabase) {
-    let create = task_create(&ALICE, minutes(0), TaskType::RevokeWallet);
+async fn test_insert_and_find_task_by_id(#[future(awt)] db: TestDatabase, #[case] task_type: TaskType) {
+    let create = task_create(&ALICE, minutes(0), task_type);
 
     assert_eq!(db.find(create.id).await.expect("should query task"), None);
 

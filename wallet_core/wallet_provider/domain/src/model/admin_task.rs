@@ -23,8 +23,8 @@ use crate::model::wallet_user::RecoveryCode;
 pub enum TaskPayload {
     RevokeWallet(RevokeWalletParameters),
     BlockUser(BlockUserParameters),
-    UnblockUser {},    // TODO PVW-6177
-    RevokeSolution {}, // TODO PVW-6178
+    UnblockUser {}, // TODO PVW-6177
+    RevokeSolution(RevokeSolutionParameters),
 }
 
 impl TaskPayload {
@@ -50,6 +50,11 @@ pub struct BlockUserParameters {
     #[serde_as(as = "Vec<_>")]
     pub recovery_codes: VecNonEmptyUnique<RecoveryCode>,
 }
+
+/// Parameters of a [`TaskType::RevokeSolution`] task.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevokeSolutionParameters {}
 
 /// The lifecycle status of an [`AdminTask`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, strum::Display, strum::EnumString)]
@@ -202,6 +207,7 @@ mod tests {
         json!({"taskType": "revoke_wallet", "taskParameters": {"walletIds": ["wallet-1", "wallet-2"]}}),
         revoke_wallet_payload(&["wallet-1", "wallet-2"]),
     )]
+    #[case::revoke_solution(json!({"taskType": "revoke_solution", "taskParameters": {}}), TaskPayload::RevokeSolution(RevokeSolutionParameters {}))]
     fn task_payload_round_trips(#[case] value: JsonValue, #[case] payload: TaskPayload) {
         // JSON <-> payload
         assert_eq!(serde_json::from_value::<TaskPayload>(value.clone()).unwrap(), payload);
@@ -224,6 +230,10 @@ mod tests {
         json!({"taskType": "revoke_wallet", "taskParameters": {"walletIds": ["wallet-1"], "unknown": true}})
     )]
     #[case::missing_task_parameters(json!({"taskType": "revoke_wallet"}))]
+    #[case::missing_revoke_solution_parameters(json!({"taskType": "revoke_solution"}))]
+    #[case::invalid_revoke_solution_parameters(json!({"taskType": "revoke_solution", "taskParameters": "invalid"}))]
+    #[case::unknown_revoke_solution_parameter(json!({"taskType": "revoke_solution", "taskParameters": {"unexpected": true}}))]
+    #[case::unknown_block_user_parameter(json!({"taskType": "block_user", "taskParameters": {"recoveryCodes": ["code"], "unexpected": true}}))]
     #[case::unknown_task_type(json!({"taskType": "not_a_real_task_type", "taskParameters": {}}))]
     #[case::missing_task_type(json!({"taskParameters": {}}))]
     fn task_payload_rejects_invalid_json(#[case] value: JsonValue) {
