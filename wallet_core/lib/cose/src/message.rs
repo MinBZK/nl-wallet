@@ -367,12 +367,12 @@ where
 #[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
 pub struct SignedCose<C, T, P = NoHeader, U = NoHeader>(UnverifiedCose<C, T, P, U>);
 
-impl<C, T> SignedCose<C, T> {
-    pub(crate) fn new(cose: C) -> Self {
+impl<C, T, P, U> SignedCose<C, T, P, U> {
+    pub(crate) fn new(cose: C, protected: P, unprotected: U) -> Self {
         Self(UnverifiedCose {
             cose,
-            protected: NoHeader,
-            unprotected: NoHeader,
+            protected,
+            unprotected,
             payload_type: PhantomData,
         })
     }
@@ -388,7 +388,7 @@ impl<T> SignedCose<CoseMac0, T> {
             .build()
             .clone_without_payload();
 
-        Self::new(cose)
+        Self::new(cose, NoHeader, NoHeader)
     }
 }
 

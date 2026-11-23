@@ -28,6 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::header::NoHeader;
 use crate::header::x5chain_from_value;
 use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
@@ -88,7 +89,8 @@ impl<T> SignedCose<CoseSign1, T> {
         T: Serialize,
     {
         let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        Ok(Self::new(sign_cose(payload, unprotected_header, private_key).await?))
+        let cose = sign_cose(payload, unprotected_header, private_key).await?;
+        Ok(Self::new(cose, NoHeader, NoHeader))
     }
 
     pub(crate) async fn sign_with_protected_header(
@@ -101,9 +103,8 @@ impl<T> SignedCose<CoseSign1, T> {
         T: Serialize,
     {
         let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        Ok(Self::new(
-            sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?,
-        ))
+        let cose = sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?;
+        Ok(Self::new(cose, NoHeader, NoHeader))
     }
 
     /// Sign a COSE payload and include the key pair's certificate in the unprotected `x5chain` header.
@@ -131,6 +132,31 @@ impl<T> SignedCose<CoseSign1, T> {
             .push((Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(T::TYP.to_owned())));
 
         Self::sign_with_protected_header(payload, protected_header, Header::default(), key_pair).await
+    }
+}
+
+impl<T, P, U> SignedCose<CoseSign1, T, P, U>
+where
+    P: Clone + Into<Header>,
+    U: Clone + Into<Header>,
+{
+    /// Sign a COSE payload with ES256, with the parameters of `protected_header` and `unprotected_header` in the
+    /// respective headers. The algorithm is added to the protected header.
+    pub async fn sign_with_headers(
+        payload: &T,
+        protected_header: P,
+        unprotected_header: U,
+        private_key: &impl EcdsaKey,
+    ) -> Result<Self, CoseError>
+    where
+        T: Serialize,
+    {
+        let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
+        let mut protected: Header = protected_header.clone().into();
+        protected.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
+        let cose = sign_cose_with_headers(payload, protected, unprotected_header.clone().into(), private_key).await?;
+
+        Ok(Self::new(cose, protected_header, unprotected_header))
     }
 }
 
@@ -171,12 +197,13 @@ impl<T> SignedCose<CoseSign1, T> {
             .into_iter()
             .zip(protected_headers)
             .map(|(signature, protected)| {
-                Ok(Self::new(CoseSign1 {
+                let cose = CoseSign1 {
                     signature: signature.first().ok_or(CoseError::SignatureMissing)?.to_vec(),
                     payload: None,
                     protected,
                     unprotected: unprotected_header.clone(),
-                }))
+                };
+                Ok(Self::new(cose, NoHeader, NoHeader))
             })
             .collect()
     }
@@ -380,6 +407,8 @@ mod tests {
     use utils::generator::TimeGenerator;
 
     use super::*;
+    use crate::header::HeaderWithX5chain;
+    use crate::serialization::cbor_deserialize;
 
     const TOY_TYP: &str = "application/toy+cwt";
 
@@ -478,6 +507,60 @@ mod tests {
             .unwrap_err();
 
         assert_matches!(error, CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)));
+    }
+
+    #[tokio::test]
+    async fn signs_with_typed_protected_header() {
+        let ca = Ca::generate_mock();
+        let key_pair = ca.generate_issuer_status_list_mock().unwrap();
+        let header = HeaderWithX5chain::new(vec_nonempty![key_pair.certificate().clone()]);
+
+        let cose = SignedCose::sign_with_headers(&toy_message(), header.clone(), NoHeader, &key_pair)
+            .await
+            .unwrap()
+            .into_unverified();
+
+        assert_eq!(cose.dangerous_protected_header(), &header);
+        assert_eq!(cose.algorithm().unwrap(), iana::Algorithm::ES256);
+
+        let bytes = cbor_serialize(&cose).unwrap();
+        let parsed: UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain> =
+            cbor_deserialize(bytes.as_slice()).unwrap();
+
+        assert_eq!(parsed.dangerous_protected_header(), &header);
+        assert_eq!(
+            parsed.verify_and_parse(key_pair.certificate().public_key()).unwrap(),
+            toy_message()
+        );
+        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, NoHeader, HeaderWithX5chain>, _>(bytes.as_slice())
+            .expect_err("the x5chain should not be in the unprotected header");
+    }
+
+    #[tokio::test]
+    async fn signs_with_typed_unprotected_header() {
+        let ca = Ca::generate_mock();
+        let key_pair = ca.generate_issuer_status_list_mock().unwrap();
+        let header = HeaderWithX5chain::new(vec_nonempty![key_pair.certificate().clone()]);
+
+        let cose = SignedCose::sign_with_headers(&toy_message(), NoHeader, header.clone(), &key_pair)
+            .await
+            .unwrap()
+            .into_unverified();
+
+        assert_eq!(cose.unprotected_header(), &header);
+        assert_eq!(cose.algorithm().unwrap(), iana::Algorithm::ES256);
+
+        let bytes = cbor_serialize(&cose).unwrap();
+        let parsed: UnverifiedCose<CoseSign1, ToyMessage, NoHeader, HeaderWithX5chain> =
+            cbor_deserialize(bytes.as_slice()).unwrap();
+
+        assert_eq!(parsed.unprotected_header(), &header);
+        assert_eq!(
+            parsed.verify_and_parse(key_pair.certificate().public_key()).unwrap(),
+            toy_message()
+        );
+        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain>, _>(bytes.as_slice())
+            .expect_err("the x5chain should not be in the protected header");
     }
 
     /// A WSCD that returns a fixed number of signatures, regardless of how many were requested. Signatures are dropped
