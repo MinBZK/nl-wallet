@@ -28,6 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
 use crate::header::x5chain_from_value;
@@ -65,7 +66,8 @@ impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
 /// ```
 ///
 /// <https://www.rfc-editor.org/rfc/rfc9052.html#section-4.2>
-pub type TaggedCoseSign1<T> = Required<UnverifiedCose<CoseSign1, T>, { iana::CborTag::CoseSign1 as u64 }>;
+pub type TaggedCoseSign1<T, P = NoHeader, U = NoHeader> =
+    Required<UnverifiedCose<CoseSign1, T, P, U>, { iana::CborTag::CoseSign1 as u64 }>;
 
 pub fn header_with_x5chain(chain: &VecNonEmpty<&BorrowingCertificate>) -> Header {
     HeaderBuilder::new()
@@ -107,24 +109,6 @@ impl<T> SignedCose<CoseSign1, T> {
         let cose = sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?;
         Ok(Self::new(cose, NoHeader, NoHeader))
     }
-
-    /// Sign a COSE payload and include the algorithm, the type from [`CoseTyp::TYP`] and the key pair's certificate
-    /// (`x5chain`) in the protected header.
-    pub async fn sign_with_typ_and_certificate<K: EcdsaKey>(
-        payload: &T,
-        key_pair: &KeyPair<K>,
-    ) -> Result<Self, CoseError>
-    where
-        T: Serialize + CoseTyp,
-    {
-        let mut protected_header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
-        protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
-        protected_header
-            .rest
-            .push((Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(T::TYP.to_owned())));
-
-        Self::sign_with_protected_header(payload, protected_header, Header::default(), key_pair).await
-    }
 }
 
 impl<T, P, U> SignedCose<CoseSign1, T, P, U>
@@ -160,6 +144,22 @@ impl<T> SignedCose<CoseSign1, T, NoHeader, HeaderWithX5chain> {
     {
         let header = HeaderWithX5chain::new(vec_nonempty![key_pair.certificate().clone()]);
         Self::sign_with_headers(payload, NoHeader, header, key_pair).await
+    }
+}
+
+impl<T: CoseTyp> SignedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>>, NoHeader> {
+    /// Sign a COSE payload and include the type from [`CoseTyp::TYP`] and the key pair's certificate in the protected
+    /// `typ` and `x5chain` headers.
+    pub async fn sign_with_typ_and_certificate<K: EcdsaKey>(
+        payload: &T,
+        key_pair: &KeyPair<K>,
+    ) -> Result<Self, CoseError>
+    where
+        T: Serialize,
+    {
+        let header =
+            HeaderWithX5chain::with_header(HeaderWithTyp::new(), vec_nonempty![key_pair.certificate().clone()]);
+        Self::sign_with_headers(payload, header, NoHeader, key_pair).await
     }
 }
 
@@ -264,15 +264,9 @@ impl<T> UnverifiedCose<CoseSign1, T, NoHeader, HeaderWithX5chain> {
     }
 }
 
-impl<T> UnverifiedCose<CoseSign1, T> {
-    /// Get the certificate chain from the protected `x5chain` header parameter.
-    pub fn protected_x5chain(&self) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
-        x5chain_from_header(self.protected_header())
-    }
-
-    /// Verify the certificate path from the protected `x5chain` header and the COSE signature, enforce
-    /// [`CoseTyp::TYP`] on the protected `typ` header, then deserialize the authenticated payload. This is the
-    /// counterpart of [`SignedCose::sign_with_typ_and_certificate`].
+impl<T: CoseTyp> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>>, NoHeader> {
+    /// Verify the certificate path of the protected `x5chain` header and the COSE signature, then deserialize the
+    /// authenticated payload. The protected `typ` header is known to hold [`CoseTyp::TYP`].
     ///
     /// Requires `x5chain` in the protected header, as the working draft ISO 18013-5 second edition v4 (12.3.6.3)
     /// requires for the MSO revocation list; the 2021 edition does not define revocation lists. Note that this differs
@@ -281,26 +275,18 @@ impl<T> UnverifiedCose<CoseSign1, T> {
     /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
     /// must not itself be a trust anchor.
     // TODO verify crit header field (PVW-6512)
-    pub fn verify_with_typ_against_trust_anchors(
+    pub fn verify_against_trust_anchors(
         &self,
         trust_anchors: &TrustAnchors,
         time: &impl Generator<DateTime<Utc>>,
         certificate_usage: Option<CertificateExtendedKeyUsage>,
     ) -> Result<T, CoseError>
     where
-        T: DeserializeOwned + CoseTyp,
+        T: DeserializeOwned,
     {
-        let typ = self
-            .protected_header()
-            .rest
-            .iter()
-            .find(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))
-            .map(|(_, value)| value);
-        T::is_valid_typ(typ)?;
+        let x5chain = self.dangerous_protected_header().x5chain();
 
-        let x5chain = self.protected_x5chain()?;
-
-        self.verify_with_x5chain(&x5chain, trust_anchors, time, certificate_usage)
+        self.verify_with_x5chain(x5chain, trust_anchors, time, certificate_usage)
     }
 }
 
@@ -411,6 +397,7 @@ mod tests {
     use utils::generator::TimeGenerator;
 
     use super::*;
+    use crate::header::CoseHeaderError;
     use crate::serialization::cbor_deserialize;
 
     const TOY_TYP: &str = "application/toy+cwt";
@@ -430,8 +417,10 @@ mod tests {
         }
     }
 
+    type ToyCwt = UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain<HeaderWithTyp<ToyMessage>>, NoHeader>;
+
     #[tokio::test]
-    async fn test_protected_and_unprotected_x5chain() {
+    async fn signs_with_typ_and_certificate_in_protected_header() {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
@@ -440,12 +429,15 @@ mod tests {
             .unwrap()
             .into_unverified();
 
-        assert_eq!(cose.protected_x5chain().unwrap().first(), key_pair.certificate());
+        assert_eq!(
+            cose.dangerous_protected_header().x5chain().first(),
+            key_pair.certificate()
+        );
         assert!(cose.as_ref().unprotected.is_empty());
     }
 
     #[tokio::test]
-    async fn test_verify_with_typ_against_trust_anchors_verifies_sign_with_typ_and_certificate() {
+    async fn verify_against_trust_anchors_verifies_sign_with_typ_and_certificate() {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
@@ -454,14 +446,14 @@ mod tests {
             .unwrap()
             .into_unverified();
         let payload = cose
-            .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
         assert_eq!(payload, toy_message());
     }
 
     #[tokio::test]
-    async fn test_verify_with_typ_against_trust_anchors_rejects_unexpected_typ() {
+    async fn message_with_unexpected_protected_typ_is_rejected_when_parsing() {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
@@ -478,15 +470,21 @@ mod tests {
                 .unwrap()
                 .into_unverified();
 
-        let error = cose
-            .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
-            .unwrap_err();
+        let error = ToyCwt::try_new(cose.into_inner()).unwrap_err();
 
-        assert_matches!(error, CoseError::UnexpectedTyp(TOY_TYP, Some(typ)) if *typ == Value::Text("application/other+cwt".to_owned()));
+        assert_matches!(
+            error,
+            CoseHeaderError::Protected(CoseError::Header(error))
+                if matches!(
+                    error.downcast_ref(),
+                    Some(CoseError::UnexpectedTyp(TOY_TYP, Some(typ)))
+                        if **typ == Value::Text("application/other+cwt".to_owned())
+                )
+        );
     }
 
     #[tokio::test]
-    async fn test_verify_with_typ_against_trust_anchors_requires_protected_x5chain() {
+    async fn message_with_unprotected_x5chain_is_rejected_when_parsing() {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
@@ -502,11 +500,12 @@ mod tests {
                 .unwrap()
                 .into_unverified();
 
-        let error = cose
-            .verify_with_typ_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
-            .unwrap_err();
+        let error = ToyCwt::try_new(cose.into_inner()).unwrap_err();
 
-        assert_matches!(error, CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)));
+        assert_matches!(
+            error,
+            CoseHeaderError::Protected(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))
+        );
     }
 
     #[tokio::test]

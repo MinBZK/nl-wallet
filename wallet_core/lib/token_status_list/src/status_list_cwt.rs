@@ -9,6 +9,8 @@ use cose::CborIndexedFields;
 use cose::CborIntMap;
 use cose::CoseError;
 use cose::CoseTyp;
+use cose::HeaderWithTyp;
+use cose::HeaderWithX5chain;
 use cose::SignedCose;
 use cose::TaggedCoseSign1;
 use crypto::keys::EcdsaKey;
@@ -35,7 +37,9 @@ pub static TOKEN_STATUS_LIST_CWT_TYP: &str = "application/statuslist+cwt";
 ///
 /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
 #[derive(Debug, Clone, AsRef, Into, Serialize, Deserialize)]
-pub struct StatusListCwt(TaggedCoseSign1<CborIntMap<StatusListCwtClaims>>);
+pub struct StatusListCwt(
+    TaggedCoseSign1<CborIntMap<StatusListCwtClaims>, HeaderWithX5chain<HeaderWithTyp<CborIntMap<StatusListCwtClaims>>>>,
+);
 
 impl StatusListCwt {
     pub async fn sign(claims: StatusListTokenClaims, keypair: &KeyPair<impl EcdsaKey>) -> Result<Self, CoseError> {
@@ -162,7 +166,7 @@ pub mod verification {
             let claims = self
                 .0
                 .0
-                .verify_with_typ_against_trust_anchors(trust_anchors, time, None)
+                .verify_against_trust_anchors(trust_anchors, time, None)
                 .map_err(StatusListCwtVerificationError::CwtVerification)?;
 
             let claims = StatusListTokenClaims::from(claims.0);
@@ -338,6 +342,7 @@ mod test {
 
     use ciborium::Value;
     use cose::COSE_TYP_HEADER_LABEL;
+    use cose::NoHeader;
     use cose::UnverifiedCose;
     use cose::cbor_serialize;
     use coset::CoseSign1;
@@ -346,6 +351,7 @@ mod test {
     use crypto::keys::PublicKey;
     use crypto::server_keys::generate::Ca;
     use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_nonempty;
 
     use super::*;
     use crate::status_list_token::StatusListToken;
@@ -453,5 +459,63 @@ mod test {
         assert_eq!(claims[&4], &Value::from(SLT_EXP));
         assert_eq!(claims[&65533], &cbor_value(&CborStatusList(&status_list)));
         assert_eq!(claims[&65534], &Value::from(SLT_TTL));
+    }
+
+    struct OtherTyp;
+
+    impl CoseTyp for OtherTyp {
+        const TYP: &'static str = "application/other+cwt";
+    }
+
+    fn status_list_cwt_claims() -> CborIntMap<StatusListCwtClaims> {
+        let claims = StatusListToken::builder(
+            "https://example.com/statuslists/1".parse().unwrap(),
+            PackedStatusList::new(10),
+        )
+        .build(&MockTimeGenerator::default());
+
+        CborIntMap(StatusListCwtClaims::from(claims))
+    }
+
+    async fn tagged_status_list_cwt_bytes<P, U>(
+        protected: P,
+        unprotected: U,
+        keypair: &KeyPair<impl EcdsaKey>,
+    ) -> Vec<u8>
+    where
+        P: Clone + Into<coset::Header>,
+        U: Clone + Into<coset::Header>,
+    {
+        let cose = SignedCose::sign_with_headers(&status_list_cwt_claims(), protected, unprotected, keypair)
+            .await
+            .unwrap()
+            .into_unverified();
+
+        cbor_serialize(&Required::<_, { coset::iana::CborTag::CoseSign1 as u64 }>(cose)).unwrap()
+    }
+
+    /// The `typ` header parameter is required to be `application/statuslist+cwt`.
+    ///
+    /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
+    #[tokio::test]
+    async fn test_status_list_cwt_with_unexpected_typ_is_rejected_when_parsing() {
+        let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
+        let x5chain = vec_nonempty![keypair.certificate().clone()];
+        let protected = HeaderWithX5chain::with_header(HeaderWithTyp::<OtherTyp>::new(), x5chain);
+
+        let bytes = tagged_status_list_cwt_bytes(protected, NoHeader, &keypair).await;
+
+        StatusListCwt::from_slice(&bytes).expect_err("a status list CWT with another typ should not parse");
+    }
+
+    #[tokio::test]
+    async fn test_status_list_cwt_with_unprotected_x5chain_is_rejected_when_parsing() {
+        let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
+        let protected = HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new();
+        let unprotected = HeaderWithX5chain::new(vec_nonempty![keypair.certificate().clone()]);
+
+        let bytes = tagged_status_list_cwt_bytes(protected, unprotected, &keypair).await;
+
+        StatusListCwt::from_slice(&bytes).expect_err("a status list CWT without protected x5chain should not parse");
     }
 }
