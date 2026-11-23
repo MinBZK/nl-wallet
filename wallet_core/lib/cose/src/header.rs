@@ -1,4 +1,13 @@
+use std::error::Error;
+
+use ciborium::value::Value;
 use coset::Header;
+use coset::Label;
+use crypto::x509::BorrowingCertificate;
+use utils::vec_at_least::VecNonEmpty;
+
+use crate::error::CoseError;
+use crate::sign1::COSE_X5CHAIN_HEADER_LABEL;
 
 /// The error of converting the protected or the unprotected header of a COSE message to the header type of its profile.
 #[derive(Debug, thiserror::Error)]
@@ -20,14 +29,111 @@ impl From<Header> for NoHeader {
     }
 }
 
+impl From<NoHeader> for Header {
+    fn from(_header: NoHeader) -> Self {
+        Self::default()
+    }
+}
+
+/// A COSE header with a required `x5chain` parameter, as defined in RFC 9360, next to the parameters of `H`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderWithX5chain<H = NoHeader> {
+    header: H,
+    x5chain: VecNonEmpty<BorrowingCertificate>,
+}
+
+impl HeaderWithX5chain {
+    pub fn new(x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
+        Self {
+            header: NoHeader,
+            x5chain,
+        }
+    }
+}
+
+impl<H> HeaderWithX5chain<H> {
+    pub fn x5chain(&self) -> &VecNonEmpty<BorrowingCertificate> {
+        &self.x5chain
+    }
+}
+
+impl<H: Into<Header>> From<HeaderWithX5chain<H>> for Header {
+    fn from(value: HeaderWithX5chain<H>) -> Self {
+        let mut header: Header = value.header.into();
+        header.rest.push((
+            Label::Int(COSE_X5CHAIN_HEADER_LABEL),
+            x5chain_into_value(value.x5chain.iter()),
+        ));
+
+        header
+    }
+}
+
+impl<H, E> TryFrom<Header> for HeaderWithX5chain<H>
+where
+    H: TryFrom<Header, Error = E>,
+    E: Error + Send + Sync + 'static,
+{
+    type Error = CoseError;
+
+    fn try_from(mut header: Header) -> Result<Self, Self::Error> {
+        let index = header
+            .rest
+            .iter()
+            .position(|(label, _)| label == &Label::Int(COSE_X5CHAIN_HEADER_LABEL))
+            .ok_or(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))?;
+        let (_, value) = header.rest.remove(index);
+        let x5chain = x5chain_from_value(value)?;
+
+        let header = header
+            .try_into()
+            .map_err(|error: E| CoseError::Header(Box::new(error)))?;
+
+        Ok(Self { header, x5chain })
+    }
+}
+
+/// RFC 9360, section 2: a single certificate is placed in a byte string, multiple certificates in an array of byte
+/// strings.
+pub(crate) fn x5chain_into_value<'a>(chain: impl ExactSizeIterator<Item = &'a BorrowingCertificate>) -> Value {
+    let mut certificates = chain.map(|certificate| Value::Bytes(certificate.to_vec()));
+
+    match (certificates.len(), certificates.next()) {
+        (1, Some(certificate)) => certificate,
+        (_, first) => Value::Array(first.into_iter().chain(certificates).collect()),
+    }
+}
+
+pub(crate) fn x5chain_from_value(value: Value) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
+    let certificates = match value {
+        Value::Bytes(bytes) => vec![bytes],
+        Value::Array(items) => items
+            .into_iter()
+            .map(|item| {
+                item.into_bytes()
+                    .map_err(|_| CoseError::CertificateUnexpectedHeaderType)
+            })
+            .collect::<Result<_, _>>()?,
+        _ => return Err(CoseError::CertificateUnexpectedHeaderType),
+    };
+
+    certificates
+        .into_iter()
+        .map(|bytes| BorrowingCertificate::from_der(bytes).map_err(CoseError::CertificateParse))
+        .collect::<Result<Vec<_>, _>>()?
+        .try_into()
+        .map_err(|_| CoseError::EmptyCertificateChain)
+}
+
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
 
-    use ciborium::value::Value;
     use coset::CoseSign1;
     use coset::CoseSign1Builder;
-    use coset::Label;
+    use crypto::server_keys::generate::Ca;
+    use rstest::rstest;
+    use utils::vec_nonempty;
 
     use super::*;
     use crate::message::UnverifiedCose;
@@ -122,5 +228,83 @@ mod tests {
             error.to_string().contains("missing toy header parameter"),
             "deserialization should fail on the header, but failed with: {error}"
         );
+    }
+
+    #[test]
+    fn x5chain_survives_round_trip_through_header() {
+        let ca = Ca::generate_mock();
+        let key_pair = ca.generate_issuer_mock().unwrap();
+        let x5chain = vec_nonempty![key_pair.certificate().clone(), ca.as_borrowing_certificate().unwrap()];
+
+        let header = Header::from(HeaderWithX5chain::new(x5chain.clone()));
+        let parsed = HeaderWithX5chain::<NoHeader>::try_from(header).unwrap();
+
+        assert_eq!(parsed.x5chain(), &x5chain);
+    }
+
+    /// RFC 9360, section 2: a single certificate is placed in a byte string, multiple certificates in an array of byte
+    /// strings.
+    #[test]
+    fn x5chain_is_encoded_as_byte_string_or_array() {
+        let ca = Ca::generate_mock();
+        let certificate = ca.generate_issuer_mock().unwrap().certificate().clone();
+        let ca_certificate = ca.as_borrowing_certificate().unwrap();
+
+        let single = Header::from(HeaderWithX5chain::new(vec_nonempty![certificate.clone()]));
+        assert_eq!(
+            single.rest,
+            [(
+                Label::Int(COSE_X5CHAIN_HEADER_LABEL),
+                Value::Bytes(certificate.to_vec())
+            )]
+        );
+
+        let multiple = Header::from(HeaderWithX5chain::new(vec_nonempty![
+            certificate.clone(),
+            ca_certificate.clone()
+        ]));
+        assert_eq!(
+            multiple.rest,
+            [(
+                Label::Int(COSE_X5CHAIN_HEADER_LABEL),
+                Value::Array(vec![
+                    Value::Bytes(certificate.to_vec()),
+                    Value::Bytes(ca_certificate.to_vec())
+                ])
+            )]
+        );
+    }
+
+    #[test]
+    fn header_without_x5chain_is_rejected() {
+        assert_matches!(
+            HeaderWithX5chain::<NoHeader>::try_from(Header::default()),
+            Err(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))
+        );
+    }
+
+    #[rstest]
+    #[case::empty_array(Value::Array(vec![]), |error: &CoseError| matches!(error, CoseError::EmptyCertificateChain))]
+    #[case::not_bytes(
+        Value::Text("certificate".to_owned()),
+        |error: &CoseError| matches!(error, CoseError::CertificateUnexpectedHeaderType)
+    )]
+    #[case::array_without_bytes(
+        Value::Array(vec![Value::Text("certificate".to_owned())]),
+        |error: &CoseError| matches!(error, CoseError::CertificateUnexpectedHeaderType)
+    )]
+    #[case::not_a_certificate(
+        Value::Bytes(b"certificate".to_vec()),
+        |error: &CoseError| matches!(error, CoseError::CertificateParse(_))
+    )]
+    fn header_with_malformed_x5chain_is_rejected(#[case] x5chain: Value, #[case] is_expected: fn(&CoseError) -> bool) {
+        let header = Header {
+            rest: vec![(Label::Int(COSE_X5CHAIN_HEADER_LABEL), x5chain)],
+            ..Default::default()
+        };
+
+        let error = HeaderWithX5chain::<NoHeader>::try_from(header).unwrap_err();
+
+        assert!(is_expected(&error), "unexpected error: {error}");
     }
 }

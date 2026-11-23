@@ -1,5 +1,3 @@
-use std::num::NonZeroUsize;
-
 use chrono::DateTime;
 use chrono::Utc;
 use ciborium::tag::Required;
@@ -30,6 +28,8 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::header::x5chain_from_value;
+use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
 use crate::message::UnverifiedCose;
 use crate::serialization::cbor_serialize;
@@ -66,20 +66,9 @@ impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
 pub type TaggedCoseSign1<T> = Required<UnverifiedCose<CoseSign1, T>, { iana::CborTag::CoseSign1 as u64 }>;
 
 pub fn header_with_x5chain(chain: &VecNonEmpty<&BorrowingCertificate>) -> Header {
-    let encode_certificate = |certificate: &&BorrowingCertificate| Value::Bytes(certificate.to_vec());
-
-    if chain.len() == NonZeroUsize::MIN {
-        HeaderBuilder::new()
-            .value(COSE_X5CHAIN_HEADER_LABEL, encode_certificate(chain.first()))
-            .build()
-    } else {
-        HeaderBuilder::new()
-            .value(
-                COSE_X5CHAIN_HEADER_LABEL,
-                Value::Array(chain.iter().map(encode_certificate).collect()),
-            )
-            .build()
-    }
+    HeaderBuilder::new()
+        .value(COSE_X5CHAIN_HEADER_LABEL, x5chain_into_value(chain.iter().copied()))
+        .build()
 }
 
 pub(crate) fn x5chain_from_header(header: &Header) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
@@ -90,29 +79,7 @@ pub(crate) fn x5chain_from_header(header: &Header) -> Result<VecNonEmpty<Borrowi
         .map(|(_, value)| value)
         .ok_or(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))?;
 
-    match value {
-        Value::Bytes(bytes) => Ok(vec_nonempty![
-            BorrowingCertificate::from_der(bytes.clone()).map_err(CoseError::CertificateParse)?
-        ]),
-        Value::Array(items) => {
-            if items.is_empty() {
-                return Err(CoseError::EmptyCertificateChain);
-            }
-
-            let certificates = items
-                .iter()
-                .map(|item| {
-                    item.as_bytes()
-                        .ok_or(CoseError::CertificateUnexpectedHeaderType)
-                        .and_then(|bytes| {
-                            BorrowingCertificate::from_der(bytes.clone()).map_err(CoseError::CertificateParse)
-                        })
-                })
-                .collect::<Result<Vec<_>, CoseError>>()?;
-            certificates.try_into().map_err(|_| CoseError::EmptyCertificateChain)
-        }
-        _ => Err(CoseError::CertificateUnexpectedHeaderType),
-    }
+    x5chain_from_value(value.clone())
 }
 
 impl<T> SignedCose<CoseSign1, T> {
