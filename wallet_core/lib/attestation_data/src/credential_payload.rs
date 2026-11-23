@@ -7,8 +7,6 @@ use chrono::Utc;
 use cose::CoseError;
 use cose::CoseKey;
 use cose::SignedCose;
-use cose::UnverifiedCose;
-use coset::CoseSign1;
 use crypto::keys::AsPublicKeyRef;
 use crypto::keys::EcdsaKey;
 use crypto::keys::PublicKey;
@@ -19,6 +17,7 @@ use jwt::error::JwkConversionError;
 use jwt::jwk::jwk_from_public_key;
 use mdoc::DeviceKeyInfo;
 use mdoc::DigestAlgorithm;
+use mdoc::IssuerAuth;
 use mdoc::IssuerNameSpaces;
 use mdoc::IssuerNameSpacesPreConditionError;
 use mdoc::IssuerSigned;
@@ -400,11 +399,10 @@ impl CredentialPayload {
         };
 
         let mso = TaggedBytes(mso);
-        let issuer_auth: UnverifiedCose<CoseSign1, TaggedBytes<MobileSecurityObject>> =
-            SignedCose::sign_with_certificate(&mso, issuer_keypair)
-                .await
-                .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?
-                .into_unverified();
+        let issuer_auth: IssuerAuth = SignedCose::sign_with_certificate(&mso, issuer_keypair)
+            .await
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?
+            .into_unverified();
         let TaggedBytes(mso) = mso;
 
         Ok((
@@ -844,7 +842,7 @@ mod test {
 
         // The issuer certificate generated above should be included in the IssuerAuth
         assert_eq!(
-            &issuer_signed.issuer_auth.unprotected_x5chain().unwrap().into_first(),
+            issuer_signed.issuer_auth.unprotected_header().x5chain().first(),
             issuance_key.certificate()
         );
 

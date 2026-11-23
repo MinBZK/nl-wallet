@@ -51,7 +51,7 @@ impl DocRequest {
                 // Perform verification and return the `Certificate`.
                 let cose = reader_auth.clone_with_payload(serialization::cbor_serialize(&reader_auth_payload)?);
                 cose.verify_against_trust_anchors(trust_anchors, time, Some(CertificateExtendedKeyUsage::MdlReader))?;
-                let cert = cose.unprotected_x5chain()?.into_first();
+                let cert = cose.unprotected_header().x5chain().first().clone();
 
                 Ok(cert)
             })
@@ -78,7 +78,7 @@ impl DocRequest {
             Some(CertificateExtendedKeyUsage::MdlReader),
         )
         .await?;
-        Ok(cose.unprotected_x5chain()?.into_first())
+        Ok(cose.unprotected_header().x5chain().first().clone())
     }
 }
 
@@ -102,7 +102,7 @@ pub mod test {
         let items_request = items_request.into();
         let reader_auth_keyed = ReaderAuthenticationKeyed::new(session_transcript, &items_request);
 
-        let cose = SignedCose::<_, ReaderAuthenticationBytes>::sign_with_certificate(
+        let cose = SignedCose::<_, ReaderAuthenticationBytes, _, _>::sign_with_certificate(
             &TaggedBytes(CborSeq(reader_auth_keyed)),
             key_pair,
         )

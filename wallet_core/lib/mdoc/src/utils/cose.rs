@@ -5,6 +5,8 @@ pub use ::cose::ClonePayload;
 pub use ::cose::Cose;
 pub use ::cose::CoseError;
 pub use ::cose::CoseKey;
+pub use ::cose::HeaderWithX5chain;
+pub use ::cose::NoHeader;
 pub use ::cose::SignedCose;
 pub use ::cose::UnverifiedCose;
 use error_category::ErrorCategory;

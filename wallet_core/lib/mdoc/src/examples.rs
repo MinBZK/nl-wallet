@@ -69,11 +69,9 @@ pub trait Example {
 #[cfg(any(test, feature = "test"))]
 mod test {
     use crypto::server_keys::generate::Ca;
-    use utils::vec_nonempty;
 
     use super::DeviceResponse;
     use super::Example;
-    use crate::utils::cose::UnverifiedCose;
 
     impl DeviceResponse {
         pub async fn example_resigned(ca: &Ca) -> Self {
@@ -82,11 +80,6 @@ mod test {
             // Re sign document with a newly generated certificate that includes a SAN DNS name
             for doc in device_response.documents.as_mut().unwrap() {
                 let new_key = ca.generate_issuer_mock().unwrap();
-                let new_cert = new_key.certificate();
-
-                let mut issuer_auth = doc.issuer_signed.issuer_auth.clone().into_inner();
-                issuer_auth.unprotected = cose::header_with_x5chain(&vec_nonempty![new_cert]);
-                doc.issuer_signed.issuer_auth = UnverifiedCose::try_new(issuer_auth).unwrap();
 
                 doc.issuer_signed.resign(&new_key).await.unwrap();
             }

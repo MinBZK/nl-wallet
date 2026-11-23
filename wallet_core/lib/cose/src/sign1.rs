@@ -28,6 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
 use crate::header::x5chain_from_value;
 use crate::header::x5chain_into_value;
@@ -107,15 +108,6 @@ impl<T> SignedCose<CoseSign1, T> {
         Ok(Self::new(cose, NoHeader, NoHeader))
     }
 
-    /// Sign a COSE payload and include the key pair's certificate in the unprotected `x5chain` header.
-    pub async fn sign_with_certificate<K: EcdsaKey>(payload: &T, key_pair: &KeyPair<K>) -> Result<Self, CoseError>
-    where
-        T: Serialize,
-    {
-        let header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
-        Self::sign(payload, header, key_pair).await
-    }
-
     /// Sign a COSE payload and include the algorithm, the type from [`CoseTyp::TYP`] and the key pair's certificate
     /// (`x5chain`) in the protected header.
     pub async fn sign_with_typ_and_certificate<K: EcdsaKey>(
@@ -157,6 +149,17 @@ where
         let cose = sign_cose_with_headers(payload, protected, unprotected_header.clone().into(), private_key).await?;
 
         Ok(Self::new(cose, protected_header, unprotected_header))
+    }
+}
+
+impl<T> SignedCose<CoseSign1, T, NoHeader, HeaderWithX5chain> {
+    /// Sign a COSE payload and include the key pair's certificate in the unprotected `x5chain` header.
+    pub async fn sign_with_certificate<K: EcdsaKey>(payload: &T, key_pair: &KeyPair<K>) -> Result<Self, CoseError>
+    where
+        T: Serialize,
+    {
+        let header = HeaderWithX5chain::new(vec_nonempty![key_pair.certificate().clone()]);
+        Self::sign_with_headers(payload, NoHeader, header, key_pair).await
     }
 }
 
@@ -209,18 +212,9 @@ impl<T> SignedCose<CoseSign1, T> {
     }
 }
 
-impl<T> UnverifiedCose<CoseSign1, T> {
-    /// Get the certificate chain from the unprotected `x5chain` header parameter.
-    pub fn unprotected_x5chain(&self) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
-        x5chain_from_header(&self.as_ref().unprotected)
-    }
-
-    /// Get the certificate chain from the protected `x5chain` header parameter.
-    pub fn protected_x5chain(&self) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
-        x5chain_from_header(self.protected_header())
-    }
-
-    /// Verify the certificate path and COSE signature, then deserialize the authenticated payload.
+impl<T> UnverifiedCose<CoseSign1, T, NoHeader, HeaderWithX5chain> {
+    /// Verify the certificate path of the unprotected `x5chain` header and the COSE signature, then deserialize the
+    /// authenticated payload.
     ///
     /// A `None` certificate usage still validates the certificate path, but does not require a profile-specific
     /// extended key usage.
@@ -236,9 +230,44 @@ impl<T> UnverifiedCose<CoseSign1, T> {
     where
         T: DeserializeOwned,
     {
-        let x5chain = self.unprotected_x5chain()?;
+        self.verify_with_x5chain(
+            self.unprotected_header().x5chain(),
+            trust_anchors,
+            time,
+            certificate_usage,
+        )
+    }
 
-        self.verify_with_x5chain(&x5chain, trust_anchors, time, certificate_usage)
+    /// Verify the certificate path of the unprotected `x5chain` header with fail-closed CRL checking and the COSE
+    /// signature, then deserialize the authenticated payload.
+    ///
+    /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
+    /// must not itself be a trust anchor.
+    pub async fn verify_against_trust_anchors_with_crl(
+        &self,
+        trust_anchors: &TrustAnchors,
+        crl_verifier: &CertificateCrlVerifier<impl CrlFetcher>,
+        time: &impl Generator<DateTime<Utc>>,
+        certificate_usage: Option<CertificateExtendedKeyUsage>,
+    ) -> Result<T, CoseError>
+    where
+        T: DeserializeOwned,
+    {
+        self.verify_against_trust_anchors_with_chain_and_crl(
+            self.unprotected_header().x5chain(),
+            trust_anchors,
+            crl_verifier,
+            time,
+            certificate_usage,
+        )
+        .await
+    }
+}
+
+impl<T> UnverifiedCose<CoseSign1, T> {
+    /// Get the certificate chain from the protected `x5chain` header parameter.
+    pub fn protected_x5chain(&self) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
+        x5chain_from_header(self.protected_header())
     }
 
     /// Verify the certificate path from the protected `x5chain` header and the COSE signature, enforce
@@ -273,34 +302,9 @@ impl<T> UnverifiedCose<CoseSign1, T> {
 
         self.verify_with_x5chain(&x5chain, trust_anchors, time, certificate_usage)
     }
+}
 
-    /// Verify the certificate path with fail-closed CRL checking and the COSE signature, then deserialize the
-    /// authenticated payload.
-    ///
-    /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
-    /// must not itself be a trust anchor.
-    pub async fn verify_against_trust_anchors_with_crl(
-        &self,
-        trust_anchors: &TrustAnchors,
-        crl_verifier: &CertificateCrlVerifier<impl CrlFetcher>,
-        time: &impl Generator<DateTime<Utc>>,
-        certificate_usage: Option<CertificateExtendedKeyUsage>,
-    ) -> Result<T, CoseError>
-    where
-        T: DeserializeOwned,
-    {
-        let x5chain = self.unprotected_x5chain()?;
-
-        self.verify_against_trust_anchors_with_chain_and_crl(
-            x5chain,
-            trust_anchors,
-            crl_verifier,
-            time,
-            certificate_usage,
-        )
-        .await
-    }
-
+impl<T, P, U> UnverifiedCose<CoseSign1, T, P, U> {
     /// Verify the certificate path of `x5chain` and the COSE signature, then deserialize the authenticated payload.
     ///
     /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
@@ -324,7 +328,7 @@ impl<T> UnverifiedCose<CoseSign1, T> {
 
     async fn verify_against_trust_anchors_with_chain_and_crl(
         &self,
-        x5chain: VecNonEmpty<BorrowingCertificate>,
+        x5chain: &VecNonEmpty<BorrowingCertificate>,
         trust_anchors: &TrustAnchors,
         crl_verifier: &CertificateCrlVerifier<impl CrlFetcher>,
         time: &impl Generator<DateTime<Utc>>,
@@ -334,7 +338,7 @@ impl<T> UnverifiedCose<CoseSign1, T> {
         T: DeserializeOwned,
     {
         crl_verifier
-            .verify_chain(x5chain.as_slice(), trust_anchors, certificate_usage, time)
+            .verify_chain(x5chain, trust_anchors, certificate_usage, time)
             .await
             .map_err(|error| match error {
                 CertificateCrlVerificationError::CertificateVerify(source) => CoseError::CertificateVerify(source),
@@ -407,7 +411,6 @@ mod tests {
     use utils::generator::TimeGenerator;
 
     use super::*;
-    use crate::header::HeaderWithX5chain;
     use crate::serialization::cbor_deserialize;
 
     const TOY_TYP: &str = "application/toy+cwt";
@@ -438,10 +441,7 @@ mod tests {
             .into_unverified();
 
         assert_eq!(cose.protected_x5chain().unwrap().first(), key_pair.certificate());
-        assert_matches!(
-            cose.unprotected_x5chain(),
-            Err(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))
-        );
+        assert!(cose.as_ref().unprotected.is_empty());
     }
 
     #[tokio::test]

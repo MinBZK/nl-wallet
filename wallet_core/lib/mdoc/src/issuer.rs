@@ -14,7 +14,7 @@ impl IssuerSigned {
 
         let mso = self.issuer_auth.dangerous_parse_unverified()?.0;
 
-        self.issuer_auth = SignedCose::sign(&mso.into(), self.issuer_auth.as_ref().unprotected.clone(), key)
+        self.issuer_auth = SignedCose::sign_with_certificate(&mso.into(), key)
             .await?
             .into_unverified();
 
