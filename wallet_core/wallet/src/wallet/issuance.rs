@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::num::NonZeroU8;
 use std::sync::Arc;
 
 use attestation_data::credential_payload::CredentialContents;
 use attestation_data::organization::Organization;
 use attestation_types::credential_format::Format;
+use attestation_types::credential_kind::CredentialKind;
 use attestation_types::credential_kind::CredentialKindRef;
 use chrono::DateTime;
 use chrono::Utc;
@@ -784,6 +786,31 @@ where
         Ok(IssuanceResult { transfer_session_id })
     }
 
+    /// Fetches the stored attestations that incoming credentials of `incoming_kinds` could renew, and returns a
+    /// [`renewal_matcher`] for them. For PID issuance, `pid_config` should be provided: stored PIDs of every configured
+    /// PID credential kind are then included, as a PID renews a stored PID of another PID attestation type.
+    async fn fetch_renewal_matcher(
+        &self,
+        mut incoming_kinds: HashSet<CredentialKind>,
+        pid_config: Option<&PidAttributesConfiguration>,
+    ) -> Result<impl FnMut(Format, &CredentialContents) -> Option<Uuid>, IssuanceError> {
+        incoming_kinds.extend(
+            pid_config
+                .into_iter()
+                .flat_map(|pid_config| pid_config.credential_kinds().map(CredentialKindRef::into_owned)),
+        );
+
+        let stored = self
+            .storage
+            .read()
+            .await
+            .fetch_unique_attestations_by_credential_kinds(incoming_kinds)
+            .await
+            .map_err(IssuanceError::AttestationQuery)?;
+
+        Ok(renewal_matcher(stored, pid_config, &TimeGenerator))
+    }
+
     /// Creates an [`AttestationPresentation`] for every credential preview, in the same order. Its identity is that of
     /// the stored attestation the offered credential would renew, if any.
     async fn process_previews(
@@ -793,20 +820,15 @@ where
         pid_purpose: Option<PidIssuancePurpose>,
         pid_config: &PidAttributesConfiguration,
     ) -> Result<VecNonEmpty<AttestationPresentation>, IssuanceError> {
-        let preview_attestation_types_and_formats = credential_previews
-            .iter()
-            .map(|preview| preview.credential_kind().into_owned())
-            .collect();
-
-        let stored = self
-            .storage
-            .read()
-            .await
-            .fetch_unique_attestations_by_credential_kinds(preview_attestation_types_and_formats)
-            .await
-            .map_err(IssuanceError::AttestationQuery)?;
-
-        let mut matcher = renewal_matcher(stored, pid_purpose.is_some().then_some(pid_config), &TimeGenerator);
+        let mut matcher = self
+            .fetch_renewal_matcher(
+                credential_previews
+                    .iter()
+                    .map(|preview| preview.credential_kind().into_owned())
+                    .collect(),
+                pid_purpose.is_some().then_some(pid_config),
+            )
+            .await?;
 
         info!("successfully received token and previews from issuer");
         let attestations = credential_previews
@@ -842,20 +864,15 @@ where
         pid_purpose: Option<PidIssuancePurpose>,
         pid_config: &PidAttributesConfiguration,
     ) -> Result<VecNonEmpty<AttestationPresentation>, IssuanceError> {
-        let issued_credential_kinds = credentials
-            .nonempty_iter()
-            .map(|credential| credential.credential_kind().into_owned())
-            .collect();
-
-        let stored = self
-            .storage
-            .read()
-            .await
-            .fetch_unique_attestations_by_credential_kinds(issued_credential_kinds)
-            .await
-            .map_err(IssuanceError::AttestationQuery)?;
-
-        let mut matcher = renewal_matcher(stored, pid_purpose.is_some().then_some(pid_config), &TimeGenerator);
+        let mut matcher = self
+            .fetch_renewal_matcher(
+                credentials
+                    .nonempty_iter()
+                    .map(|credential| credential.credential_kind().into_owned())
+                    .collect(),
+                pid_purpose.is_some().then_some(pid_config),
+            )
+            .await?;
 
         credentials
             .nonempty_iter()
@@ -1092,8 +1109,6 @@ fn renewal_matcher(
                     return None;
                 }
 
-                // TODO (PVW-6517): The callers only look up stored attestations of the incoming credential kinds, so a
-                //                  stored PID of another attestation type is never renewed.
                 let both_pid = pid_config.is_some_and(|pid_config| {
                     pid_config.contains_credential_kind(CredentialKindRef::new(format, &contents.attestation_type))
                         && pid_config.contains_credential_kind(CredentialKindRef::new(
@@ -1953,6 +1968,88 @@ mod tests {
                 .iter()
                 .all(|attestation| matches!(attestation.identity, AttestationIdentity::Ephemeral))
         );
+    }
+
+    /// A PID renews the stored PID of the same format, even when the stored PID has another configured PID attestation
+    /// type.
+    #[tokio::test]
+    async fn test_prepare_issuance_acceptance_pid_renews_stored_pid_of_other_attestation_type() {
+        const RENEW_PID_ATTESTATION_TYPE: &str = "urn:example:pid:nl:2";
+
+        let mut config = test::create_wallet_configuration();
+        let stored_pid_claims = config.pid_attributes.sd_jwt[PID_ATTESTATION_TYPE].clone();
+        config
+            .pid_attributes
+            .sd_jwt
+            .insert(RENEW_PID_ATTESTATION_TYPE.to_string(), stored_pid_claims);
+
+        let mut wallet =
+            TestWalletMockStorage::new_registered_and_unlocked_with_config(WalletDeviceVendor::Apple, config).await;
+        let time_generator = MockTimeGenerator::default();
+
+        let (payload, metadata) = create_example_pid_credential_payload(&time_generator, Format::SdJwt);
+        let OfferedCredentialMetadata::TypeMetadata {
+            normalized: type_metadata,
+            ..
+        } = metadata
+        else {
+            panic!("an SD-JWT should be described by Type Metadata");
+        };
+        let stored = StoredAttestationCopy::new(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            ValidityWindow::new_valid_mock(),
+            WithKeyIdentifier {
+                key_identifier: "sd_jwt_key_identifier".to_string(),
+                data: StoredAttestation::SdJwt(decoded_sd_jwt_from_credential_payload(
+                    payload,
+                    Some(&type_metadata),
+                    &ISSUER_KEY.issuance_key,
+                )),
+            },
+            StoredAttestationMetadata::TypeMetadata(type_metadata),
+            None,
+            IssuerRegistration::new_mock(),
+        );
+        let stored_attestation_id = stored.attestation_id();
+        let stored_credential_kind = CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string());
+
+        // Like the real storage, only return the stored PID when its credential kind is requested.
+        wallet
+            .mut_storage()
+            .expect_fetch_unique_attestations_by_credential_kinds()
+            .returning(move |credential_kinds| {
+                Ok(credential_kinds
+                    .contains(&stored_credential_kind)
+                    .then(|| stored.clone())
+                    .into_iter()
+                    .collect())
+            });
+
+        let preview_data = create_example_preview_data(
+            &time_generator,
+            Format::SdJwt,
+            RENEW_PID_ATTESTATION_TYPE,
+            "config_id".to_string().into(),
+        );
+        let mut issuance_session = MockIssuanceSession::new();
+        issuance_session
+            .expect_credential_previews()
+            .return_const(vec_nonempty![preview_data].into());
+        issuance_session
+            .expect_issuer()
+            .return_const(IssuerRegistration::new_mock());
+
+        let result = wallet
+            .prepare_issuance_acceptance(issuance_session, Some(PidIssuancePurpose::Renewal))
+            .await
+            .expect("Could not process issuance previews");
+        let IssuanceContinueResult::Previews(attestations) = result else {
+            panic!("issuance session should contain previews");
+        };
+
+        let attestation = attestations.into_iter().exactly_one().unwrap();
+        assert_matches!(attestation.identity, AttestationIdentity::Fixed { id } if id == stored_attestation_id);
     }
 
     #[rstest]
