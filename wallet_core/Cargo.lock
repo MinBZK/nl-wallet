@@ -226,8 +226,6 @@ name = "android_attest"
 version = "0.8.0-dev"
 dependencies = [
  "bitflags",
- "bytes",
- "cfg_eval",
  "chrono",
  "const-decoder",
  "der 0.8.2",
@@ -256,7 +254,6 @@ dependencies = [
  "rustls-webpki",
  "serde",
  "serde_json",
- "serde_repr",
  "serde_with",
  "spki 0.8.1",
  "strum 0.28.0",

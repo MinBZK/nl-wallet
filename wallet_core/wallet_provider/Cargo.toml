@@ -108,7 +108,7 @@ readable_identifier.path = "readable_identifier"
 status_lists = { path = "../lib/status_lists", features = ["axum"] }
 utils.path = "../lib/utils"
 wallet_account = { path = "wallet_account", features = ["server"] }
-wallet_provider_domain = { path = "domain", features = ["utoipa"] }
+wallet_provider_domain.path = "domain"
 wallet_provider_persistence.path = "persistence"
 wallet_provider_service.path = "service"
 wscd.path = "../lib/wscd"

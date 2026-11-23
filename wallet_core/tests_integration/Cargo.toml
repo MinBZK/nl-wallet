@@ -332,7 +332,6 @@ serial_test.workspace = true
 # * hsm_test
 # * hsm_test_key_import
 # * db_test
-android_attest = { path = "../lib/android_attest", features = ["serialize_key_attestation"] }
 hsm = { path = "../lib/hsm", features = ["test"] }
 issuance_server = { path = "../wallet_server/issuance_server" }
 oauth.path = "../lib/oauth"
