@@ -202,22 +202,6 @@ pub(crate) trait Pkcs11Client {
         iv: InitializationVector,
         encrypted_data: Vec<u8>,
     ) -> Result<Vec<u8>>;
-    /// AES-CTR-256, starting from `counter_block`. Note that AES-CTR is symmetric, so this one function serves
-    /// for both encryption and decryption.
-    // The counter block is the caller's to choose, and implementations must use it exactly as given: one that
-    // generates its own, or otherwise doesn't use `counter_block` exactly as given, is not interchangeable with
-    // the others, and could lead to silent interoperability failures with other implementations.
-    async fn encrypt_ctr(
-        &self,
-        key_handle: &SecretKeyHandle,
-        counter_block: [u8; AES_BLOCK_SIZE],
-        data: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<Vec<u8>>;
-    async fn cmac(
-        &self,
-        key_handle: &SecretKeyHandle,
-        data: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<[u8; AES_BLOCK_SIZE]>;
 }
 
 #[cfg(feature = "test")]
@@ -319,7 +303,7 @@ impl Pkcs11Hsm {
 /// A PKCS#11 session, with the synchronous operations that can be performed on it. Use
 /// [`Pkcs11Hsm::with_session()`] to get one.
 ///
-/// For now this only holds the key lookup and what the wrapped key operations need. The other
+/// For now this only holds the key lookup and what the wrapped key and AES-SIV operations need. The other
 /// operations still take a session from the pool per call, through [`Pkcs11Client`], and key handles are not
 /// tied to their session yet.
 pub(crate) struct Pkcs11Session(PooledSession);
@@ -381,6 +365,55 @@ impl Pkcs11Session {
             }
             _ => Err(HsmError::AttributeNotFound(AttributeType::EcPoint.to_string())),
         }
+    }
+
+    /// AES-CTR-256, starting from `counter_block`. Note that AES-CTR is symmetric, so this one function serves
+    /// for both encryption and decryption.
+    pub(crate) fn encrypt_ctr(
+        &self,
+        key_handle: SecretKeyHandle,
+        counter_block: [u8; AES_BLOCK_SIZE],
+        data: &[u8],
+    ) -> Result<Vec<u8>> {
+        let params = CK_AES_CTR_PARAMS {
+            ulCounterBits: AES_CTR_COUNTER_BITS,
+            cb: counter_block, // the initial counter block
+        };
+
+        // `cryptoki` has no `Mechanism` variant for AES-CTR, so the parameters are passed
+        // through `VendorDefinedMechanism`. Despite its name it pairs any mechanism type with
+        // any parameter struct, by passing a raw pointer to `params`.
+        //
+        // This is essentially an untyped escape hatch, passing a struct from the `cryptoki_sys` package to
+        // a `cryptoki` API.
+        let mechanism = Mechanism::VendorDefined(VendorDefinedMechanism::new(MechanismType::AES_CTR, Some(&params)));
+
+        let encrypted_data = self.0.encrypt(&mechanism, key_handle.to_object_handle(), data)?;
+        Ok(encrypted_data)
+    }
+
+    pub(crate) fn cmac(&self, key_handle: SecretKeyHandle, data: &[u8]) -> Result<[u8; AES_BLOCK_SIZE]> {
+        let cmac = self.0.sign(&Mechanism::AesCMac, key_handle.to_object_handle(), data)?;
+
+        cmac.try_into().map_err(|cmac: Vec<u8>| HsmError::IncorrectCmacLength {
+            expected: AES_BLOCK_SIZE,
+            actual: cmac.len(),
+        })
+    }
+}
+
+impl AesSivBackend for Pkcs11Session {
+    type Error = HsmError;
+
+    type MacKey = SecretKeyHandle;
+    type EncryptionKey = SecretKeyHandle;
+
+    fn aes_cmac(&self, key: &Self::MacKey, input: &[u8]) -> Result<[u8; AES_BLOCK_SIZE]> {
+        self.cmac(*key, input)
+    }
+
+    fn aes_ctr(&self, key: &Self::EncryptionKey, counter_block: [u8; AES_BLOCK_SIZE], input: &[u8]) -> Result<Vec<u8>> {
+        self.encrypt_ctr(*key, counter_block, input)
     }
 }
 
@@ -681,82 +714,6 @@ impl Pkcs11Client for Pkcs11Hsm {
         })
         .await
     }
-
-    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn encrypt_ctr(
-        &self,
-        key_handle: &SecretKeyHandle,
-        counter_block: [u8; AES_BLOCK_SIZE],
-        data: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<Vec<u8>> {
-        let pool = self.pool.clone();
-        let object_handle = key_handle.to_object_handle();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-
-            let params = CK_AES_CTR_PARAMS {
-                ulCounterBits: AES_CTR_COUNTER_BITS,
-                cb: counter_block, // the initial counter block
-            };
-
-            // `cryptoki` has no `Mechanism` variant for AES-CTR, so the parameters are passed
-            // through `VendorDefinedMechanism`. Despite its name it pairs any mechanism type with
-            // any parameter struct, by passing a raw pointer to `params`.
-            //
-            // This is essentially an untyped escape hatch, passing a struct from the `cryptoki_sys` package to
-            // a `cryptoki` API.
-            let mechanism =
-                Mechanism::VendorDefined(VendorDefinedMechanism::new(MechanismType::AES_CTR, Some(&params)));
-
-            let encrypted_data = session.encrypt(&mechanism, object_handle, data.as_ref())?;
-            Ok(encrypted_data)
-        })
-        .await
-    }
-
-    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
-    async fn cmac(
-        &self,
-        key_handle: &SecretKeyHandle,
-        data: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<[u8; AES_BLOCK_SIZE]> {
-        let pool = self.pool.clone();
-        let object_handle = key_handle.to_object_handle();
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-            let cmac = session.sign(&Mechanism::AesCMac, object_handle, data.as_ref())?;
-
-            let cmac = cmac.try_into().map_err(|cmac: Vec<u8>| HsmError::IncorrectCmacLength {
-                expected: AES_BLOCK_SIZE,
-                actual: cmac.len(),
-            })?;
-
-            Ok(cmac)
-        })
-        .await
-    }
-}
-
-impl AesSivBackend for Pkcs11Hsm {
-    type Error = HsmError;
-
-    type MacKey = SecretKeyHandle;
-    type EncryptionKey = SecretKeyHandle;
-
-    async fn aes_cmac(&self, key: &Self::MacKey, input: impl AsRef<[u8]> + Send + 'static) -> Result<[u8; 16]> {
-        self.cmac(key, input).await
-    }
-
-    async fn aes_ctr(
-        &self,
-        key: &Self::EncryptionKey,
-        counter_block: [u8; 16],
-        input: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<Vec<u8>> {
-        self.encrypt_ctr(key, counter_block, input).await
-    }
 }
 
 #[cfg(feature = "test")]
@@ -768,30 +725,38 @@ impl Pkcs11Hsm {
     /// Not all tokens allow this, and those that refuse do so by policy rather than because the
     /// call was wrong; see [`HsmError::is_key_import_unsupported()`].
     pub async fn import_aes_key(&self, identifier: &str, usage: AesKeyUsage, key: [u8; 32]) -> Result<SecretKeyHandle> {
-        let pool = self.pool.clone();
         let identifier = String::from(identifier);
 
-        spawn::blocking(move || {
-            let session = pool.get()?;
+        self.with_session(move |session| session.import_aes_key(&identifier, usage, key))
+            .await
+    }
+}
 
-            // The same template as `generate_aes_key()`, except that the key's value is supplied
-            // rather than only its length.
-            let template = &[
-                usage.attribute(),
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Sensitive(true),
-                Attribute::Extractable(false),
-                Attribute::Class(ObjectClass::SECRET_KEY),
-                Attribute::KeyType(KeyType::AES),
-                Attribute::Value(key.to_vec()),
-                Attribute::Label(identifier.clone().into()),
-            ];
+#[cfg(feature = "test")]
+impl Pkcs11Session {
+    /// See [`Pkcs11Hsm::import_aes_key()`]. The key is a session object, so it is gone once this session is closed.
+    pub(crate) fn import_aes_key(
+        &self,
+        identifier: &str,
+        usage: AesKeyUsage,
+        key: [u8; 32],
+    ) -> Result<SecretKeyHandle> {
+        // The same template as `generate_aes_key()`, except that the key's value is supplied
+        // rather than only its length.
+        let template = &[
+            usage.attribute(),
+            Attribute::Token(false),
+            Attribute::Private(true),
+            Attribute::Sensitive(true),
+            Attribute::Extractable(false),
+            Attribute::Class(ObjectClass::SECRET_KEY),
+            Attribute::KeyType(KeyType::AES),
+            Attribute::Value(key.to_vec()),
+            Attribute::Label(identifier.into()),
+        ];
 
-            let handle = session.create_object(template)?;
+        let handle = self.0.create_object(template)?;
 
-            Ok(SecretKeyHandle(handle))
-        })
-        .await
+        Ok(SecretKeyHandle(handle))
     }
 }
