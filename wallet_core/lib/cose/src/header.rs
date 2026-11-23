@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::marker::PhantomData;
 
 use ciborium::value::Value;
 use coset::Header;
@@ -7,7 +8,9 @@ use crypto::x509::BorrowingCertificate;
 use utils::vec_at_least::VecNonEmpty;
 
 use crate::error::CoseError;
+use crate::sign1::COSE_TYP_HEADER_LABEL;
 use crate::sign1::COSE_X5CHAIN_HEADER_LABEL;
+use crate::sign1::CoseTyp;
 
 /// The error of converting the protected or the unprotected header of a COSE message to the header type of its profile.
 #[derive(Debug, thiserror::Error)]
@@ -35,6 +38,60 @@ impl From<NoHeader> for Header {
     }
 }
 
+/// A COSE header with a required `typ` parameter, as defined in RFC 9596, that holds the [`CoseTyp::TYP`] of `T`.
+#[derive(derive_more::Debug)]
+pub struct HeaderWithTyp<T>(PhantomData<T>);
+
+impl<T> HeaderWithTyp<T> {
+    pub fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<T> Default for HeaderWithTyp<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> Clone for HeaderWithTyp<T> {
+    fn clone(&self) -> Self {
+        Self::new()
+    }
+}
+
+impl<T> PartialEq for HeaderWithTyp<T> {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl<T> Eq for HeaderWithTyp<T> {}
+
+impl<T: CoseTyp> From<HeaderWithTyp<T>> for Header {
+    fn from(_header: HeaderWithTyp<T>) -> Self {
+        Self {
+            rest: vec![(Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(T::TYP.to_owned()))],
+            ..Default::default()
+        }
+    }
+}
+
+impl<T: CoseTyp> TryFrom<Header> for HeaderWithTyp<T> {
+    type Error = CoseError;
+
+    fn try_from(header: Header) -> Result<Self, Self::Error> {
+        let typ = header
+            .rest
+            .iter()
+            .find(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))
+            .map(|(_, value)| value);
+        T::is_valid_typ(typ)?;
+
+        Ok(Self::new())
+    }
+}
+
 /// A COSE header with a required `x5chain` parameter, as defined in RFC 9360, next to the parameters of `H`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeaderWithX5chain<H = NoHeader> {
@@ -52,6 +109,10 @@ impl HeaderWithX5chain {
 }
 
 impl<H> HeaderWithX5chain<H> {
+    pub fn with_header(header: H, x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
+        Self { header, x5chain }
+    }
+
     pub fn x5chain(&self) -> &VecNonEmpty<BorrowingCertificate> {
         &self.x5chain
     }
@@ -306,5 +367,81 @@ mod tests {
         let error = HeaderWithX5chain::<NoHeader>::try_from(header).unwrap_err();
 
         assert!(is_expected(&error), "unexpected error: {error}");
+    }
+
+    const TOY_TYP: &str = "application/toy+cwt";
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct ToyPayload;
+
+    impl CoseTyp for ToyPayload {
+        const TYP: &'static str = TOY_TYP;
+    }
+
+    fn header_with_typ(typ: Value) -> Header {
+        Header {
+            rest: vec![(Label::Int(COSE_TYP_HEADER_LABEL), typ)],
+            ..Default::default()
+        }
+    }
+
+    /// RFC 9596, section 2: the `typ` header parameter has label 16 and holds a media type as text.
+    #[test]
+    fn typ_of_the_payload_type_is_encoded_in_header() {
+        let header = Header::from(HeaderWithTyp::<ToyPayload>::new());
+
+        assert_eq!(header, header_with_typ(Value::Text(TOY_TYP.to_owned())));
+    }
+
+    #[rstest]
+    #[case::exact(TOY_TYP)]
+    #[case::other_case("Application/Toy+CWT")]
+    fn header_with_typ_of_the_payload_type_is_accepted(#[case] typ: &str) {
+        let parsed = HeaderWithTyp::<ToyPayload>::try_from(header_with_typ(Value::Text(typ.to_owned()))).unwrap();
+
+        assert_eq!(parsed, HeaderWithTyp::new());
+    }
+
+    #[test]
+    fn header_without_typ_is_rejected() {
+        assert_matches!(
+            HeaderWithTyp::<ToyPayload>::try_from(Header::default()),
+            Err(CoseError::UnexpectedTyp(TOY_TYP, None))
+        );
+    }
+
+    #[rstest]
+    #[case::other_typ(Value::Text("application/other+cwt".to_owned()))]
+    #[case::not_text(Value::Integer(1.into()))]
+    fn header_with_unexpected_typ_is_rejected(#[case] typ: Value) {
+        let error = HeaderWithTyp::<ToyPayload>::try_from(header_with_typ(typ.clone())).unwrap_err();
+
+        assert_matches!(error, CoseError::UnexpectedTyp(TOY_TYP, Some(found)) if *found == typ);
+    }
+
+    #[test]
+    fn x5chain_and_typ_survive_round_trip_through_header() {
+        let ca = Ca::generate_mock();
+        let x5chain = vec_nonempty![ca.generate_issuer_mock().unwrap().certificate().clone()];
+        let typed = HeaderWithX5chain::with_header(HeaderWithTyp::<ToyPayload>::new(), x5chain.clone());
+
+        let header = Header::from(typed.clone());
+        assert_eq!(header.rest.len(), 2);
+        let parsed = HeaderWithX5chain::<HeaderWithTyp<ToyPayload>>::try_from(header).unwrap();
+
+        assert_eq!(parsed, typed);
+        assert_eq!(parsed.x5chain(), &x5chain);
+    }
+
+    #[test]
+    fn x5chain_header_without_typ_of_inner_header_is_rejected() {
+        let ca = Ca::generate_mock();
+        let x5chain = vec_nonempty![ca.generate_issuer_mock().unwrap().certificate().clone()];
+        let header = Header::from(HeaderWithX5chain::new(x5chain));
+
+        assert_matches!(
+            HeaderWithX5chain::<HeaderWithTyp<ToyPayload>>::try_from(header),
+            Err(CoseError::Header(_))
+        );
     }
 }
