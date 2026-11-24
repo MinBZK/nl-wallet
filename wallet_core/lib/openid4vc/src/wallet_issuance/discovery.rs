@@ -14,6 +14,7 @@ use jwt::DEFAULT_VALIDATION;
 use jwt::UnverifiedJwt;
 use jwt::headers::HeaderWithX5c;
 use oauth::issuer_identifier::IssuerIdentifier;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::well_known::WellKnownMetadata;
 use oauth::token::AuthorizationCode;
 use token_status_list::verification::client::StatusListClient;
@@ -415,14 +416,7 @@ impl CredentialOfferFlow {
                 // for the Authorization Code grant type here and use that if the Authorization Server supports it.
                 if !oauth_metadata
                     .oauth_metadata
-                    .grant_types_supported
-                    .as_ref()
-                    .map(|grant_types| grant_types.contains("authorization_code"))
-                    // RFC 8414 says about the "grant_types" field:
-                    // (source: https://datatracker.ietf.org/doc/html/rfc8414#section-2)
-                    //
-                    // If omitted, the default value is "["authorization_code", "implicit"]".
-                    .unwrap_or(true)
+                    .supports_grant_type(GrantType::AuthorizationCode)
                 {
                     return Err(WalletIssuanceError::AuthorizationCodeNotSupported);
                 }
