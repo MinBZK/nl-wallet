@@ -102,8 +102,6 @@ workspace "Name" "NL-Wallet" {
             -> ws.adminPortal "Perform system administration"
         }
 
-        hc = softwareSystem "BRP-V"
-
         verifier = softwareSystem "Verifier" {
             tags "External"
             ov = container "OV-component"{
@@ -145,11 +143,7 @@ workspace "Name" "NL-Wallet" {
             authServer = container "Authorization server" "" "OIDC/SAML proxy"
         }
 
-        haalCentraal = softwareSystem "BRP V" {
-            tags "External"
-        }
-
-        digid = softwareSystem "DigiD" "OIDC/SAML proxy" {
+        issuerPidAuth = softwareSystem "PID Issuer Authorization" {
             tags "External"
         }
 
@@ -161,7 +155,6 @@ workspace "Name" "NL-Wallet" {
             tags "External"
         } 
 
-        issuerPid -> digid "User authentication"
         u -> ws "Uses"
         u -> ws.revokeUi "Revoke wallet"
         u -> ws.walletApp "Uses"
@@ -170,13 +163,13 @@ workspace "Name" "NL-Wallet" {
 
 
         ws -> platformServices "[E-501] Request/verify app- and keyattestations"
-        ws -> digid "[E-201] Start user authentication (onboarding and recovery)"
+        ws -> issuerPidAuth "[E-201] Start user authentication (onboarding and recovery)"
         ws -> verifier.ov "[E-401] Present data"
         //issuerPb -> ws "Issue attestations"
         ws.walletApp -> platformServices "[I-113] Request App/key attestation (Apple AppAttest)"
         ws.walletApp -> sentry " [I-114] Send error report"
         ws.walletBackend -> platformServices "[I-405] Verify App attestation (Google Play Integrity)"
-        ws.walletApp -> digid "[I-106] Start authentication for activation/recovery"
+        ws.walletApp -> issuerPidAuth "[I-106] Start authentication for activation/recovery"
         ws.walletBackend -> ws.db "[I-401] Reads from and writes to"
 
         ws.walletApp.appGui -> ws.walletApp.appCore "Invoke wallet operations (unlock, PIN, issuance, disclosure)" "Flutter Rust Bridge (generated)"
@@ -237,13 +230,12 @@ workspace "Name" "NL-Wallet" {
 
 
         issuerPid.vvPid -> issuerPid.mockUserStorage "Retrieve PID attestation data"
-        //issuerPid.authServer -> digid "Retrieve authentication result"
+        //issuerPid.authServer -> issuerPidAuth "Retrieve authentication result"
 
         //issuerPid.pidIssuer -> issuerPid.mockUserStorage "Fetch PID-Attributes"
         ws.walletApp.appCore -> issuerPid.vvPid  "Retrieve PID / Disclose WIA"
         //issuerPid.vvPid.issuing  -> issuerPid.pidIssuer "Retrieve attestation data"
         issuerPid.vvPid.issuing  -> issuerPid.mockUserStorage "Retrieve attestation data"
-        //issuerPid.mockUserStorage -> haalCentraal "Call BRP V"
 
         ws.walletApp.appCore -> issuerPb "Perform disclosure based issuance, retrieve Status List"
         ws.walletApp.appCore -> verifier "Perform disclosure of attributes"
@@ -305,7 +297,7 @@ workspace "Name" "NL-Wallet" {
         }
 
         container issuerPid "KD4PID_IssuerSoftwareSystem" {
-            include * ws uaPid digid
+            include * ws uaPid issuerPidAuth
         }
 
         component issuerPid.vvPid "MD5PID_IssuerVV" {
