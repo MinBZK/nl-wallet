@@ -1462,6 +1462,16 @@ impl Session<AccessTokenIssued> {
         G: Generator<DateTime<Utc>>,
     {
         // First, check that the request is authorized.
+        //
+        // Note that this removes the DPoP nonce used from the database, effectively invalidating it. RFC 9449 provides
+        // a mechanism for supplying the Wallet with a fresh DPoP nonce once it is invalidated. Using this, it should be
+        // included as a header in the HTTP response of any subsequent errors from this point onward, in case a Wallet
+        // will start a new issuance attempt.
+        //
+        // However, since our Wallet always retrieves a fresh proof nonce from the Nonce Endpoint just before sending a
+        // Credential Requests (see below), this will always be accompanied by a fresh DPoP nonce as well. As this
+        // Issuer need not be fully spec compliant, we choose not to implement including a `DPoP-Nonce` header in HTTP
+        // error responses caused by any subsequent errors.
         self.check_credential_endpoint_access(
             access_token,
             dpop,
@@ -1484,6 +1494,10 @@ impl Session<AccessTokenIssued> {
         .map_err(CredentialRequestError::Decryption)?;
 
         // Verify the received proof of cryptographic key material and collect all of the public keys.
+        //
+        // As this removes the proof nonce from the database, if an error occurs after this point which causes the
+        // Wallet to attempt sending another Credential Request it will first have to retrieve a new nonce from the
+        // Nonce Endpoint.
         let public_keys = credential_request
             .verify(
                 issuer_data.batch_size,
@@ -1615,7 +1629,7 @@ impl CredentialRequest {
         // As this issuer offers a nonce endpoint, use of the nonce in the proof payload is mandatory.
         let nonce = nonce.ok_or(CredentialRequestError::MissingProofNonce)?;
 
-        // Verify that the used nonce is valid.
+        // Verify that the used nonce is valid. Note that this consumes the nonce.
         let nonce_status = nonce_store
             .check_nonce_status_and_remove([&proof_nonce_storage_key(&nonce)])
             .await
