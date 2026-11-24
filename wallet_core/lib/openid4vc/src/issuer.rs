@@ -269,6 +269,9 @@ pub enum CredentialRequestError {
     #[error("too many copies of a credential were requested: {0}")]
     TooManyCopiesRequested(NonZeroUsize),
 
+    #[error("the \"credential_response_encryption\" object was not provided in the Credential Request")]
+    ResponseEncryptionNotRequested,
+
     #[error("could not extract public key from \"credential_response_encryption\" JWK: {0}")]
     ResponseJwkPublicKey(#[source] EcdhPublicJwkError),
 
@@ -1525,12 +1528,12 @@ impl Session<AccessTokenIssued> {
             )
             .await?;
 
-        // If the Wallet requests that the Credential Response be encrypted, check that we support the requested
-        // parameters and prepare an encrypter.
-        let encrypter_and_algorithm = credential_request
+        // Check that the Wallet requests the Credential Response to be encrypted, validate that we support the
+        // requested parameters and prepare an encrypter.
+        let (encrypter, encryption_algorithm) = credential_request
             .credential_response_encryption
-            .map(CredentialResponseEncryption::into_response_encrypter_and_algorithm)
-            .transpose()?;
+            .ok_or(CredentialRequestError::ResponseEncryptionNotRequested)?
+            .into_response_encrypter_and_algorithm()?;
 
         // Find the credential on offer in the session, based on the identifier in the request.
         let credential = match credential_request.identifier {
@@ -1575,21 +1578,12 @@ impl Session<AccessTokenIssued> {
         )
         .await?;
 
-        let response = CredentialResponse::new_immediate(credentials);
+        // Encrypt the Credential Response body.
+        let response_jwe = CredentialResponse::new_immediate(credentials)
+            .encrypt(&encrypter, encryption_algorithm)
+            .map_err(CredentialRequestError::ResponseEncryption)?;
 
-        // Encrypt the response body if the Wallet requested this.
-        let response_contents = match encrypter_and_algorithm {
-            None => CredentialResponseContents::Plain(response),
-            Some((encrypter, encryption_algorithm)) => {
-                let jwe = response
-                    .encrypt(&encrypter, encryption_algorithm)
-                    .map_err(CredentialRequestError::ResponseEncryption)?;
-
-                CredentialResponseContents::Encrypted(jwe)
-            }
-        };
-
-        Ok(response_contents)
+        Ok(CredentialResponseContents::Encrypted(response_jwe))
     }
 }
 
@@ -1856,6 +1850,7 @@ mod tests {
     use std::sync::Arc;
 
     use attestation_types::status_claim::StatusClaim;
+    use base64::prelude::*;
     use chrono::Timelike;
     use coset::iana;
     use crypto::server_keys::generate::Ca;
@@ -1867,6 +1862,9 @@ mod tests {
     use jwe::algorithm::EncryptionAlgorithm;
     use jwe::encryption::JweEncrypter;
     use jwe::error::JweDecryptionError;
+    use jwe::error::JwkError;
+    use jwk_simple::Key;
+    use jwk_simple::KeyUse;
     use mdoc::MdocStatus;
     use mdoc::verifier::IssuerSignedVerificationResult;
     use mdoc::verifier::ValidityRequirement;
@@ -2605,6 +2603,11 @@ mod tests {
         DpopNonceAsProofNonce,
         CredentialConfigurationId,
         UnknownCredentialIdentifier,
+        NoResponseEncryption,
+        BadResponseEncryptionJwkNoAlg,
+        BadResponseEncryptionJwkKeyUsage,
+        BadResponseEncryptionEncAlgorithm,
+        ResponseEncryptionCompressionAlgorithm,
         DeflateCompression,
         JwtProofType,
     }
@@ -2621,6 +2624,31 @@ mod tests {
         AccessToken,
         Dpop,
         VecNonEmpty<VerifyingKey>,
+        JweDecrypter,
+        String,
+    ) {
+        setup_mock_issuer_and_credential_request_with_response_algorithms(
+            format,
+            copy_count,
+            failure,
+            EcdhAlgorithm::EcdhEs,
+            EncryptionAlgorithm::A128Gcm,
+        )
+    }
+
+    fn setup_mock_issuer_and_credential_request_with_response_algorithms(
+        format: Format,
+        copy_count: NonZeroUsize,
+        failure: CredentialRequestFailure,
+        response_key_algorithm: EcdhAlgorithm,
+        response_encryption_algorithm: EncryptionAlgorithm,
+    ) -> (
+        MockIssuer,
+        TrustAnchors,
+        AccessToken,
+        Dpop,
+        VecNonEmpty<VerifyingKey>,
+        JweDecrypter,
         String,
     ) {
         let (issuer, trust_anchors, _issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
@@ -2697,6 +2725,46 @@ mod tests {
             &MockTimeGenerator::default(),
         );
 
+        let response_secret_key = JweEcdhSecretKey::new_random(Some("kid123".to_string()), response_key_algorithm);
+        let credential_response_encryption = match failure {
+            CredentialRequestFailure::NoResponseEncryption => None,
+            CredentialRequestFailure::BadResponseEncryptionJwkNoAlg => {
+                let mut jwk = serde_json::to_value(Key::from(response_secret_key.to_jwe_public_key())).unwrap();
+                jwk.as_object_mut().unwrap().remove("alg");
+                let jwk = serde_json::from_value(jwk).unwrap();
+
+                Some(CredentialResponseEncryption {
+                    jwk,
+                    enc: EncryptionAlgorithm::A128Gcm.into(),
+                    zip: None,
+                })
+            }
+            CredentialRequestFailure::BadResponseEncryptionJwkKeyUsage => {
+                let jwk = Key::from(response_secret_key.to_jwe_public_key()).with_use(KeyUse::Signature);
+
+                Some(CredentialResponseEncryption {
+                    jwk,
+                    enc: EncryptionAlgorithm::A128Gcm.into(),
+                    zip: None,
+                })
+            }
+            CredentialRequestFailure::BadResponseEncryptionEncAlgorithm => Some(CredentialResponseEncryption {
+                jwk: response_secret_key.to_jwe_public_key().into(),
+                enc: JweEncryptionAlgorithm::Unknown("foobar".to_string()),
+                zip: None,
+            }),
+            CredentialRequestFailure::ResponseEncryptionCompressionAlgorithm => Some(CredentialResponseEncryption {
+                jwk: response_secret_key.to_jwe_public_key().into(),
+                enc: EncryptionAlgorithm::A128Gcm.into(),
+                zip: Some(CompressionAlgorithm::Deflate.into()),
+            }),
+            _ => Some(CredentialResponseEncryption::new(
+                response_secret_key.to_jwe_public_key(),
+                response_encryption_algorithm,
+            )),
+        };
+        let response_decrypter = JweDecrypter::from_ecdh_secret_key(&response_secret_key);
+
         // Populate a `CredentialRequest` that can be used to have the credential issued, its contents depending on the
         // `CredentialRequestFailure` enum.
         let credential_request = if failure == CredentialRequestFailure::CredentialConfigurationId {
@@ -2705,7 +2773,7 @@ mod tests {
                     prepared_credential.credential_configuration_id.clone(),
                 ),
                 key_attestation,
-                None,
+                credential_response_encryption,
             )
         } else {
             let identifier = if failure == CredentialRequestFailure::UnknownCredentialIdentifier {
@@ -2717,7 +2785,7 @@ mod tests {
             CredentialRequest::new(
                 CredentialRequestIdentifier::CredentialIdentifier(identifier),
                 key_attestation,
-                None,
+                credential_response_encryption,
             )
         };
 
@@ -2779,6 +2847,7 @@ mod tests {
             access_token,
             dpop,
             verifying_keys,
+            response_decrypter,
             credential_request_jwe,
         )
     }
@@ -2786,14 +2855,19 @@ mod tests {
     #[rstest]
     #[tokio::test]
     async fn test_process_credential_request_ok(
+        #[values(EcdhAlgorithm::EcdhEs, EcdhAlgorithm::EcdhEsA256kw)] response_key_algorithm: EcdhAlgorithm,
+        #[values(EncryptionAlgorithm::A128Gcm, EncryptionAlgorithm::A256CbcHs512)]
+        response_encryption_algorithm: EncryptionAlgorithm,
         #[values(Format::MsoMdoc, Format::SdJwt)] format: Format,
         #[values(1, 4)] copy_count: usize,
     ) {
-        let (issuer, trust_anchors, access_token, dpop, holder_public_keys, credential_request) =
-            setup_mock_issuer_and_credential_request(
+        let (issuer, trust_anchors, access_token, dpop, holder_public_keys, response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request_with_response_algorithms(
                 format,
                 copy_count.try_into().unwrap(),
                 CredentialRequestFailure::None,
+                response_key_algorithm,
+                response_encryption_algorithm,
             );
 
         let response_contents = issuer
@@ -2802,8 +2876,25 @@ mod tests {
             .expect("processing CredentialRequest should succeed");
 
         let response = match response_contents {
-            CredentialResponseContents::Plain(response) => response,
-            CredentialResponseContents::Encrypted(_) => todo!("PVW-6446: Implement Credential Response encryption"),
+            CredentialResponseContents::Plain(_) => panic!("expected encrypted Credential Response"),
+            CredentialResponseContents::Encrypted(jwe) => {
+                // Check that the `kid` in the protected header of the Credential Response JWE matches the one that was
+                // sent in the Credential Request.
+                let protected_header = serde_json::from_slice::<serde_json::Value>(
+                    &BASE64_URL_SAFE_NO_PAD.decode(jwe.split_once('.').unwrap().0).unwrap(),
+                )
+                .unwrap();
+                let kid = protected_header
+                    .as_object()
+                    .unwrap()
+                    .get("kid")
+                    .unwrap()
+                    .as_str()
+                    .unwrap();
+                assert_eq!(kid, "kid123");
+
+                CredentialResponse::decrypt(&jwe, &response_decrypter, response_encryption_algorithm).unwrap()
+            }
         };
 
         let time = MockTimeGenerator::default();
@@ -2897,7 +2988,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_malformed_token() {
-        let (issuer, _trust_anchors, _access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, _access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
 
         // Processing a Credential Request with an Access Token that is too short to contain an appended Session Token
@@ -2917,7 +3008,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_unknown_session() {
-        let (issuer, _trust_anchors, _access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, _access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
 
         // Processing a Credential Request with an unknown Session Token should result in an error.
@@ -2939,7 +3030,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_unauthorized() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
 
         let access_token = AccessToken::new(&access_token.code().unwrap());
@@ -2959,7 +3050,7 @@ mod tests {
     #[case(CredentialRequestFailure::ProofNonceAsDpopNonce)]
     #[tokio::test]
     async fn test_process_credential_request_error_dpop_invalid(#[case] failure: CredentialRequestFailure) {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, failure);
 
         // Processing a Credential Request with an incorrect DPoP should result in an error.
@@ -2977,7 +3068,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_rejects_replayed_dpop_nonce() {
-        let (issuer, _, access_token, dpop, _, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
         let time = MockTimeGenerator::default();
         issuer
@@ -2997,7 +3088,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_consumes_dpop_nonce_once_concurrently() {
-        let (issuer, _, access_token, dpop, _, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
         let time = MockTimeGenerator::default();
         let (first, second) = tokio::join!(
@@ -3017,7 +3108,7 @@ mod tests {
     #[case(301, false)]
     #[tokio::test]
     async fn test_credential_endpoint_dpop_nonce_expiry(#[case] age_seconds: u64, #[case] valid: bool) {
-        let (issuer, _, access_token, dpop, _, _) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
         let session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
@@ -3053,7 +3144,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_invalid_dpop_key_does_not_consume_nonce() {
-        let (issuer, _, access_token, dpop, _, _) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
         let mut session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
@@ -3101,7 +3192,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_invalid_attestation_proof() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 3.try_into().unwrap(),
@@ -3121,7 +3212,7 @@ mod tests {
     #[tokio::test]
     async fn test_process_credential_request_error_decryption_deflate() {
         // Compress the encrypted Credential Request with Deflate, which the Issuer should reject.
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,
@@ -3144,7 +3235,7 @@ mod tests {
     #[tokio::test]
     async fn test_process_credential_request_error_proof_type_unsupported() {
         // Replace the proofs with ones of the "jwt" proof type, which the issuer does not support.
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,
@@ -3164,7 +3255,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_missing_proof_nonce() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,
@@ -3185,7 +3276,7 @@ mod tests {
     #[case(CredentialRequestFailure::DpopNonceAsProofNonce)]
     #[tokio::test]
     async fn test_process_credential_request_error_invalid_nonce(#[case] failure: CredentialRequestFailure) {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, failure);
 
         // A credential proof must use an unused proof nonce, including when another kind of nonce exists in storage.
@@ -3199,7 +3290,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_too_many_copies_requested() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 5.try_into().unwrap(),
@@ -3216,8 +3307,117 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_process_credential_request_error_response_encryption_not_requested() {
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request(
+                Format::SdJwt,
+                NonZeroUsize::MIN,
+                CredentialRequestFailure::NoResponseEncryption,
+            );
+
+        // Processing a Credential Request that does not contain `credential_response_encryption` should result in an
+        // error, as Credential Response encryption is mandatory.
+        let error = issuer
+            .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
+            .await
+            .expect_err("processing CredentialRequest should fail");
+
+        assert_matches!(error, CredentialRequestError::ResponseEncryptionNotRequested);
+    }
+
+    #[tokio::test]
+    async fn test_process_credential_request_error_response_jwk_public_key_missing_algorithm() {
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request(
+                Format::SdJwt,
+                NonZeroUsize::MIN,
+                CredentialRequestFailure::BadResponseEncryptionJwkNoAlg,
+            );
+
+        // Processing a Credential Request that contains a Credential Response encryption JWK that does not have an
+        // `alg` field should result in an error.
+        let error = issuer
+            .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
+            .await
+            .expect_err("processing CredentialRequest should fail");
+
+        assert_matches!(
+            error,
+            CredentialRequestError::ResponseJwkPublicKey(EcdhPublicJwkError::MissingAlgorithm)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_process_credential_request_error_response_jwk_public_key_invalid_key_usage() {
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request(
+                Format::SdJwt,
+                NonZeroUsize::MIN,
+                CredentialRequestFailure::BadResponseEncryptionJwkKeyUsage,
+            );
+
+        // Processing a Credential Request that contains a Credential Response encryption JWK that may only be used for
+        // signatures should result in an error.
+        let error = issuer
+            .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
+            .await
+            .expect_err("processing CredentialRequest should fail");
+
+        assert_matches!(
+            error,
+            CredentialRequestError::ResponseJwkPublicKey(EcdhPublicJwkError::Jwk(JwkError::InvalidKeyUse(
+                KeyUse::Signature
+            )))
+        );
+    }
+
+    #[tokio::test]
+    async fn test_process_credential_request_error_response_encryption_algorithm_unsupported() {
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request(
+                Format::SdJwt,
+                NonZeroUsize::MIN,
+                CredentialRequestFailure::BadResponseEncryptionEncAlgorithm,
+            );
+
+        // Processing a Credential Request that contains an unsupported Credential Response encryption algorithm should
+        // result in an error.
+        let error = issuer
+            .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
+            .await
+            .expect_err("processing CredentialRequest should fail");
+
+        assert_matches!(
+            error,
+            CredentialRequestError::ResponseEncryptionAlgorithmUnsupported(algorithm) if algorithm == "foobar"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_process_credential_request_error_response_compression_algorithm_unsupported() {
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
+            setup_mock_issuer_and_credential_request(
+                Format::SdJwt,
+                NonZeroUsize::MIN,
+                CredentialRequestFailure::ResponseEncryptionCompressionAlgorithm,
+            );
+
+        // Processing a Credential Request that requests use of Deflate compression for the encrypted Credential
+        // Response should result in an error.
+        let error = issuer
+            .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
+            .await
+            .expect_err("processing CredentialRequest should fail");
+
+        assert_matches!(
+            error,
+            CredentialRequestError::ResponseEncryptionCompressionUnsupported(algorithm) if algorithm == "DEF"
+        );
+    }
+
+    #[tokio::test]
     async fn test_process_credential_request_error_unknown_credential_id() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,
@@ -3235,7 +3435,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_credential_configuration_id_not_allowed() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,
@@ -3253,7 +3453,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_process_credential_request_error_missing_credential_configuration() {
-        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, credential_request) =
+        let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, credential_request) =
             setup_mock_issuer_and_credential_request(
                 Format::SdJwt,
                 NonZeroUsize::MIN,

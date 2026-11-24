@@ -399,7 +399,8 @@ impl ErrorWithCode for CredentialRequestError {
 
             Self::TooManyCopiesRequested(_) => CredentialErrorCode::InvalidCredentialRequest,
 
-            Self::ResponseJwkPublicKey(_)
+            Self::ResponseEncryptionNotRequested
+            | Self::ResponseJwkPublicKey(_)
             | Self::ResponseEncryptionAlgorithmUnsupported(_)
             | Self::ResponseEncryptionCompressionUnsupported(_) => CredentialErrorCode::InvalidEncryptionParameters,
 
