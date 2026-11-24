@@ -54,8 +54,6 @@ pub struct CredentialRequest {
 
     /// Object containing information for encrypting the Credential Response. If this request element is not present,
     /// the corresponding credential response returned is not encrypted.
-    ///
-    /// TODO (PVW-5538): Implement credential request and response encryption.
     pub credential_response_encryption: Option<CredentialResponseEncryption>,
 }
 
