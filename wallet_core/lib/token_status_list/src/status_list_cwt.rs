@@ -342,12 +342,14 @@ mod test {
 
     use ciborium::Value;
     use cose::COSE_TYP_HEADER_LABEL;
+    use cose::HeaderWithAlg;
     use cose::NoHeader;
     use cose::UnverifiedCose;
     use cose::cbor_serialize;
     use coset::CoseSign1;
     use coset::Label;
     use coset::TaggedCborSerializable;
+    use coset::iana;
     use crypto::keys::PublicKey;
     use crypto::server_keys::generate::Ca;
     use utils::generator::mock::MockTimeGenerator;
@@ -501,7 +503,10 @@ mod test {
     async fn test_status_list_cwt_with_unexpected_typ_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
         let x5chain = vec_nonempty![keypair.certificate().clone()];
-        let protected = HeaderWithX5chain::with_header(HeaderWithTyp::<OtherTyp>::new(), x5chain);
+        let protected = HeaderWithX5chain::with_header(
+            HeaderWithTyp::<OtherTyp>::new(HeaderWithAlg::new(iana::Algorithm::ES256)),
+            x5chain,
+        );
 
         let bytes = tagged_status_list_cwt_bytes(protected, NoHeader, &keypair).await;
 
@@ -511,7 +516,8 @@ mod test {
     #[tokio::test]
     async fn test_status_list_cwt_with_unprotected_x5chain_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
-        let protected = HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new();
+        let protected =
+            HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new(HeaderWithAlg::new(iana::Algorithm::ES256));
         let unprotected = HeaderWithX5chain::new(vec_nonempty![keypair.certificate().clone()]);
 
         let bytes = tagged_status_list_cwt_bytes(protected, unprotected, &keypair).await;

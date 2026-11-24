@@ -2,8 +2,10 @@ use std::error::Error;
 use std::marker::PhantomData;
 
 use ciborium::value::Value;
+use coset::Algorithm;
 use coset::Header;
 use coset::Label;
+use coset::iana;
 use crypto::x509::BorrowingCertificate;
 use utils::vec_at_least::VecNonEmpty;
 
@@ -38,57 +40,111 @@ impl From<NoHeader> for Header {
     }
 }
 
-/// A COSE header with a required `typ` parameter, as defined in RFC 9596, that holds the [`CoseTyp::TYP`] of `T`.
-#[derive(derive_more::Debug)]
-pub struct HeaderWithTyp<T>(PhantomData<T>);
+/// A COSE header with a required `alg` parameter that holds an algorithm from the "COSE Algorithms" registry. Whether
+/// the algorithm can be used for a message is determined when that message is verified.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderWithAlg {
+    algorithm: iana::Algorithm,
+}
 
-impl<T> HeaderWithTyp<T> {
-    pub fn new() -> Self {
-        Self(PhantomData)
+impl HeaderWithAlg {
+    pub fn new(algorithm: iana::Algorithm) -> Self {
+        Self { algorithm }
+    }
+
+    pub fn algorithm(&self) -> iana::Algorithm {
+        self.algorithm
     }
 }
 
-impl<T> Default for HeaderWithTyp<T> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<T> Clone for HeaderWithTyp<T> {
-    fn clone(&self) -> Self {
-        Self::new()
-    }
-}
-
-impl<T> PartialEq for HeaderWithTyp<T> {
-    fn eq(&self, _other: &Self) -> bool {
-        true
-    }
-}
-
-impl<T> Eq for HeaderWithTyp<T> {}
-
-impl<T: CoseTyp> From<HeaderWithTyp<T>> for Header {
-    fn from(_header: HeaderWithTyp<T>) -> Self {
+impl From<HeaderWithAlg> for Header {
+    fn from(value: HeaderWithAlg) -> Self {
         Self {
-            rest: vec![(Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(T::TYP.to_owned()))],
+            alg: Some(Algorithm::Assigned(value.algorithm)),
             ..Default::default()
         }
     }
 }
 
-impl<T: CoseTyp> TryFrom<Header> for HeaderWithTyp<T> {
+impl TryFrom<Header> for HeaderWithAlg {
     type Error = CoseError;
 
     fn try_from(header: Header) -> Result<Self, Self::Error> {
+        match header.alg {
+            Some(Algorithm::Assigned(algorithm)) => Ok(Self { algorithm }),
+            Some(algorithm) => Err(CoseError::UnsupportedAlgorithm(algorithm)),
+            None => Err(CoseError::MissingAlgorithm),
+        }
+    }
+}
+
+/// A COSE header with a required `typ` parameter, as defined in RFC 9596, that holds the [`CoseTyp::TYP`] of `T`, next
+/// to the parameters of `H`.
+#[derive(derive_more::Debug)]
+pub struct HeaderWithTyp<T, H = HeaderWithAlg> {
+    header: H,
+    payload_type: PhantomData<T>,
+}
+
+impl<T, H> HeaderWithTyp<T, H> {
+    pub fn new(header: H) -> Self {
+        Self {
+            header,
+            payload_type: PhantomData,
+        }
+    }
+
+    pub fn header(&self) -> &H {
+        &self.header
+    }
+}
+
+impl<T, H: Clone> Clone for HeaderWithTyp<T, H> {
+    fn clone(&self) -> Self {
+        Self::new(self.header.clone())
+    }
+}
+
+impl<T, H: PartialEq> PartialEq for HeaderWithTyp<T, H> {
+    fn eq(&self, other: &Self) -> bool {
+        self.header == other.header
+    }
+}
+
+impl<T, H: Eq> Eq for HeaderWithTyp<T, H> {}
+
+impl<T: CoseTyp, H: Into<Header>> From<HeaderWithTyp<T, H>> for Header {
+    fn from(value: HeaderWithTyp<T, H>) -> Self {
+        let mut header: Header = value.header.into();
+        header
+            .rest
+            .push((Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(T::TYP.to_owned())));
+
+        header
+    }
+}
+
+impl<T, H, E> TryFrom<Header> for HeaderWithTyp<T, H>
+where
+    T: CoseTyp,
+    H: TryFrom<Header, Error = E>,
+    E: Error + Send + Sync + 'static,
+{
+    type Error = CoseError;
+
+    fn try_from(mut header: Header) -> Result<Self, Self::Error> {
         let typ = header
             .rest
             .iter()
-            .find(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))
-            .map(|(_, value)| value);
-        T::is_valid_typ(typ)?;
+            .position(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))
+            .map(|index| header.rest.remove(index).1);
+        T::is_valid_typ(typ.as_ref())?;
 
-        Ok(Self::new())
+        let header = header
+            .try_into()
+            .map_err(|error: E| CoseError::Header(Box::new(error)))?;
+
+        Ok(Self::new(header))
     }
 }
 
@@ -380,15 +436,20 @@ mod tests {
 
     fn header_with_typ(typ: Value) -> Header {
         Header {
+            alg: Some(Algorithm::Assigned(iana::Algorithm::ES256)),
             rest: vec![(Label::Int(COSE_TYP_HEADER_LABEL), typ)],
             ..Default::default()
         }
     }
 
+    fn toy_typ_header() -> HeaderWithTyp<ToyPayload> {
+        HeaderWithTyp::new(HeaderWithAlg::new(iana::Algorithm::ES256))
+    }
+
     /// RFC 9596, section 2: the `typ` header parameter has label 16 and holds a media type as text.
     #[test]
     fn typ_of_the_payload_type_is_encoded_in_header() {
-        let header = Header::from(HeaderWithTyp::<ToyPayload>::new());
+        let header = Header::from(toy_typ_header());
 
         assert_eq!(header, header_with_typ(Value::Text(TOY_TYP.to_owned())));
     }
@@ -399,7 +460,21 @@ mod tests {
     fn header_with_typ_of_the_payload_type_is_accepted(#[case] typ: &str) {
         let parsed = HeaderWithTyp::<ToyPayload>::try_from(header_with_typ(Value::Text(typ.to_owned()))).unwrap();
 
-        assert_eq!(parsed, HeaderWithTyp::new());
+        assert_eq!(parsed, toy_typ_header());
+        assert_eq!(parsed.header().algorithm(), iana::Algorithm::ES256);
+    }
+
+    #[test]
+    fn header_with_typ_without_alg_of_inner_header_is_rejected() {
+        let header = Header {
+            alg: None,
+            ..header_with_typ(Value::Text(TOY_TYP.to_owned()))
+        };
+
+        assert_matches!(
+            HeaderWithTyp::<ToyPayload>::try_from(header),
+            Err(CoseError::Header(error)) if matches!(error.downcast_ref(), Some(CoseError::MissingAlgorithm))
+        );
     }
 
     #[test]
@@ -423,7 +498,7 @@ mod tests {
     fn x5chain_and_typ_survive_round_trip_through_header() {
         let ca = Ca::generate_mock();
         let x5chain = vec_nonempty![ca.generate_issuer_mock().unwrap().certificate().clone()];
-        let typed = HeaderWithX5chain::with_header(HeaderWithTyp::<ToyPayload>::new(), x5chain.clone());
+        let typed = HeaderWithX5chain::with_header(toy_typ_header(), x5chain.clone());
 
         let header = Header::from(typed.clone());
         assert_eq!(header.rest.len(), 2);
@@ -442,6 +517,39 @@ mod tests {
         assert_matches!(
             HeaderWithX5chain::<HeaderWithTyp<ToyPayload>>::try_from(header),
             Err(CoseError::Header(_))
+        );
+    }
+
+    #[test]
+    fn alg_survives_round_trip_through_header() {
+        let header = Header::from(HeaderWithAlg::new(iana::Algorithm::ES256));
+        assert_eq!(header.alg, Some(Algorithm::Assigned(iana::Algorithm::ES256)));
+
+        let parsed = HeaderWithAlg::try_from(header).unwrap();
+        assert_eq!(parsed.algorithm(), iana::Algorithm::ES256);
+    }
+
+    #[test]
+    fn header_without_alg_is_rejected() {
+        assert_matches!(
+            HeaderWithAlg::try_from(Header::default()),
+            Err(CoseError::MissingAlgorithm)
+        );
+    }
+
+    /// RFC 9052, section 3.1: `alg` is either an integer or a text string from the "COSE Algorithms" registry.
+    #[rstest]
+    #[case::text(Algorithm::Text("ES256".to_owned()))]
+    #[case::private_use(Algorithm::PrivateUse(-70000))]
+    fn header_with_alg_that_is_not_registered_is_rejected(#[case] algorithm: Algorithm) {
+        let header = Header {
+            alg: Some(algorithm.clone()),
+            ..Default::default()
+        };
+
+        assert_matches!(
+            HeaderWithAlg::try_from(header),
+            Err(CoseError::UnsupportedAlgorithm(rejected)) if rejected == algorithm
         );
     }
 }

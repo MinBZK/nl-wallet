@@ -28,6 +28,7 @@ use utils::vec_nonempty;
 
 use crate::CborIntMap;
 use crate::error::CoseError;
+use crate::header::HeaderWithAlg;
 use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
@@ -157,8 +158,10 @@ impl<T: CoseTyp> SignedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>>, N
     where
         T: Serialize,
     {
-        let header =
-            HeaderWithX5chain::with_header(HeaderWithTyp::new(), vec_nonempty![key_pair.certificate().clone()]);
+        let header = HeaderWithX5chain::with_header(
+            HeaderWithTyp::new(HeaderWithAlg::new(iana::Algorithm::ES256)),
+            vec_nonempty![key_pair.certificate().clone()],
+        );
         Self::sign_with_headers(payload, header, NoHeader, key_pair).await
     }
 }
