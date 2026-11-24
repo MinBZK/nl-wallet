@@ -189,6 +189,14 @@ impl CredentialResponse {
         )
     }
 
+    pub fn encrypt(
+        &self,
+        encrypter: &JweEncrypter,
+        encryption_algorithm: EncryptionAlgorithm,
+    ) -> Result<String, JweJsonEncryptionError> {
+        encrypter.encrypt_json(self, encryption_algorithm, None, None, None)
+    }
+
     pub fn into_immediate_credentials(self) -> Option<Credentials> {
         match self {
             Self::Immediate { credentials, .. } => Some(credentials),

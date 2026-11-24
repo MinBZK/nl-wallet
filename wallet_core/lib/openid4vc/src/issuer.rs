@@ -32,11 +32,15 @@ use http_utils::urls::BaseUrl;
 use indexmap::IndexSet;
 use itertools::Itertools;
 use jwe::algorithm::EcdhAlgorithm;
+use jwe::algorithm::EncryptionAlgorithm;
 use jwe::decryption::AllowedDecompression;
 use jwe::decryption::JweDecrypter;
 use jwe::decryption::JweEcdhSecretKey;
+use jwe::encryption::JweEncrypter;
 use jwe::encryption::JwePublicKey;
+use jwe::error::EcdhPublicJwkError;
 use jwe::error::JweJsonDecryptionError;
+use jwe::error::JweJsonEncryptionError;
 use jwt::SignedJwt;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtSignError;
@@ -87,6 +91,7 @@ use crate::credential::CredentialRequestIdentifier;
 use crate::credential::CredentialRequestProofs;
 use crate::credential::CredentialResponse;
 use crate::credential::CredentialResponseContents;
+use crate::credential::CredentialResponseEncryption;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
 use crate::credential::SdJwtCredential;
@@ -95,6 +100,7 @@ use crate::credential_configurations::CredentialConfigurationTypeMetadata;
 use crate::credential_configurations::CredentialConfigurations;
 use crate::credential_offer::CredentialOffer;
 use crate::issuable_document::IssuableDocument;
+use crate::jwe::JweEncryptionAlgorithm;
 use crate::metadata::issuer_metadata::AtLeastTwoU64;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
@@ -263,6 +269,15 @@ pub enum CredentialRequestError {
     #[error("too many copies of a credential were requested: {0}")]
     TooManyCopiesRequested(NonZeroUsize),
 
+    #[error("could not extract public key from \"credential_response_encryption\" JWK: {0}")]
+    ResponseJwkPublicKey(#[source] EcdhPublicJwkError),
+
+    #[error("unsupported encryption algorithm requested in \"credential_response_encryption\": {0}")]
+    ResponseEncryptionAlgorithmUnsupported(String),
+
+    #[error("unsupported compression algorithm requested in \"credential_response_encryption\": {0}")]
+    ResponseEncryptionCompressionUnsupported(String),
+
     #[error("attestation proof is invalid: {0}")]
     InvalidAttestationProof(#[source] KeyAttestationVerificationError),
 
@@ -307,6 +322,9 @@ pub enum CredentialRequestError {
 
     #[error("error converting CredentialPayload to SD-JWT: {0}")]
     SdJwtConversion(#[source] CredentialPayloadIntoSignedSdJwtError),
+
+    #[error("could not encrypt Credential Response: {0}")]
+    ResponseEncryption(#[source] JweJsonEncryptionError),
 }
 
 /// Errors that can occur during handling of the credential preview request.
@@ -1507,6 +1525,13 @@ impl Session<AccessTokenIssued> {
             )
             .await?;
 
+        // If the Wallet requests that the Credential Response be encrypted, check that we support the requested
+        // parameters and prepare an encrypter.
+        let encrypter_and_algorithm = credential_request
+            .credential_response_encryption
+            .map(CredentialResponseEncryption::into_response_encrypter_and_algorithm)
+            .transpose()?;
+
         // Find the credential on offer in the session, based on the identifier in the request.
         let credential = match credential_request.identifier {
             CredentialRequestIdentifier::CredentialIdentifier(credential_id) => {
@@ -1550,9 +1575,21 @@ impl Session<AccessTokenIssued> {
         )
         .await?;
 
-        let response = CredentialResponseContents::Plain(CredentialResponse::new_immediate(credentials));
+        let response = CredentialResponse::new_immediate(credentials);
 
-        Ok(response)
+        // Encrypt the response body if the Wallet requested this.
+        let response_contents = match encrypter_and_algorithm {
+            None => CredentialResponseContents::Plain(response),
+            Some((encrypter, encryption_algorithm)) => {
+                let jwe = response
+                    .encrypt(&encrypter, encryption_algorithm)
+                    .map_err(CredentialRequestError::ResponseEncryption)?;
+
+                CredentialResponseContents::Encrypted(jwe)
+            }
+        };
+
+        Ok(response_contents)
     }
 }
 
@@ -1646,6 +1683,33 @@ impl CredentialRequest {
         }
 
         Ok(attested_keys)
+    }
+}
+
+impl CredentialResponseEncryption {
+    /// Convert the received [`CredentialResponseEncryption`] into a single [`JweEncrypter`] and [`EncryptionAlgorithm`]
+    /// with which to encrypt the Credential Response while checking if the Issuer supports the requested parameters.
+    fn into_response_encrypter_and_algorithm(
+        self,
+    ) -> Result<(JweEncrypter, EncryptionAlgorithm), CredentialRequestError> {
+        let public_key = JwePublicKey::try_from_jwk(&self.jwk).map_err(CredentialRequestError::ResponseJwkPublicKey)?;
+
+        let encryption_algorithm = match self.enc {
+            JweEncryptionAlgorithm::Known(encryption_algorithm) => encryption_algorithm,
+            JweEncryptionAlgorithm::Unknown(encryption_algorithm) => {
+                return Err(CredentialRequestError::ResponseEncryptionAlgorithmUnsupported(
+                    encryption_algorithm,
+                ));
+            }
+        };
+
+        if let Some(compression_algorithm) = self.zip {
+            return Err(CredentialRequestError::ResponseEncryptionCompressionUnsupported(
+                compression_algorithm.to_string(),
+            ));
+        }
+
+        Ok((JweEncrypter::from(public_key), encryption_algorithm))
     }
 }
 
