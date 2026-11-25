@@ -49,6 +49,7 @@ use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::jose::JwsAlgorithm;
 use oauth::metadata::oauth_metadata::AuthorizationServerMetadata;
 use oauth::metadata::oauth_metadata::ClientAttestationMetadataExtension;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::oauth_metadata::ParMetadataExtension;
 use oauth::pkce::S256PkcePair;
 use oauth::scope::Scope;
@@ -434,6 +435,15 @@ pub struct IssuerData<K, L> {
     credential_request_decrypter: JweDecrypter,
     batch_size: NonZeroU8,
 
+    /// Whether the Authorization Code grant is supported, which is the case when this [`Issuer`] is wrapped by an
+    /// [`AuthorizingIssuer`](crate::authorizing_issuer::AuthorizingIssuer) that handles the Authorization Phase.
+    authorization_code_grant: bool,
+
+    /// Whether the Pre-Authorized Code grant is supported, which is the case when this [`Issuer`] is wrapped by a
+    /// [`PreAuthorizingIssuer`](crate::pre_authorizing_issuer::PreAuthorizingIssuer) that creates Pre-Authorized
+    /// sessions.
+    pre_authorized_code_grant: bool,
+
     /// Wallet IDs accepted by this server, MUST be used by the wallet as `iss` in its PoP JWTs.
     accepted_wallet_client_ids: HashSet<String>,
 
@@ -677,6 +687,8 @@ where
             credential_configs,
             credential_request_decrypter,
             batch_size,
+            authorization_code_grant: false,
+            pre_authorized_code_grant: false,
             accepted_wallet_client_ids,
             server_url: server_url.into_inner(),
             metadata,
@@ -814,12 +826,34 @@ fn dpop_nonce_storage_key(nonce: &DpopNonce) -> Nonce {
 }
 
 impl<K, L, S, N> Issuer<K, L, S, N> {
+    /// Announce support for the Authorization Code grant in the OAuth metadata. This is called by
+    /// [`AuthorizingIssuer::new`](crate::authorizing_issuer::AuthorizingIssuer::new), which handles that grant.
+    pub(crate) fn enable_authorization_code_grant(&mut self) {
+        self.issuer_data.authorization_code_grant = true;
+    }
+
+    /// Announce support for the Pre-Authorized Code grant in the OAuth metadata. This is called by
+    /// [`PreAuthorizingIssuer::new`](crate::pre_authorizing_issuer::PreAuthorizingIssuer::new), which handles that
+    /// grant.
+    pub(crate) fn enable_pre_authorized_code_grant(&mut self) {
+        self.issuer_data.pre_authorized_code_grant = true;
+    }
+
     pub fn oauth_metadata(&self) -> IssuerAuthorizationServerMetadata {
         let issuer_url = self.issuer_data.metadata.credential_issuer.as_base_url();
+
+        let grant_types_supported = [
+            (self.issuer_data.authorization_code_grant, GrantType::AuthorizationCode),
+            (self.issuer_data.pre_authorized_code_grant, GrantType::PreAuthorizedCode),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, grant_type)| enabled.then_some(grant_type))
+        .collect();
 
         IssuerAuthorizationServerMetadata {
             oauth_metadata: AuthorizationServerMetadata {
                 authorization_endpoint: Some(issuer_url.join("/issuance/authorize")),
+                grant_types_supported,
                 token_endpoint_auth_methods_supported: Some(IndexSet::from([WIA_CLIENT_AUTH_METHOD.to_string()])),
                 ..AuthorizationServerMetadata::new(
                     self.issuer_data.metadata.credential_issuer.clone(),
@@ -1752,6 +1786,7 @@ mod tests {
     use oauth::errors::ErrorWithCode;
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
+    use oauth::metadata::oauth_metadata::GrantType;
     use oauth::token::AccessToken;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::VerifyingKey;
@@ -1808,6 +1843,36 @@ mod tests {
     use crate::wallet_issuance::issuance_session::HttpIssuanceSession;
     use crate::wallet_issuance::issuance_session::VcMessageClient;
     use crate::wallet_issuance::issuer_registration::IssuerRegistration;
+
+    #[rstest]
+    #[case::none(false, false, vec![])]
+    #[case::authorization_code(true, false, vec![GrantType::AuthorizationCode])]
+    #[case::pre_authorized_code(false, true, vec![GrantType::PreAuthorizedCode])]
+    #[case::both(true, true, vec![GrantType::AuthorizationCode, GrantType::PreAuthorizedCode])]
+    #[tokio::test]
+    async fn test_oauth_metadata_grant_types_supported(
+        #[case] authorization_code_grant: bool,
+        #[case] pre_authorized_code_grant: bool,
+        #[case] expected_grant_types: Vec<GrantType>,
+    ) {
+        let (mut issuer, _, _, _, _) = setup_mock_issuer(
+            "https://example.com/".parse().unwrap(),
+            MOCK_ATTESTATION_TYPES.len().try_into().unwrap(),
+            Arc::new(MemorySessionStore::default()),
+        );
+
+        if authorization_code_grant {
+            issuer.enable_authorization_code_grant();
+        }
+        if pre_authorized_code_grant {
+            issuer.enable_pre_authorized_code_grant();
+        }
+
+        assert_eq!(
+            issuer.oauth_metadata().oauth_metadata.grant_types_supported,
+            expected_grant_types
+        );
+    }
 
     #[tokio::test]
     async fn test_validate_issuable_documents_sd_jwt_described_by_credential_metadata() {

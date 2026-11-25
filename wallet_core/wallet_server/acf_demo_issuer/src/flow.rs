@@ -648,7 +648,7 @@ mod tests {
         );
         let par_store = MemoryStore::new(PAR_TTL);
         let authorizing_issuer = AuthorizingIssuer::new(
-            Arc::new(issuer),
+            issuer,
             par_store,
             flow,
             vec_nonempty![WALLET_REDIRECT_URI.parse().unwrap()],

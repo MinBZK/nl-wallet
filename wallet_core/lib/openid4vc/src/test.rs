@@ -405,7 +405,7 @@ where
     let par_store = MemoryStore::new(PAR_TTL);
     let (issuer, trust_anchors, wptl_ca, crl_verifier, registration_certificate) =
         setup_mock_issuer_from_sd_jwt_metadata(issuer_identifier, type_metadata, sessions);
-    let authorizing_issuer = AuthorizingIssuer::new(Arc::new(issuer), par_store, flow, wallet_redirect_uris);
+    let authorizing_issuer = AuthorizingIssuer::new(issuer, par_store, flow, wallet_redirect_uris);
 
     (
         authorizing_issuer,

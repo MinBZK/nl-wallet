@@ -35,7 +35,10 @@ pub struct PreAuthorizingIssuer<K, L, S, N> {
 }
 
 impl<K, L, S, N> PreAuthorizingIssuer<K, L, S, N> {
-    pub fn new(issuer: Issuer<K, L, S, N>) -> Self {
+    /// Wrap the [`Issuer`], which enables the Pre-Authorized Code grant in its OAuth metadata.
+    pub fn new(mut issuer: Issuer<K, L, S, N>) -> Self {
+        issuer.enable_pre_authorized_code_grant();
+
         Self {
             issuer: Arc::new(issuer),
         }
@@ -80,5 +83,37 @@ where
             CredentialOffer::new_pre_authorized(self.issuer.issuer_identifier().clone(), config_ids, token.into());
 
         Ok(credential_offer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+    use std::sync::Arc;
+
+    use oauth::metadata::oauth_metadata::GrantType;
+
+    use super::PreAuthorizingIssuer;
+    use crate::server_state::MemorySessionStore;
+    use crate::test::setup_mock_issuer;
+
+    #[tokio::test]
+    async fn new_enables_pre_authorized_code_grant() {
+        let (issuer, _, _, _, _) = setup_mock_issuer(
+            "https://example.com/".parse().unwrap(),
+            NonZeroUsize::MIN,
+            Arc::new(MemorySessionStore::default()),
+        );
+
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+
+        assert_eq!(
+            pre_authorizing_issuer
+                .issuer()
+                .oauth_metadata()
+                .oauth_metadata
+                .grant_types_supported,
+            vec![GrantType::PreAuthorizedCode]
+        );
     }
 }

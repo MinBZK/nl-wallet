@@ -12,7 +12,6 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use derive_more::Constructor;
 use futures::join;
 use itertools::Itertools;
 use oauth::authorization::PushedAuthorizationResponse;
@@ -110,7 +109,6 @@ pub enum CompleteAuthorizationError {
 }
 
 /// Authorization Phase wrapper around an Issuance Phase [`Issuer`].
-#[derive(Constructor)]
 pub struct AuthorizingIssuer<K, L, S, N, PAS, AF> {
     issuer: Arc<Issuer<K, L, S, N>>,
     par_store: PAS,
@@ -121,6 +119,23 @@ pub struct AuthorizingIssuer<K, L, S, N, PAS, AF> {
 }
 
 impl<K, L, S, N, PAS, AF> AuthorizingIssuer<K, L, S, N, PAS, AF> {
+    /// Wrap the [`Issuer`], which enables the Authorization Code grant in its OAuth metadata.
+    pub fn new(
+        mut issuer: Issuer<K, L, S, N>,
+        par_store: PAS,
+        flow: AF,
+        wallet_redirect_uris: VecNonEmpty<Url>,
+    ) -> Self {
+        issuer.enable_authorization_code_grant();
+
+        Self {
+            issuer: Arc::new(issuer),
+            par_store,
+            flow,
+            wallet_redirect_uris,
+        }
+    }
+
     pub fn issuer(&self) -> &Arc<Issuer<K, L, S, N>> {
         &self.issuer
     }
@@ -409,6 +424,7 @@ mod tests {
     use oauth::errors::ErrorWithCode;
     use oauth::errors::RedirectError;
     use oauth::issuer_identifier::IssuerIdentifier;
+    use oauth::metadata::oauth_metadata::GrantType;
     use oauth::par::PAR_TTL;
     use oauth::pkce::PkcePair;
     use oauth::pkce::S256PkcePair;
@@ -493,7 +509,7 @@ mod tests {
     fn issuer_and_par(
         entries: Vec<(String, VciAuthorizationRequest)>,
     ) -> (
-        Arc<MockIssuer>,
+        MockIssuer,
         MemoryStore<String, VciAuthorizationRequest>,
         Arc<MemorySessionStore<IssuanceData>>,
         Ca,
@@ -511,7 +527,7 @@ mod tests {
             par_store.store_inner(request_uri, request);
         }
 
-        (Arc::new(issuer), par_store, sessions, wptl_ca)
+        (issuer, par_store, sessions, wptl_ca)
     }
 
     /// Builds an [`AuthorizingIssuer`], building on [`issuer_and_par`] and resulting in the provided
@@ -703,6 +719,21 @@ mod tests {
             .unwrap_err();
 
         assert_matches!(error, ParError::Wia(WiaError::InvalidChallenge));
+    }
+
+    #[tokio::test]
+    async fn new_enables_authorization_code_grant() {
+        let (authorizing_issuer, _sessions, _wptl_ca) =
+            create_authorizing_issuer(vec![], AuthorizeOutcome::RedirectTo(upstream_url()));
+
+        assert_eq!(
+            authorizing_issuer
+                .issuer()
+                .oauth_metadata()
+                .oauth_metadata
+                .grant_types_supported,
+            vec![GrantType::AuthorizationCode]
+        );
     }
 
     #[tokio::test]
