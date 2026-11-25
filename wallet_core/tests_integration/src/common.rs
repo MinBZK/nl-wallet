@@ -58,6 +58,7 @@ use openid4vc::openid4vp::ClientId;
 use openid4vc::openid4vp::VpRequestUri;
 use openid4vc::openid4vp::VpRequestUriMethod;
 use openid4vc::openid4vp::VpRequestUriObject;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use openid4vc::verifier::SessionType;
 use openid4vc::verifier::VerifierUrlParameters;
 use openid4vc::wallet_issuance::discovery::HttpIssuanceDiscovery;
@@ -1103,7 +1104,7 @@ pub async fn start_issuance_server(mut settings: IssuanceServerSettings, hsm: Op
     let (issuer, _, store_connection, server_settings) =
         settings.issuer_settings.into_issuer(hsm.clone()).await.unwrap();
 
-    let issuer = Arc::new(issuer);
+    let pre_authorizing_issuer = Arc::new(PreAuthorizingIssuer::new(issuer));
 
     let disclosure_sessions = SessionStoreVariant::new(store_connection, (&server_settings.storage).into());
 
@@ -1111,7 +1112,7 @@ pub async fn start_issuance_server(mut settings: IssuanceServerSettings, hsm: Op
         .verifier_settings
         .into_disclosure_router(
             hsm,
-            Arc::clone(&issuer),
+            Arc::clone(&pre_authorizing_issuer),
             disclosure_sessions,
             revocation_verifier,
             &server_settings,
@@ -1124,7 +1125,7 @@ pub async fn start_issuance_server(mut settings: IssuanceServerSettings, hsm: Op
             if let Err(error) = issuance_server::server::serve_with_listeners(
                 public_listener,
                 internal_listener,
-                issuer,
+                pre_authorizing_issuer,
                 server_settings,
                 serve_status_lists,
                 [],
@@ -1162,14 +1163,14 @@ pub async fn start_pacf_issuance_server(mut settings: PacfIssuanceServerSettings
 
     let (issuer, _, _, server_settings) = settings.0.into_issuer(None).await.unwrap();
 
-    let issuer = Arc::new(issuer);
+    let pre_authorizing_issuer = Arc::new(PreAuthorizingIssuer::new(issuer));
 
     tokio::spawn(
         async move {
             if let Err(error) = pacf_issuance_server::server::serve_with_listeners(
                 public_listener,
                 internal_listener,
-                issuer,
+                pre_authorizing_issuer,
                 server_settings,
                 serve_status_lists,
                 [],

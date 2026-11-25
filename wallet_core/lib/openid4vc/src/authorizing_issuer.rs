@@ -5,8 +5,9 @@
 //! [`complete_authorization`] for the configured flow to call once it has authenticated the holder
 //! and determined the issuables. Once `complete_authorization` has
 //! written the `AuthCodeIssued` session, the `openid4vc` layer's `/token` on the inner [`Issuer`]) is used in the next
-//! step of the flow. Deployments that only do the pre-authorized-code grant (no flow) use the bare [`Issuer`]
-//! directly and never construct an [`AuthorizingIssuer`].
+//! step of the flow. Deployments that only do the pre-authorized-code grant (no flow) wrap the [`Issuer`] in a
+//! [`PreAuthorizingIssuer`](crate::pre_authorizing_issuer::PreAuthorizingIssuer) instead and never construct an
+//! [`AuthorizingIssuer`].
 
 use std::error::Error;
 use std::sync::Arc;

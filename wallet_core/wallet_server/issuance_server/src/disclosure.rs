@@ -15,8 +15,8 @@ use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::errors::PostAuthResponseErrorCode;
 use openid4vc::issuable_document::IssuableDocument;
 use openid4vc::issuer::IssuanceData;
-use openid4vc::issuer::Issuer;
-use openid4vc::issuer::PreAuthorizedSessionError;
+use openid4vc::pre_authorizing_issuer::PreAuthorizedSessionError;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use openid4vc::server_state::SessionStore;
 use openid4vc::verifier::DisclosureResultHandler;
 use utils::vec_at_least::VecNonEmpty;
@@ -84,7 +84,7 @@ impl AttributesFetcher for HttpAttributesFetcher {
 /// by implementing [`DisclosureResultHandler`].
 pub struct IssuanceResultHandler<AF, K, L, S, N> {
     pub attributes_fetcher: AF,
-    pub issuer: Arc<Issuer<K, L, S, N>>,
+    pub pre_authorizing_issuer: Arc<PreAuthorizingIssuer<K, L, S, N>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -140,7 +140,7 @@ where
             .map_err(|_| BoxedErrorWithCode::new(IssuanceResultHandlerError::NoIssuableAttestations))?;
 
         let credential_offer = self
-            .issuer
+            .pre_authorizing_issuer
             .new_preauthorized_session(to_issue)
             .await
             .map_err(|e| BoxedErrorWithCode::new(IssuanceResultHandlerError::PreAuthorizedSession(e)))?;
@@ -184,6 +184,7 @@ mod tests {
     use openid4vc::issuer::IssuanceData;
     use openid4vc::issuer::Issuer;
     use openid4vc::nonce::memory_store::MemoryNonceStore;
+    use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
     use openid4vc::server_state::MemorySessionStore;
     use openid4vc::server_state::SessionStore;
     use openid4vc::server_state::SessionStoreTimeouts;
@@ -312,7 +313,7 @@ mod tests {
 
         let result_handler = IssuanceResultHandler {
             attributes_fetcher: TestAttributesFetcher,
-            issuer: Arc::new(mock_issuer(Arc::clone(&sessions))),
+            pre_authorizing_issuer: Arc::new(PreAuthorizingIssuer::new(mock_issuer(Arc::clone(&sessions)))),
         };
 
         // The MockAttributesFetcher will return this attestation type in the issuable documents.
@@ -348,8 +349,8 @@ mod tests {
     async fn no_attestations_error() {
         let result_handler = IssuanceResultHandler {
             attributes_fetcher: MockAttributesFetcher(vec![]),
-            issuer: Arc::new(mock_issuer(Arc::new(MemorySessionStore::new(
-                SessionStoreTimeouts::default(),
+            pre_authorizing_issuer: Arc::new(PreAuthorizingIssuer::new(mock_issuer(Arc::new(
+                MemorySessionStore::new(SessionStoreTimeouts::default()),
             )))),
         };
 

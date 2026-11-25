@@ -17,7 +17,7 @@ use hsm::service::Pkcs11Hsm;
 use http_utils::client::TlsPinningConfig;
 use http_utils::urls::BaseUrl;
 use http_utils::urls::DEFAULT_UNIVERSAL_LINK_BASE;
-use issuer_common::IssuanceServerIssuer;
+use issuer_common::IssuanceServerPreAuthorizingIssuer;
 use issuer_common::settings::IssuerSettings;
 use issuer_common::settings::IssuerSettingsValidationError;
 use itertools::Itertools;
@@ -236,7 +236,7 @@ impl VerifierSettings {
     pub async fn into_disclosure_router(
         self,
         hsm: Option<Pkcs11Hsm>,
-        issuer: Arc<IssuanceServerIssuer>,
+        pre_authorizing_issuer: Arc<IssuanceServerPreAuthorizingIssuer>,
         disclosure_sessions: SessionStoreVariant<DisclosureData>,
         revocation_verifier: RevocationVerifier<HttpStatusListClient>,
         server_settings: &Settings,
@@ -282,7 +282,11 @@ impl VerifierSettings {
             HttpAttributesFetcher::try_new(url_configs).map_err(VerifierSettingsError::AttributesFetcher)?;
 
         let factory = VerifierFactory::new(
-            issuer.issuer_identifier().as_base_url().join_base_url("disclosure"),
+            pre_authorizing_issuer
+                .issuer()
+                .issuer_identifier()
+                .as_base_url()
+                .join_base_url("disclosure"),
             self.universal_link_base_url,
             use_cases,
             server_settings.issuer_trust_anchors.clone(),
@@ -290,8 +294,8 @@ impl VerifierSettings {
         );
 
         let result_handler = IssuanceResultHandler {
-            issuer,
             attributes_fetcher,
+            pre_authorizing_issuer,
         };
 
         let router = factory.create_wallet_router(

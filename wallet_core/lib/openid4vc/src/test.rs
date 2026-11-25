@@ -59,6 +59,7 @@ use crate::issuer::IssuanceData;
 use crate::issuer::Issuer;
 use crate::mock::MOCK_WALLET_CLIENT_ID;
 use crate::nonce::memory_store::MemoryNonceStore;
+use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
 use crate::server_state::MemorySessionStore;
 use crate::store::MemoryStore;
 
@@ -67,6 +68,13 @@ pub const MOCK_ATTRS: [(&str, &str); 2] = [("first_name", "John"), ("family_name
 
 pub type MockIssuer<G = TimeGenerator> =
     Issuer<SigningKey, MockObtainingStatusListService, MemorySessionStore<IssuanceData, G>, MemoryNonceStore>;
+
+pub type MockPreAuthorizingIssuer<G = TimeGenerator> = PreAuthorizingIssuer<
+    SigningKey,
+    MockObtainingStatusListService,
+    MemorySessionStore<IssuanceData, G>,
+    MemoryNonceStore,
+>;
 
 pub type MockAuthorizingIssuer<G = TimeGenerator> = AuthorizingIssuer<
     SigningKey,
