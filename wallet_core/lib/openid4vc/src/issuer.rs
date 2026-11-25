@@ -436,7 +436,8 @@ pub struct IssuerData<K, L> {
     batch_size: NonZeroU8,
 
     /// Whether the Authorization Code grant is supported, which is the case when this [`Issuer`] is wrapped by an
-    /// [`AuthorizingIssuer`](crate::authorizing_issuer::AuthorizingIssuer) that handles the Authorization Phase.
+    /// [`AuthorizingIssuer`](crate::authorizing_issuer::AuthorizingIssuer) that handles the Authorization Phase. Only
+    /// then are the endpoints of that phase (PAR and authorize) announced in the OAuth metadata.
     authorization_code_grant: bool,
 
     /// Whether the Pre-Authorized Code grant is supported, which is the case when this [`Issuer`] is wrapped by a
@@ -826,7 +827,8 @@ fn dpop_nonce_storage_key(nonce: &DpopNonce) -> Nonce {
 }
 
 impl<K, L, S, N> Issuer<K, L, S, N> {
-    /// Announce support for the Authorization Code grant in the OAuth metadata. This is called by
+    /// Announce support for the Authorization Code grant in the OAuth metadata, along with the endpoints of the
+    /// Authorization Phase. This is called by
     /// [`AuthorizingIssuer::new`](crate::authorizing_issuer::AuthorizingIssuer::new), which handles that grant.
     pub(crate) fn enable_authorization_code_grant(&mut self) {
         self.issuer_data.authorization_code_grant = true;
@@ -841,9 +843,10 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
 
     pub fn oauth_metadata(&self) -> IssuerAuthorizationServerMetadata {
         let issuer_url = self.issuer_data.metadata.credential_issuer.as_base_url();
+        let authorization_code_grant = self.issuer_data.authorization_code_grant;
 
         let grant_types_supported = [
-            (self.issuer_data.authorization_code_grant, GrantType::AuthorizationCode),
+            (authorization_code_grant, GrantType::AuthorizationCode),
             (self.issuer_data.pre_authorized_code_grant, GrantType::PreAuthorizedCode),
         ]
         .into_iter()
@@ -852,7 +855,7 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
 
         IssuerAuthorizationServerMetadata {
             oauth_metadata: AuthorizationServerMetadata {
-                authorization_endpoint: Some(issuer_url.join("/issuance/authorize")),
+                authorization_endpoint: authorization_code_grant.then(|| issuer_url.join("/issuance/authorize")),
                 grant_types_supported,
                 token_endpoint_auth_methods_supported: Some(IndexSet::from([WIA_CLIENT_AUTH_METHOD.to_string()])),
                 ..AuthorizationServerMetadata::new(
@@ -861,8 +864,9 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
                 )
             },
             par_metadata_extension: ParMetadataExtension {
-                pushed_authorization_request_endpoint: Some(issuer_url.join("/issuance/par")),
-                require_pushed_authorization_requests: true,
+                pushed_authorization_request_endpoint: authorization_code_grant
+                    .then(|| issuer_url.join("/issuance/par")),
+                require_pushed_authorization_requests: authorization_code_grant,
             },
             client_attestation_metadata_extension: ClientAttestationMetadataExtension {
                 challenge_endpoint: Some(issuer_url.join("/issuance/client_auth_challenge")),
@@ -1871,6 +1875,36 @@ mod tests {
         assert_eq!(
             issuer.oauth_metadata().oauth_metadata.grant_types_supported,
             expected_grant_types
+        );
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_oauth_metadata_authorization_phase_endpoints(#[values(true, false)] authorization_code_grant: bool) {
+        let (mut issuer, _, _, _, _) = setup_mock_issuer(
+            "https://example.com/".parse().unwrap(),
+            NonZeroUsize::MIN,
+            Arc::new(MemorySessionStore::default()),
+        );
+
+        if authorization_code_grant {
+            issuer.enable_authorization_code_grant();
+        }
+
+        // The PAR and authorize endpoints should only be announced when the Authorization Code grant is enabled.
+        let metadata = issuer.oauth_metadata();
+
+        assert_eq!(
+            metadata.oauth_metadata.authorization_endpoint,
+            authorization_code_grant.then(|| "https://example.com/issuance/authorize".parse().unwrap())
+        );
+        assert_eq!(
+            metadata.par_metadata_extension.pushed_authorization_request_endpoint,
+            authorization_code_grant.then(|| "https://example.com/issuance/par".parse().unwrap())
+        );
+        assert_eq!(
+            metadata.par_metadata_extension.require_pushed_authorization_requests,
+            authorization_code_grant
         );
     }
 
