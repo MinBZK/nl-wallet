@@ -534,7 +534,7 @@ pub struct AccountServerKeys {
     pub current_certificate_signing_key: CurrentCertificateSigningKey,
     pub previous_certificate_signing_keys: HashMap<Kid, PreviousCertificateSigningKey>,
     pub pin_pubkey_encryption_kids: KidPair,
-    pub revocation_code_key_identifier: Kid,
+    pub revocation_code_kids: KidPair,
 }
 
 #[derive(Debug, Clone)]
@@ -912,7 +912,7 @@ impl<GRC, PIC> AccountServer<GRC, PIC> {
             .map_err(RegistrationError::from),
             encrypt_revocation_code(
                 &user_state.wallet_user_hsm,
-                &self.keys.revocation_code_key_identifier,
+                &self.keys.revocation_code_kids.current,
                 &revocation_code,
             )
             .map_err(RegistrationError::from),
@@ -2010,7 +2010,10 @@ pub mod mock {
                     current: wallet_certificate::mock::ENCRYPTION_KID.clone(),
                     previous: None,
                 },
-                revocation_code_key_identifier: wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID.clone(),
+                revocation_code_kids: KidPair {
+                    current: wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID.clone(),
+                    previous: None,
+                },
             },
             RECOVERY_CODE_CONFIG.clone(),
             AppleAttestationConfiguration {

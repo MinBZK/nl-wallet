@@ -133,7 +133,7 @@ where
 
     let revoked_at = wallet_provider_service::revocation::revoke_wallet_by_revocation_code(
         revocation_code,
-        &router_state.account_server.keys.revocation_code_key_identifier,
+        &router_state.account_server.keys.revocation_code_kids,
         &router_state.user_state,
         &router_state.generators,
         &router_state.audit_log,

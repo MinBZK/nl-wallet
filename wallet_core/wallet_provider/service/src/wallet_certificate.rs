@@ -326,14 +326,16 @@ pub mod mock {
         hsm.generate_generic_secret_key(&pin_hmac_key_identifier(&CERTIFICATE_KID))
             .await
             .unwrap();
-        let revocation_code_key = revocation_code_key_identifiers(&REVOCATION_CODE_ENCRYPTION_KID);
-        hsm.generate_aes_key(&revocation_code_key.mac_key, AesKeyUsage::Cmac)
-            .await
-            .unwrap();
-        hsm.generate_aes_key(&revocation_code_key.encryption_key, AesKeyUsage::Encrypt)
-            .await
-            .unwrap();
+        generate_revocation_code_keys(&hsm, &REVOCATION_CODE_ENCRYPTION_KID).await;
         hsm
+    }
+
+    pub async fn generate_revocation_code_keys(hsm: &MockHsm<HsmError>, kid: &Kid) {
+        let key = revocation_code_key_identifiers(kid);
+        hsm.generate_aes_key(&key.mac_key, AesKeyUsage::Cmac).await.unwrap();
+        hsm.generate_aes_key(&key.encryption_key, AesKeyUsage::Encrypt)
+            .await
+            .unwrap();
     }
 
     #[derive(Clone)]

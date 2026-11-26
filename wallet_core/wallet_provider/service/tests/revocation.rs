@@ -39,6 +39,7 @@ use utils::vec_nonempty;
 use uuid::Uuid;
 use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
+use wallet_provider_domain::keys::KidPair;
 use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 use wallet_provider_domain::model::wallet_user::WalletUserAttestationCreate;
@@ -70,6 +71,7 @@ use wallet_provider_service::revocation::revoke_wallets_by_recovery_code;
 use wallet_provider_service::revocation::revoke_wallets_by_wallet_id;
 use wallet_provider_service::revocation::system_revoke_wallets_by_recovery_code_list;
 use wallet_provider_service::wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID;
+use wallet_provider_service::wallet_certificate::mock::generate_revocation_code_keys;
 use wallet_provider_service::wallet_certificate::mock::setup_hsm;
 
 async fn setup_state(
@@ -255,6 +257,25 @@ fn partition_by_indices<T>(iterator: impl IntoIterator<Item = T>, indices_to_rev
             Either::Right(val)
         }
     })
+}
+
+fn revocation_code_kids() -> KidPair {
+    KidPair {
+        current: REVOCATION_CODE_ENCRYPTION_KID.clone(),
+        previous: None,
+    }
+}
+
+/// The revocation code kids as they are after a key rollover: a newly generated key is the current one, and
+/// the key that was current before is the previous one.
+async fn rolled_over_revocation_code_kids(hsm: &MockHsm<HsmError>) -> KidPair {
+    let new_kid = Kid::try_new("rolled_over_revocation_code_key").unwrap();
+    generate_revocation_code_keys(hsm, &new_kid).await;
+
+    KidPair {
+        current: new_kid,
+        previous: Some(REVOCATION_CODE_ENCRYPTION_KID.clone()),
+    }
 }
 
 #[expect(clippy::type_complexity)]
@@ -559,7 +580,7 @@ async fn test_revoke_wallet_by_revocation_code() {
     let first_time_gen = MockTimeGenerator::epoch();
     let revocation_date_time = revoke_wallet_by_revocation_code::<_, _, _, _>(
         revocation_code.clone(),
-        &REVOCATION_CODE_ENCRYPTION_KID,
+        &revocation_code_kids(),
         &user_state,
         &first_time_gen,
         &MockAuditLog,
@@ -584,7 +605,7 @@ async fn test_revoke_wallet_by_revocation_code() {
     let second_time_gen = MockTimeGenerator::default();
     let idempotent_date_time = revoke_wallet_by_revocation_code::<_, _, _, _>(
         revocation_code,
-        &REVOCATION_CODE_ENCRYPTION_KID,
+        &revocation_code_kids(),
         &user_state,
         &second_time_gen,
         &MockAuditLog,
@@ -607,6 +628,74 @@ async fn test_revoke_wallet_by_revocation_code() {
     .await;
 }
 
+/// A wallet that registered before a key rollover has its revocation code stored under the previous key. Its
+/// revocation code should keep working for as long as that key is configured as the previous one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_revoke_wallet_by_revocation_code_previous_key() {
+    let db_setup = DbSetup::create().await;
+    let temp_dir = tempfile::tempdir().unwrap();
+    let publish_dir = PublishDir::try_new(temp_dir.path().to_path_buf()).unwrap();
+    let (user_state, revocation_helper) = setup_state(&db_setup, publish_dir.clone()).await;
+
+    let (wallets_with_codes, wias) =
+        register_wallets_to_revoke_with_revocation_codes(vec![1], &user_state, &REVOCATION_CODE_ENCRYPTION_KID).await;
+    let (wallet_id, revocation_code) = wallets_with_codes.into_iter().exactly_one().unwrap();
+    let wias = wias.into_iter().flatten().collect_vec();
+
+    let kids_after_rollover = rolled_over_revocation_code_kids(&user_state.wallet_user_hsm).await;
+
+    revoke_wallet_by_revocation_code::<_, _, _, _>(
+        revocation_code,
+        &kids_after_rollover,
+        &user_state,
+        &MockTimeGenerator::default(),
+        &MockAuditLog,
+    )
+    .await
+    .expect("revocation code stored under the previous key should be found");
+
+    verify_revocation(
+        std::iter::once(&wallet_id),
+        Some(RevocationReason::UserRequest),
+        &wias,
+        Some(&publish_dir),
+        &user_state,
+        &revocation_helper,
+        StatusType::Invalid,
+    )
+    .await;
+}
+
+/// Once the previous key is no longer configured, revocation codes stored under it are no longer found.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_revoke_wallet_by_revocation_code_retired_key() {
+    let db_setup = DbSetup::create().await;
+    let temp_dir = tempfile::tempdir().unwrap();
+    let publish_dir = PublishDir::try_new(temp_dir.path().to_path_buf()).unwrap();
+    let (user_state, _) = setup_state(&db_setup, publish_dir).await;
+
+    let (wallets_with_codes, _) =
+        register_wallets_to_revoke_with_revocation_codes(vec![1], &user_state, &REVOCATION_CODE_ENCRYPTION_KID).await;
+    let (_, revocation_code) = wallets_with_codes.into_iter().exactly_one().unwrap();
+
+    let kids_after_retirement = KidPair {
+        previous: None,
+        ..rolled_over_revocation_code_kids(&user_state.wallet_user_hsm).await
+    };
+
+    let err = revoke_wallet_by_revocation_code::<_, _, _, _>(
+        revocation_code,
+        &kids_after_retirement,
+        &user_state,
+        &MockTimeGenerator::default(),
+        &MockAuditLog,
+    )
+    .await
+    .unwrap_err();
+
+    assert_matches!(err, RevocationError::RevocationCodeNotFound(_));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn test_revoke_wallet_by_revocation_code_not_found() {
     let db_setup = DbSetup::create().await;
@@ -622,7 +711,7 @@ async fn test_revoke_wallet_by_revocation_code_not_found() {
 
     let err = revoke_wallet_by_revocation_code::<_, _, _, _>(
         bogus_code.clone(),
-        &REVOCATION_CODE_ENCRYPTION_KID,
+        &revocation_code_kids(),
         &user_state,
         &MockTimeGenerator::default(),
         &MockAuditLog,
@@ -663,7 +752,7 @@ async fn test_revoke_wallet_by_revocation_code_hsm_error() {
 
     let err = revoke_wallet_by_revocation_code::<_, _, _, _>(
         RevocationCode::new_random(),
-        &REVOCATION_CODE_ENCRYPTION_KID,
+        &revocation_code_kids(),
         &user_state,
         &MockTimeGenerator::default(),
         &MockAuditLog,
@@ -704,7 +793,7 @@ async fn test_revoke_wallet_by_revocation_code_wia_error() {
 
     let err = revoke_wallet_by_revocation_code::<_, _, _, _>(
         revocation_code,
-        &REVOCATION_CODE_ENCRYPTION_KID,
+        &revocation_code_kids(),
         &user_state,
         &MockTimeGenerator::default(),
         &MockAuditLog,

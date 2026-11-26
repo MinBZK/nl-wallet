@@ -2,7 +2,6 @@ public_url = "https://${SERVICES_HOST}:${WALLET_PROVIDER_PORT}/"
 
 current_certificate_kid = "${WP_CERTIFICATE_KID}"
 current_instruction_result_kid = "${WP_INSTRUCTION_RESULT_KID}"
-revocation_code_key_identifier = "${WP_REVOCATION_CODE_KID}"
 
 wia_certificate = "${WP_WIA_CERTIFICATE}"
 wia_signing_key_identifier = "wia_signing_key"
@@ -45,6 +44,9 @@ current = "${WP_ATTESTATION_WRAPPING_KID}"
 
 [pin_pubkey_encryption_kid]
 current = "${WP_PIN_PUBKEY_ENCRYPTION_KID}"
+
+[revocation_code_kid]
+current = "${WP_REVOCATION_CODE_KID}"
 
 [recovery_code_paths]
 "urn:eudi:pid:nl:1" = ["recovery_code"]

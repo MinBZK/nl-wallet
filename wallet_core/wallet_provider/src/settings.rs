@@ -55,7 +55,7 @@ pub struct Settings {
     pub current_instruction_result_kid: Kid,
     pub attestation_wrapping_kid: KidPair,
     pub pin_pubkey_encryption_kid: KidPair,
-    pub revocation_code_key_identifier: Kid,
+    pub revocation_code_kid: KidPair,
     pub recovery_code_paths: HashMap<String, VecNonEmpty<String>>,
     pub database: DatabaseSettings,
     pub audit_log: DatabaseSettings,
@@ -248,7 +248,6 @@ pub struct AndroidRootPublicKey(RootPublicKey);
 impl Settings {
     pub fn new() -> Result<Self, ConfigError> {
         Config::builder()
-            .set_default("revocation_code_key_identifier", "revocation_code_key")?
             .set_default("wia_status_list.list_size", 100_000)?
             .set_default("wia_status_list.create_threshold_ratio", 0.01)?
             .set_default("wia_status_list.expiry_in_hours", 24)?
