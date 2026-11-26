@@ -787,18 +787,27 @@ where
     }
 
     /// Fetches the stored attestations that incoming credentials of `incoming_kinds` could renew, and returns a
-    /// [`renewal_matcher`] for them. For PID issuance, `pid_config` should be provided: stored PIDs of every configured
-    /// PID credential kind are then included, as a PID renews a stored PID of another PID attestation type.
+    /// [`renewal_matcher`] for them. For PID issuance, `pid_config` should be provided: for every format of an incoming
+    /// PID, stored PIDs of every configured PID attestation type in that format are then included, as a PID renews a
+    /// stored PID of another PID attestation type.
     async fn fetch_renewal_matcher(
         &self,
         mut incoming_kinds: HashSet<CredentialKind>,
         pid_config: Option<&PidAttributesConfiguration>,
     ) -> Result<impl FnMut(Format, &CredentialContents) -> Option<Uuid>, IssuanceError> {
-        incoming_kinds.extend(
+        let pid_kinds = pid_config.map(|pid_config| {
+            let pid_formats = incoming_kinds
+                .iter()
+                .filter(|kind| pid_config.contains_credential_kind(kind.as_ref()))
+                .map(|kind| kind.format)
+                .collect::<HashSet<_>>();
+
             pid_config
-                .into_iter()
-                .flat_map(|pid_config| pid_config.credential_kinds().map(CredentialKindRef::into_owned)),
-        );
+                .credential_kinds()
+                .filter(move |kind| pid_formats.contains(&kind.format))
+                .map(CredentialKindRef::into_owned)
+        });
+        incoming_kinds.extend(pid_kinds.into_iter().flatten());
 
         let stored = self
             .storage
@@ -2019,6 +2028,9 @@ mod tests {
             .mut_storage()
             .expect_fetch_unique_attestations_by_credential_kinds()
             .returning(move |credential_kinds| {
+                // Only an SD-JWT PID is offered, which cannot renew a stored mdoc PID.
+                assert!(credential_kinds.iter().all(|kind| kind.format == Format::SdJwt));
+
                 Ok(credential_kinds
                     .contains(&stored_credential_kind)
                     .then(|| stored.clone())
