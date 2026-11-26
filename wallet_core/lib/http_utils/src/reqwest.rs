@@ -252,14 +252,17 @@ impl HttpClient {
     where
         T: DeserializeOwned,
     {
-        self.0
-            .get(url)
-            .header(ACCEPT, APPLICATION_JSON.as_ref())
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await
+        self.get_json_with(url, std::convert::identity).await
+    }
+
+    pub async fn get_json_with<T, F>(&self, url: impl IntoUrl, adapter: F) -> Result<T, reqwest::Error>
+    where
+        T: DeserializeOwned,
+        F: FnOnce(RequestBuilder) -> RequestBuilder,
+    {
+        let request_builder = self.0.get(url).header(ACCEPT, APPLICATION_JSON.as_ref());
+
+        adapter(request_builder).send().await?.error_for_status()?.json().await
     }
 
     pub async fn get_jwt(&self, url: impl IntoUrl) -> Result<String, reqwest::Error> {

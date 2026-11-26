@@ -468,6 +468,8 @@ where
                     config.wrpac_trust_anchors(),
                     config.wrprc_trust_anchors(),
                 ),
+                // TODO (PVW-6574): Receive UI language from Flutter and pass it along.
+                "en".parse().unwrap(),
                 String::from(NL_WALLET_CLIENT_ID),
                 redirect_uri,
             )
