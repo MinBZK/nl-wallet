@@ -735,6 +735,15 @@ export WP_PIN_PUBKEY_ENCRYPTION_KID
 generate_wp_aes_key pin_pubkey_encryption
 export WP_PIN_PUBKEY_ENCRYPTION_KEY_PATH="${TARGET_DIR}/wallet_provider/pin_pubkey_encryption.key"
 
+WP_REVOCATION_CODE_KID=0
+export WP_REVOCATION_CODE_KID
+
+# The revocation code is encrypted with AES-SIV, which takes two keys: one for AES-CMAC and one for AES-CTR
+generate_wp_aes_key revocation_code_mac
+export WP_REVOCATION_CODE_MAC_KEY_PATH="${TARGET_DIR}/wallet_provider/revocation_code_mac.key"
+generate_wp_aes_key revocation_code_encryption
+export WP_REVOCATION_CODE_ENCRYPTION_KEY_PATH="${TARGET_DIR}/wallet_provider/revocation_code_encryption.key"
+
 APPLE_ROOT_CA=$(openssl x509 -in "${SCRIPTS_DIR}/../wallet_core/lib/apple_app_attest/assets/Apple_App_Attestation_Root_CA.pem" -outform DER | ${BASE64})
 export APPLE_ROOT_CA
 
@@ -768,6 +777,8 @@ render_template "${DEVENV}/wallet-config.json.template" "${TARGET_DIR}/wallet-co
 
 softhsm2-util --import "${WP_ATTESTATION_WRAPPING_KEY_PATH}" --aes --pin "${HSM_USER_PIN}" --id "$(echo -n "attestation_wrapping" | xxd -p)" --label "attestation_wrapping_${WP_ATTESTATION_WRAPPING_KID}" --token "${HSM_TOKEN}"
 softhsm2-util --import "${WP_PIN_PUBKEY_ENCRYPTION_KEY_PATH}" --aes --pin "${HSM_USER_PIN}" --id "$(echo -n "pin_pubkey_encryption" | xxd -p)" --label "pin_pubkey_encryption_${WP_PIN_PUBKEY_ENCRYPTION_KID}" --token "${HSM_TOKEN}"
+softhsm2-util --import "${WP_REVOCATION_CODE_MAC_KEY_PATH}" --aes --pin "${HSM_USER_PIN}" --id "$(echo -n "revocation_code_mac" | xxd -p)" --label "revocation_code_mac_${WP_REVOCATION_CODE_KID}" --token "${HSM_TOKEN}"
+softhsm2-util --import "${WP_REVOCATION_CODE_ENCRYPTION_KEY_PATH}" --aes --pin "${HSM_USER_PIN}" --id "$(echo -n "revocation_code_encryption" | xxd -p)" --label "revocation_code_encryption_${WP_REVOCATION_CODE_KID}" --token "${HSM_TOKEN}"
 
 p11tool --login --write \
   --secret-key="$(openssl rand -hex 32 | tr -d '\n')" \
@@ -781,13 +792,6 @@ p11tool --login --write \
   --secret-key="$(openssl rand -hex 32 | tr -d '\n')" \
   --set-pin "${HSM_USER_PIN}" \
   --label="pin_hmac_1" \
-  --provider="${HSM_LIBRARY_PATH}" \
-  "${HSM_TOKEN_URL}"
-
-p11tool --login --write \
-  --secret-key="$(openssl rand -hex 32 | tr -d '\n')" \
-  --set-pin "${HSM_USER_PIN}" \
-  --label="revocation_code_key" \
   --provider="${HSM_LIBRARY_PATH}" \
   "${HSM_TOKEN_URL}"
 

@@ -7,7 +7,9 @@ use audit_log::model::FromAuditLogError;
 use chrono::DateTime;
 use chrono::Utc;
 use crypto::keys::SecureEcdsaKey;
+use crypto::kid::Kid;
 use hsm::model::Hsm;
+use hsm::model::encrypted::SivEncrypted;
 use hsm::service::HsmError;
 use itertools::Itertools;
 use token_status_list::status_list_service::StatusListService;
@@ -22,6 +24,7 @@ use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 use wallet_provider_domain::model::wallet_user::WalletUserIsRevoked;
 use wallet_provider_domain::model::wallet_user::WalletUserState;
+use wallet_provider_domain::model::wallet_user::WithKid;
 use wallet_provider_domain::repository::Committable;
 use wallet_provider_domain::repository::PersistenceError;
 use wallet_provider_domain::repository::TransactionStarter;
@@ -30,6 +33,7 @@ use wallet_provider_domain::repository::WalletUserRepository;
 
 use crate::account_server::UserState;
 use crate::flags::WalletFlags;
+use crate::keys::revocation_code_key_identifiers;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RevocationError {
@@ -45,8 +49,8 @@ pub enum RevocationError {
     #[error("wallet ID not found: {0:?}")]
     WalletIdsNotFound(HashSet<WalletId>),
 
-    #[error("error signing hmac for revocation code: {0}")]
-    RevocationCodeHmac(#[source] HsmError),
+    #[error("error encrypting revocation code: {0}")]
+    RevocationCodeEncryption(#[source] HsmError),
 
     #[error("revocation code not found: {0}")]
     RevocationCodeNotFound(String),
@@ -64,10 +68,33 @@ impl FromAuditLogError for RevocationError {
     }
 }
 
+/// Encrypts a revocation code under the keys identified by `kid`. The encryption is deterministic, so that a
+/// wallet user can be looked up by the resulting ciphertext.
+pub async fn encrypt_revocation_code<H>(
+    hsm: &H,
+    kid: &Kid,
+    revocation_code: &RevocationCode,
+) -> Result<WithKid<SivEncrypted<RevocationCode>>, HsmError>
+where
+    H: Hsm<Error = HsmError>,
+{
+    let value = hsm
+        .encrypt_siv(
+            &revocation_code_key_identifiers(kid),
+            Vec::from(revocation_code.as_ref()),
+        )
+        .await?;
+
+    Ok(WithKid {
+        value,
+        kid: kid.clone(),
+    })
+}
+
 #[audited]
 pub async fn revoke_wallet_by_revocation_code<T, R, F, H>(
     #[audit] revocation_code: RevocationCode,
-    revocation_code_key_identifier: &str,
+    revocation_code_kid: &Kid,
     user_state: &UserState<R, F, H, impl SecureEcdsaKey, impl StatusListService>,
     time: &impl Generator<DateTime<Utc>>,
     #[auditor] audit_log: &impl AuditLog,
@@ -79,17 +106,16 @@ where
 {
     let revocation_reason = RevocationReason::UserRequest;
 
-    let revocation_code_hmac = user_state
-        .wallet_user_hsm
-        .sign_hmac(revocation_code_key_identifier, revocation_code.as_ref().as_bytes())
-        .await
-        .map_err(RevocationError::RevocationCodeHmac)?;
+    let encrypted_revocation_code =
+        encrypt_revocation_code(&user_state.wallet_user_hsm, revocation_code_kid, &revocation_code)
+            .await
+            .map_err(RevocationError::RevocationCodeEncryption)?;
 
     let tx = user_state.repositories.begin_transaction().await?;
 
     let wallet_user_result = user_state
         .repositories
-        .find_wallet_user_by_revocation_code(&tx, revocation_code_hmac.as_slice())
+        .find_wallet_user_by_revocation_code(&tx, &[encrypted_revocation_code])
         .await?;
 
     let QueryResult::Found(wallet_user) = wallet_user_result else {

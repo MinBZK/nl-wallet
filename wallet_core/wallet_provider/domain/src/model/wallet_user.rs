@@ -11,12 +11,14 @@ use derive_more::Display;
 use derive_more::From;
 use derive_more::Into;
 use hsm::model::encrypted::Encrypted;
+use hsm::model::encrypted::SivEncrypted;
 use hsm::model::wrapped_key::WrappedKey;
 use p256::ecdsa::VerifyingKey;
 use semver::Version;
 use serde::Deserialize;
 use serde::Serialize;
 use uuid::Uuid;
+use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
 use wallet_account::messages::transfer::TransferSessionState;
 
@@ -46,7 +48,7 @@ pub struct WalletUser {
     pub instruction_sequence_number: u64,
     pub attestation: WalletUserAttestation,
     pub state: WalletUserState,
-    pub revocation_code_hmac: Vec<u8>,
+    pub encrypted_revocation_code: WithKid<SivEncrypted<RevocationCode>>,
     pub revocation_registration: Option<RevocationRegistration>,
     pub recovery_code: Option<RecoveryCode>,
     pub recovery_code_is_denied: bool,
@@ -124,7 +126,7 @@ pub struct WalletUserCreate {
     pub encrypted_pin_pubkey: WithKid<Encrypted<VerifyingKey>>,
     pub attestation_date_time: DateTime<Utc>,
     pub attestation: WalletUserAttestationCreate,
-    pub revocation_code_hmac: Vec<u8>,
+    pub encrypted_revocation_code: WithKid<SivEncrypted<RevocationCode>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, strum::Display, strum::EnumString)]
@@ -218,6 +220,7 @@ pub mod mock {
     use crypto::utils::random_bytes;
     use hsm::model::encrypted::Encrypted;
     use hsm::model::encrypted::InitializationVector;
+    use hsm::model::encrypted::SivEncrypted;
     use p256::ecdsa::VerifyingKey;
     use uuid::uuid;
 
@@ -258,7 +261,10 @@ SssTb0eI53lvfdvG/xkNcktwsXEIPL1y3lUKn1u1ZhFTnQn4QKmnvaN4uQ==
                 identifiers: AndroidHardwareIdentifiers::default(),
             },
             state: WalletUserState::Active,
-            revocation_code_hmac: random_bytes(32),
+            encrypted_revocation_code: WithKid {
+                value: SivEncrypted::dangerous_from_storage(random_bytes(32)),
+                kid: Kid::try_from("0").unwrap(),
+            },
             revocation_registration: None,
             recovery_code: None,
             recovery_code_is_denied: false,

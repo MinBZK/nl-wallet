@@ -3,6 +3,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crypto::aes_siv::AesSivBackend;
+use crypto::aes_siv::AesSivError;
+use crypto::aes_siv::AesSivKey;
+use crypto::aes_siv::AesSivKeysEqualError;
+use crypto::aes_siv::aes_siv_decrypt;
+use crypto::aes_siv::aes_siv_encrypt;
 use crypto::p256_der::verifying_key_sha256;
 use crypto::utils::random_bytes;
 use crypto::utils::sha256;
@@ -31,11 +36,14 @@ use utils::spawn;
 use utils::vec_at_least;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
+use zeroize::Zeroizing;
 
 use crate::finalize::Pkcs11FinalizePool;
+use crate::model::AesSivKeyIdentifiers;
 use crate::model::Hsm;
 use crate::model::encrypted::Encrypted;
 use crate::model::encrypted::InitializationVector;
+use crate::model::encrypted::SivEncrypted;
 use crate::model::wrapped_key::WrappedKey;
 use crate::settings;
 
@@ -64,6 +72,12 @@ pub enum HsmError {
 
     #[error("CMAC has wrong length: expected {expected}, got {actual}")]
     IncorrectCmacLength { expected: usize, actual: usize },
+
+    #[error("AES-SIV error: {0}")]
+    AesSiv(#[source] AesSivError),
+
+    #[error("AES-SIV keys resolve to the same key: {0}")]
+    AesSivKeysEqual(#[source] AesSivKeysEqualError),
 
     #[cfg(feature = "mock")]
     #[error("hmac error: {0}")]
@@ -320,6 +334,13 @@ impl Pkcs11Session {
             .ok_or(HsmError::KeyNotFound(identifier))
     }
 
+    fn find_aes_siv_key(&self, key: AesSivKeyIdentifiers) -> Result<AesSivKey<SecretKeyHandle, SecretKeyHandle>> {
+        let mac_key = SecretKeyHandle(self.find_key(key.mac_key, HandleType::Secret)?);
+        let encryption_key = SecretKeyHandle(self.find_key(key.encryption_key, HandleType::Secret)?);
+
+        AesSivKey::try_new(mac_key, encryption_key).map_err(HsmError::AesSivKeysEqual)
+    }
+
     /// Generates an ephemeral P-256 key pair as session objects, for wrapping. The private key is extractable, so
     /// that it can be wrapped, but cannot be used for signing directly.
     fn generate_session_signing_key_pair(&self) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
@@ -506,6 +527,36 @@ impl Hsm for Pkcs11Hsm {
     async fn decrypt_gcm<T>(&self, identifier: &str, encrypted: Encrypted<T>) -> Result<Vec<u8>> {
         let handle = self.get_secret_key_handle(identifier).await?;
         Pkcs11Client::decrypt_gcm(self, &handle, encrypted.iv, encrypted.data).await
+    }
+
+    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
+    async fn encrypt_siv<T>(&self, key: &AesSivKeyIdentifiers, plaintext: Vec<u8>) -> Result<SivEncrypted<T>> {
+        let key = key.clone();
+
+        let ciphertext = self
+            .with_session(move |session| {
+                let key = session.find_aes_siv_key(key)?;
+                aes_siv_encrypt(&session, &key, plaintext).map_err(HsmError::AesSiv)
+            })
+            .await?;
+
+        Ok(SivEncrypted::new(ciphertext))
+    }
+
+    #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
+    async fn decrypt_siv<T>(
+        &self,
+        key: &AesSivKeyIdentifiers,
+        ciphertext: SivEncrypted<T>,
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let key = key.clone();
+        let ciphertext = ciphertext.into();
+
+        self.with_session(move |session| {
+            let key = session.find_aes_siv_key(key)?;
+            aes_siv_decrypt(&session, &key, ciphertext).map_err(HsmError::AesSiv)
+        })
+        .await
     }
 }
 

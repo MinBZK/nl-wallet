@@ -12,6 +12,7 @@ use config::ConfigError;
 use crypto::aes_siv::AesSivKey;
 use crypto::aes_siv::aes_siv_decrypt;
 use crypto::aes_siv::aes_siv_encrypt;
+use crypto::aes_siv::test::AES_SIV_TEST_CASES;
 use crypto::aes_siv::test::test_aes_cmac;
 use crypto::aes_siv::test::test_aes_ctr;
 use crypto::aes_siv::test::test_aes_siv_decrypt;
@@ -28,9 +29,11 @@ use serde_with::serde_as;
 use tempfile::TempDir;
 use utils::path::prefix_local_path;
 
+use crate::model::AesSivKeyIdentifiers;
 use crate::model::Hsm;
 use crate::model::TestHsm;
 use crate::model::encrypted::Encrypted;
+use crate::model::encrypted::SivEncrypted;
 use crate::model::encrypter::Decrypter;
 use crate::model::encrypter::Encrypter;
 use crate::model::mock::MockHsm;
@@ -394,6 +397,49 @@ impl TestCase<Pkcs11Hsm> {
         .unwrap();
     }
 
+    pub async fn encrypt_decrypt_siv(self: TestCase<Pkcs11Hsm>) {
+        // The properties of AES-SIV itself are covered by the `aes_siv` tests and the test vectors. This
+        // covers what the identifier-based methods add: resolving keys by identifier.
+        let key = self.generate_siv_key().await;
+        let other_key = self.generate_siv_key().await;
+
+        let plaintext = random_bytes(32);
+
+        let ciphertext: SivEncrypted<Vec<u8>> = self.hsm.encrypt_siv(&key, plaintext.clone()).await.unwrap();
+        let decrypted = self.hsm.decrypt_siv(&key, ciphertext.clone()).await.unwrap();
+        assert_eq!(decrypted.as_slice(), plaintext.as_slice());
+
+        let other_ciphertext = self.hsm.encrypt_siv(&other_key, plaintext.clone()).await.unwrap();
+        assert_ne!(ciphertext, other_ciphertext);
+
+        let missing_key = AesSivKeyIdentifiers {
+            mac_key: self.new_identifier(),
+            encryption_key: self.new_identifier(),
+        };
+        self.hsm
+            .encrypt_siv::<Vec<u8>>(&missing_key, plaintext)
+            .await
+            .unwrap_err();
+    }
+
+    /// Generates the two halves of an AES-SIV key, with the key usage each of them needs.
+    async fn generate_siv_key(&self) -> AesSivKeyIdentifiers {
+        let mac_key_identifier = self.new_identifier();
+        let encryption_key_identifier = self.new_identifier();
+
+        TestHsm::generate_aes_key(&self.hsm, &mac_key_identifier, AesKeyUsage::Cmac)
+            .await
+            .unwrap();
+        TestHsm::generate_aes_key(&self.hsm, &encryption_key_identifier, AesKeyUsage::Encrypt)
+            .await
+            .unwrap();
+
+        AesSivKeyIdentifiers {
+            mac_key: mac_key_identifier,
+            encryption_key: encryption_key_identifier,
+        }
+    }
+
     /// Runs the pinned AES-SIV vectors from the `crypto` crate through the HSM, checking that the
     /// PKCS#11 primitives produce RFC 5297 output rather than merely output they agree with
     /// themselves on.
@@ -429,6 +475,43 @@ impl TestCase<Pkcs11Hsm> {
             })
             .await
             .unwrap();
+    }
+
+    /// Runs the pinned AES-SIV vectors through [`Hsm::encrypt_siv()`] and [`Hsm::decrypt_siv()`]. Next
+    /// to the vectors above, this checks that the two halves of the key end up at the right primitive:
+    /// with K1 and K2 swapped, a round trip would still succeed, but the output would not match.
+    pub async fn encrypt_decrypt_siv_test_vectors(self: TestCase<Pkcs11Hsm>) {
+        self.ensure_keys_can_be_imported(&self.hsm).await;
+
+        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
+            let (mac_key, encryption_key) = case.keys();
+            let mac_key_identifier = self.new_identifier();
+            let encryption_key_identifier = self.new_identifier();
+
+            self.hsm
+                .import_aes_key(&mac_key_identifier, AesKeyUsage::Cmac, mac_key)
+                .await
+                .unwrap();
+            self.hsm
+                .import_aes_key(&encryption_key_identifier, AesKeyUsage::Encrypt, encryption_key)
+                .await
+                .unwrap();
+
+            let key = AesSivKeyIdentifiers {
+                mac_key: mac_key_identifier,
+                encryption_key: encryption_key_identifier,
+            };
+
+            let ciphertext: SivEncrypted<Vec<u8>> = self.hsm.encrypt_siv(&key, case.plaintext.to_vec()).await.unwrap();
+            assert_eq!(ciphertext.as_ref(), case.expected, "case {index}");
+
+            let plaintext = self
+                .hsm
+                .decrypt_siv(&key, SivEncrypted::<Vec<u8>>::new(case.expected.to_vec()))
+                .await
+                .unwrap();
+            assert_eq!(plaintext.as_slice(), case.plaintext, "case {index}");
+        }
     }
 
     pub async fn aes_cmac_test_vectors(self: TestCase<Pkcs11Hsm>) {

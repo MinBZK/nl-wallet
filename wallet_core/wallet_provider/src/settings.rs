@@ -55,7 +55,7 @@ pub struct Settings {
     pub current_instruction_result_kid: Kid,
     pub attestation_wrapping_kid: KidPair,
     pub pin_pubkey_encryption_kid: KidPair,
-    pub revocation_code_key_identifier: String,
+    pub revocation_code_key_identifier: Kid,
     pub recovery_code_paths: HashMap<String, VecNonEmpty<String>>,
     pub database: DatabaseSettings,
     pub audit_log: DatabaseSettings,

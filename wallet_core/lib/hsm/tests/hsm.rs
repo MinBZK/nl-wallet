@@ -14,6 +14,7 @@ use serial_test::serial;
 #[case::encrypt_ctr(TestCase::encrypt_ctr)]
 #[case::cmac(TestCase::cmac)]
 #[case::aes_siv(TestCase::aes_siv)]
+#[case::encrypt_decrypt_siv(TestCase::encrypt_decrypt_siv)]
 #[tokio::test]
 #[serial(hsm)]
 async fn hsm_tests<F>(#[context] ctx: Context, #[case] test: F)

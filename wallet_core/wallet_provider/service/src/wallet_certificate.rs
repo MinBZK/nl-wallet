@@ -301,6 +301,7 @@ pub mod mock {
     use hsm::model::encrypted::Encrypted;
     use hsm::model::encrypter::Encrypter;
     use hsm::model::mock::MockHsm;
+    use hsm::service::AesKeyUsage;
     use hsm::service::HsmError;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::VerifyingKey;
@@ -309,11 +310,13 @@ pub mod mock {
     use crate::keys::certificate_signing_key_identifier;
     use crate::keys::pin_hmac_key_identifier;
     use crate::keys::pin_pubkey_encryption_key_identifier;
+    use crate::keys::revocation_code_key_identifiers;
 
     pub static CERTIFICATE_KID: LazyLock<Kid> = LazyLock::new(|| Kid::try_new("0").unwrap());
     pub static ENCRYPTION_KID: LazyLock<Kid> = LazyLock::new(|| Kid::try_new("0").unwrap());
 
-    pub const REVOCATION_CODE_KEY_IDENTIFIER: &str = "revocation_code_key_identifier_1";
+    pub static REVOCATION_CODE_ENCRYPTION_KID: LazyLock<Kid> =
+        LazyLock::new(|| Kid::try_new("revocation_code_key").unwrap());
 
     pub async fn setup_hsm() -> MockHsm<HsmError> {
         let hsm = MockHsm::default();
@@ -323,7 +326,11 @@ pub mod mock {
         hsm.generate_generic_secret_key(&pin_hmac_key_identifier(&CERTIFICATE_KID))
             .await
             .unwrap();
-        hsm.generate_generic_secret_key(REVOCATION_CODE_KEY_IDENTIFIER)
+        let revocation_code_key = revocation_code_key_identifiers(&REVOCATION_CODE_ENCRYPTION_KID);
+        hsm.generate_aes_key(&revocation_code_key.mac_key, AesKeyUsage::Cmac)
+            .await
+            .unwrap();
+        hsm.generate_aes_key(&revocation_code_key.encryption_key, AesKeyUsage::Encrypt)
             .await
             .unwrap();
         hsm
@@ -375,6 +382,7 @@ mod tests {
     use crypto::trust_anchor::TrustAnchors;
     use crypto::utils::random_bytes;
     use hsm::model::encrypted::Encrypted;
+    use hsm::model::encrypted::SivEncrypted;
     use hsm::model::encrypter::Encrypter;
     use hsm::model::mock::MockHsm;
     use hsm::service::HsmError;
@@ -386,6 +394,7 @@ mod tests {
     use utils::generator::mock::MockTimeGenerator;
     use wallet_provider_domain::keys::KidPair;
     use wallet_provider_domain::model::wallet_user::WalletUserState;
+    use wallet_provider_domain::model::wallet_user::WithKid;
     use wallet_provider_persistence::repositories::mock::WalletUserTestRepo;
 
     use crate::account_server::UserState;
@@ -416,7 +425,10 @@ mod tests {
                 instruction_sequence_number: 42,
                 apple_assertion_counter: None,
                 state: WalletUserState::Active,
-                revocation_code_hmac: random_bytes(32),
+                encrypted_revocation_code: WithKid {
+                    value: SivEncrypted::dangerous_from_storage(random_bytes(32)),
+                    kid: mock::REVOCATION_CODE_ENCRYPTION_KID.clone(),
+                },
                 revocation_registration: None,
                 flags: Default::default(),
             },

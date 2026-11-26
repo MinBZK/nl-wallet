@@ -7,9 +7,20 @@ use std::num::NonZeroUsize;
 use p256::ecdsa::Signature;
 use p256::ecdsa::VerifyingKey;
 use utils::vec_at_least::VecNonEmpty;
+use zeroize::Zeroizing;
 
 use crate::model::encrypted::Encrypted;
+use crate::model::encrypted::SivEncrypted;
 use crate::model::wrapped_key::WrappedKey;
+
+/// The identifiers of the two HSM keys that together make up an AES-SIV key (RFC 5297, section 2.6): K1 for
+/// AES-CMAC and K2 for AES-CTR. These are resolved to a [`crypto::aes_siv::AesSivKey`] by the [`Hsm`]
+/// implementation.
+#[derive(Debug, Clone)]
+pub struct AesSivKeyIdentifiers {
+    pub mac_key: String,
+    pub encryption_key: String,
+}
 
 pub trait Hsm {
     type Error: std::error::Error + Send + Sync;
@@ -31,6 +42,21 @@ pub trait Hsm {
     async fn verify_hmac(&self, identifier: &str, data: &[u8], signature: Vec<u8>) -> Result<(), Self::Error>;
     async fn encrypt_gcm<T>(&self, identifier: &str, data: Vec<u8>) -> Result<Encrypted<T>, Self::Error>;
     async fn decrypt_gcm<T>(&self, identifier: &str, encrypted: Encrypted<T>) -> Result<Vec<u8>, Self::Error>;
+
+    /// Deterministic encryption with AES-SIV (RFC 5297), using the two keys identified by `key`. Only use this
+    /// when the ciphertext needs to be deterministic, e.g. to look it up; see [`crypto::aes_siv`].
+    async fn encrypt_siv<T>(
+        &self,
+        key: &AesSivKeyIdentifiers,
+        plaintext: Vec<u8>,
+    ) -> Result<SivEncrypted<T>, Self::Error>;
+
+    /// The inverse of [`Hsm::encrypt_siv()`]. Fails if the ciphertext was not produced with `key`.
+    async fn decrypt_siv<T>(
+        &self,
+        key: &AesSivKeyIdentifiers,
+        ciphertext: SivEncrypted<T>,
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
 #[cfg(any(feature = "test", feature = "mock"))]
@@ -63,10 +89,13 @@ pub mod mock {
     use utils::vec_at_least::NonEmptyIterator;
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_at_least::repeat_n;
+    use zeroize::Zeroizing;
 
+    use crate::model::AesSivKeyIdentifiers;
     use crate::model::Hsm;
     use crate::model::encrypted::Encrypted;
     use crate::model::encrypted::InitializationVector;
+    use crate::model::encrypted::SivEncrypted;
     use crate::model::encrypter::Decrypter;
     use crate::model::encrypter::Encrypter;
     use crate::model::wrapped_key::WrappedKey;
@@ -220,6 +249,32 @@ pub mod mock {
             let mut data = encrypted.data;
             data.pop();
             Ok(data)
+        }
+
+        async fn encrypt_siv<T>(
+            &self,
+            key: &AesSivKeyIdentifiers,
+            mut plaintext: Vec<u8>,
+        ) -> Result<SivEncrypted<T>, Self::Error> {
+            // The keys are not used, but like a real HSM this fails if they do not exist.
+            self.1.get(&key.mac_key).ok_or(MacError)?;
+            self.1.get(&key.encryption_key).ok_or(MacError)?;
+
+            // add byte to data, so that the encrypted representation is different from the original
+            plaintext.push(0);
+            Ok(SivEncrypted::new(plaintext))
+        }
+
+        async fn decrypt_siv<T>(
+            &self,
+            _key: &AesSivKeyIdentifiers,
+            ciphertext: SivEncrypted<T>,
+        ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
+            // strip added byte to get the original back; unlike a real HSM, this does not check that the
+            // ciphertext was produced with `_key`
+            let mut data: Vec<u8> = ciphertext.into();
+            data.pop();
+            Ok(Zeroizing::new(data))
         }
     }
 }

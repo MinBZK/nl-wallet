@@ -478,16 +478,16 @@ pub mod test {
         assert_eq!(plaintext, case.plaintext);
     }
 
-    struct TestCase {
+    pub struct AesSivTestCase {
         pub key: [u8; 64],
         pub plaintext: &'static [u8],
         /// The full `Z = V || C`.
         pub expected: &'static [u8],
     }
 
-    impl TestCase {
+    impl AesSivTestCase {
         /// The (K1, K2) pair of this case's key, as [`split_key()`] returns it.
-        fn keys(&self) -> ([u8; 32], [u8; 32]) {
+        pub fn keys(&self) -> ([u8; 32], [u8; 32]) {
             split_key(self.key)
         }
     }
@@ -496,25 +496,25 @@ pub mod test {
     /// against the RustCrypto "aes-siv" crate (RFC 5297 has no vectors for this).
     ///
     /// The leading 16 bytes of each `Z` below are the `V` values already pinned by `test_s2v`.
-    const AES_SIV_TEST_CASES: [TestCase; 8] = [
-        TestCase {
+    pub const AES_SIV_TEST_CASES: [AesSivTestCase; 8] = [
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("112233445566778899aabbccddeeff00"),
             expected: &hex!("dfcd1b3b363f913fec392c3a9ef711dfa1f4fe6c9986e37ea6b5e75e03d478b2"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("101112131415161718191a1b1c1d1e1f2021222324252627"),
             expected: &hex!("92f11ff1abf542c53342e2757de0098ec912ac7c551799cefe24283143ce945ce2b35f42c2c90e37"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("00000000000000000000000000000000000000000000000000000000000000000000"),
             expected: &hex!(
                 "1cd2b878630b7bbccfccf7602045f15a3937abc2000c6989a79fe5e36adb54c7fc46564b349df399fbb6acf63bc6eb1cbba7"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67"),
             expected: &hex!(
@@ -522,24 +522,24 @@ pub mod test {
                 "4adcb246ff83778d64570f6d7ef936b42a17e513f9326566639449"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("112233445566778899aabbccddeeff00"),
             expected: &hex!("b7e6dd3032146cc7e9868aec583f62e8c7407883d7523ddfa1e047ef40331b9c"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("101112131415161718191a1b1c1d1e1f2021222324252627"),
             expected: &hex!("fc2261a9c2d144063301ce5898e9efc06752ab4877c38c47575b5c97e6b263236dd41247051049b9"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("00000000000000000000000000000000000000000000000000000000000000000000"),
             expected: &hex!(
                 "cf85b6c330dc2c219a34e95192a87be7a4b081f9ace4294ccd128e2cdc2ff0f9d02694252ce5fc031725db3ca10f85a62ea3"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67"),
             expected: &hex!(
