@@ -6,7 +6,6 @@ use coset::CoseMac0Builder;
 use coset::CoseSign1;
 use coset::CoseSign1Builder;
 use coset::Header;
-use coset::HeaderBuilder;
 use coset::Label;
 use coset::ProtectedHeader;
 use coset::iana;
@@ -18,6 +17,7 @@ use serde::de::DeserializeOwned;
 
 use crate::error::CoseError;
 use crate::header::CoseHeaderError;
+use crate::header::HeaderWithAlg;
 use crate::header::NoHeader;
 use crate::serialization::cbor_deserialize;
 
@@ -187,7 +187,7 @@ impl Cose for CoseMac0 {
 ///
 /// Neither the payload nor the headers are authenticated until the message has been verified.
 #[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
-pub struct UnverifiedCose<C, T, P = NoHeader, U = NoHeader> {
+pub struct UnverifiedCose<C, T, P = HeaderWithAlg, U = NoHeader> {
     #[as_ref]
     cose: C,
     protected: P,
@@ -365,7 +365,7 @@ where
 /// This type cannot be deserialized or constructed from a raw COSE message. Convert it into an [`UnverifiedCose`] for
 /// transport or verification.
 #[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
-pub struct SignedCose<C, T, P = NoHeader, U = NoHeader>(UnverifiedCose<C, T, P, U>);
+pub struct SignedCose<C, T, P = HeaderWithAlg, U = NoHeader>(UnverifiedCose<C, T, P, U>);
 
 impl<C, T, P, U> SignedCose<C, T, P, U> {
     pub(crate) fn new(cose: C, protected: P, unprotected: U) -> Self {
@@ -381,14 +381,15 @@ impl<C, T, P, U> SignedCose<C, T, P, U> {
 impl<T> SignedCose<CoseMac0, T> {
     /// Authenticate `payload` with HMAC 256/256 and return the COSE message without that payload.
     pub fn mac_without_payload(payload: Vec<u8>, key: &hmac::Key) -> Self {
+        let protected_header = HeaderWithAlg::new(iana::Algorithm::HMAC_256_256);
         let cose = CoseMac0Builder::new()
             .payload(payload)
-            .protected(HeaderBuilder::new().algorithm(iana::Algorithm::HMAC_256_256).build())
+            .protected(protected_header.clone().into())
             .create_tag(&[], |data| hmac::sign(key, data).as_ref().into())
             .build()
             .clone_without_payload();
 
-        Self::new(cose, NoHeader, NoHeader)
+        Self::new(cose, protected_header, NoHeader)
     }
 }
 

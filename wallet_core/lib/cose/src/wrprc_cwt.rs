@@ -33,6 +33,7 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::COSE_X5CHAIN_HEADER_LABEL;
 use crate::Cose;
 use crate::CoseError;
+use crate::NoHeader;
 use crate::SignedCose;
 use crate::UnverifiedCose;
 use crate::serialization::cbor_deserialize;
@@ -124,7 +125,7 @@ fn deserialize_expiration<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 /// input.
 #[derive(derive_more::Debug, PartialEq)]
 pub struct UnverifiedWrprcCwt<T> {
-    cose: UnverifiedCose<CoseSign1, T>,
+    cose: UnverifiedCose<CoseSign1, T, NoHeader>,
     unverified_header: WrprcCwtHeader,
 }
 
@@ -318,10 +319,10 @@ impl<T> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
     }
 }
 
-impl<T> TryFrom<UnverifiedCose<CoseSign1, T>> for UnverifiedWrprcCwt<T> {
+impl<T> TryFrom<UnverifiedCose<CoseSign1, T, NoHeader>> for UnverifiedWrprcCwt<T> {
     type Error = WrprcCwtError;
 
-    fn try_from(value: UnverifiedCose<CoseSign1, T>) -> Result<Self, Self::Error> {
+    fn try_from(value: UnverifiedCose<CoseSign1, T, NoHeader>) -> Result<Self, Self::Error> {
         let unverified_header = validate_wrprc_header(&value)?;
         Ok(Self {
             cose: value,
@@ -330,7 +331,7 @@ impl<T> TryFrom<UnverifiedCose<CoseSign1, T>> for UnverifiedWrprcCwt<T> {
     }
 }
 
-fn validate_wrprc_header<T>(cose: &UnverifiedCose<CoseSign1, T>) -> Result<WrprcCwtHeader, WrprcCwtError> {
+fn validate_wrprc_header<T>(cose: &UnverifiedCose<CoseSign1, T, NoHeader>) -> Result<WrprcCwtHeader, WrprcCwtError> {
     if cose.as_ref().payload.is_none() {
         return Err(WrprcCwtError::Cose(CoseError::MissingPayload));
     }
@@ -459,7 +460,7 @@ mod tests {
         builder.build()
     }
 
-    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> UnverifiedCose<CoseSign1, ToyMessage> {
+    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> UnverifiedCose<CoseSign1, ToyMessage, NoHeader> {
         SignedCose::sign_with_protected_header(&ToyMessage::default(), header, Header::default(), key_pair)
             .await
             .unwrap()

@@ -24,7 +24,7 @@ pub enum CoseHeaderError<P, U> {
     Unprotected(#[source] U),
 }
 
-/// A COSE header of which no parameters are read, besides the algorithm in the protected header.
+/// A COSE header of which no parameters are read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoHeader;
 
@@ -50,6 +50,10 @@ pub struct HeaderWithAlg {
 impl HeaderWithAlg {
     pub fn new(algorithm: iana::Algorithm) -> Self {
         Self { algorithm }
+    }
+
+    pub fn es256() -> Self {
+        Self::new(iana::Algorithm::ES256)
     }
 
     pub fn algorithm(&self) -> iana::Algorithm {
@@ -338,7 +342,7 @@ mod tests {
         let cose = cose_with_headers(Header::default(), Header::default());
 
         let mut encoded = Vec::new();
-        ciborium::ser::into_writer(&UnverifiedCose::<_, ()>::try_new(cose).unwrap(), &mut encoded).unwrap();
+        ciborium::ser::into_writer(&UnverifiedCose::<_, (), NoHeader>::try_new(cose).unwrap(), &mut encoded).unwrap();
         let error =
             ciborium::de::from_reader::<UnverifiedCose<CoseSign1, (), ToyHeader>, _>(encoded.as_slice()).unwrap_err();
         assert!(
@@ -443,7 +447,7 @@ mod tests {
     }
 
     fn toy_typ_header() -> HeaderWithTyp<ToyPayload> {
-        HeaderWithTyp::new(HeaderWithAlg::new(iana::Algorithm::ES256))
+        HeaderWithTyp::new(HeaderWithAlg::es256())
     }
 
     /// RFC 9596, section 2: the `typ` header parameter has label 16 and holds a media type as text.

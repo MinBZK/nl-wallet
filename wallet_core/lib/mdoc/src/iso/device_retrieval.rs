@@ -23,8 +23,8 @@ use utils::vec_at_least::VecNonEmpty;
 
 use crate::iso::engagement::*;
 use crate::iso::mdocs::*;
+use crate::utils::cose::HeaderWithAlg;
 use crate::utils::cose::HeaderWithX5chain;
-use crate::utils::cose::NoHeader;
 use crate::utils::cose::UnverifiedCose;
 use crate::utils::serialization::CborError;
 use crate::utils::serialization::CborSeq;
@@ -99,7 +99,7 @@ pub struct DocRequest {
 /// ```cddl
 /// ReaderAuth = COSE_Sign1
 /// ```
-pub type ReaderAuth = UnverifiedCose<CoseSign1, Value, NoHeader, HeaderWithX5chain>;
+pub type ReaderAuth = UnverifiedCose<CoseSign1, Value, HeaderWithAlg, HeaderWithX5chain>;
 
 /// The data that the mdoc reader authenticates.
 ///

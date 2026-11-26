@@ -348,8 +348,10 @@ mod test {
     use cose::cbor_serialize;
     use coset::CoseSign1;
     use coset::Label;
+    use coset::ProtectedHeader;
+    use coset::SignatureContext;
     use coset::TaggedCborSerializable;
-    use coset::iana;
+    use coset::sig_structure_data;
     use crypto::keys::PublicKey;
     use crypto::server_keys::generate::Ca;
     use utils::generator::mock::MockTimeGenerator;
@@ -485,15 +487,25 @@ mod test {
         keypair: &KeyPair<impl EcdsaKey>,
     ) -> Vec<u8>
     where
-        P: Clone + Into<coset::Header>,
-        U: Clone + Into<coset::Header>,
+        P: Into<coset::Header>,
+        U: Into<coset::Header>,
     {
-        let cose = SignedCose::sign_with_headers(&status_list_cwt_claims(), protected, unprotected, keypair)
-            .await
-            .unwrap()
-            .into_unverified();
+        let payload = cbor_serialize(&status_list_cwt_claims()).unwrap();
+        let protected = ProtectedHeader {
+            original_data: None,
+            header: protected.into(),
+        };
+        let signature_data = sig_structure_data(SignatureContext::CoseSign1, protected.clone(), None, &[], &payload);
+        let signature = keypair.try_sign(&signature_data).await.unwrap().to_vec();
 
-        cbor_serialize(&Required::<_, { coset::iana::CborTag::CoseSign1 as u64 }>(cose)).unwrap()
+        CoseSign1 {
+            protected,
+            unprotected: unprotected.into(),
+            payload: Some(payload),
+            signature,
+        }
+        .to_tagged_vec()
+        .unwrap()
     }
 
     /// The `typ` header parameter is required to be `application/statuslist+cwt`.
@@ -503,10 +515,7 @@ mod test {
     async fn test_status_list_cwt_with_unexpected_typ_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
         let x5chain = vec_nonempty![keypair.certificate().clone()];
-        let protected = HeaderWithX5chain::with_header(
-            HeaderWithTyp::<OtherTyp>::new(HeaderWithAlg::new(iana::Algorithm::ES256)),
-            x5chain,
-        );
+        let protected = HeaderWithX5chain::with_header(HeaderWithTyp::<OtherTyp>::new(HeaderWithAlg::es256()), x5chain);
 
         let bytes = tagged_status_list_cwt_bytes(protected, NoHeader, &keypair).await;
 
@@ -516,8 +525,7 @@ mod test {
     #[tokio::test]
     async fn test_status_list_cwt_with_unprotected_x5chain_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
-        let protected =
-            HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new(HeaderWithAlg::new(iana::Algorithm::ES256));
+        let protected = HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new(HeaderWithAlg::es256());
         let unprotected = HeaderWithX5chain::new(vec_nonempty![keypair.certificate().clone()]);
 
         let bytes = tagged_status_list_cwt_bytes(protected, unprotected, &keypair).await;
