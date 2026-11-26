@@ -5,7 +5,6 @@ use ciborium::value::Value;
 use coset::CoseSign1;
 use coset::Header;
 use coset::HeaderBuilder;
-use coset::Label;
 use coset::ProtectedHeader;
 use coset::SignatureContext;
 use coset::iana;
@@ -33,7 +32,6 @@ use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
 use crate::header::UnparsedHeader;
-use crate::header::x5chain_from_value;
 use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
 use crate::message::UnverifiedCose;
@@ -75,17 +73,6 @@ pub fn header_with_x5chain(chain: &VecNonEmpty<&BorrowingCertificate>) -> Header
     HeaderBuilder::new()
         .value(COSE_X5CHAIN_HEADER_LABEL, x5chain_into_value(chain.iter().copied()))
         .build()
-}
-
-pub(crate) fn x5chain_from_header(header: &Header) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
-    let value = header
-        .rest
-        .iter()
-        .find(|(label, _)| label == &Label::Int(COSE_X5CHAIN_HEADER_LABEL))
-        .map(|(_, value)| value)
-        .ok_or(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))?;
-
-    x5chain_from_value(value.clone())
 }
 
 impl<T> SignedCose<CoseSign1, T> {
@@ -391,6 +378,7 @@ async fn sign_cose_with_headers(
 mod tests {
     use std::assert_matches;
 
+    use coset::Label;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::DisclosureMockRemoteWscdError;
     use crypto::mock_remote::MockRemoteEcdsaKey;

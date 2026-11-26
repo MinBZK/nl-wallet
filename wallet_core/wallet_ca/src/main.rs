@@ -626,6 +626,10 @@ impl jwt::JwtTyp for RegistrationCertificatePayload {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
 }
 
+impl cose::CoseTyp for RegistrationCertificatePayload {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
 async fn sign_registration_certificate(
     payload: RegistrationCertificatePayload,
     signing_key_pair: &KeyPair,

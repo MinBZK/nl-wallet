@@ -41,6 +41,10 @@ impl jwt::JwtTyp for RegistrationCertificateFixture {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
 }
 
+impl cose::CoseTyp for RegistrationCertificateFixture {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
 #[derive(Debug, Clone)]
 pub struct StaticStatusListClient(pub StatusListJwt);
 

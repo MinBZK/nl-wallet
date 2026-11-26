@@ -27,7 +27,7 @@ pub enum CoseHeaderError<P, U> {
 const COSE_TYP_HEADER_PARAMETER: iana::HeaderParameter = iana::HeaderParameter::ObjectContentType;
 
 /// Remove a header parameter from the `crit` header parameter, to be called by the header type that processes it.
-fn remove_critical(header: &mut Header, parameter: iana::HeaderParameter) {
+pub(crate) fn remove_critical(header: &mut Header, parameter: iana::HeaderParameter) {
     header.crit.retain(|label| label != &parameter.into());
 }
 
@@ -201,6 +201,10 @@ impl HeaderWithX5chain {
 impl<H> HeaderWithX5chain<H> {
     pub fn with_header(header: H, x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
         Self { header, x5chain }
+    }
+
+    pub fn header(&self) -> &H {
+        &self.header
     }
 
     pub fn x5chain(&self) -> &VecNonEmpty<BorrowingCertificate> {

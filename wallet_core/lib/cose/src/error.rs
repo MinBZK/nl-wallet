@@ -35,6 +35,14 @@ pub enum CoseError {
     #[category(pd)]
     UnexpectedTyp(&'static str, Option<Box<ciborium::Value>>),
 
+    #[error("invalid CWT Claims header parameter: {0}")]
+    #[category(critical)]
+    InvalidCwtClaims(#[source] coset::CoseError),
+
+    #[error("iat claim of CWT Claims header parameter is not a finite NumericDate")]
+    #[category(critical)]
+    InvalidIssuedAt,
+
     #[error("mismatch between COSE algorithm and public key: {0:?}")]
     #[category(pd)]
     MismatchAlgorithmWithPublicKey(iana::Algorithm),

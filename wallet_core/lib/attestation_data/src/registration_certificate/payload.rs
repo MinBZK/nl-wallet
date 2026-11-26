@@ -104,6 +104,10 @@ impl jwt::JwtTyp for UncheckedRegistrationCertificate {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
 }
 
+impl cose::CoseTyp for UncheckedRegistrationCertificate {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
 #[derive(Debug)]
 pub enum Subject {
     LegalPerson { legal_name: String },
@@ -143,6 +147,10 @@ impl ParsedRegistrationCertificate {
 
 impl jwt::JwtTyp for ParsedRegistrationCertificate {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
+}
+
+impl cose::CoseTyp for ParsedRegistrationCertificate {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
 }
 
 #[cfg(test)]
