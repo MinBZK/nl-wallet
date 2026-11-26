@@ -34,6 +34,7 @@ use super::IssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
+use super::dpop::DpopState;
 use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
@@ -805,6 +806,7 @@ where
             token_request,
             wia_client,
             authorization_server,
+            DpopState::generate(),
         )
         .await
     }
