@@ -479,12 +479,8 @@ mod tests {
 
         assert_matches!(
             error,
-            CoseHeaderError::Protected(CoseError::Header(error))
-                if matches!(
-                    error.downcast_ref(),
-                    Some(CoseError::UnexpectedTyp(TOY_TYP, Some(typ)))
-                        if **typ == Value::Text("application/other+cwt".to_owned())
-                )
+            CoseHeaderError::Protected(CoseError::UnexpectedTyp(TOY_TYP, Some(typ)))
+                if *typ == Value::Text("application/other+cwt".to_owned())
         );
     }
 

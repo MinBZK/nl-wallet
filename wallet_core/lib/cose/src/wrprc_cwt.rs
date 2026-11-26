@@ -312,8 +312,7 @@ impl<T> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
     type Error = WrprcCwtError;
 
     fn try_from(value: CoseSign1) -> Result<Self, Self::Error> {
-        let cose =
-            UnverifiedCose::try_new(value).map_err(|error| WrprcCwtError::Cose(CoseError::Header(error.into())))?;
+        let Ok(cose) = UnverifiedCose::try_new(value);
 
         Self::try_from(cose)
     }

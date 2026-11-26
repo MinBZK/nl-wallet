@@ -1,4 +1,3 @@
-use std::error::Error;
 use std::marker::PhantomData;
 
 use ciborium::value::Value;
@@ -163,11 +162,10 @@ impl<T: CoseTyp, H: Into<Header>> From<HeaderWithTyp<T, H>> for Header {
     }
 }
 
-impl<T, H, E> TryFrom<Header> for HeaderWithTyp<T, H>
+impl<T, H> TryFrom<Header> for HeaderWithTyp<T, H>
 where
     T: CoseTyp,
-    H: TryFrom<Header, Error = E>,
-    E: Error + Send + Sync + 'static,
+    H: TryFrom<Header, Error = CoseError>,
 {
     type Error = CoseError;
 
@@ -180,11 +178,7 @@ where
         T::is_valid_typ(typ.as_ref())?;
         remove_critical(&mut header, COSE_TYP_HEADER_PARAMETER);
 
-        let header = header
-            .try_into()
-            .map_err(|error: E| CoseError::Header(Box::new(error)))?;
-
-        Ok(Self::new(header))
+        Ok(Self::new(header.try_into()?))
     }
 }
 
@@ -226,10 +220,9 @@ impl<H: Into<Header>> From<HeaderWithX5chain<H>> for Header {
     }
 }
 
-impl<H, E> TryFrom<Header> for HeaderWithX5chain<H>
+impl<H> TryFrom<Header> for HeaderWithX5chain<H>
 where
-    H: TryFrom<Header, Error = E>,
-    E: Error + Send + Sync + 'static,
+    H: TryFrom<Header, Error = CoseError>,
 {
     type Error = CoseError;
 
@@ -243,9 +236,7 @@ where
         let x5chain = x5chain_from_value(value)?;
         remove_critical(&mut header, iana::HeaderParameter::X5Chain);
 
-        let header = header
-            .try_into()
-            .map_err(|error: E| CoseError::Header(Box::new(error)))?;
+        let header = header.try_into()?;
 
         Ok(Self { header, x5chain })
     }
@@ -514,7 +505,7 @@ mod tests {
 
         assert_matches!(
             HeaderWithTyp::<ToyPayload>::try_from(header),
-            Err(CoseError::Header(error)) if matches!(error.downcast_ref(), Some(CoseError::MissingAlgorithm))
+            Err(CoseError::MissingAlgorithm)
         );
     }
 
@@ -557,7 +548,7 @@ mod tests {
 
         assert_matches!(
             HeaderWithX5chain::<HeaderWithTyp<ToyPayload>>::try_from(header),
-            Err(CoseError::Header(_))
+            Err(CoseError::UnexpectedTyp(TOY_TYP, None))
         );
     }
 
@@ -617,14 +608,6 @@ mod tests {
         H: TryFrom<Header, Error = CoseError>,
     {
         H::try_from(header).map(|_| ())
-    }
-
-    /// The error of the innermost header type, which wrapping header types box in [`CoseError::Header`].
-    fn innermost(error: &CoseError) -> &CoseError {
-        match error {
-            CoseError::Header(inner) => inner.downcast_ref().map(innermost).unwrap_or(error),
-            error => error,
-        }
     }
 
     const TYP: iana::HeaderParameter = COSE_TYP_HEADER_PARAMETER;
@@ -693,11 +676,9 @@ mod tests {
         #[case] parse: fn(Header) -> Result<(), CoseError>,
         #[case] rejected: iana::HeaderParameter,
     ) {
-        let error = parse(with_critical(header, critical)).unwrap_err();
-
         assert_matches!(
-            innermost(&error),
-            CoseError::UnsupportedCriticalHeader(label) if label == &rejected.into()
+            parse(with_critical(header, critical)),
+            Err(CoseError::UnsupportedCriticalHeader(label)) if label == rejected.into()
         );
     }
 }
