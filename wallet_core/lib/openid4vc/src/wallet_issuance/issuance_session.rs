@@ -1716,6 +1716,9 @@ mod tests {
     use derive_more::Constructor;
     use derive_more::Debug;
     use futures::FutureExt;
+    use http::header::CONTENT_TYPE;
+    use http_utils::httpmock::httpmock_reqwest_client_builder;
+    use httpmock::MockServer;
     use jwe::algorithm::EcdhAlgorithm;
     use jwe::algorithm::EncryptionAlgorithm;
     use jwe::decryption::AllowedDecompression;
@@ -1729,6 +1732,7 @@ mod tests {
     use mdoc::IssuerSigned;
     use mdoc::MdocStatus;
     use mdoc::utils::serialization::TaggedBytes;
+    use mime::APPLICATION_JSON;
     use mockall::predicate::eq;
     use oauth::errors::ErrorResponse;
     use oauth::errors::RemoteErrorCode;
@@ -2877,6 +2881,60 @@ mod tests {
         };
 
         *type_metadata_uri = uri;
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_http_vc_message_client_request_credential(
+        #[values(
+        /// unencrypted_response
+        false,
+        /// encrypted_response
+        true,
+    )]
+        response_is_encrypted: bool,
+    ) {
+        let server = MockServer::start_async().await;
+        let mock = server
+            .mock_async(|when, then| {
+                when.method(httpmock::Method::POST)
+                    .path("/credential")
+                    .header(AUTHORIZATION.as_str(), "DPoP token")
+                    .header(DPOP_HEADER_NAME, "foo.bar")
+                    .body("encrypted request");
+
+                if response_is_encrypted {
+                    then.header(CONTENT_TYPE.as_str(), APPLICATION_JWT).body("jwe");
+                } else {
+                    then.header(CONTENT_TYPE.as_str(), APPLICATION_JSON.essence_str()).body(
+                        json!({
+                            "transaction_id": "8xLOxBtZp8",
+                            "interval" : 3600
+                        })
+                        .to_string(),
+                    );
+                }
+            })
+            .await;
+
+        let client = HttpVcMessageClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap());
+        let response = client
+            .request_credential(
+                server.url("/credential").parse().unwrap(),
+                CredentialRequestBody::Encrypted("encrypted request".to_string()),
+                &"foo.bar".parse().unwrap(),
+                &"token".to_string().into(),
+            )
+            .await
+            .expect("sending Credential Request should succeed");
+
+        mock.assert_calls_async(1).await;
+
+        if response_is_encrypted {
+            assert_matches!(response, Attempt::Success(CredentialResponseContents::Encrypted(jwe)) if jwe == "jwe")
+        } else {
+            assert_matches!(response, Attempt::Success(CredentialResponseContents::Plain(_)))
+        }
     }
 
     /// Given the fact that Credential Request encryption is used, this type contains different options concerning both
