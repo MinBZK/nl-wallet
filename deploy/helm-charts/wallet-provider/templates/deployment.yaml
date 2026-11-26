@@ -126,6 +126,13 @@ spec:
               value: {{ .Values.keyIdentifiers.previousPinPubkeyEncryptionKid | quote }}
             {{- end }}
 
+            - name: WALLET_PROVIDER__REVOCATION_CODE_KID__CURRENT
+              value: {{ .Values.keyIdentifiers.currentRevocationCodeKid | quote }}
+            {{- if ne .Values.keyIdentifiers.previousRevocationCodeKid nil }}
+            - name: WALLET_PROVIDER__REVOCATION_CODE_KID__PREVIOUS
+              value: {{ .Values.keyIdentifiers.previousRevocationCodeKid | quote }}
+            {{- end }}
+
             - name: WALLET_PROVIDER__PID_ISSUER_TRUST_ANCHORS
               valueFrom:
                 configMapKeyRef:

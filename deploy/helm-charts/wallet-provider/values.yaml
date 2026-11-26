@@ -187,6 +187,8 @@ hsm:
 ## @param keyIdentifiers.previousAttestationWrappingKid The KID of the previous attestation wrapping key, still accepted to unwrap already-stored attestation keys during a rollover
 ## @param keyIdentifiers.currentPinPubkeyEncryptionKid The KID of the current PIN public key encryption key
 ## @param keyIdentifiers.previousPinPubkeyEncryptionKid The KID of the previous PIN public key encryption key, still accepted to decrypt already-stored PIN public keys during a rollover
+## @param keyIdentifiers.currentRevocationCodeKid The KID of the current pair of revocation code encryption keys
+## @param keyIdentifiers.previousRevocationCodeKid The KID of the previous pair of revocation code encryption keys, still used to find already-stored revocation codes during a rollover
 ##
 keyIdentifiers:
   currentCertificateKid: 0
@@ -196,6 +198,8 @@ keyIdentifiers:
   previousAttestationWrappingKid: null
   currentPinPubkeyEncryptionKid: 0
   previousPinPubkeyEncryptionKid: null
+  currentRevocationCodeKid: 0
+  previousRevocationCodeKid: null
 
 ## @section Android parameters
 ## Parameters for the Android configuration
