@@ -795,19 +795,17 @@ where
         mut incoming_kinds: HashSet<CredentialKind>,
         pid_config: Option<&PidAttributesConfiguration>,
     ) -> Result<impl FnMut(Format, &CredentialContents) -> Option<Uuid>, IssuanceError> {
-        let pid_kinds = pid_config.map(|pid_config| {
-            let pid_formats = incoming_kinds
-                .iter()
-                .filter(|kind| pid_config.contains_credential_kind(kind.as_ref()))
-                .map(|kind| kind.format)
-                .collect::<HashSet<_>>();
-
-            pid_config
-                .credential_kinds()
-                .filter(move |kind| pid_formats.contains(&kind.format))
-                .map(CredentialKindRef::into_owned)
-        });
-        incoming_kinds.extend(pid_kinds.into_iter().flatten());
+        let pid_kinds = pid_config
+            .into_iter()
+            .flat_map(PidAttributesConfiguration::credential_kinds)
+            .filter(|stored| {
+                incoming_kinds
+                    .iter()
+                    .any(|incoming| pid_renews_pid(incoming.as_ref(), *stored, pid_config))
+            })
+            .map(CredentialKindRef::into_owned)
+            .collect::<Vec<_>>();
+        incoming_kinds.extend(pid_kinds);
 
         let stored = self
             .storage
@@ -1118,15 +1116,12 @@ fn renewal_matcher(
                     return None;
                 }
 
-                let both_pid = pid_config.is_some_and(|pid_config| {
-                    pid_config.contains_credential_kind(CredentialKindRef::new(format, &contents.attestation_type))
-                        && pid_config.contains_credential_kind(CredentialKindRef::new(
-                            *stored_format,
-                            &stored_contents.attestation_type,
-                        ))
-                });
-
-                (both_pid || contents.matches_existing(stored_contents, time_generator)).then_some(*id)
+                (pid_renews_pid(
+                    CredentialKindRef::new(format, &contents.attestation_type),
+                    CredentialKindRef::new(*stored_format, &stored_contents.attestation_type),
+                    pid_config,
+                ) || contents.matches_existing(stored_contents, time_generator))
+                .then_some(*id)
             })?;
 
         // Remove the stored attestation from being considered for later incoming credentials, as a single attestation
@@ -1135,6 +1130,19 @@ fn renewal_matcher(
 
         Some(id)
     }
+}
+
+/// Whether an incoming credential of kind `incoming` renews a stored attestation of kind `stored` regardless of their
+/// contents, i.e. both are PIDs in the same format.
+fn pid_renews_pid(
+    incoming: CredentialKindRef<'_>,
+    stored: CredentialKindRef<'_>,
+    pid_config: Option<&PidAttributesConfiguration>,
+) -> bool {
+    incoming.format == stored.format
+        && pid_config.is_some_and(|pid_config| {
+            pid_config.contains_credential_kind(incoming) && pid_config.contains_credential_kind(stored)
+        })
 }
 
 #[cfg(test)]
