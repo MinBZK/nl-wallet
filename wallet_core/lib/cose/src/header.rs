@@ -24,19 +24,51 @@ pub enum CoseHeaderError<P, U> {
     Unprotected(#[source] U),
 }
 
+/// Label 16 is the `typ` header parameter of RFC 9596, which `coset` knows under an older name.
+const COSE_TYP_HEADER_PARAMETER: iana::HeaderParameter = iana::HeaderParameter::ObjectContentType;
+
+/// Remove a header parameter from the `crit` header parameter, to be called by the header type that processes it.
+fn remove_critical(header: &mut Header, parameter: iana::HeaderParameter) {
+    header.crit.retain(|label| label != &parameter.into());
+}
+
+/// RFC 9052, section 3.1: a message has to be rejected if `crit` lists a header parameter that is not processed. This
+/// is to be called by a header type that has no inner header type, as the header types around it have removed the
+/// parameters they process.
+fn reject_critical(header: &Header) -> Result<(), CoseError> {
+    match header.crit.first() {
+        Some(label) => Err(CoseError::UnsupportedCriticalHeader(label.clone())),
+        None => Ok(()),
+    }
+}
+
 /// A COSE header of which no parameters are read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoHeader;
 
-impl From<Header> for NoHeader {
-    fn from(_header: Header) -> Self {
-        Self
+impl TryFrom<Header> for NoHeader {
+    type Error = CoseError;
+
+    fn try_from(header: Header) -> Result<Self, Self::Error> {
+        reject_critical(&header)?;
+
+        Ok(Self)
     }
 }
 
 impl From<NoHeader> for Header {
     fn from(_header: NoHeader) -> Self {
         Self::default()
+    }
+}
+
+/// A COSE header that is not parsed, for a message of which the raw headers are validated separately.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct UnparsedHeader;
+
+impl From<Header> for UnparsedHeader {
+    fn from(_header: Header) -> Self {
+        Self
     }
 }
 
@@ -73,7 +105,10 @@ impl From<HeaderWithAlg> for Header {
 impl TryFrom<Header> for HeaderWithAlg {
     type Error = CoseError;
 
-    fn try_from(header: Header) -> Result<Self, Self::Error> {
+    fn try_from(mut header: Header) -> Result<Self, Self::Error> {
+        remove_critical(&mut header, iana::HeaderParameter::Alg);
+        reject_critical(&header)?;
+
         match header.alg {
             Some(Algorithm::Assigned(algorithm)) => Ok(Self { algorithm }),
             Some(algorithm) => Err(CoseError::UnsupportedAlgorithm(algorithm)),
@@ -143,6 +178,7 @@ where
             .position(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))
             .map(|index| header.rest.remove(index).1);
         T::is_valid_typ(typ.as_ref())?;
+        remove_critical(&mut header, COSE_TYP_HEADER_PARAMETER);
 
         let header = header
             .try_into()
@@ -205,6 +241,7 @@ where
             .ok_or(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))?;
         let (_, value) = header.rest.remove(index);
         let x5chain = x5chain_from_value(value)?;
+        remove_critical(&mut header, iana::HeaderParameter::X5Chain);
 
         let header = header
             .try_into()
@@ -554,6 +591,113 @@ mod tests {
         assert_matches!(
             HeaderWithAlg::try_from(header),
             Err(CoseError::UnsupportedAlgorithm(rejected)) if rejected == algorithm
+        );
+    }
+
+    fn with_critical(mut header: Header, critical: &[iana::HeaderParameter]) -> Header {
+        header.crit = critical.iter().copied().map(Into::into).collect();
+        header
+    }
+
+    fn mock_x5chain_header<H>(inner: H) -> Header
+    where
+        H: Into<Header>,
+    {
+        let certificate = Ca::generate_mock()
+            .generate_issuer_mock()
+            .unwrap()
+            .certificate()
+            .clone();
+
+        HeaderWithX5chain::with_header(inner, vec_nonempty![certificate]).into()
+    }
+
+    fn parse<H>(header: Header) -> Result<(), CoseError>
+    where
+        H: TryFrom<Header, Error = CoseError>,
+    {
+        H::try_from(header).map(|_| ())
+    }
+
+    /// The error of the innermost header type, which wrapping header types box in [`CoseError::Header`].
+    fn innermost(error: &CoseError) -> &CoseError {
+        match error {
+            CoseError::Header(inner) => inner.downcast_ref().map(innermost).unwrap_or(error),
+            error => error,
+        }
+    }
+
+    const TYP: iana::HeaderParameter = COSE_TYP_HEADER_PARAMETER;
+
+    /// RFC 9052, section 3.1: the parameters listed in `crit` have to be processed, which each header type does for
+    /// its own parameter.
+    #[rstest]
+    #[case::none(Header::default(), &[], parse::<NoHeader>)]
+    #[case::alg(HeaderWithAlg::es256().into(), &[iana::HeaderParameter::Alg], parse::<HeaderWithAlg>)]
+    #[case::typ(toy_typ_header().into(), &[iana::HeaderParameter::Alg, TYP], parse::<HeaderWithTyp<ToyPayload>>)]
+    #[case::x5chain(mock_x5chain_header(NoHeader), &[iana::HeaderParameter::X5Chain], parse::<HeaderWithX5chain>)]
+    #[case::all(
+        mock_x5chain_header(toy_typ_header()),
+        &[iana::HeaderParameter::Alg, TYP, iana::HeaderParameter::X5Chain],
+        parse::<HeaderWithX5chain<HeaderWithTyp<ToyPayload>>>
+    )]
+    fn header_with_critical_parameters_of_its_header_types_is_accepted(
+        #[case] header: Header,
+        #[case] critical: &[iana::HeaderParameter],
+        #[case] parse: fn(Header) -> Result<(), CoseError>,
+    ) {
+        parse(with_critical(header, critical)).unwrap();
+    }
+
+    /// RFC 9052, section 3.1: a critical parameter that is not processed has to lead to rejection of the message.
+    #[rstest]
+    #[case::alg_without_alg_header(
+        HeaderWithAlg::es256().into(),
+        &[iana::HeaderParameter::Alg],
+        parse::<NoHeader>,
+        iana::HeaderParameter::Alg
+    )]
+    #[case::x5chain_without_x5chain_header(
+        mock_x5chain_header(HeaderWithAlg::es256()),
+        &[iana::HeaderParameter::Alg, iana::HeaderParameter::X5Chain],
+        parse::<HeaderWithAlg>,
+        iana::HeaderParameter::X5Chain
+    )]
+    #[case::other_with_alg_header(
+        HeaderWithAlg::es256().into(),
+        &[iana::HeaderParameter::Alg, iana::HeaderParameter::X5T],
+        parse::<HeaderWithAlg>,
+        iana::HeaderParameter::X5T
+    )]
+    #[case::other_with_typ_header(
+        toy_typ_header().into(),
+        &[TYP, iana::HeaderParameter::X5T],
+        parse::<HeaderWithTyp<ToyPayload>>,
+        iana::HeaderParameter::X5T
+    )]
+    #[case::other_with_x5chain_header(
+        mock_x5chain_header(NoHeader),
+        &[iana::HeaderParameter::X5Chain, iana::HeaderParameter::X5T],
+        parse::<HeaderWithX5chain>,
+        iana::HeaderParameter::X5T
+    )]
+    #[case::other_with_all(
+        mock_x5chain_header(toy_typ_header()),
+        &[iana::HeaderParameter::X5T, iana::HeaderParameter::X5Chain],
+        parse::<HeaderWithX5chain<HeaderWithTyp<ToyPayload>>>,
+        iana::HeaderParameter::X5T
+    )]
+    fn header_with_critical_parameter_that_is_not_processed_is_rejected(
+        #[case] header: Header,
+        #[case] critical: &[iana::HeaderParameter],
+        #[case] parse: fn(Header) -> Result<(), CoseError>,
+        #[case] rejected: iana::HeaderParameter,
+    ) {
+        let error = parse(with_critical(header, critical)).unwrap_err();
+
+        assert_matches!(
+            innermost(&error),
+            CoseError::UnsupportedCriticalHeader(label) if label == &rejected.into()
         );
     }
 }

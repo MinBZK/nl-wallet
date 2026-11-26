@@ -1,4 +1,5 @@
 use coset::Label;
+use coset::RegisteredLabelWithPrivate;
 use coset::iana;
 use crypto::x509::CertificateParseError;
 use crypto::x509::CertificateVerifyError;
@@ -25,6 +26,10 @@ pub enum CoseError {
     #[error("unsupported protected COSE algorithm: {0:?}")]
     #[category(pd)]
     UnsupportedAlgorithm(coset::Algorithm),
+
+    #[error("unsupported critical COSE header parameter: {0:?}")]
+    #[category(pd)]
+    UnsupportedCriticalHeader(RegisteredLabelWithPrivate<iana::HeaderParameter>),
 
     #[error("unexpected type: expected {0}, found {1:?}")]
     #[category(pd)]
@@ -110,6 +115,7 @@ mod tests {
         for error in [
             CoseError::MissingLabel(Label::Text("personal data".to_owned())),
             CoseError::UnsupportedAlgorithm(coset::Algorithm::Text("personal data".to_owned())),
+            CoseError::UnsupportedCriticalHeader(RegisteredLabelWithPrivate::Text("personal data".to_owned())),
             CoseError::UnexpectedTyp(
                 "application/statuslist+cwt",
                 Some(Box::new(ciborium::Value::Text("application/statuslist+jwt".to_owned()))),

@@ -33,9 +33,9 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::COSE_X5CHAIN_HEADER_LABEL;
 use crate::Cose;
 use crate::CoseError;
-use crate::NoHeader;
 use crate::SignedCose;
 use crate::UnverifiedCose;
+use crate::header::UnparsedHeader;
 use crate::serialization::cbor_deserialize;
 use crate::x5chain_from_header;
 
@@ -125,7 +125,7 @@ fn deserialize_expiration<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 /// input.
 #[derive(derive_more::Debug, PartialEq)]
 pub struct UnverifiedWrprcCwt<T> {
-    cose: UnverifiedCose<CoseSign1, T, NoHeader>,
+    cose: UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>,
     unverified_header: WrprcCwtHeader,
 }
 
@@ -319,10 +319,10 @@ impl<T> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
     }
 }
 
-impl<T> TryFrom<UnverifiedCose<CoseSign1, T, NoHeader>> for UnverifiedWrprcCwt<T> {
+impl<T> TryFrom<UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>> for UnverifiedWrprcCwt<T> {
     type Error = WrprcCwtError;
 
-    fn try_from(value: UnverifiedCose<CoseSign1, T, NoHeader>) -> Result<Self, Self::Error> {
+    fn try_from(value: UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>) -> Result<Self, Self::Error> {
         let unverified_header = validate_wrprc_header(&value)?;
         Ok(Self {
             cose: value,
@@ -331,7 +331,9 @@ impl<T> TryFrom<UnverifiedCose<CoseSign1, T, NoHeader>> for UnverifiedWrprcCwt<T
     }
 }
 
-fn validate_wrprc_header<T>(cose: &UnverifiedCose<CoseSign1, T, NoHeader>) -> Result<WrprcCwtHeader, WrprcCwtError> {
+fn validate_wrprc_header<T>(
+    cose: &UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>,
+) -> Result<WrprcCwtHeader, WrprcCwtError> {
     if cose.as_ref().payload.is_none() {
         return Err(WrprcCwtError::Cose(CoseError::MissingPayload));
     }
@@ -460,7 +462,10 @@ mod tests {
         builder.build()
     }
 
-    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> UnverifiedCose<CoseSign1, ToyMessage, NoHeader> {
+    async fn sign_with_header(
+        header: Header,
+        key_pair: &KeyPair,
+    ) -> UnverifiedCose<CoseSign1, ToyMessage, UnparsedHeader, UnparsedHeader> {
         SignedCose::sign_with_protected_header(&ToyMessage::default(), header, Header::default(), key_pair)
             .await
             .unwrap()
@@ -737,7 +742,10 @@ mod tests {
         supported
             .crit
             .push(RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::Alg));
-        UnverifiedWrprcCwt::try_from(sign_with_header(supported, &key_pair).await).unwrap();
+        let cose = sign_with_header(supported, &key_pair).await;
+        UnverifiedWrprcCwt::try_from(cose.clone()).unwrap();
+        UnverifiedWrprcCwt::<ToyMessage>::try_from(cose.into_inner())
+            .expect("a critical algorithm should also be accepted when parsing a raw COSE message");
 
         let mut unsupported = valid_wrprc_protected_header(&key_pair, None);
         unsupported.key_id = vec![1];

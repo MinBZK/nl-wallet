@@ -32,6 +32,7 @@ use crate::header::HeaderWithAlg;
 use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
+use crate::header::UnparsedHeader;
 use crate::header::x5chain_from_value;
 use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
@@ -105,7 +106,7 @@ impl<T> SignedCose<CoseSign1, T> {
     }
 }
 
-impl<T> SignedCose<CoseSign1, T, NoHeader, NoHeader> {
+impl<T> SignedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader> {
     pub(crate) async fn sign_with_protected_header(
         payload: &T,
         protected_header: Header,
@@ -117,7 +118,7 @@ impl<T> SignedCose<CoseSign1, T, NoHeader, NoHeader> {
     {
         let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
         let cose = sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?;
-        Ok(Self::new(cose, NoHeader, NoHeader))
+        Ok(Self::new(cose, UnparsedHeader, UnparsedHeader))
     }
 }
 
@@ -291,7 +292,6 @@ impl<T: CoseTyp> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>
     ///
     /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
     /// must not itself be a trust anchor.
-    // TODO verify crit header field (PVW-6512)
     pub fn verify_against_trust_anchors(
         &self,
         trust_anchors: &TrustAnchors,
