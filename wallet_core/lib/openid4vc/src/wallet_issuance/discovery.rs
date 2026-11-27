@@ -305,6 +305,25 @@ enum CredentialOfferGrant {
     NoKnownGrant,
 }
 
+impl CredentialOfferGrant {
+    /// The grant type that the Authorization Server needs to support for this grant to be used.
+    fn grant_type(&self) -> GrantType {
+        match self {
+            Self::AuthorizationCode { .. } => GrantType::AuthorizationCode,
+            Self::PreAuthorizedCode { .. } => GrantType::PreAuthorizedCode,
+            // According to the OpenID4VCI 1.0 specification:
+            // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
+            //
+            // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
+            // Issuer's Authorization Server supports using the respective metadata. "
+            //
+            // Since a Pre-Authorized Code grant type without an actual code does not make any sense, only the
+            // Authorization Code grant type can be used here.
+            Self::NoKnownGrant => GrantType::AuthorizationCode,
+        }
+    }
+}
+
 #[derive(Debug)]
 enum CredentialOfferFlow {
     AuthorizationCode {
@@ -380,11 +399,17 @@ impl NormalizedCredentialOffer {
 
 impl CredentialOfferFlow {
     /// Determine which flow to use based on the preferred Grant present in the Credential Offer, combined with the
-    /// OAuth metadata, while extracting the relevant portions of that metadata.
+    /// OAuth metadata, while extracting the relevant portions of that metadata. This fails if the Authorization Server
+    /// does not support the grant type of that Grant.
     fn try_from_offer_grant(
         offer_grant: CredentialOfferGrant,
         oauth_metadata: IssuerAuthorizationServerMetadata,
     ) -> Result<Self, WalletIssuanceError> {
+        let grant_type = offer_grant.grant_type();
+        if !oauth_metadata.oauth_metadata.supports_grant_type(grant_type) {
+            return Err(WalletIssuanceError::GrantTypeNotSupported(grant_type));
+        }
+
         let flow = match offer_grant {
             CredentialOfferGrant::AuthorizationCode { issuer_state } => {
                 let authorization_server = oauth_metadata.oauth_metadata.issuer.clone();
@@ -406,21 +431,6 @@ impl CredentialOfferFlow {
                 challenge_endpoint: oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             },
             CredentialOfferGrant::NoKnownGrant => {
-                // According to the OpenID4VCI 1.0 specification:
-                // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
-                //
-                // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
-                // Issuer's Authorization Server supports using the respective metadata. "
-                //
-                // Since a Pre-Authorized Code grant type without an actual code does not make any sense, we only check
-                // for the Authorization Code grant type here and use that if the Authorization Server supports it.
-                if !oauth_metadata
-                    .oauth_metadata
-                    .supports_grant_type(GrantType::AuthorizationCode)
-                {
-                    return Err(WalletIssuanceError::AuthorizationCodeNotSupported);
-                }
-
                 let authorization_server = oauth_metadata.oauth_metadata.issuer.clone();
 
                 let auth_endpoints = oauth_metadata
@@ -840,6 +850,7 @@ mod test {
     use jwt::error::JwtVerifyError;
     use jwt::error::JwtX5cVerifyError;
     use oauth::issuer_identifier::IssuerIdentifier;
+    use oauth::metadata::oauth_metadata::GrantType;
     use rstest::rstest;
     use sd_jwt_vc_metadata::TypeMetadata;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
@@ -861,6 +872,7 @@ mod test {
     use crate::client_auth::ClientAttestationMetadataError;
     use crate::credential_offer::CredentialOffer;
     use crate::credential_offer::CredentialOfferContainer;
+    use crate::credential_offer::GrantAuthorizationCode;
     use crate::credential_offer::GrantPreAuthorizedCode;
     use crate::credential_offer::Grants;
     use crate::credential_offer::PreAuthTransactionCode;
@@ -1813,27 +1825,83 @@ mod test {
         );
     }
 
+    #[rstest]
+    #[case::no_grants(None, false, Some(vec!["implicit"]), GrantType::AuthorizationCode)]
+    #[case::authorization_code(
+        Some(GrantType::AuthorizationCode),
+        false,
+        Some(vec!["urn:ietf:params:oauth:grant-type:pre-authorized_code"]),
+        GrantType::AuthorizationCode
+    )]
+    #[case::authorization_code_named_server(
+        Some(GrantType::AuthorizationCode),
+        true,
+        Some(vec!["urn:ietf:params:oauth:grant-type:pre-authorized_code"]),
+        GrantType::AuthorizationCode
+    )]
+    #[case::pre_authorized_code(
+        Some(GrantType::PreAuthorizedCode),
+        false,
+        Some(vec!["authorization_code"]),
+        GrantType::PreAuthorizedCode
+    )]
+    #[case::pre_authorized_code_named_server(
+        Some(GrantType::PreAuthorizedCode),
+        true,
+        Some(vec!["authorization_code"]),
+        GrantType::PreAuthorizedCode
+    )]
+    #[case::pre_authorized_code_no_grant_types(
+        Some(GrantType::PreAuthorizedCode),
+        false,
+        None,
+        GrantType::PreAuthorizedCode
+    )]
     #[tokio::test]
-    async fn start_authorization_code_not_supported_error() {
+    async fn start_grant_type_not_supported_error(
+        #[case] offer_grant_type: Option<GrantType>,
+        #[case] offer_names_authorization_server: bool,
+        #[case] grant_types_supported: Option<Vec<&str>>,
+        #[case] expected_grant_type: GrantType,
+    ) {
         let server = MockServer::start_async().await;
 
-        // Have the OAuth Authorization Server metadata not include "authorization_code" as a supported grant type.
+        // Have the OAuth Authorization Server metadata announce the supported grant types of this case, if any.
         let (credential_issuer, wrpac_trust_anchors, crl_verifier, registration_certificate) =
             httpmock_issuer_add_metadata(
                 &server,
                 IssuerMetadataOptions {
-                    grant_types_supported: Some(&["implicit"]),
+                    grant_types_supported: grant_types_supported.as_deref(),
                     ..IssuerMetadataOptions::default()
                 },
                 default_signed_metadata(),
             )
             .await;
 
-        // Construct a Credential Offer that contains no grants.
+        // Construct a Credential Offer that contains the grant of this case, if any, which may name the Credential
+        // Issuer as its Authorization Server.
+        let authorization_server = offer_names_authorization_server.then(|| credential_issuer.clone());
+        let grants = offer_grant_type.map(|grant_type| match grant_type {
+            GrantType::AuthorizationCode => Grants {
+                authorization_code: Some(GrantAuthorizationCode {
+                    issuer_state: None,
+                    authorization_server,
+                }),
+                ..Grants::default()
+            },
+            GrantType::PreAuthorizedCode => Grants {
+                pre_authorized_code: Some(GrantPreAuthorizedCode {
+                    pre_authorized_code: "code".to_string().into(),
+                    tx_code: None,
+                    authorization_server,
+                }),
+                ..Grants::default()
+            },
+        });
         let credential_offer = CredentialOffer {
             credential_issuer,
             credential_configuration_ids: vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
-            grants: None,
+            grants,
         };
         let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
@@ -1857,7 +1925,10 @@ mod test {
             )
             .await;
 
-        assert_matches!(result, Err(WalletIssuanceError::AuthorizationCodeNotSupported));
+        assert_matches!(
+            result,
+            Err(WalletIssuanceError::GrantTypeNotSupported(grant_type)) if grant_type == expected_grant_type
+        );
     }
 
     #[tokio::test]
