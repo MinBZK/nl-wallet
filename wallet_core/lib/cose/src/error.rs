@@ -31,6 +31,14 @@ pub enum CoseError {
     #[category(pd)]
     UnsupportedCriticalHeader(RegisteredLabelWithPrivate<iana::HeaderParameter>),
 
+    #[error("COSE header parameter {0:?} is not allowed in the unprotected header")]
+    #[category(pd)]
+    UnprotectedHeaderParameter(Label),
+
+    #[error("COSE header parameter {0:?} is in both the protected and the unprotected header")]
+    #[category(pd)]
+    DuplicateHeaderParameter(Label),
+
     #[error("unexpected type: expected {0}, found {1:?}")]
     #[category(pd)]
     UnexpectedTyp(&'static str, Option<Box<ciborium::Value>>),
@@ -119,6 +127,8 @@ mod tests {
         for error in [
             CoseError::MissingLabel(Label::Text("personal data".to_owned())),
             CoseError::UnsupportedAlgorithm(coset::Algorithm::Text("personal data".to_owned())),
+            CoseError::UnprotectedHeaderParameter(Label::Text("personal data".to_owned())),
+            CoseError::DuplicateHeaderParameter(Label::Text("personal data".to_owned())),
             CoseError::UnsupportedCriticalHeader(RegisteredLabelWithPrivate::Text("personal data".to_owned())),
             CoseError::UnexpectedTyp(
                 "application/statuslist+cwt",

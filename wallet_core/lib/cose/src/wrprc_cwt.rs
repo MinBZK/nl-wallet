@@ -35,6 +35,8 @@ use crate::HeaderWithTyp;
 use crate::HeaderWithX5chain;
 use crate::SignedCose;
 use crate::UnverifiedCose;
+use crate::header::CoseHeaderError;
+use crate::header::NoHeader;
 use crate::header::UnparsedHeader;
 use crate::header::remove_critical;
 use crate::serialization::cbor_deserialize;
@@ -45,8 +47,6 @@ pub const WRPRC_CWT_TYPE: &str = "rc-wrp+cwt";
 /// CWT Claims COSE header parameter, registered by RFC 9597.
 pub const CWT_CLAIMS_HEADER_LABEL: i64 = 15;
 
-const COSE_ALGORITHM_HEADER_LABEL: i64 = 1;
-const COSE_CRITICAL_HEADER_LABEL: i64 = 2;
 /// COSE `typ` header parameter, registered by RFC 9596.
 const COSE_TYPE_HEADER_LABEL: i64 = 16;
 
@@ -129,10 +129,6 @@ pub enum WrprcCwtError {
     #[category(critical)]
     UnexpectedCborTag(u64),
 
-    #[error("WRPRC CWT header parameter {0:?} must be protected")]
-    #[category(pd)]
-    UnprotectedHeaderParameter(Label),
-
     #[error("WRPRC CWT has expired")]
     #[category(critical)]
     Expired,
@@ -155,17 +151,11 @@ fn deserialize_expiration<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 /// or payload. Use [`UnverifiedWrprcCwt::into_verified_against_trust_anchors`] before consuming either as trusted
 /// input.
 #[derive(derive_more::Debug, PartialEq)]
-pub struct UnverifiedWrprcCwt<T> {
-    cose: UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>,
-    unverified_header: WrprcCwtHeader<T>,
-}
+pub struct UnverifiedWrprcCwt<T>(UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>, NoHeader>);
 
 impl<T> Clone for UnverifiedWrprcCwt<T> {
     fn clone(&self) -> Self {
-        Self {
-            cose: self.cose.clone(),
-            unverified_header: self.unverified_header.clone(),
-        }
+        Self(self.0.clone())
     }
 }
 
@@ -179,7 +169,7 @@ impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
 
 impl<T> UnverifiedWrprcCwt<T> {
     pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.cose
+        self.0
             .as_ref()
             .clone()
             .to_vec()
@@ -193,7 +183,7 @@ where
 {
     /// Parse the payload without verifying the signature. Only use for trusted, previously validated storage.
     pub fn dangerous_parse_unverified(&self) -> Result<T, WrprcCwtError> {
-        self.cose.dangerous_parse_unverified().map_err(WrprcCwtError::Cose)
+        self.0.dangerous_parse_unverified().map_err(WrprcCwtError::Cose)
     }
 
     /// Verify the certificate path and COSE signature, then deserialize the authenticated payload.
@@ -211,13 +201,18 @@ where
         certificate_usage: Option<CertificateExtendedKeyUsage>,
     ) -> Result<VerifiedWrprcCwt<T>, WrprcCwtError> {
         let payload = self
-            .cose
-            .verify_with_x5chain(self.unverified_header.x5chain(), trust_anchors, time, certificate_usage)
+            .0
+            .verify_with_x5chain(
+                self.0.dangerous_protected_header().x5chain(),
+                trust_anchors,
+                time,
+                certificate_usage,
+            )
             .map_err(WrprcCwtError::Cose)?;
 
         // Inspect the authenticated payload independently of T, as JWT verification does for registered claims.
         let claims: ExpirationClaims = cbor_deserialize(
-            self.cose
+            self.0
                 .as_ref()
                 .payload
                 .as_deref()
@@ -280,7 +275,7 @@ pub struct VerifiedWrprcCwt<T> {
 
 impl<T> VerifiedWrprcCwt<T> {
     pub fn header(&self) -> &WrprcCwtHeader<T> {
-        &self.unverified.unverified_header
+        self.unverified.0.dangerous_protected_header()
     }
 
     pub fn payload(&self) -> &T {
@@ -345,9 +340,20 @@ impl<T: CoseTyp> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
     type Error = WrprcCwtError;
 
     fn try_from(value: CoseSign1) -> Result<Self, Self::Error> {
-        let Ok(cose) = UnverifiedCose::try_new(value);
+        if value.payload.is_none() {
+            return Err(WrprcCwtError::Cose(CoseError::MissingPayload));
+        }
 
-        Self::try_from(cose)
+        // Check algorithm here (is checked again when verifying)
+        value.validate_algorithm().map_err(WrprcCwtError::Cose)?;
+
+        let cose = UnverifiedCose::try_new(value).map_err(|error| match error {
+            CoseHeaderError::Headers(error)
+            | CoseHeaderError::Protected(error)
+            | CoseHeaderError::Unprotected(error) => WrprcCwtError::Cose(error),
+        })?;
+
+        Ok(Self(cose))
     }
 }
 
@@ -355,47 +361,7 @@ impl<T: CoseTyp> TryFrom<UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHe
     type Error = WrprcCwtError;
 
     fn try_from(value: UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>) -> Result<Self, Self::Error> {
-        let unverified_header = validate_wrprc_header(&value)?;
-        Ok(Self {
-            cose: value,
-            unverified_header,
-        })
-    }
-}
-
-fn validate_wrprc_header<T: CoseTyp>(
-    cose: &UnverifiedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>,
-) -> Result<WrprcCwtHeader<T>, WrprcCwtError> {
-    if cose.as_ref().payload.is_none() {
-        return Err(WrprcCwtError::Cose(CoseError::MissingPayload));
-    }
-
-    let protected = cose.protected_header();
-    let unprotected = &cose.as_ref().unprotected;
-
-    for label in [
-        Label::Int(COSE_ALGORITHM_HEADER_LABEL),
-        Label::Int(COSE_CRITICAL_HEADER_LABEL),
-        Label::Int(COSE_TYPE_HEADER_LABEL),
-        Label::Int(CWT_CLAIMS_HEADER_LABEL),
-        Label::Int(COSE_X5CHAIN_HEADER_LABEL),
-    ] {
-        if header_contains_label(unprotected, &label) {
-            return Err(WrprcCwtError::UnprotectedHeaderParameter(label));
-        }
-    }
-
-    // Check algorithm here (is checked again when verifying)
-    cose.as_ref().validate_algorithm().map_err(WrprcCwtError::Cose)?;
-
-    WrprcCwtHeader::try_from(protected.clone()).map_err(WrprcCwtError::Cose)
-}
-
-fn header_contains_label(header: &Header, label: &Label) -> bool {
-    match label {
-        Label::Int(COSE_ALGORITHM_HEADER_LABEL) => header.alg.is_some(),
-        Label::Int(COSE_CRITICAL_HEADER_LABEL) => !header.crit.is_empty(),
-        _ => header.rest.iter().any(|(candidate, _)| candidate == label),
+        Self::try_from(value.into_inner())
     }
 }
 
@@ -425,6 +391,7 @@ mod tests {
 
     use chrono::TimeZone;
     use coset::RegisteredLabelWithPrivate;
+    use coset::iana::EnumI64;
     use crypto::server_keys::generate::Ca;
     use crypto::x509::BorrowingCertificate;
     use crypto::x509::CertificateVerifyError;
@@ -652,7 +619,7 @@ mod tests {
         )
         .await;
         let cwt = UnverifiedWrprcCwt::try_from(cose).unwrap();
-        assert_eq!(cwt.unverified_header.header().issued_at(), None);
+        assert_eq!(cwt.0.dangerous_protected_header().header().issued_at(), None);
     }
 
     #[tokio::test]
@@ -673,7 +640,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            cwt.unverified_header.header().issued_at(),
+            cwt.0.dangerous_protected_header().header().issued_at(),
             Some(&Timestamp::WholeSeconds(1_700_000_000))
         );
     }
@@ -752,7 +719,10 @@ mod tests {
             )
             .build();
         let cwt = UnverifiedWrprcCwt::try_from(sign_with_header(single_certificate_array, &key_pair).await).unwrap();
-        assert_eq!(cwt.unverified_header.x5chain().first(), key_pair.certificate());
+        assert_eq!(
+            cwt.0.dangerous_protected_header().x5chain().first(),
+            key_pair.certificate()
+        );
 
         let protected = valid_wrprc_protected_header(&key_pair, None);
         let unprotected = HeaderBuilder::new()
@@ -764,9 +734,9 @@ mod tests {
             .into_unverified();
         assert_matches!(
             UnverifiedWrprcCwt::try_from(cose),
-            Err(WrprcCwtError::UnprotectedHeaderParameter(Label::Int(
+            Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(Label::Int(
                 COSE_TYPE_HEADER_LABEL
-            )))
+            ))))
         );
     }
 
@@ -818,9 +788,8 @@ mod tests {
             .into_unverified();
         assert_matches!(
             UnverifiedWrprcCwt::try_from(cose),
-            Err(WrprcCwtError::UnprotectedHeaderParameter(Label::Int(
-                COSE_CRITICAL_HEADER_LABEL
-            )))
+            Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(label)))
+                if label == Label::Int(iana::HeaderParameter::Crit.to_i64())
         );
     }
 
@@ -940,7 +909,7 @@ mod tests {
                 .await
                 .unwrap()
                 .into_unverified()
-                .cose
+                .0
                 .into_inner();
         cose.payload.as_mut().unwrap()[0] ^= 1;
         let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
@@ -954,7 +923,9 @@ mod tests {
     #[test]
     fn errors_with_untrusted_header_values_are_personal_data() {
         for error in [
-            WrprcCwtError::UnprotectedHeaderParameter(Label::Text("personal data".to_owned())),
+            WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(Label::Text(
+                "personal data".to_owned(),
+            ))),
             WrprcCwtError::Cose(CoseError::UnsupportedAlgorithm(coset::Algorithm::Text(
                 "personal data".to_owned(),
             ))),

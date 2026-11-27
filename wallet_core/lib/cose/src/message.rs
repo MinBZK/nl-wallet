@@ -19,6 +19,7 @@ use crate::error::CoseError;
 use crate::header::CoseHeaderError;
 use crate::header::HeaderWithAlg;
 use crate::header::NoHeader;
+use crate::header::validate_headers;
 use crate::serialization::cbor_deserialize;
 
 /// The algorithms with which this crate can verify a `COSE_Sign1` message.
@@ -220,6 +221,8 @@ where
 {
     /// Couple a COSE message to its payload type, converting its headers to the header types of its profile.
     pub fn try_new(cose: C) -> Result<Self, CoseHeaderError<PE, UE>> {
+        validate_headers(&cose.protected().header, cose.unprotected()).map_err(CoseHeaderError::Headers)?;
+
         let protected = P::try_from(cose.protected().header.clone()).map_err(CoseHeaderError::Protected)?;
         let unprotected = U::try_from(cose.unprotected().to_owned()).map_err(CoseHeaderError::Unprotected)?;
 

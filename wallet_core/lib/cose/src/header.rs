@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use ciborium::value::Value;
@@ -5,6 +6,7 @@ use coset::Algorithm;
 use coset::Header;
 use coset::Label;
 use coset::iana;
+use coset::iana::EnumI64;
 use crypto::x509::BorrowingCertificate;
 use utils::vec_at_least::VecNonEmpty;
 
@@ -13,9 +15,13 @@ use crate::sign1::COSE_TYP_HEADER_LABEL;
 use crate::sign1::COSE_X5CHAIN_HEADER_LABEL;
 use crate::sign1::CoseTyp;
 
-/// The error of converting the protected or the unprotected header of a COSE message to the header type of its profile.
+/// The error of converting the protected or the unprotected header of a COSE message to the header type of its profile,
+/// or of the two headers not being allowed together.
 #[derive(Debug, thiserror::Error)]
 pub enum CoseHeaderError<P, U> {
+    #[error("invalid headers: {0}")]
+    Headers(#[source] CoseError),
+
     #[error("invalid protected header: {0}")]
     Protected(#[source] P),
 
@@ -25,6 +31,51 @@ pub enum CoseHeaderError<P, U> {
 
 /// Label 16 is the `typ` header parameter of RFC 9596, which `coset` knows under an older name.
 const COSE_TYP_HEADER_PARAMETER: iana::HeaderParameter = iana::HeaderParameter::ObjectContentType;
+
+/// The header parameters that are not allowed in the unprotected header, see [`validate_headers`].
+const PROTECTED_ONLY_HEADER_PARAMETERS: [iana::HeaderParameter; 2] =
+    [iana::HeaderParameter::Crit, COSE_TYP_HEADER_PARAMETER];
+
+/// The labels of the header parameters that are present in a header.
+fn header_parameter_labels(header: &Header) -> impl Iterator<Item = Label> {
+    [
+        (iana::HeaderParameter::Alg, header.alg.is_some()),
+        (iana::HeaderParameter::Crit, !header.crit.is_empty()),
+        (iana::HeaderParameter::ContentType, header.content_type.is_some()),
+        (iana::HeaderParameter::Kid, !header.key_id.is_empty()),
+        (iana::HeaderParameter::Iv, !header.iv.is_empty()),
+        (iana::HeaderParameter::PartialIv, !header.partial_iv.is_empty()),
+        (
+            iana::HeaderParameter::CounterSignature,
+            !header.counter_signatures.is_empty(),
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, present)| *present)
+    .map(|(parameter, _)| Label::Int(parameter.to_i64()))
+    .chain(header.rest.iter().map(|(label, _)| label.clone()))
+}
+
+/// Check the rules that concern the protected and the unprotected header of a COSE message together, which hold for
+/// every header type:
+///
+/// * RFC 9052, section 3: the same label should not occur in both the protected and the unprotected header.
+/// * RFC 9052, section 3.1: `crit` may only be in the protected header.
+/// * RFC 9596, section 2: `typ` must not be in the unprotected header.
+pub(crate) fn validate_headers(protected: &Header, unprotected: &Header) -> Result<(), CoseError> {
+    let protected_only = PROTECTED_ONLY_HEADER_PARAMETERS.map(|parameter| Label::Int(parameter.to_i64()));
+    let protected: BTreeSet<_> = header_parameter_labels(protected).collect();
+
+    if let Some(label) = header_parameter_labels(unprotected).find(|label| protected_only.contains(label)) {
+        return Err(CoseError::UnprotectedHeaderParameter(label));
+    }
+
+    if let Some(label) = header_parameter_labels(unprotected).find(|label| protected.contains(label)) {
+        return Err(CoseError::DuplicateHeaderParameter(label));
+    }
+
+    Ok(())
+}
 
 /// Remove a header parameter from the `crit` header parameter, to be called by the header type that processes it.
 pub(crate) fn remove_critical(header: &mut Header, parameter: iana::HeaderParameter) {
@@ -338,15 +389,15 @@ mod tests {
 
     #[test]
     fn headers_are_parsed_together_with_the_message() {
-        let cose = cose_with_headers(toy_header("protected"), toy_header("unprotected"));
+        let cose = cose_with_headers(HeaderWithAlg::es256().into(), toy_header("unprotected"));
 
-        let cose = UnverifiedCose::<_, (), ToyHeader, ToyHeader>::try_new(cose).unwrap();
-        assert_eq!(cose.dangerous_protected_header().toy, "protected");
+        let cose = UnverifiedCose::<_, (), HeaderWithAlg, ToyHeader>::try_new(cose).unwrap();
+        assert_eq!(cose.dangerous_protected_header().algorithm(), iana::Algorithm::ES256);
         assert_eq!(cose.unprotected_header().toy, "unprotected");
 
         let mut encoded = Vec::new();
         ciborium::ser::into_writer(&cose, &mut encoded).unwrap();
-        let decoded: UnverifiedCose<CoseSign1, (), ToyHeader, ToyHeader> =
+        let decoded: UnverifiedCose<CoseSign1, (), HeaderWithAlg, ToyHeader> =
             ciborium::de::from_reader(encoded.as_slice()).unwrap();
         assert_eq!(decoded.dangerous_protected_header(), cose.dangerous_protected_header());
         assert_eq!(decoded.unprotected_header(), cose.unprotected_header());
@@ -367,6 +418,68 @@ mod tests {
             Err(CoseHeaderError::Unprotected(MissingToyError))
         );
         UnverifiedCose::<_, (), ToyHeader>::try_new(only_protected).unwrap();
+    }
+
+    /// RFC 9052, section 3.1: `crit` has to be in the protected header. RFC 9596, section 2: `typ` must not be in the
+    /// unprotected header.
+    #[rstest]
+    #[case::crit(
+        Header { crit: vec![iana::HeaderParameter::Alg.into()], ..toy_header("toy") },
+        iana::HeaderParameter::Crit.to_i64(),
+    )]
+    #[case::typ(
+        Header {
+            rest: vec![
+                (Label::Int(TOY_HEADER_LABEL), Value::Text("toy".to_owned())),
+                (Label::Int(COSE_TYP_HEADER_LABEL), Value::Text("application/toy+cwt".to_owned())),
+            ],
+            ..Default::default()
+        },
+        COSE_TYP_HEADER_LABEL,
+    )]
+    fn message_with_protected_only_parameter_in_unprotected_header_is_rejected(
+        #[case] unprotected: Header,
+        #[case] label: i64,
+    ) {
+        let cose = cose_with_headers(HeaderWithAlg::es256().into(), unprotected);
+
+        assert_matches!(
+            UnverifiedCose::<_, (), HeaderWithAlg, ToyHeader>::try_new(cose),
+            Err(CoseHeaderError::Headers(CoseError::UnprotectedHeaderParameter(rejected))) if rejected == Label::Int(label)
+        );
+    }
+
+    /// RFC 9052, section 3: the same label should not occur in both the protected and the unprotected header.
+    #[rstest]
+    #[case::alg(
+        Header { alg: Some(Algorithm::Assigned(iana::Algorithm::ES256)), ..Default::default() },
+        Label::Int(iana::HeaderParameter::Alg.to_i64()),
+    )]
+    #[case::kid(
+        Header { key_id: b"kid".to_vec(), ..Default::default() },
+        Label::Int(iana::HeaderParameter::Kid.to_i64()),
+    )]
+    #[case::integer_label(
+        Header { rest: vec![(Label::Int(98), Value::Bool(true))], ..Default::default() },
+        Label::Int(98),
+    )]
+    #[case::text_label(
+        Header { rest: vec![(Label::Text("extra".to_owned()), Value::Bool(true))], ..Default::default() },
+        Label::Text("extra".to_owned()),
+    )]
+    fn message_with_parameter_in_both_headers_is_rejected(#[case] duplicate: Header, #[case] label: Label) {
+        let merge = |mut header: Header| {
+            header.alg = header.alg.or(duplicate.alg.clone());
+            header.key_id = duplicate.key_id.clone();
+            header.rest.extend(duplicate.rest.clone());
+            header
+        };
+        let cose = cose_with_headers(merge(HeaderWithAlg::es256().into()), merge(toy_header("toy")));
+
+        assert_matches!(
+            UnverifiedCose::<_, (), HeaderWithAlg, ToyHeader>::try_new(cose),
+            Err(CoseHeaderError::Headers(CoseError::DuplicateHeaderParameter(rejected))) if rejected == label
+        );
     }
 
     #[test]
