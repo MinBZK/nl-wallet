@@ -137,7 +137,7 @@ where
     system_revoke_wallets_by_recovery_code(recovery_code, user_state, time).await
 }
 
-pub async fn system_revoke_wallets_by_recovery_code<T, R, F, H>(
+pub(crate) async fn system_revoke_wallets_by_recovery_code<T, R, F, H>(
     recovery_code: &RecoveryCode,
     user_state: &UserState<R, F, H, impl SecureEcdsaKey, impl StatusListService>,
     time: &impl Generator<DateTime<Utc>>,
@@ -268,7 +268,7 @@ where
     system_revoke_solution(user_state).await
 }
 
-pub async fn system_revoke_solution<R, F, H>(
+pub(crate) async fn system_revoke_solution<R, F, H>(
     user_state: &UserState<R, F, H, impl SecureEcdsaKey, impl StatusListService>,
 ) -> Result<(), RevocationError>
 where
