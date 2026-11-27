@@ -78,6 +78,8 @@ where
     remove_denied_recovery_codes(user_state, recovery_codes).await
 }
 
+/// Revokes the whole solution. This will execute it unconditionally, the `revoke_solution_enabled` will need to be
+/// checked and enforced before calling this.
 #[audited]
 pub async fn revoke_solution<R, F, H>(
     #[audit] task_id: Uuid,
