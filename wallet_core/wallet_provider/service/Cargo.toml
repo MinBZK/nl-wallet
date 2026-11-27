@@ -55,7 +55,7 @@ test = [
 db_test = [
     "dep:db_test",
     "dep:tempfile",
-    "audit_log/mock",
+    "audit_log/test",
     "status_lists/revocation_helper",
     "test",
     "tokio/macros",
@@ -134,7 +134,7 @@ android_attest = { path = "../../lib/android_attest", features = ["mock"] }
 apple_app_attest = { path = "../../lib/apple_app_attest", features = ["mock"] }
 attestation_data = { path = "../../lib/attestation_data", features = ["test"] }
 attestation_types = { path = "../../lib/attestation_types", features = ["test"] }
-audit_log = { path = "../audit_log", features = ["mock"] }
+audit_log = { path = "../audit_log", features = ["test"] }
 crypto = { path = "../../lib/crypto", features = ["test"] }
 http_utils = { path = "../../lib/http_utils", features = ["httpmock"] }
 jwt = { path = "../../lib/jwt", features = ["test"] }

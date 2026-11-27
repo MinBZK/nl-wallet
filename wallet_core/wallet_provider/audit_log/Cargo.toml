@@ -16,8 +16,8 @@ path = "tests/macro.rs"
 required-features = ["mock"]
 
 [features]
-mock = []
-db_test = ["mock", "tokio/rt-multi-thread"]
+test = []
+db_test = ["test", "tokio/rt-multi-thread"]
 
 [[test]]
 name = "db_test"
