@@ -68,20 +68,11 @@ pub type TaggedCoseSign1<T, P = HeaderWithAlg, U = NoHeader> =
     Required<UnverifiedCose<CoseSign1, T, P, U>, { iana::CborTag::CoseSign1 as u64 }>;
 
 impl<T> SignedCose<CoseSign1, T> {
-    pub async fn sign(payload: &T, unprotected_header: Header, private_key: &impl EcdsaKey) -> Result<Self, CoseError>
+    pub async fn sign(payload: &T, private_key: &impl EcdsaKey) -> Result<Self, CoseError>
     where
         T: Serialize,
     {
-        let cose = SignedCose::<_, _, _, Header>::sign_with_headers(
-            payload,
-            HeaderWithAlg::es256(),
-            unprotected_header,
-            private_key,
-        )
-        .await?
-        .into_inner();
-
-        Ok(Self::new(cose))
+        Self::sign_with_headers(payload, HeaderWithAlg::es256(), NoHeader, private_key).await
     }
 }
 
@@ -159,10 +150,7 @@ impl<T> SignedCose<CoseSign1, T> {
     pub async fn sign_without_payload<K: CredentialEcdsaKey>(
         keys_and_challenges: Vec<(K, &[u8])>,
         wscd: &impl DisclosureWscd<Key = K>,
-        unprotected_header: Header,
     ) -> Result<Vec<Self>, CoseError> {
-        validate_headers(&HeaderWithAlg::es256().into(), &unprotected_header)?;
-
         let (keys, challenges): (Vec<_>, Vec<_>) = keys_and_challenges.into_iter().unzip();
 
         let (keys_and_signature_data, protected_headers): (Vec<_>, Vec<_>) = keys
@@ -197,7 +185,7 @@ impl<T> SignedCose<CoseSign1, T> {
                     signature: signature.first().ok_or(CoseError::SignatureMissing)?.to_vec(),
                     payload: None,
                     protected,
-                    unprotected: unprotected_header.clone(),
+                    unprotected: Header::default(),
                 };
                 Ok(Self::new(cose))
             })
@@ -345,7 +333,6 @@ fn signature_data_with_header(payload: &[u8], header: Header) -> (Vec<u8>, Prote
 mod tests {
     use std::assert_matches;
 
-    use coset::HeaderBuilder;
     use coset::Label;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::DisclosureMockRemoteWscdError;
@@ -577,7 +564,7 @@ mod tests {
         let wscd = DisclosureMockRemoteWscd::default();
         let keys_and_challenges = vec![(wscd.create_random_key(), b"challenge".as_slice())];
 
-        let coses = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd, Header::default())
+        let coses = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd)
             .await
             .unwrap();
 
@@ -585,25 +572,6 @@ mod tests {
         assert_eq!(
             cose.into_unverified().unwrap().dangerous_protected_header().algorithm(),
             iana::Algorithm::ES256
-        );
-    }
-
-    /// A message that would be rejected when parsing it is not signed: RFC 9596, section 2 for an unprotected `typ`.
-    #[tokio::test]
-    async fn sign_without_payload_with_typ_in_unprotected_header_is_rejected() {
-        let wscd = DisclosureMockRemoteWscd::default();
-        let keys_and_challenges = vec![(wscd.create_random_key(), b"challenge".as_slice())];
-        let unprotected_header = HeaderBuilder::new()
-            .value(COSE_TYP_HEADER_LABEL, Value::Text(TOY_TYP.to_owned()))
-            .build();
-
-        let error = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd, unprotected_header)
-            .await
-            .expect_err("a message with an unprotected typ should not be signed");
-
-        assert_matches!(
-            error,
-            CoseError::UnprotectedHeaderParameter(label) if label == Label::Int(COSE_TYP_HEADER_LABEL)
         );
     }
 
@@ -621,7 +589,7 @@ mod tests {
             .map(|key| (key, b"challenge".as_slice()))
             .collect();
 
-        let error = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd, Header::default())
+        let error = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd)
             .await
             .expect_err("signing COSEs should not succeed");
 

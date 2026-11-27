@@ -1,4 +1,3 @@
-use coset::Header;
 use crypto::keys::CredentialEcdsaKey;
 use crypto::wscd::DisclosureWscd;
 use indexmap::IndexMap;
@@ -18,7 +17,7 @@ impl DeviceSigned {
         K: CredentialEcdsaKey,
         W: DisclosureWscd<Key = K>,
     {
-        let coses = SignedCose::sign_without_payload(keys_and_challenges, wscd, Header::default()).await?;
+        let coses = SignedCose::sign_without_payload(keys_and_challenges, wscd).await?;
 
         coses
             .into_iter()

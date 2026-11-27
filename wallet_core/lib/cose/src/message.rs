@@ -1,12 +1,10 @@
 use std::marker::PhantomData;
 
-use ciborium::value::Value;
 use coset::CoseMac0;
 use coset::CoseMac0Builder;
 use coset::CoseSign1;
 use coset::CoseSign1Builder;
 use coset::Header;
-use coset::Label;
 use coset::ProtectedHeader;
 use coset::iana;
 use crypto::keys::PublicKey;
@@ -322,20 +320,6 @@ where
     /// Verify the COSE message using the specified key.
     pub fn verify(&self, key: &C::Key) -> Result<(), CoseError> {
         self.as_ref().verify(key)
-    }
-
-    pub fn unprotected_header_item(&self, label: &Label) -> Result<&Value, CoseError> {
-        self.as_ref()
-            .unprotected()
-            .rest
-            .iter()
-            .find(|(candidate, _)| candidate == label)
-            .map(|(_, value)| value)
-            .ok_or_else(|| CoseError::MissingLabel(label.clone()))
-    }
-
-    pub fn protected_header(&self) -> &Header {
-        &self.as_ref().protected().header
     }
 }
 

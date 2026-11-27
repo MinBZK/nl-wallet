@@ -450,7 +450,9 @@ mod test {
         let tagged = cbor_serialize(&token).unwrap();
         let cose = UnverifiedCose::<CoseSign1, Value>::try_new(CoseSign1::from_tagged_slice(&tagged).unwrap()).unwrap();
         let typ = cose
-            .protected_header()
+            .as_ref()
+            .protected
+            .header
             .rest
             .iter()
             .find(|(label, _)| label == &Label::Int(COSE_TYP_HEADER_LABEL))

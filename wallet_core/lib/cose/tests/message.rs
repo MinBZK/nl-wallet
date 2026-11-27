@@ -75,7 +75,7 @@ fn create_signed_message(_message: &ToyMessage) -> (UnverifiedCose<CoseSign1, To
     let key = SigningKey::generate();
     let public_key = PublicKey::from(*key.verifying_key());
 
-    let cose = SignedCose::sign(&ToyMessage::default(), Header::default(), &key)
+    let cose = SignedCose::sign(&ToyMessage::default(), &key)
         .now_or_never()
         .unwrap()
         .unwrap()
@@ -85,14 +85,18 @@ fn create_signed_message(_message: &ToyMessage) -> (UnverifiedCose<CoseSign1, To
 }
 
 /// Sign a message with an arbitrary certificate chain in the unprotected `x5chain` header.
-async fn sign_with_x5chain(
+fn sign_with_x5chain(
     header: HeaderWithX5chain,
     private_key: &impl crypto::keys::EcdsaKey,
 ) -> UnverifiedCose<CoseSign1, ToyMessage, HeaderWithAlg, HeaderWithX5chain> {
-    let cose = SignedCose::sign(&ToyMessage::default(), header.into(), private_key)
-        .await
-        .unwrap()
-        .into_inner();
+    let mut cose = sign_cose(&ToyMessage::default(), iana::Algorithm::ES256, |data| {
+        crypto::keys::EcdsaKey::try_sign(private_key, &data)
+            .now_or_never()
+            .unwrap()
+            .unwrap()
+            .to_vec()
+    });
+    cose.unprotected = header.into();
 
     UnverifiedCose::try_new(cose).unwrap()
 }
@@ -134,7 +138,7 @@ fn typed_cose_signs_verifies_and_parses() {
 #[test]
 fn signed_cose_serializes_as_verifiable_message() {
     let key = SigningKey::generate();
-    let signed = SignedCose::sign(&ToyMessage::default(), Header::default(), &key)
+    let signed = SignedCose::sign(&ToyMessage::default(), &key)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -156,7 +160,7 @@ async fn remove_add_payload() {
     let key = SigningKey::generate();
     let payload = ToyMessage::default();
 
-    let cose = SignedCose::sign(&payload, Header::default(), &key)
+    let cose = SignedCose::sign(&payload, &key)
         .await
         .unwrap()
         .into_unverified()
@@ -243,35 +247,6 @@ fn unsupported_algorithm_is_rejected() {
 }
 
 #[test]
-fn reads_unprotected_header_parameters() {
-    let key = SigningKey::generate();
-    let header = HeaderBuilder::new()
-        .value(42, 0.into())
-        .text_value("Hello".to_owned(), "World".into())
-        .build();
-    let cose = SignedCose::sign(&ToyMessage::default(), header, &key)
-        .now_or_never()
-        .unwrap()
-        .unwrap()
-        .into_unverified()
-        .unwrap();
-
-    assert_eq!(
-        cose.unprotected_header_item(&Label::Int(42))
-            .unwrap()
-            .as_integer()
-            .unwrap(),
-        0.into()
-    );
-    assert_eq!(
-        cose.unprotected_header_item(&Label::Text("Hello".to_owned()))
-            .unwrap()
-            .as_text(),
-        Some("World")
-    );
-}
-
-#[test]
 fn signs_and_verifies_with_certificate() {
     let ca = Ca::generate_mock();
     let key_pair = ca.generate_issuer_mock().unwrap();
@@ -305,7 +280,7 @@ async fn signs_with_typ_and_certificate_in_protected_header() {
         .into_unverified()
         .unwrap();
 
-    let protected_header = cose.protected_header();
+    let protected_header = &cose.as_ref().protected.header;
     let protected_value = |label: i64| {
         protected_header
             .rest
@@ -366,7 +341,7 @@ async fn crl_verification_requires_distribution_point(#[case] include_root: bool
     if include_root {
         certs.push(ca_certificate.clone());
     }
-    let cose = sign_with_x5chain(HeaderWithX5chain::new(certs), &private_key).await;
+    let cose = sign_with_x5chain(HeaderWithX5chain::new(certs), &private_key);
 
     let error = cose
         .verify_against_trust_anchors_with_crl(&ca.to_trust_anchors(), &crl_verifier, &TimeGenerator, None)
@@ -386,7 +361,7 @@ async fn verifies_trust_anchor_in_x5chain() {
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let x5chain = vec_nonempty![certificate, ca_certificate];
     let header = HeaderWithX5chain::new(x5chain.clone());
-    let cose = sign_with_x5chain(header, &private_key).await;
+    let cose = sign_with_x5chain(header, &private_key);
 
     assert_eq!(
         cose.verify_against_trust_anchors(
@@ -408,7 +383,7 @@ async fn crl_verification_accepts_trust_anchor_in_x5chain() {
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let x5chain = vec_nonempty![certificate, ca_certificate];
     let header = HeaderWithX5chain::new(x5chain.clone());
-    let cose = sign_with_x5chain(header, &private_key).await;
+    let cose = sign_with_x5chain(header, &private_key);
 
     assert_eq!(
         cose.verify_against_trust_anchors_with_crl(&ca.to_trust_anchors(), &crl_verifier, &TimeGenerator, None)
@@ -427,7 +402,7 @@ async fn rejects_trust_anchor_as_leaf(#[case] check_crl: bool) {
     let ca = Ca::generate_mock();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = HeaderWithX5chain::new(vec_nonempty![ca_certificate.clone()]);
-    let cose = sign_with_x5chain(header, &ca.to_signing_key().unwrap()).await;
+    let cose = sign_with_x5chain(header, &ca.to_signing_key().unwrap());
     let trust_anchors = ca.to_trust_anchors();
 
     let result = if check_crl {
@@ -458,7 +433,7 @@ async fn rejects_untrusted_root_in_x5chain(#[case] check_crl: bool) {
     let (private_key, certificate) = ca.generate_wrpac_verifier_mock_with_crl().unwrap().into_components();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = HeaderWithX5chain::new(vec_nonempty![certificate, ca_certificate.clone()]);
-    let cose = sign_with_x5chain(header, &private_key).await;
+    let cose = sign_with_x5chain(header, &private_key);
     let other_ca = Ca::generate(DistinguishedName::create_mock("other-ca"), Default::default()).unwrap();
     let trust_anchors = other_ca.to_trust_anchors();
 
@@ -488,7 +463,7 @@ async fn rejects_invalid_signature_with_trust_anchor_in_x5chain(#[case] check_cr
     let (private_key, certificate) = ca.generate_wrpac_verifier_mock_with_crl().unwrap().into_components();
     let ca_certificate = ca.as_borrowing_certificate().unwrap();
     let header = HeaderWithX5chain::new(vec_nonempty![certificate, ca_certificate.clone()]);
-    let mut cose = sign_with_x5chain(header, &private_key).await.into_inner();
+    let mut cose = sign_with_x5chain(header, &private_key).into_inner();
     cose.signature[0] ^= u8::MAX;
     let cose = UnverifiedCose::<_, ToyMessage, HeaderWithAlg, HeaderWithX5chain>::try_new(cose).unwrap();
     let trust_anchors = ca.to_trust_anchors();
@@ -533,7 +508,7 @@ async fn verifies_certificate_chain_with_intermediate(#[case] include_root: bool
         certs.push(root_certificate.clone());
     }
     let header = HeaderWithX5chain::new(certs);
-    let cose = sign_with_x5chain(header, leaf_key_pair.private_key()).await;
+    let cose = sign_with_x5chain(header, leaf_key_pair.private_key());
 
     assert_eq!(
         cose.verify_against_trust_anchors(
@@ -563,7 +538,7 @@ async fn rejects_missing_intermediate_certificate() {
         )
         .unwrap();
     let header = HeaderWithX5chain::new(vec_nonempty![leaf_key_pair.certificate().clone()]);
-    let cose = sign_with_x5chain(header, leaf_key_pair.private_key()).await;
+    let cose = sign_with_x5chain(header, leaf_key_pair.private_key());
 
     assert_matches!(
         cose.verify_against_trust_anchors(
@@ -734,7 +709,7 @@ fn typed_cose_verifies_all_rsa_pss<D: sha2::digest::Digest + sha2::digest::Fixed
 #[tokio::test]
 async fn tagged_cose_sign1_requires_tag() {
     let key = SigningKey::generate();
-    let cose = SignedCose::sign(&ToyMessage::default(), Header::default(), &key)
+    let cose = SignedCose::sign(&ToyMessage::default(), &key)
         .await
         .unwrap()
         .into_unverified()
