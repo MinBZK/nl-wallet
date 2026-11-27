@@ -81,7 +81,7 @@ fn registration_certificate(
         .to_string()
         .into_bytes(),
         RegistrationCertificateFormat::Cwt => {
-            futures::executor::block_on(SignedWrprcCwt::sign_with_certificate(&payload, &signer, &TimeGenerator))
+            futures::executor::block_on(SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator))
                 .unwrap()
                 .to_vec()
                 .unwrap()

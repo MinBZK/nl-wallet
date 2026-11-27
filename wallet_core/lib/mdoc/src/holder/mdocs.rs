@@ -301,8 +301,9 @@ pub mod mock {
 mod tests {
     use std::assert_matches;
 
+    use ciborium::Value;
+    use cose::COSE_X5CHAIN_HEADER_LABEL;
     use cose::UnverifiedCose;
-    use cose::header_with_x5chain;
     use coset::CoseSign1Builder;
     use coset::HeaderBuilder;
     use coset::iana;
@@ -316,7 +317,6 @@ mod tests {
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_nonempty;
 
     use super::Mdoc;
     use crate::Error;
@@ -335,7 +335,14 @@ mod tests {
         let issuer_key = ca.generate_issuer_mock().unwrap();
         let issuer_auth = CoseSign1Builder::new()
             .protected(HeaderBuilder::new().algorithm(algorithm).build())
-            .unprotected(header_with_x5chain(&vec_nonempty![issuer_key.certificate()]))
+            .unprotected(
+                HeaderBuilder::new()
+                    .value(
+                        COSE_X5CHAIN_HEADER_LABEL,
+                        Value::Bytes(issuer_key.certificate().to_vec()),
+                    )
+                    .build(),
+            )
             .payload(issuer_signed.issuer_auth.as_ref().payload.clone().unwrap())
             .create_signature(b"", |data| {
                 let signature: Signature = issuer_key.private_key().sign(data);

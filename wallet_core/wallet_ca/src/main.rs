@@ -646,7 +646,7 @@ async fn sign_registration_certificate(
         }
         RegistrationCertificateFormat::Cwt => {
             Ok(
-                SignedWrprcCwt::sign_with_certificate(&payload, signing_key_pair, &TimeGenerator)
+                SignedWrprcCwt::sign_with_iat(&payload, signing_key_pair, &TimeGenerator)
                     .await?
                     .to_vec()?,
             )

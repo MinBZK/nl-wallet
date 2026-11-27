@@ -151,17 +151,19 @@ pub fn verify_registration_certificate_envelope(
     trust_anchors: &TrustAnchors,
     time: &impl Generator<DateTime<Utc>>,
 ) -> Result<VerifiedRegistrationCertificateEnvelope, RegistrationCertificateEnvelopeError> {
-    let payload = match registration_certificate.clone() {
+    let payload = match registration_certificate {
         RegistrationCertificateEnvelope::Jwt(unverified) => {
             let (_, payload) = unverified
                 .parse_and_verify_jades_b_b(trust_anchors, time, None)
                 .map_err(RegistrationCertificateEnvelopeError::Jwt)?;
             payload
         }
-        RegistrationCertificateEnvelope::Cwt(unverified) => (*unverified)
-            .into_verified_against_trust_anchors(trust_anchors, time, None)
-            .map_err(RegistrationCertificateEnvelopeError::Cwt)?
-            .into_payload(),
+        RegistrationCertificateEnvelope::Cwt(unverified) => {
+            let (_, payload) = unverified
+                .verify_against_trust_anchors(trust_anchors, time, None)
+                .map_err(RegistrationCertificateEnvelopeError::Cwt)?;
+            payload
+        }
     };
 
     Ok(VerifiedRegistrationCertificateEnvelope { payload })

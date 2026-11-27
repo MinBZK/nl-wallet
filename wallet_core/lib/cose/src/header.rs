@@ -122,10 +122,6 @@ impl From<NoHeader> for Header {
     }
 }
 
-/// A COSE header that is not parsed, for a message of which the raw headers are validated separately.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct UnparsedHeader;
-
 /// A COSE header with a required `alg` parameter that holds an algorithm from the "COSE Algorithms" registry. Whether
 /// the algorithm can be used for a message is determined when that message is verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -303,7 +299,7 @@ where
 
 /// RFC 9360, section 2: a single certificate is placed in a byte string, multiple certificates in an array of byte
 /// strings.
-pub(crate) fn x5chain_into_value<'a>(chain: impl ExactSizeIterator<Item = &'a BorrowingCertificate>) -> Value {
+fn x5chain_into_value<'a>(chain: impl ExactSizeIterator<Item = &'a BorrowingCertificate>) -> Value {
     let mut certificates = chain.map(|certificate| Value::Bytes(certificate.to_vec()));
 
     match (certificates.len(), certificates.next()) {
@@ -312,7 +308,7 @@ pub(crate) fn x5chain_into_value<'a>(chain: impl ExactSizeIterator<Item = &'a Bo
     }
 }
 
-pub(crate) fn x5chain_from_value(value: Value) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
+fn x5chain_from_value(value: Value) -> Result<VecNonEmpty<BorrowingCertificate>, CoseError> {
     let certificates = match value {
         Value::Bytes(bytes) => vec![bytes],
         Value::Array(items) => items

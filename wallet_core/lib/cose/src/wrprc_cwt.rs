@@ -10,12 +10,12 @@ use coset::AsCborValue;
 use coset::CborSerializable;
 use coset::CoseSign1;
 use coset::Header;
-use coset::HeaderBuilder;
 use coset::Label;
 use coset::cwt::ClaimsSet;
 use coset::cwt::Timestamp;
 use coset::iana;
 use coset::iana::CborTag;
+use coset::iana::EnumI64;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
 use crypto::trust_anchor::TrustAnchors;
@@ -26,18 +26,18 @@ use serde::Deserializer;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use utils::generator::Generator;
+use utils::vec_nonempty;
 
-use crate::COSE_X5CHAIN_HEADER_LABEL;
 use crate::Cose;
 use crate::CoseError;
 use crate::CoseTyp;
+use crate::HeaderWithAlg;
 use crate::HeaderWithTyp;
 use crate::HeaderWithX5chain;
 use crate::SignedCose;
 use crate::UnverifiedCose;
 use crate::header::CoseHeaderError;
 use crate::header::NoHeader;
-use crate::header::UnparsedHeader;
 use crate::header::remove_critical;
 use crate::serialization::cbor_deserialize;
 
@@ -46,9 +46,6 @@ pub const WRPRC_CWT_TYPE: &str = "rc-wrp+cwt";
 
 /// CWT Claims COSE header parameter, registered by RFC 9597.
 pub const CWT_CLAIMS_HEADER_LABEL: i64 = 15;
-
-/// COSE `typ` header parameter, registered by RFC 9596.
-const COSE_TYPE_HEADER_LABEL: i64 = 16;
 
 // Match jsonwebtoken's default tolerance for clock skew.
 const EXPIRATION_LEEWAY_SECONDS: i64 = 60;
@@ -83,6 +80,24 @@ impl<T> Clone for WrprcCwtInnerHeader<T> {
 impl<T> PartialEq for WrprcCwtInnerHeader<T> {
     fn eq(&self, other: &Self) -> bool {
         self.header == other.header && self.issued_at == other.issued_at
+    }
+}
+
+impl<T: CoseTyp> From<WrprcCwtInnerHeader<T>> for Header {
+    fn from(value: WrprcCwtInnerHeader<T>) -> Self {
+        let mut header: Header = value.header.into();
+        if let Some(issued_at) = value.issued_at {
+            let issued_at = match issued_at {
+                Timestamp::WholeSeconds(seconds) => Value::from(seconds),
+                Timestamp::FractionalSeconds(seconds) => Value::from(seconds),
+            };
+            header.rest.push((
+                Label::Int(CWT_CLAIMS_HEADER_LABEL),
+                Value::Map(vec![(Value::from(iana::CwtClaimName::Iat.to_i64()), issued_at)]),
+            ));
+        }
+
+        header
     }
 }
 
@@ -148,16 +163,11 @@ fn deserialize_expiration<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 /// A parsed, but not yet authenticated, WRPRC encoded as a CWT.
 ///
 /// Parsing validates the COSE structure and WRPRC CWT profile, but does not establish the authenticity of the header
-/// or payload. Use [`UnverifiedWrprcCwt::into_verified_against_trust_anchors`] before consuming either as trusted
-/// input.
-#[derive(derive_more::Debug, PartialEq)]
-pub struct UnverifiedWrprcCwt<T>(UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>, NoHeader>);
+/// or payload. Use [`UnverifiedWrprcCwt::verify_against_trust_anchors`] before consuming either as trusted input.
+pub type UnverifiedWrprcCwt<T> = UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
-impl<T> Clone for UnverifiedWrprcCwt<T> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
+/// A freshly signed WRPRC encoded as a CWT.
+pub type SignedWrprcCwt<T> = SignedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
 impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
     /// Parse a `COSE_Sign1` object that is untagged, tagged as `COSE_Sign1`, or tagged as CWT around a tagged
@@ -169,11 +179,7 @@ impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
 
 impl<T> UnverifiedWrprcCwt<T> {
     pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.0
-            .as_ref()
-            .clone()
-            .to_vec()
-            .map_err(WrprcCwtError::CoseSerialization)
+        self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
     }
 }
 
@@ -181,12 +187,7 @@ impl<T> UnverifiedWrprcCwt<T>
 where
     T: DeserializeOwned,
 {
-    /// Parse the payload without verifying the signature. Only use for trusted, previously validated storage.
-    pub fn dangerous_parse_unverified(&self) -> Result<T, WrprcCwtError> {
-        self.0.dangerous_parse_unverified().map_err(WrprcCwtError::Cose)
-    }
-
-    /// Verify the certificate path and COSE signature, then deserialize the authenticated payload.
+    /// Verify the certificate path and COSE signature, then return the authenticated header and deserialized payload.
     /// If payload `exp` is present, it must be an integer timestamp; expiry allows 60 seconds for clock skew.
     ///
     /// A `None` certificate usage still validates the certificate path, but does not require a profile-specific
@@ -194,26 +195,20 @@ where
     ///
     /// The trust anchor is allowed to be present in the `x5chain` header, as HAIP does not profile registration
     /// certificates.
-    pub fn into_verified_against_trust_anchors(
-        self,
+    pub fn verify_against_trust_anchors(
+        &self,
         trust_anchors: &TrustAnchors,
         time: &impl Generator<DateTime<Utc>>,
         certificate_usage: Option<CertificateExtendedKeyUsage>,
-    ) -> Result<VerifiedWrprcCwt<T>, WrprcCwtError> {
+    ) -> Result<(&WrprcCwtHeader<T>, T), WrprcCwtError> {
+        let header = self.dangerous_protected_header();
         let payload = self
-            .0
-            .verify_with_x5chain(
-                self.0.dangerous_protected_header().x5chain(),
-                trust_anchors,
-                time,
-                certificate_usage,
-            )
+            .verify_with_x5chain(header.x5chain(), trust_anchors, time, certificate_usage)
             .map_err(WrprcCwtError::Cose)?;
 
         // Inspect the authenticated payload independently of T, as JWT verification does for registered claims.
         let claims: ExpirationClaims = cbor_deserialize(
-            self.0
-                .as_ref()
+            self.as_ref()
                 .payload
                 .as_deref()
                 .ok_or(WrprcCwtError::Cose(CoseError::MissingPayload))?,
@@ -226,78 +221,13 @@ where
             return Err(WrprcCwtError::Expired);
         }
 
-        Ok(VerifiedWrprcCwt {
-            unverified: self,
-            payload,
-        })
-    }
-}
-
-/// A freshly signed WRPRC encoded as a CWT.
-///
-/// This type cannot be deserialized from untrusted input. Convert it into an [`UnverifiedWrprcCwt`] for transport or
-/// trust anchor verification.
-#[derive(Debug, PartialEq)]
-pub struct SignedWrprcCwt<T>(UnverifiedWrprcCwt<T>);
-
-impl<T> Clone for SignedWrprcCwt<T> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Ok((header, payload))
     }
 }
 
 impl<T> SignedWrprcCwt<T> {
     pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.0.to_vec()
-    }
-
-    pub fn as_unverified(&self) -> &UnverifiedWrprcCwt<T> {
-        &self.0
-    }
-
-    pub fn into_unverified(self) -> UnverifiedWrprcCwt<T> {
-        self.0
-    }
-}
-
-impl<T> From<SignedWrprcCwt<T>> for UnverifiedWrprcCwt<T> {
-    fn from(value: SignedWrprcCwt<T>) -> Self {
-        value.into_unverified()
-    }
-}
-
-/// An authenticated WRPRC CWT together with its parsed header and payload.
-#[derive(Debug, Clone, PartialEq)]
-pub struct VerifiedWrprcCwt<T> {
-    unverified: UnverifiedWrprcCwt<T>,
-    payload: T,
-}
-
-impl<T> VerifiedWrprcCwt<T> {
-    pub fn header(&self) -> &WrprcCwtHeader<T> {
-        self.unverified.0.dangerous_protected_header()
-    }
-
-    pub fn payload(&self) -> &T {
-        &self.payload
-    }
-
-    pub fn into_payload(self) -> T {
-        self.payload
-    }
-
-    pub fn as_unverified(&self) -> &UnverifiedWrprcCwt<T> {
-        &self.unverified
-    }
-
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.unverified.to_vec()
-    }
-}
-
-impl<T> From<VerifiedWrprcCwt<T>> for UnverifiedWrprcCwt<T> {
-    fn from(value: VerifiedWrprcCwt<T>) -> Self {
-        value.unverified
+        self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
     }
 }
 
@@ -307,31 +237,22 @@ where
 {
     /// Sign a WRPRC CWT using ES256, including the signing certificate and an `iat` claimed signing time in the
     /// protected CWT Claims header parameter.
-    pub async fn sign_with_certificate<K: EcdsaKey>(
+    pub async fn sign_with_iat<K: EcdsaKey>(
         payload: &T,
         key_pair: &KeyPair<K>,
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<Self, WrprcCwtError> {
-        let claims = ClaimsSet {
-            issued_at: Some(Timestamp::WholeSeconds(time.generate().timestamp())),
-            ..Default::default()
-        };
+        let header = HeaderWithX5chain::with_header(
+            WrprcCwtInnerHeader {
+                header: HeaderWithTyp::new(HeaderWithAlg::es256()),
+                issued_at: Some(Timestamp::WholeSeconds(time.generate().timestamp())),
+            },
+            vec_nonempty![key_pair.certificate().clone()],
+        );
 
-        let protected_header = HeaderBuilder::new()
-            .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(T::TYP.to_owned()))
-            .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
-            .value(
-                CWT_CLAIMS_HEADER_LABEL,
-                claims.to_cbor_value().map_err(WrprcCwtError::CoseSerialization)?,
-            )
-            .build();
-
-        let cose = SignedCose::sign_with_protected_header(payload, protected_header, Header::default(), key_pair)
+        Self::sign_with_headers(payload, header, NoHeader, key_pair)
             .await
-            .map_err(WrprcCwtError::Cose)?;
-
-        Ok(Self(UnverifiedWrprcCwt::try_from(cose)?))
+            .map_err(WrprcCwtError::Cose)
     }
 }
 
@@ -352,15 +273,7 @@ impl<T: CoseTyp> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
             | CoseHeaderError::Unprotected(error) => WrprcCwtError::Cose(error),
         })?;
 
-        Ok(Self(cose))
-    }
-}
-
-impl<T: CoseTyp> TryFrom<SignedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>> for UnverifiedWrprcCwt<T> {
-    type Error = WrprcCwtError;
-
-    fn try_from(value: SignedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader>) -> Result<Self, Self::Error> {
-        Self::try_from(value.into_inner())
+        Ok(cose)
     }
 }
 
@@ -390,8 +303,8 @@ mod tests {
 
     use chrono::TimeZone;
     use coset::CoseSign1Builder;
+    use coset::HeaderBuilder;
     use coset::RegisteredLabelWithPrivate;
-    use coset::iana::EnumI64;
     use crypto::server_keys::generate::Ca;
     use crypto::x509::BorrowingCertificate;
     use crypto::x509::CertificateVerifyError;
@@ -402,6 +315,8 @@ mod tests {
     use utils::generator::mock::MockTimeGenerator;
 
     use super::*;
+    use crate::COSE_TYP_HEADER_LABEL;
+    use crate::COSE_X5CHAIN_HEADER_LABEL;
     use crate::serialization::cbor_serialize;
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -433,7 +348,7 @@ mod tests {
     fn valid_wrprc_protected_header(key_pair: &KeyPair, claims: Option<Value>) -> Header {
         let mut builder = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()));
 
         if let Some(claims) = claims {
@@ -443,11 +358,19 @@ mod tests {
         builder.build()
     }
 
-    async fn sign_with_header(
-        header: Header,
-        key_pair: &KeyPair,
-    ) -> SignedCose<CoseSign1, ToyMessage, UnparsedHeader, UnparsedHeader> {
-        SignedCose::sign_with_protected_header(&ToyMessage::default(), header, Header::default(), key_pair)
+    /// A message signed with headers that are not necessarily those of a WRPRC CWT.
+    type RawSignedCose = SignedCose<CoseSign1, ToyMessage, Header, Header>;
+
+    impl TryFrom<RawSignedCose> for UnverifiedWrprcCwt<ToyMessage> {
+        type Error = WrprcCwtError;
+
+        fn try_from(value: RawSignedCose) -> Result<Self, Self::Error> {
+            Self::try_from(value.into_inner())
+        }
+    }
+
+    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> RawSignedCose {
+        SignedCose::sign_with_headers(&ToyMessage::default(), header, Header::default(), key_pair)
             .await
             .unwrap()
     }
@@ -466,13 +389,10 @@ mod tests {
         let ca = Ca::generate_wrpac_mock_ca().unwrap();
         let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
         let issued_at = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
-        let signed = SignedWrprcCwt::sign_with_certificate(
-            &ToyMessage::default(),
-            &key_pair,
-            &MockTimeGenerator::new(issued_at),
-        )
-        .await
-        .unwrap();
+        let signed =
+            SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &MockTimeGenerator::new(issued_at))
+                .await
+                .unwrap();
 
         let encoded = signed.to_vec().unwrap();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&encoded).unwrap();
@@ -487,16 +407,16 @@ mod tests {
             .to_vec()
             .unwrap();
         UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tagged).unwrap();
-        let verified = parsed
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
+        let (header, payload) = parsed
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
-        assert_eq!(verified.payload(), &ToyMessage::default());
+        assert_eq!(payload, ToyMessage::default());
         assert_eq!(
-            verified.header().header().issued_at(),
+            header.header().issued_at(),
             Some(&Timestamp::WholeSeconds(issued_at.timestamp()))
         );
-        assert_eq!(verified.header().x5chain().first(), key_pair.certificate());
+        assert_eq!(header.x5chain().first(), key_pair.certificate());
     }
 
     #[rstest]
@@ -521,18 +441,15 @@ mod tests {
                 .into_iter()
                 .collect(),
         ));
-        let signed = SignedWrprcCwt::sign_with_certificate(&payload, &key_pair, &time)
-            .await
-            .unwrap();
+        let signed = SignedWrprcCwt::sign_with_iat(&payload, &key_pair, &time).await.unwrap();
 
-        let result = signed
-            .into_unverified()
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &time, None);
+        let unverified = signed.into_unverified().unwrap();
+        let result = unverified.verify_against_trust_anchors(&ca.to_trust_anchors(), &time, None);
 
         if expired {
             assert!(matches!(result, Err(WrprcCwtError::Expired)));
         } else {
-            assert_eq!(result.unwrap().into_payload(), payload);
+            assert_eq!(result.unwrap().1, payload);
         }
     }
 
@@ -543,15 +460,12 @@ mod tests {
 
         for exp in [Value::Null, Value::Text("1700000000".to_owned()), Value::Float(1.5)] {
             let payload = ToyClaims(Value::Map(vec![(Value::Text("exp".to_owned()), exp)]));
-            let signed = SignedWrprcCwt::sign_with_certificate(&payload, &key_pair, &TimeGenerator)
+            let signed = SignedWrprcCwt::sign_with_iat(&payload, &key_pair, &TimeGenerator)
                 .await
                 .unwrap();
 
-            let result = signed.into_unverified().into_verified_against_trust_anchors(
-                &ca.to_trust_anchors(),
-                &TimeGenerator,
-                None,
-            );
+            let unverified = signed.into_unverified().unwrap();
+            let result = unverified.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None);
 
             assert!(matches!(result, Err(WrprcCwtError::Cose(CoseError::Cbor(_)))));
         }
@@ -564,7 +478,7 @@ mod tests {
 
         let header = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(
                 COSE_X5CHAIN_HEADER_LABEL,
                 Value::Array(vec![
@@ -575,12 +489,12 @@ mod tests {
             .build();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
 
-        let verified = parsed
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
+        let (header, payload) = parsed
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
-        assert_eq!(verified.payload(), &ToyMessage::default());
-        assert_eq!(verified.header().x5chain().len().get(), 2);
+        assert_eq!(payload, ToyMessage::default());
+        assert_eq!(header.x5chain().len().get(), 2);
     }
 
     #[tokio::test]
@@ -596,7 +510,7 @@ mod tests {
         let header = valid_wrprc_protected_header(&key_pair, None);
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
 
-        let result = parsed.into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None);
+        let result = parsed.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None);
 
         assert_matches!(
             result,
@@ -613,12 +527,12 @@ mod tests {
         let cose = sign_with_header(valid_wrprc_protected_header(&key_pair, None), &key_pair).await;
         let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
 
-        let verified = cwt
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
+        let (header, payload) = cwt
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
-        assert_eq!(verified.header().header().issued_at(), None);
-        assert_eq!(verified.payload(), &ToyMessage::default());
+        assert_eq!(header.header().issued_at(), None);
+        assert_eq!(payload, ToyMessage::default());
 
         let claims_without_iat = ClaimsSet::default().to_cbor_value().unwrap();
         let cose = sign_with_header(
@@ -627,7 +541,7 @@ mod tests {
         )
         .await;
         let cwt = UnverifiedWrprcCwt::try_from(cose).unwrap();
-        assert_eq!(cwt.0.dangerous_protected_header().header().issued_at(), None);
+        assert_eq!(cwt.dangerous_protected_header().header().issued_at(), None);
     }
 
     #[tokio::test]
@@ -648,7 +562,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            cwt.0.dangerous_protected_header().header().issued_at(),
+            cwt.dangerous_protected_header().header().issued_at(),
             Some(&Timestamp::WholeSeconds(1_700_000_000))
         );
     }
@@ -659,7 +573,7 @@ mod tests {
         let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
 
         let missing_algorithm = HeaderBuilder::new()
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
@@ -669,7 +583,7 @@ mod tests {
 
         let unsupported_algorithm = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES512)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
@@ -689,7 +603,7 @@ mod tests {
 
         let incorrect_type = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text("application/cwt".to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text("application/cwt".to_owned()))
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
@@ -699,7 +613,7 @@ mod tests {
 
         let missing_x5chain = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .build();
         assert_matches!(
             UnverifiedWrprcCwt::try_from(sign_with_header(missing_x5chain, &key_pair).await),
@@ -710,7 +624,7 @@ mod tests {
 
         let empty_x5chain = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Array(Vec::new()))
             .build();
         assert_matches!(
@@ -720,7 +634,7 @@ mod tests {
 
         let single_certificate_array = HeaderBuilder::new()
             .algorithm(iana::Algorithm::ES256)
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .value(
                 COSE_X5CHAIN_HEADER_LABEL,
                 Value::Array(vec![Value::Bytes(key_pair.certificate().to_vec())]),
@@ -728,19 +642,19 @@ mod tests {
             .build();
         let cwt = UnverifiedWrprcCwt::try_from(sign_with_header(single_certificate_array, &key_pair).await).unwrap();
         assert_eq!(
-            cwt.0.dangerous_protected_header().x5chain().first(),
+            cwt.dangerous_protected_header().x5chain().first(),
             key_pair.certificate()
         );
 
         let protected = valid_wrprc_protected_header(&key_pair, None);
         let unprotected = HeaderBuilder::new()
-            .value(COSE_TYPE_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .build();
         let cose = unsigned_with_headers(protected, unprotected);
         assert_matches!(
             UnverifiedWrprcCwt::<ToyMessage>::try_from(cose),
             Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(Label::Int(
-                COSE_TYPE_HEADER_LABEL
+                COSE_TYP_HEADER_LABEL
             ))))
         );
     }
@@ -864,11 +778,11 @@ mod tests {
     async fn duplicate_protected_header_and_claim_keys_are_rejected() {
         let duplicate_types = Value::Map(vec![
             (
-                Value::from(COSE_TYPE_HEADER_LABEL),
+                Value::from(COSE_TYP_HEADER_LABEL),
                 Value::Text(WRPRC_CWT_TYPE.to_owned()),
             ),
             (
-                Value::from(COSE_TYPE_HEADER_LABEL),
+                Value::from(COSE_TYP_HEADER_LABEL),
                 Value::Text(WRPRC_CWT_TYPE.to_owned()),
             ),
         ]);
@@ -906,18 +820,15 @@ mod tests {
     async fn tampered_payload_is_not_returned() {
         let ca = Ca::generate_wrpac_mock_ca().unwrap();
         let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
-        let mut cose =
-            SignedWrprcCwt::sign_with_certificate(&ToyMessage::default(), &key_pair, &MockTimeGenerator::default())
-                .await
-                .unwrap()
-                .into_unverified()
-                .0
-                .into_inner();
+        let mut cose = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &MockTimeGenerator::default())
+            .await
+            .unwrap()
+            .into_inner();
         cose.payload.as_mut().unwrap()[0] ^= 1;
         let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
 
         assert_matches!(
-            cwt.into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None,),
+            cwt.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None,),
             Err(WrprcCwtError::Cose(CoseError::Esp256SignatureVerificationFailed(_)))
         );
     }

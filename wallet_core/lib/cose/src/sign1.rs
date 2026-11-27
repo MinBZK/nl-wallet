@@ -4,7 +4,6 @@ use ciborium::tag::Required;
 use ciborium::value::Value;
 use coset::CoseSign1;
 use coset::Header;
-use coset::HeaderBuilder;
 use coset::ProtectedHeader;
 use coset::SignatureContext;
 use coset::iana;
@@ -31,9 +30,7 @@ use crate::header::HeaderWithAlg;
 use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
-use crate::header::UnparsedHeader;
 use crate::header::validate_headers;
-use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
 use crate::message::UnverifiedCose;
 use crate::serialization::cbor_serialize;
@@ -70,12 +67,6 @@ impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
 pub type TaggedCoseSign1<T, P = HeaderWithAlg, U = NoHeader> =
     Required<UnverifiedCose<CoseSign1, T, P, U>, { iana::CborTag::CoseSign1 as u64 }>;
 
-pub fn header_with_x5chain(chain: &VecNonEmpty<&BorrowingCertificate>) -> Header {
-    HeaderBuilder::new()
-        .value(COSE_X5CHAIN_HEADER_LABEL, x5chain_into_value(chain.iter().copied()))
-        .build()
-}
-
 impl<T> SignedCose<CoseSign1, T> {
     pub async fn sign(payload: &T, unprotected_header: Header, private_key: &impl EcdsaKey) -> Result<Self, CoseError>
     where
@@ -84,29 +75,6 @@ impl<T> SignedCose<CoseSign1, T> {
         let cose = SignedCose::<_, _, _, Header>::sign_with_headers(
             payload,
             HeaderWithAlg::es256(),
-            unprotected_header,
-            private_key,
-        )
-        .await?
-        .into_inner();
-
-        Ok(Self::new(cose))
-    }
-}
-
-impl<T> SignedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader> {
-    pub(crate) async fn sign_with_protected_header(
-        payload: &T,
-        protected_header: Header,
-        unprotected_header: Header,
-        private_key: &impl EcdsaKey,
-    ) -> Result<Self, CoseError>
-    where
-        T: Serialize,
-    {
-        let cose = SignedCose::<_, _, Header, Header>::sign_with_headers(
-            payload,
-            protected_header,
             unprotected_header,
             private_key,
         )
@@ -377,6 +345,7 @@ fn signature_data_with_header(payload: &[u8], header: Header) -> (Vec<u8>, Prote
 mod tests {
     use std::assert_matches;
 
+    use coset::HeaderBuilder;
     use coset::Label;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::DisclosureMockRemoteWscdError;
@@ -451,18 +420,18 @@ mod tests {
         let ca = Ca::generate_mock();
         let key_pair = ca.generate_issuer_status_list_mock().unwrap();
 
-        let mut protected_header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
+        let mut protected_header: Header =
+            HeaderWithX5chain::with_header(HeaderWithAlg::es256(), vec_nonempty![key_pair.certificate().clone()])
+                .into();
         protected_header.rest.push((
             Label::Int(COSE_TYP_HEADER_LABEL),
             Value::Text("application/other+cwt".to_owned()),
         ));
-        protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
 
-        let cose =
-            SignedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
-                .await
-                .unwrap()
-                .into_inner();
+        let cose = SignedCose::sign_with_headers(&toy_message(), protected_header, Header::default(), &key_pair)
+            .await
+            .unwrap()
+            .into_inner();
 
         let error = ToyCwt::try_new(cose).unwrap_err();
 
@@ -483,12 +452,11 @@ mod tests {
             .rest
             .push((Label::Int(COSE_TYP_HEADER_LABEL), Value::Text(TOY_TYP.to_owned())));
         protected_header.alg = Some(coset::Algorithm::Assigned(iana::Algorithm::ES256));
-        let unprotected_header = header_with_x5chain(&vec_nonempty![key_pair.certificate()]);
-        let cose =
-            SignedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
-                .await
-                .unwrap()
-                .into_inner();
+        let unprotected_header: Header = HeaderWithX5chain::new(vec_nonempty![key_pair.certificate().clone()]).into();
+        let cose = SignedCose::sign_with_headers(&toy_message(), protected_header, unprotected_header, &key_pair)
+            .await
+            .unwrap()
+            .into_inner();
 
         let error = ToyCwt::try_new(cose).unwrap_err();
 

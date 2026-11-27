@@ -59,7 +59,7 @@ async fn signed_registration_certificate(
             .unwrap()
             .to_string()
             .into_bytes(),
-        EnvelopeFormat::Cwt => SignedWrprcCwt::sign_with_certificate(payload, &signer, time)
+        EnvelopeFormat::Cwt => SignedWrprcCwt::sign_with_iat(payload, &signer, time)
             .await
             .unwrap()
             .to_vec()

@@ -275,7 +275,7 @@ impl MockRegistrationCertificateAuthority {
 
     pub fn sign_cwt(&self, payload: &RegistrationCertificateFixture) -> Vec<u8> {
         let signing_key_pair = self.ca.generate_issuer_mock().unwrap();
-        SignedWrprcCwt::sign_with_certificate(payload, &signing_key_pair, &TimeGenerator)
+        SignedWrprcCwt::sign_with_iat(payload, &signing_key_pair, &TimeGenerator)
             .now_or_never()
             .unwrap()
             .unwrap()

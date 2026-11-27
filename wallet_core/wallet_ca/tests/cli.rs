@@ -614,9 +614,7 @@ fn generate_and_validate_registration_certificate() -> Result<()> {
 
     let cwt = generate_registration_certificate(&wrprc_crt, &wrprc_key, &wrpac_crt, &payload_file, "cwt")?;
     let cwt = UnverifiedWrprcCwt::<UncheckedRegistrationCertificate>::from_slice(&cwt)?;
-    let cwt_payload = cwt
-        .into_verified_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?
-        .into_payload();
+    let (_, cwt_payload) = cwt.verify_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?;
     assert_eq!(cwt_payload.sub, "NTRNL-00000002");
 
     let mut expired_payload = payload.clone();
