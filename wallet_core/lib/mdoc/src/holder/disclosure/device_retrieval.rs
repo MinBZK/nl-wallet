@@ -108,7 +108,8 @@ pub mod test {
         )
         .await
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
         let reader_auth = Some(ReaderAuth::try_new(cose.clone_without_payload().into_inner()).unwrap());
 

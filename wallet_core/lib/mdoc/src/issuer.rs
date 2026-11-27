@@ -16,7 +16,7 @@ impl IssuerSigned {
 
         self.issuer_auth = SignedCose::sign_with_certificate(&mso.into(), key)
             .await?
-            .into_unverified();
+            .into_unverified()?;
 
         Ok(())
     }

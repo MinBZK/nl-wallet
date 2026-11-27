@@ -29,6 +29,16 @@ pub enum CoseHeaderError<P, U> {
     Unprotected(#[source] U),
 }
 
+impl From<CoseHeaderError<CoseError, CoseError>> for CoseError {
+    fn from(error: CoseHeaderError<CoseError, CoseError>) -> Self {
+        match error {
+            CoseHeaderError::Headers(error)
+            | CoseHeaderError::Protected(error)
+            | CoseHeaderError::Unprotected(error) => error,
+        }
+    }
+}
+
 /// Label 16 is the `typ` header parameter of RFC 9596, which `coset` knows under an older name.
 const COSE_TYP_HEADER_PARAMETER: iana::HeaderParameter = iana::HeaderParameter::ObjectContentType;
 
@@ -115,12 +125,6 @@ impl From<NoHeader> for Header {
 /// A COSE header that is not parsed, for a message of which the raw headers are validated separately.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct UnparsedHeader;
-
-impl From<Header> for UnparsedHeader {
-    fn from(_header: Header) -> Self {
-        Self
-    }
-}
 
 /// A COSE header with a required `alg` parameter that holds an algorithm from the "COSE Algorithms" registry. Whether
 /// the algorithm can be used for a message is determined when that message is verified.

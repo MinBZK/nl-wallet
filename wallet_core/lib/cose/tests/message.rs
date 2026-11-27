@@ -79,7 +79,8 @@ fn create_signed_message(_message: &ToyMessage) -> (UnverifiedCose<CoseSign1, To
         .now_or_never()
         .unwrap()
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
     (cose, public_key)
 }
 
@@ -91,7 +92,6 @@ async fn sign_with_x5chain(
     let cose = SignedCose::sign(&ToyMessage::default(), header.into(), private_key)
         .await
         .unwrap()
-        .into_unverified()
         .into_inner();
 
     UnverifiedCose::try_new(cose).unwrap()
@@ -159,7 +159,8 @@ async fn remove_add_payload() {
     let cose = SignedCose::sign(&payload, Header::default(), &key)
         .await
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
     let payload_bytes = cose.as_ref().payload.clone().unwrap();
 
     let without_payload = cose.clone_without_payload();
@@ -216,7 +217,9 @@ fn signed_message_carries_es256_in_protected_header() {
 fn authenticated_message_carries_hmac_256_in_protected_header() {
     let key = hmac::Key::generate(hmac::HMAC_SHA256, &SystemRandom::new()).unwrap();
 
-    let cose = SignedCose::<_, ToyMessage>::mac_without_payload(b"payload".to_vec(), &key).into_unverified();
+    let cose = SignedCose::<_, ToyMessage>::mac_without_payload(b"payload".to_vec(), &key)
+        .into_unverified()
+        .unwrap();
 
     assert_eq!(
         cose.dangerous_protected_header().algorithm(),
@@ -250,7 +253,8 @@ fn reads_unprotected_header_parameters() {
         .now_or_never()
         .unwrap()
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
     assert_eq!(
         cose.unprotected_header_item(&Label::Int(42))
@@ -275,7 +279,8 @@ fn signs_and_verifies_with_certificate() {
         .now_or_never()
         .unwrap()
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
     assert_eq!(cose.dangerous_protected_header().algorithm(), iana::Algorithm::ES256);
     assert_eq!(cose.unprotected_header().x5chain().first(), key_pair.certificate());
@@ -297,7 +302,8 @@ async fn signs_with_typ_and_certificate_in_protected_header() {
     let cose = SignedCose::sign_with_typ_and_certificate(&ToyMessage::default(), &key_pair)
         .await
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
     let protected_header = cose.protected_header();
     let protected_value = |label: i64| {
@@ -336,7 +342,8 @@ async fn verifies_certificate_and_crl() {
     let cose = SignedCose::sign_with_certificate(&ToyMessage::default(), &key_pair)
         .await
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
     assert_eq!(
         cose.verify_against_trust_anchors_with_crl(&ca.to_trust_anchors(), &crl_verifier, &TimeGenerator, None,)
@@ -730,7 +737,8 @@ async fn tagged_cose_sign1_requires_tag() {
     let cose = SignedCose::sign(&ToyMessage::default(), Header::default(), &key)
         .await
         .unwrap()
-        .into_unverified();
+        .into_unverified()
+        .unwrap();
 
     // Serialization emits CBOR tag 18 (0xd2) in front of the `COSE_Sign1` array (0x84)
     let tagged_cose: TaggedCoseSign1<ToyMessage> = Required(cose.clone());

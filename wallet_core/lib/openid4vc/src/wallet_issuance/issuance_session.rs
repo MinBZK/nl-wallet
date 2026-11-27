@@ -3169,7 +3169,8 @@ mod tests {
                     .now_or_never()
                     .unwrap()
                     .unwrap()
-                    .into_unverified();
+                    .into_unverified()
+                    .unwrap();
 
                 let issuer_signed = IssuerSigned {
                     name_spaces: issuer_signed.name_spaces,

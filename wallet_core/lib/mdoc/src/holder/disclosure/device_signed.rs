@@ -20,15 +20,19 @@ impl DeviceSigned {
     {
         let coses = SignedCose::sign_without_payload(keys_and_challenges, wscd, Header::default()).await?;
 
-        let signed = coses
+        coses
             .into_iter()
-            .map(|cose| DeviceSigned {
-                name_spaces: IndexMap::new().into(),
-                device_auth: DeviceAuth::DeviceSignature(cose.into_unverified()),
-            })
-            .collect();
+            .map(|cose| {
+                // TODO Hold the `SignedCose` in an outgoing `DeviceSigned`. `cose.into_unverified()` parses the headers
+                // that were just written, while the message is only serialized afterwards. (PVW-4132)
+                let device_signed = DeviceSigned {
+                    name_spaces: IndexMap::new().into(),
+                    device_auth: DeviceAuth::DeviceSignature(cose.into_unverified()?),
+                };
 
-        Ok(signed)
+                Ok(device_signed)
+            })
+            .collect()
     }
 
     pub fn new_mac(
@@ -47,9 +51,11 @@ impl DeviceSigned {
 
         let cose = SignedCose::mac_without_payload(cbor_serialize(device_auth)?, &key);
 
+        // TODO Hold the `SignedCose` in an outgoing `DeviceSigned`. `cose.into_unverified()` parses the headers that
+        // were just written, while the message is only serialized afterwards. (PVW-4132)
         let device_signed = DeviceSigned {
             name_spaces: IndexMap::new().into(),
-            device_auth: DeviceAuth::DeviceMac(cose.into_unverified()),
+            device_auth: DeviceAuth::DeviceMac(cose.into_unverified()?),
         };
         Ok(device_signed)
     }

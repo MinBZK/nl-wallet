@@ -165,7 +165,8 @@ mod test {
                 .now_or_never()
                 .unwrap()
                 .unwrap()
-                .into_unverified();
+                .into_unverified()
+                .unwrap();
 
             let TaggedBytes(mso) = mso_tagged;
             let issuer_signed = IssuerSigned {

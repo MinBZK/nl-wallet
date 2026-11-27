@@ -365,19 +365,25 @@ where
 
 /// A freshly signed COSE message, which can only be obtained by signing a payload.
 ///
-/// This type cannot be deserialized or constructed from a raw COSE message. Convert it into an [`UnverifiedCose`] for
-/// transport or verification.
-#[derive(derive_more::Debug, PartialEq, Eq, AsRef)]
-pub struct SignedCose<C, T, P = HeaderWithAlg, U = NoHeader>(UnverifiedCose<C, T, P, U>);
+/// This type cannot be deserialized or constructed from a raw COSE message. It only holds the message itself: `P` and
+/// `U` name the header types of its profile.
+#[derive(derive_more::Debug, AsRef)]
+pub struct SignedCose<C, T, P = HeaderWithAlg, U = NoHeader> {
+    #[as_ref]
+    cose: C,
+    profile: PhantomData<(T, P, U)>,
+}
 
 impl<C, T, P, U> SignedCose<C, T, P, U> {
-    pub(crate) fn new(cose: C, protected: P, unprotected: U) -> Self {
-        Self(UnverifiedCose {
+    pub(crate) fn new(cose: C) -> Self {
+        Self {
             cose,
-            protected,
-            unprotected,
-            payload_type: PhantomData,
-        })
+            profile: PhantomData,
+        }
+    }
+
+    pub fn into_inner(self) -> C {
+        self.cose
     }
 }
 
@@ -387,23 +393,29 @@ impl<T> SignedCose<CoseMac0, T> {
         let protected_header = HeaderWithAlg::new(iana::Algorithm::HMAC_256_256);
         let cose = CoseMac0Builder::new()
             .payload(payload)
-            .protected(protected_header.clone().into())
+            .protected(protected_header.into())
             .create_tag(&[], |data| hmac::sign(key, data).as_ref().into())
             .build()
             .clone_without_payload();
 
-        Self::new(cose, protected_header, NoHeader)
+        Self::new(cose)
     }
 }
 
-impl<C, T, P, U> SignedCose<C, T, P, U> {
-    pub fn into_unverified(self) -> UnverifiedCose<C, T, P, U> {
-        self.0
+impl<C, T, P, U> SignedCose<C, T, P, U>
+where
+    C: Cose,
+    P: TryFrom<Header, Error = CoseError>,
+    U: TryFrom<Header, Error = CoseError>,
+{
+    /// Parse the headers of the signed message as the header types of its profile.
+    pub fn into_unverified(self) -> Result<UnverifiedCose<C, T, P, U>, CoseError> {
+        Ok(UnverifiedCose::try_new(self.cose)?)
     }
 }
 
-impl<C: Clone, T, P: Clone, U: Clone> Clone for SignedCose<C, T, P, U> {
+impl<C: Clone, T, P, U> Clone for SignedCose<C, T, P, U> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self::new(self.cose.clone())
     }
 }

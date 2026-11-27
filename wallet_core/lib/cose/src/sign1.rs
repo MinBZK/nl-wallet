@@ -32,6 +32,7 @@ use crate::header::HeaderWithTyp;
 use crate::header::HeaderWithX5chain;
 use crate::header::NoHeader;
 use crate::header::UnparsedHeader;
+use crate::header::validate_headers;
 use crate::header::x5chain_into_value;
 use crate::message::SignedCose;
 use crate::message::UnverifiedCose;
@@ -80,16 +81,16 @@ impl<T> SignedCose<CoseSign1, T> {
     where
         T: Serialize,
     {
-        let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        let protected_header = HeaderWithAlg::es256();
-        let cose = sign_cose_with_headers(
+        let cose = SignedCose::<_, _, _, Header>::sign_with_headers(
             payload,
-            protected_header.clone().into(),
+            HeaderWithAlg::es256(),
             unprotected_header,
             private_key,
         )
-        .await?;
-        Ok(Self::new(cose, protected_header, NoHeader))
+        .await?
+        .into_inner();
+
+        Ok(Self::new(cose))
     }
 }
 
@@ -103,19 +104,28 @@ impl<T> SignedCose<CoseSign1, T, UnparsedHeader, UnparsedHeader> {
     where
         T: Serialize,
     {
-        let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        let cose = sign_cose_with_headers(payload, protected_header, unprotected_header, private_key).await?;
-        Ok(Self::new(cose, UnparsedHeader, UnparsedHeader))
+        let cose = SignedCose::<_, _, Header, Header>::sign_with_headers(
+            payload,
+            protected_header,
+            unprotected_header,
+            private_key,
+        )
+        .await?
+        .into_inner();
+
+        Ok(Self::new(cose))
     }
 }
 
 impl<T, P, U> SignedCose<CoseSign1, T, P, U>
 where
-    P: Clone + Into<Header>,
-    U: Clone + Into<Header>,
+    P: Into<Header>,
+    U: Into<Header>,
 {
     /// Sign a COSE payload with the parameters of `protected_header` and `unprotected_header` in the respective
     /// headers. The algorithm of the protected header has to be one that `private_key` signs with.
+    ///
+    /// A message that [`validate_headers`] rejects is not signed.
     pub(crate) async fn sign_with_headers(
         payload: &T,
         protected_header: P,
@@ -125,16 +135,24 @@ where
     where
         T: Serialize,
     {
-        let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
-        let cose = sign_cose_with_headers(
-            payload,
-            protected_header.clone().into(),
-            unprotected_header.clone().into(),
-            private_key,
-        )
-        .await?;
+        let protected_header = protected_header.into();
+        let unprotected_header = unprotected_header.into();
+        validate_headers(&protected_header, &unprotected_header)?;
 
-        Ok(Self::new(cose, protected_header, unprotected_header))
+        let payload = cbor_serialize(payload).map_err(CoseError::Cbor)?;
+        let (signature_data, protected) = signature_data_with_header(&payload, protected_header);
+        let signature = private_key
+            .try_sign(&signature_data)
+            .await
+            .map_err(|error| CoseError::Signing(error.into()))?
+            .to_vec();
+
+        Ok(Self::new(CoseSign1 {
+            signature,
+            payload: Some(payload),
+            protected,
+            unprotected: unprotected_header,
+        }))
     }
 }
 
@@ -175,6 +193,8 @@ impl<T> SignedCose<CoseSign1, T> {
         wscd: &impl DisclosureWscd<Key = K>,
         unprotected_header: Header,
     ) -> Result<Vec<Self>, CoseError> {
+        validate_headers(&HeaderWithAlg::es256().into(), &unprotected_header)?;
+
         let (keys, challenges): (Vec<_>, Vec<_>) = keys_and_challenges.into_iter().unzip();
 
         let (keys_and_signature_data, protected_headers): (Vec<_>, Vec<_>) = keys
@@ -211,7 +231,7 @@ impl<T> SignedCose<CoseSign1, T> {
                     protected,
                     unprotected: unprotected_header.clone(),
                 };
-                Ok(Self::new(cose, HeaderWithAlg::es256(), NoHeader))
+                Ok(Self::new(cose))
             })
             .collect()
     }
@@ -353,27 +373,6 @@ fn signature_data_with_header(payload: &[u8], header: Header) -> (Vec<u8>, Prote
     (signature_data, protected_header)
 }
 
-async fn sign_cose_with_headers(
-    payload: Vec<u8>,
-    protected_header: Header,
-    unprotected_header: Header,
-    private_key: &impl EcdsaKey,
-) -> Result<CoseSign1, CoseError> {
-    let (signature_data, protected_header) = signature_data_with_header(&payload, protected_header);
-    let signature = private_key
-        .try_sign(&signature_data)
-        .await
-        .map_err(|error| CoseError::Signing(error.into()))?
-        .to_vec();
-
-    Ok(CoseSign1 {
-        signature,
-        payload: Some(payload),
-        protected: protected_header,
-        unprotected: unprotected_header,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
@@ -420,7 +419,8 @@ mod tests {
         let cose = SignedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
             .unwrap()
-            .into_unverified();
+            .into_unverified()
+            .unwrap();
 
         assert_eq!(
             cose.dangerous_protected_header().x5chain().first(),
@@ -437,7 +437,8 @@ mod tests {
         let cose = SignedCose::sign_with_typ_and_certificate(&toy_message(), &key_pair)
             .await
             .unwrap()
-            .into_unverified();
+            .into_unverified()
+            .unwrap();
         let payload = cose
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
@@ -461,9 +462,9 @@ mod tests {
             SignedCose::sign_with_protected_header(&toy_message(), protected_header, Header::default(), &key_pair)
                 .await
                 .unwrap()
-                .into_unverified();
+                .into_inner();
 
-        let error = ToyCwt::try_new(cose.into_inner()).unwrap_err();
+        let error = ToyCwt::try_new(cose).unwrap_err();
 
         assert_matches!(
             error,
@@ -487,13 +488,32 @@ mod tests {
             SignedCose::sign_with_protected_header(&toy_message(), protected_header, unprotected_header, &key_pair)
                 .await
                 .unwrap()
-                .into_unverified();
+                .into_inner();
 
-        let error = ToyCwt::try_new(cose.into_inner()).unwrap_err();
+        let error = ToyCwt::try_new(cose).unwrap_err();
 
         assert_matches!(
             error,
             CoseHeaderError::Protected(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))
+        );
+    }
+
+    /// A message that would be rejected when parsing it is not signed: RFC 9052, section 3 for a label in both headers.
+    #[tokio::test]
+    async fn signing_with_parameter_in_both_headers_is_rejected() {
+        let ca = Ca::generate_mock();
+        let key_pair = ca.generate_issuer_status_list_mock().unwrap();
+        let x5chain = vec_nonempty![key_pair.certificate().clone()];
+        let protected = HeaderWithX5chain::with_header(HeaderWithAlg::es256(), x5chain.clone());
+
+        let error =
+            SignedCose::sign_with_headers(&toy_message(), protected, HeaderWithX5chain::new(x5chain), &key_pair)
+                .await
+                .expect_err("a message with the x5chain in both headers should not be signed");
+
+        assert_matches!(
+            error,
+            CoseError::DuplicateHeaderParameter(label) if label == Label::Int(COSE_X5CHAIN_HEADER_LABEL)
         );
     }
 
@@ -507,7 +527,8 @@ mod tests {
         let cose = SignedCose::sign_with_headers(&toy_message(), header.clone(), NoHeader, &key_pair)
             .await
             .unwrap()
-            .into_unverified();
+            .into_unverified()
+            .unwrap();
 
         assert_eq!(cose.dangerous_protected_header(), &header);
         assert_eq!(cose.algorithm().unwrap(), iana::Algorithm::ES256);
@@ -537,7 +558,8 @@ mod tests {
         let cose = SignedCose::sign_with_headers(&toy_message(), algorithm.clone(), header.clone(), &key_pair)
             .await
             .unwrap()
-            .into_unverified();
+            .into_unverified()
+            .unwrap();
 
         assert_eq!(cose.dangerous_protected_header(), &algorithm);
         assert_eq!(cose.unprotected_header(), &header);
@@ -593,8 +615,27 @@ mod tests {
 
         let [cose] = coses.try_into().unwrap();
         assert_eq!(
-            cose.into_unverified().dangerous_protected_header().algorithm(),
+            cose.into_unverified().unwrap().dangerous_protected_header().algorithm(),
             iana::Algorithm::ES256
+        );
+    }
+
+    /// A message that would be rejected when parsing it is not signed: RFC 9596, section 2 for an unprotected `typ`.
+    #[tokio::test]
+    async fn sign_without_payload_with_typ_in_unprotected_header_is_rejected() {
+        let wscd = DisclosureMockRemoteWscd::default();
+        let keys_and_challenges = vec![(wscd.create_random_key(), b"challenge".as_slice())];
+        let unprotected_header = HeaderBuilder::new()
+            .value(COSE_TYP_HEADER_LABEL, Value::Text(TOY_TYP.to_owned()))
+            .build();
+
+        let error = SignedCose::<_, ToyMessage>::sign_without_payload(keys_and_challenges, &wscd, unprotected_header)
+            .await
+            .expect_err("a message with an unprotected typ should not be signed");
+
+        assert_matches!(
+            error,
+            CoseError::UnprotectedHeaderParameter(label) if label == Label::Int(COSE_TYP_HEADER_LABEL)
         );
     }
 

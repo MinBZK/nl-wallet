@@ -44,9 +44,11 @@ pub struct StatusListCwt(
 impl StatusListCwt {
     pub async fn sign(claims: StatusListTokenClaims, keypair: &KeyPair<impl EcdsaKey>) -> Result<Self, CoseError> {
         let claims = CborIntMap(StatusListCwtClaims::from(claims));
+        // This parses the headers that were just written, while the token is only serialized afterwards. A type for
+        // an outgoing token that holds the `SignedCose` would not need this conversion.
         let cose = SignedCose::sign_with_typ_and_certificate(&claims, keypair)
             .await?
-            .into_unverified();
+            .into_unverified()?;
         Ok(Self(Required(cose)))
     }
 

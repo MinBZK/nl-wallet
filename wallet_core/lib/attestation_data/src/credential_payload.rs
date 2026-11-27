@@ -399,10 +399,13 @@ impl CredentialPayload {
         };
 
         let mso = TaggedBytes(mso);
+        // This parses the headers that were just written, while the mdoc is only serialized afterwards. An outgoing
+        // `IssuerSigned` that holds the `SignedCose` would not need this conversion.
         let issuer_auth: IssuerAuth = SignedCose::sign_with_certificate(&mso, issuer_keypair)
             .await
             .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?
-            .into_unverified();
+            .into_unverified()
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
         let TaggedBytes(mso) = mso;
 
         Ok((
