@@ -12,7 +12,6 @@ use nonempty_collections::FromNonEmptyIterator;
 pub use nonempty_collections::IntoNonEmptyIterator;
 pub use nonempty_collections::Singleton;
 pub use nonempty_collections::iter::NonEmptyIterator;
-use rand::seq::IndexedRandom;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -144,14 +143,6 @@ impl<T, const N: usize, const UNIQUE: bool> VecAtLeastN<T, N, UNIQUE> {
         let last = self.0.pop().unwrap();
 
         (self.0, last)
-    }
-
-    /// Choose a value at random. This forwards to `SliceRandom::choose()` from the `rand` crate using the thread-local
-    /// random number generator. A return value is guaranteed.
-    pub fn choose(&self) -> &T {
-        self.0
-            .choose(&mut rand::rng())
-            .expect("inner Vec should never be empty")
     }
 
     pub fn as_slice(&self) -> &[T] {

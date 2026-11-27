@@ -7,6 +7,9 @@ use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::crl::CertificateCrlVerifier;
 use crypto::x509::crl::CrlFetcher;
 use crypto::x509::crl::HttpCrlFetcher;
+use error_category::Category;
+use error_category::ErrorCategory;
+use futures::TryFutureExt;
 use http_utils::reqwest::HttpClient;
 use itertools::Either;
 use itertools::Itertools;
@@ -21,11 +24,15 @@ use token_status_list::verification::client::StatusListClient;
 use token_status_list::verification::reqwest::HttpStatusListClient;
 use token_status_list::verification::verifier::RevocationVerifier;
 use tracing::error;
+use tracing::warn;
 use url::Url;
 use utils::generator::TimeGenerator;
+use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_at_least::VecNonEmptyUnique;
+use utils::vec_at_least::select_ok;
+use utils::vec_nonempty;
 use wscd::wia::WiaClient;
 
 use super::AuthorizationSession;
@@ -569,7 +576,7 @@ where
             IssuerRegistration::new(registration_certificate.clone(), access_certificate, &validated);
 
         let metadata_auth_servers = issuer_metadata.authorization_servers();
-        let authorization_server = match credential_offer.authorization_server.as_ref() {
+        let candidates = match credential_offer.authorization_server.as_ref() {
             Some(authorization_server) => {
                 // If the Credential Offer contains an Authorization Server, it must match one of the entries in the
                 // Issuer Metadata.
@@ -580,20 +587,53 @@ where
                     ));
                 }
 
-                authorization_server
+                vec_nonempty![authorization_server]
             }
-            None => {
-                // Otherwise, choose one at random from the list Authorization Servers in order to be a good client and
-                // load-balance requests between them.
-                metadata_auth_servers.choose()
-            }
+            // Otherwise, any of the Authorization Servers in the Issuer Metadata can be used.
+            None => metadata_auth_servers,
         };
 
         let flow = self
-            .try_authorization_server(authorization_server, credential_offer.grant.clone())
+            .resolve_authorization_server(candidates, &credential_offer.grant)
             .await?;
 
         Ok((issuer_metadata, flow, issuer_registration))
+    }
+
+    /// Try all candidate Authorization Servers concurrently and return the flow of the first one that can be used for
+    /// the Grant from the Credential Offer, see [`Self::try_authorization_server()`].
+    ///
+    /// If none of them can be used, the error of one of them is returned, in order of priority:
+    /// 1. An error that is not expected, which indicates that the issuer needs to be fixed.
+    /// 2. A failure to fetch the OAuth metadata, as trying again may reach that Authorization Server.
+    /// 3. Any other error.
+    ///
+    /// Errors with the same priority are returned in the order of the candidates, which keeps the returned error
+    /// independent of the order in which the Authorization Servers respond.
+    async fn resolve_authorization_server(
+        &self,
+        candidates: VecNonEmpty<&IssuerIdentifier>,
+        offer_grant: &CredentialOfferGrant,
+    ) -> Result<CredentialOfferFlow, WalletIssuanceError> {
+        // The attempts are collected before passing them to `select_ok()`, as the future it returns captures the type
+        // of the iterator, which here contains references. When checking whether the future of an `async fn` that
+        // awaits this is `Send`, the compiler then fails with "implementation of `Send` is not general enough", see
+        // https://github.com/rust-lang/rust/issues/64552.
+        let attempts: VecNonEmpty<_> = candidates
+            .into_nonempty_iter()
+            .map(|authorization_server| {
+                self.try_authorization_server(authorization_server, offer_grant.clone())
+                    .inspect_err(move |error| warn!("cannot use Authorization Server {authorization_server}: {error}"))
+            })
+            .collect();
+
+        select_ok(attempts).await.map_err(|errors| {
+            errors.into_nonempty_iter().min_by_key(|error| match error {
+                error if error.category() != Category::Expected => 0,
+                WalletIssuanceError::OauthDiscovery(_) => 1,
+                _ => 2,
+            })
+        })
     }
 
     /// Fetch the OAuth metadata of an Authorization Server, check that it can be used for the Grant from the Credential
