@@ -298,7 +298,7 @@ struct NormalizedCredentialOffer {
     grant: CredentialOfferGrant,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum CredentialOfferGrant {
     AuthorizationCode { issuer_state: Option<String> },
     PreAuthorizedCode { pre_authorized_code: AuthorizationCode },
@@ -467,13 +467,13 @@ where
         Ok(normalized)
     }
 
-    /// Fetch the Issuer Metadata, select an Authorization Server and fetch the OAuth server metadata from that.
+    /// Fetch the Issuer Metadata, select an Authorization Server and determine the flow to use with it.
     async fn fetch_metadata(
         &self,
         credential_offer: &NormalizedCredentialOffer,
         wrpac_trust_anchors: &TrustAnchors,
         wrprc_trust_anchors: &TrustAnchors,
-    ) -> Result<(IssuerMetadata, IssuerAuthorizationServerMetadata, IssuerRegistration), WalletIssuanceError> {
+    ) -> Result<(IssuerMetadata, CredentialOfferFlow, IssuerRegistration), WalletIssuanceError> {
         let issuer_metadata_jwt: UnverifiedJwt<SignedIssuerMetadataPayload, HeaderWithX5c> = self
             .http_client
             .get_jwt(IssuerMetadata::well_known_url(&credential_offer.credential_issuer))
@@ -589,12 +589,32 @@ where
             }
         };
 
+        let flow = self
+            .try_authorization_server(authorization_server, credential_offer.grant.clone())
+            .await?;
+
+        Ok((issuer_metadata, flow, issuer_registration))
+    }
+
+    /// Fetch the OAuth metadata of an Authorization Server, check that it can be used for the Grant from the Credential
+    /// Offer and determine the flow to use with it.
+    async fn try_authorization_server(
+        &self,
+        authorization_server: &IssuerIdentifier,
+        offer_grant: CredentialOfferGrant,
+    ) -> Result<CredentialOfferFlow, WalletIssuanceError> {
         let oauth_metadata =
             IssuerAuthorizationServerMetadata::fetch_well_known_json(&self.http_client, authorization_server)
                 .await
                 .map_err(WalletIssuanceError::OauthDiscovery)?;
 
-        Ok((issuer_metadata, oauth_metadata, issuer_registration))
+        check_client_attestation_metadata(
+            &oauth_metadata.oauth_metadata,
+            &oauth_metadata.client_attestation_metadata_extension,
+        )
+        .map_err(WalletIssuanceError::ClientAttestationMetadata)?;
+
+        CredentialOfferFlow::try_from_offer_grant(offer_grant, oauth_metadata)
     }
 
     /// Parse or fetch the [`CredentialOffer`], fetch both the issuer and OAuth metadata and determine the flow type.
@@ -618,15 +638,9 @@ where
     > {
         let credential_offer = self.process_credential_offer(offer_uri).await?;
 
-        let (issuer_metadata, oauth_metadata, issuer_registration) = self
+        let (issuer_metadata, flow, issuer_registration) = self
             .fetch_metadata(&credential_offer, wrpac_trust_anchors, wrprc_trust_anchors)
             .await?;
-
-        check_client_attestation_metadata(
-            &oauth_metadata.oauth_metadata,
-            &oauth_metadata.client_attestation_metadata_extension,
-        )
-        .map_err(WalletIssuanceError::ClientAttestationMetadata)?;
 
         // Limit credential copy count to a sane maximum, even if the issuer indicates it can provide more copies.
         let batch_size = std::cmp::min(issuer_metadata.batch_size(), BATCH_SIZE_MAX.into())
@@ -739,8 +753,6 @@ where
                 selected_credential_configs
             }
         };
-
-        let flow = CredentialOfferFlow::try_from_offer_grant(credential_offer.grant, oauth_metadata)?;
 
         Ok((
             selected_credential_configs.into_iter().collect(),
