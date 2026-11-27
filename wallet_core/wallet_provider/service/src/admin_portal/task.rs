@@ -440,7 +440,7 @@ where
                 if !self.revoke_solution_enabled {
                     return Err(ExecuteTaskError::RevokeSolutionDisabled);
                 }
-                match revoke_solution(task_id, approver, user_state, audit_log).await {
+                match revoke_solution(task.id, approver, user_state, audit_log).await {
                     Ok(()) => (true, "revoked solution".to_string()),
                     Err(error) => (false, error.to_string()),
                 }
