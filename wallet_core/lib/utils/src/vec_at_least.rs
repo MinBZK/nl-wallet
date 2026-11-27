@@ -6,6 +6,7 @@ use std::hash::Hash;
 use std::num::NonZeroUsize;
 
 use derive_more::Index;
+use futures::FutureExt;
 use itertools::Itertools;
 use nonempty_collections::FromNonEmptyIterator;
 pub use nonempty_collections::IntoNonEmptyIterator;
@@ -566,6 +567,36 @@ where
     }
 }
 
+/// Like [`futures::future::select_ok`], but for a non-empty collection of futures, so that there is at least one
+/// error when none of the futures succeeds. The futures run concurrently and the output of the first one to succeed is
+/// returned, which drops the others. If all of them fail, their errors are returned in the same order as the futures,
+/// so that this order does not depend on the order in which the futures complete.
+///
+/// This is [`try_join_all`] with the output and error of every future swapped, so that joining stops at the first
+/// output and otherwise collects the errors. Note that for a large number of futures, or when the iterator does not
+/// provide an upper bound in its `size_hint()`, [`futures::future::try_join_all`] returns the results of the futures
+/// in order. An output is then only returned once all of the futures before it have completed, which can be later than
+/// the first output and can be that of another future.
+///
+/// Like [`try_join_all`], this consumes the iterator before returning, so that the returned future does not contain
+/// it. The returned future is therefore `Send` if the futures are, even if the iterator is not.
+pub fn select_ok<I, F, T, E>(futures: I) -> impl Future<Output = Result<T, VecNonEmpty<E>>>
+where
+    I: IntoNonEmptyIterator<Item = F>,
+    F: Future<Output = Result<T, E>>,
+{
+    let joined = try_join_all(futures.into_nonempty_iter().map(|future| future.map(swap_result)));
+
+    async move { swap_result(joined.await) }
+}
+
+fn swap_result<T, E>(result: Result<T, E>) -> Result<E, T> {
+    match result {
+        Ok(output) => Err(output),
+        Err(error) => Ok(error),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -594,6 +625,7 @@ mod tests {
     use super::VecNonEmpty;
     use super::VecNonEmptyUnique;
     use super::repeat_n;
+    use super::select_ok;
     use super::try_join_all;
 
     #[test]
@@ -864,6 +896,104 @@ mod tests {
         .expect("try_join_all should return as soon as a future fails");
 
         assert_eq!(result, Err(failing_index));
+    }
+
+    #[rstest]
+    #[case::ok(Ok(42), Ok(42))]
+    #[case::error(Err(42), Err(vec_nonempty![42]))]
+    #[tokio::test]
+    async fn test_select_ok_single_future(
+        #[case] future_result: Result<i32, i32>,
+        #[case] expected_result: Result<i32, VecNonEmpty<i32>>,
+    ) {
+        let result = select_ok(vec_nonempty![ready(future_result)]).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn test_select_ok_send_with_non_send_iterator() {
+        fn assert_send<T: Send>(_: &T) {}
+
+        // The closure captures an `Rc`, so the iterator is not `Send`, but the futures it creates are.
+        let offset = Rc::new(10);
+        let selected = select_ok(
+            vec_nonempty![1, 2]
+                .into_nonempty_iter()
+                .map(move |value| ready(Err::<(), _>(value + *offset))),
+        );
+
+        assert_send(&selected);
+        assert_eq!(selected.await, Err(vec_nonempty![11, 12]));
+    }
+
+    #[rstest]
+    #[case::first_succeeds(0)]
+    #[case::middle_succeeds(1)]
+    #[case::last_succeeds(2)]
+    #[tokio::test(start_paused = true)]
+    async fn test_select_ok_output(#[case] succeeding_index: usize, #[values(true, false)] others_complete: bool) {
+        let result = timeout(
+            Duration::from_secs(1),
+            select_ok(vec_nonempty![0, 1, 2].into_nonempty_iter().map(|index| async move {
+                if index == succeeding_index {
+                    Ok(index)
+                } else if others_complete {
+                    Err(index)
+                } else {
+                    // If the other futures never complete, the output has to short-circuit the selection.
+                    pending().await
+                }
+            })),
+        )
+        .await
+        .expect("select_ok should return as soon as a future succeeds");
+
+        assert_eq!(result, Ok(succeeding_index));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_select_ok_returns_first_output_to_complete() {
+        let start = Instant::now();
+
+        // The last future fails first, after which the middle future is the first to succeed.
+        let result = select_ok(
+            vec_nonempty![(30, true), (20, true), (10, false)]
+                .into_nonempty_iter()
+                .map(|(delay_ms, succeeds)| async move {
+                    sleep(Duration::from_millis(delay_ms)).await;
+
+                    if succeeds { Ok(delay_ms) } else { Err(delay_ms) }
+                }),
+        )
+        .await;
+
+        assert_eq!(result, Ok(20));
+
+        // Selecting did not wait for the first future, which succeeds later.
+        assert_eq!(start.elapsed(), Duration::from_millis(20));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn test_select_ok_keeps_error_order_and_runs_concurrently() {
+        let start = Instant::now();
+
+        // The last future fails first and the middle future fails last.
+        let result = select_ok(
+            vec_nonempty![20, 30, 10]
+                .into_nonempty_iter()
+                .map(|delay_ms| async move {
+                    sleep(Duration::from_millis(delay_ms)).await;
+
+                    Err::<(), _>(delay_ms)
+                }),
+        )
+        .await;
+
+        assert_eq!(result, Err(vec_nonempty![20, 30, 10]));
+
+        // The futures ran concurrently, so selecting took as long as the slowest one.
+        assert_eq!(start.elapsed(), Duration::from_millis(30));
     }
 
     #[serde_as]
