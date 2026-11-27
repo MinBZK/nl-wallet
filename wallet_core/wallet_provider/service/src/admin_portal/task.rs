@@ -56,6 +56,8 @@ impl FromAuditLogError for RetrieveTaskError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CreateTaskError {
+    #[error("solution revocation is disabled")]
+    RevokeSolutionDisabled,
     #[error(transparent)]
     MissingPrivilege(MissingPrivileges),
     #[error("wallet IDs not found: {0:?}")]
@@ -112,6 +114,8 @@ impl FromAuditLogError for ReviewTaskError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExecuteTaskError {
+    #[error("solution revocation is disabled")]
+    RevokeSolutionDisabled,
     #[error("task not found: {0}")]
     NotFound(Uuid),
     #[error("task execution result cannot be stored: not in 'approved' status, or already executed")]
@@ -203,6 +207,9 @@ where
             // validated by their type.
             TaskPayload::BlockUser(_) => {}
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
+            TaskPayload::RevokeSolution(_) if !self.revoke_solution_enabled => {
+                return Err(CreateTaskError::RevokeSolutionDisabled);
+            }
             TaskPayload::RevokeSolution(_) => {}
         }
 
@@ -407,10 +414,16 @@ where
                 }
             }
             TaskPayload::UnblockUser {} => todo!("PVW-6177"),
-            TaskPayload::RevokeSolution(_) => match revoke_solution(task_id, approver, user_state, audit_log).await {
-                Ok(()) => (true, "revoked solution".to_string()),
-                Err(error) => (false, error.to_string()),
-            },
+            TaskPayload::RevokeSolution(_) => {
+                // Because task creation is blocked by this as well, this is a hard error.
+                if !self.revoke_solution_enabled {
+                    return Err(ExecuteTaskError::RevokeSolutionDisabled);
+                }
+                match revoke_solution(task_id, approver, user_state, audit_log).await {
+                    Ok(()) => (true, "revoked solution".to_string()),
+                    Err(error) => (false, error.to_string()),
+                }
+            }
         };
 
         let execution = ExecuteAdminTask {
@@ -567,6 +580,7 @@ mod tests {
                 public_url: "https://portal.example.org/".parse().unwrap(),
                 session_ttl: std::time::Duration::from_mins(15),
                 login_attempt_ttl: std::time::Duration::from_mins(10),
+                revoke_solution_enabled: false,
             },
             reqwest::Client::new(),
             repository,
@@ -763,6 +777,29 @@ mod tests {
         service(repository, now, task_id)
             .execute_task(task_id, &reviewer(), &user_state, audit_log)
             .await
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn create_revoke_solution_rejected_when_disabled(now: DateTime<Utc>, task_id: Uuid) {
+        let mut repository = MockAdminPortalRepository::new();
+        repository
+            .expect_insert_task()
+            .returning(|task| Ok(AdminTask::from(task)));
+        let user_state = setup_user_state(wallet_user_repository(&[])).await;
+        let creator = user(CREATOR, &[TaskType::RevokeSolution]);
+
+        let result = service(repository, now, task_id)
+            .create_task(
+                &TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
+                TASK_REASON,
+                &creator,
+                &user_state,
+                &MockAuditLog,
+            )
+            .await;
+
+        assert_matches!(result, Err(CreateTaskError::RevokeSolutionDisabled));
     }
 
     #[rstest]
@@ -1263,6 +1300,44 @@ mod tests {
     }
 
     #[rstest]
+    #[tokio::test]
+    async fn execute_revoke_solution_rejected_when_disabled(now: DateTime<Utc>, task_id: Uuid) {
+        let approved = AdminTask {
+            payload: TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
+            ..task_in(State::Approved, task_id)
+        };
+        let mut repository = MockAdminPortalRepository::new();
+        expect_transaction(&mut repository);
+        expect_find_task(&mut repository, task_id, Some(approved.clone()));
+        repository.expect_store_execution_result().times(0);
+        let published = Arc::new(AtomicBool::new(false));
+        let user_state = user_state(
+            MockTransactionalWalletUserRepository::new(),
+            StubWalletFlags::default(),
+            setup_hsm().await,
+            Kid::try_from("0").unwrap(),
+            TrustAnchors::empty(),
+            TestStatusList {
+                fail: false,
+                published: Arc::clone(&published),
+            },
+        );
+
+        let result = service(repository, now, task_id)
+            .execute_task(
+                task_id,
+                &user(REVIEWER, &[TaskType::RevokeSolution]),
+                &user_state,
+                &MockAuditLog,
+            )
+            .await;
+
+        assert_matches!(result, Err(ExecuteTaskError::RevokeSolutionDisabled));
+        assert!(!published.load(Ordering::SeqCst));
+        assert!(!user_state.flags.solution_is_revoked());
+    }
+
+    #[rstest]
     #[case::success(false, true, "revoked solution")]
     #[case::publication_failure(true, false, "error revoking WIA: publication failed")]
     #[tokio::test]
@@ -1296,7 +1371,8 @@ mod tests {
         );
         let audit_log = InMemoryAuditLog::default();
         let approver = user(REVIEWER, &[TaskType::RevokeSolution]);
-        let service = service(repository, now, task_id);
+        let mut service = service(repository, now, task_id);
+        service.revoke_solution_enabled = true;
         let executed = service
             .execute_task(task_id, &approver, &user_state, &audit_log)
             .await

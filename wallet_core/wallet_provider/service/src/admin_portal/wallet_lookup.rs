@@ -269,6 +269,7 @@ mod tests {
                 public_url: "https://portal.example.org/".parse().unwrap(),
                 session_ttl: std::time::Duration::from_mins(15),
                 login_attempt_ttl: std::time::Duration::from_mins(10),
+                revoke_solution_enabled: true,
             },
             reqwest::Client::new(),
             MockAdminPortalRepository::new(),
