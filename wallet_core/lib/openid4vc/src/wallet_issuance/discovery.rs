@@ -302,7 +302,6 @@ struct NormalizedCredentialOffer {
 enum CredentialOfferGrant {
     AuthorizationCode { issuer_state: Option<String> },
     PreAuthorizedCode { pre_authorized_code: AuthorizationCode },
-    NoKnownGrant,
 }
 
 impl CredentialOfferGrant {
@@ -311,15 +310,6 @@ impl CredentialOfferGrant {
         match self {
             Self::AuthorizationCode { .. } => GrantType::AuthorizationCode,
             Self::PreAuthorizedCode { .. } => GrantType::PreAuthorizedCode,
-            // According to the OpenID4VCI 1.0 specification:
-            // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
-            //
-            // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
-            // Issuer's Authorization Server supports using the respective metadata. "
-            //
-            // Since a Pre-Authorized Code grant type without an actual code does not make any sense, only the
-            // Authorization Code grant type can be used here.
-            Self::NoKnownGrant => GrantType::AuthorizationCode,
         }
     }
 }
@@ -383,7 +373,16 @@ impl NormalizedCredentialOffer {
                     unknown.into_keys().collect(),
                 ));
             }
-            Some(Grants { .. }) | None => (CredentialOfferGrant::NoKnownGrant, None),
+            // According to the OpenID4VCI 1.0 specification:
+            // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
+            //
+            // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
+            // Issuer's Authorization Server supports using the respective metadata. "
+            //
+            // Since a Pre-Authorized Code grant type without an actual code does not make any sense, only the
+            // Authorization Code grant type can be used here. Like any other grant, it is checked against the
+            // metadata of the Authorization Server in `CredentialOfferFlow::try_from_offer_grant()`.
+            Some(Grants { .. }) | None => (CredentialOfferGrant::AuthorizationCode { issuer_state: None }, None),
         };
 
         let normalized = NormalizedCredentialOffer {
@@ -430,19 +429,6 @@ impl CredentialOfferFlow {
                 token_endpoint: oauth_metadata.oauth_metadata.token_endpoint,
                 challenge_endpoint: oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             },
-            CredentialOfferGrant::NoKnownGrant => {
-                let authorization_server = oauth_metadata.oauth_metadata.issuer.clone();
-
-                let auth_endpoints = oauth_metadata
-                    .try_into()
-                    .map_err(WalletIssuanceError::AuthorizationEndpoints)?;
-
-                Self::AuthorizationCode {
-                    issuer_state: None,
-                    authorization_server,
-                    auth_endpoints,
-                }
-            }
         };
 
         Ok(flow)
