@@ -7,6 +7,8 @@ import { loggedInUser, mockGetAuthState, mockLoggedInUser } from '../mockUseAuth
 import { buttonByText } from '../testUtils'
 import { Privilege } from '@/types/privilege.ts'
 import { findWallet } from '@/api/wallets.ts'
+import { checkRecoveryCode } from '@/api/recoveryCodes.ts'
+import type { RecoveryCode, RecoveryCodeStatus } from '@/types/recovery-code.ts'
 import type { Wallet } from '@/types/wallet.ts'
 import { TaskActionType } from '@/types/task-action.ts'
 import type { Task } from '@/types/task.ts'
@@ -29,6 +31,10 @@ vi.mock('@/api/wallets.ts', () => ({
   findWallet: vi.fn<() => Promise<Wallet | null>>(() =>
     Promise.resolve({ id: '1920-HYS1-2020-11', status: 'revokable' }),
   ),
+}))
+
+vi.mock('@/api/recoveryCodes.ts', () => ({
+  checkRecoveryCode: vi.fn<() => Promise<RecoveryCode | null>>(),
 }))
 
 vi.mock('@/composables/authentication.ts', () => ({
@@ -61,6 +67,24 @@ async function mountAt(path: string) {
 async function addWallet(wrapper: VueWrapper, id = '1920-HYS1-2020-11') {
   vi.mocked(findWallet).mockResolvedValueOnce({ id, status: 'revokable' })
   await wrapper.get('input[type="text"]').setValue(id)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+}
+
+// Searches for a recovery code and adds it to the list, so that the wizard can continue past step 1.
+async function addRecoveryCode(
+  wrapper: VueWrapper,
+  code = '8172-2837-2911-23FH',
+  status: RecoveryCodeStatus = 'allowed',
+) {
+  vi.mocked(checkRecoveryCode).mockResolvedValueOnce({
+    code,
+    status,
+    activeWalletCount: 2,
+    inactiveWalletCount: 5,
+  })
+  await wrapper.get('input[type="text"]').setValue(code)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
@@ -148,6 +172,186 @@ describe('CreateTaskView', () => {
       { taskType: 'revoke_wallet', taskParameters: { walletIds: ['1920-HYS1-2020-11'] } },
       'Because reasons',
     )
+  })
+
+  describe('block user', () => {
+    beforeEach(() => {
+      mockLoggedInUser([Privilege.BlockUser])
+    })
+
+    it('shows the recovery code search on step 1', async () => {
+      const wrapper = await mountAt('/create-task/block_user')
+
+      expect(wrapper.text()).toContain('Zoek een herstelcode en voeg die toe aan de lijst')
+      expect(wrapper.text()).toContain('Er staat nog geen gebruiker in de lijst')
+    })
+
+    it('shows an error, focuses the search and stays on step 1 when continuing without users', async () => {
+      const focus = vi.spyOn(HTMLInputElement.prototype, 'focus')
+      const wrapper = await mountAt('/create-task/block_user')
+
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(wrapper.text()).toContain(
+        'Om verder te gaan, moet je minimaal één gebruiker toevoegen aan de lijst.',
+      )
+      expect(focus).toHaveBeenCalled()
+      focus.mockRestore()
+    })
+
+    it('clears the empty list error once a user is added', async () => {
+      const wrapper = await mountAt('/create-task/block_user')
+      await nextButton(wrapper).trigger('click')
+      await addRecoveryCode(wrapper)
+
+      expect(wrapper.text()).not.toContain('minimaal één gebruiker')
+    })
+
+    it('shows the selected recovery codes on the check and done steps and passes them to createTask', async () => {
+      const wrapper = await mountAt('/create-task/block_user')
+      await addRecoveryCode(wrapper)
+      await addRecoveryCode(wrapper, '2918-0192-3021-83HS')
+      await nextButton(wrapper).trigger('click')
+      await wrapper.get('.reason-input').setValue('Verdachte activiteit')
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('2 gebruikers')
+      expect(wrapper.text()).toContain('Herstelcodes')
+      expect(wrapper.text()).toContain('2918-0192-3021-83HS')
+
+      await nextButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Taak aangemaakt')
+      expect(wrapper.text()).toContain('2 gebruikers')
+
+      expect(createTask).toHaveBeenCalledWith(
+        {
+          taskType: 'block_user',
+          taskParameters: { recoveryCodes: ['8172-2837-2911-23FH', '2918-0192-3021-83HS'] },
+        },
+        'Verdachte activiteit',
+      )
+    })
+  })
+
+  describe('unblock user', () => {
+    beforeEach(() => {
+      mockLoggedInUser([Privilege.UnblockUser])
+    })
+
+    it('shows the recovery code search on step 1', async () => {
+      const wrapper = await mountAt('/create-task/unblock_user')
+
+      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(wrapper.text()).toContain('Zoek een herstelcode en voeg die toe aan de lijst')
+      expect(wrapper.text()).toContain('Er staat nog geen gebruiker in de lijst')
+    })
+
+    it('shows an error, focuses the search and stays on step 1 when continuing without users', async () => {
+      const focus = vi.spyOn(HTMLInputElement.prototype, 'focus')
+      const wrapper = await mountAt('/create-task/unblock_user')
+
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(wrapper.text()).toContain(
+        'Om verder te gaan, moet je minimaal één gebruiker toevoegen aan de lijst.',
+      )
+      expect(focus).toHaveBeenCalled()
+      focus.mockRestore()
+    })
+
+    it('shows the selected recovery codes on the check and done steps and passes them to createTask', async () => {
+      const wrapper = await mountAt('/create-task/unblock_user')
+      await addRecoveryCode(wrapper, '8172-2837-2911-23FH', 'denied')
+      await addRecoveryCode(wrapper, '2918-0192-3021-83HS', 'denied')
+      await nextButton(wrapper).trigger('click')
+      await wrapper.get('.reason-input').setValue('Per ongeluk aangemaakt')
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('2 gebruikers')
+      expect(wrapper.text()).toContain('Herstelcodes')
+      expect(wrapper.text()).toContain('2918-0192-3021-83HS')
+
+      await nextButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('Taak aangemaakt')
+      expect(wrapper.text()).toContain('2 gebruikers')
+      expect(createTask).toHaveBeenCalledWith(
+        {
+          taskType: 'unblock_user',
+          taskParameters: { recoveryCodes: ['8172-2837-2911-23FH', '2918-0192-3021-83HS'] },
+        },
+        'Per ongeluk aangemaakt',
+      )
+    })
+  })
+
+  describe('revoke solution', () => {
+    beforeEach(() => {
+      mockLoggedInUser([Privilege.RevokeSolution])
+    })
+
+    it('shows the information step with the consequences and the acknowledgement', async () => {
+      const wrapper = await mountAt('/create-task/revoke_solution')
+
+      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(wrapper.text()).toContain('Lees dit voordat je de taak aanmaakt')
+      expect(wrapper.text()).toContain('Wanneer gebruik je dit?')
+      expect(wrapper.text()).toContain(
+        'Alle gebruikers kunnen NL Wallet meteen niet meer gebruiken.',
+      )
+      expect(wrapper.text()).toContain('Regels')
+    })
+
+    it('stays on step 1 with an error until the acknowledgement is checked', async () => {
+      const wrapper = await mountAt('/create-task/revoke_solution')
+
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(wrapper.get('.error').text()).toBe('Dit veld is verplicht.')
+
+      await wrapper.get('input[type="checkbox"]').setValue(true)
+
+      expect(wrapper.find('.error').exists()).toBe(false)
+
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('Stap 2 van 3')
+    })
+
+    it('keeps the acknowledgement when going back from the reason step', async () => {
+      const wrapper = await mountAt('/create-task/revoke_solution')
+      await wrapper.get('input[type="checkbox"]').setValue(true)
+      await nextButton(wrapper).trigger('click')
+
+      await buttonByText(wrapper, 'Vorige')!.trigger('click')
+
+      expect(wrapper.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true)
+    })
+
+    it('creates the task without parameters and shows the confirmation step', async () => {
+      const wrapper = await mountAt('/create-task/revoke_solution')
+      await wrapper.get('input[type="checkbox"]').setValue(true)
+      await nextButton(wrapper).trigger('click')
+      await wrapper.get('.reason-input').setValue('Because reasons')
+      await nextButton(wrapper).trigger('click')
+
+      expect(wrapper.text()).toContain('Alle wallets')
+
+      await nextButton(wrapper).trigger('click')
+      await wrapper.vm.$nextTick()
+
+      expect(createTask).toHaveBeenCalledWith(
+        { taskType: 'revoke_solution', taskParameters: {} },
+        'Because reasons',
+      )
+      expect(wrapper.text()).toContain('Taak aangemaakt')
+    })
   })
 
   it('disables the next button on the reason step until a reason is entered', async () => {
