@@ -241,8 +241,8 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
     }
 }
 
-/// Verifies that a credential is issued for every document, containing its attributes. The issued credentials are
-/// matched to the documents by attestation type, which should therefore be unique.
+/// Verifies that exactly one credential is issued for every document, containing its attributes. The issued
+/// credentials are matched to the documents by attestation type, which should therefore be unique.
 fn verify_issued_credentials(
     issued_creds: VecNonEmpty<CredentialWithMetadata>,
     documents: VecNonEmpty<IssuableDocument>,
@@ -258,26 +258,34 @@ fn verify_issued_credentials(
     );
 
     let now = MockTimeGenerator::default().generate();
-    let expected_attributes: HashMap<_, _> = documents
+    let mut expected_attributes: HashMap<_, _> = documents
         .into_iter()
         .map(|document| {
             let (_, contents) = document.into_id_and_credential_contents(now, now);
             (contents.attestation_type, contents.attributes)
         })
         .collect();
+    // The credentials are matched to the documents by attestation type, so these should be unique.
+    assert_eq!(expected_attributes.len(), issued_creds.len().get());
 
     issued_creds.into_iter().for_each(|credential| match credential.copies {
         IssuedCredentialCopies::Mdoc(_) => {
             panic!("mdoc should not be issued");
         }
         IssuedCredentialCopies::SdJwt(sd_jwts) => {
-            sd_jwts.into_iter().for_each(|sd_jwt_copy| {
-                let contents = CredentialPayload::from_sd_jwt(sd_jwt_copy.sd_jwt).unwrap().contents;
-                assert_eq!(
-                    Some(&contents.attributes),
-                    expected_attributes.get(&contents.attestation_type)
-                );
-            });
+            let copies_contents = sd_jwts
+                .into_iter()
+                .map(|sd_jwt_copy| CredentialPayload::from_sd_jwt(sd_jwt_copy.sd_jwt).unwrap().contents)
+                .collect_vec();
+
+            // Remove the matched document, so that every document is matched by exactly one credential.
+            let expected = expected_attributes
+                .remove(&copies_contents[0].attestation_type)
+                .expect("issued credential should match a remaining document");
+
+            copies_contents
+                .iter()
+                .for_each(|contents| assert_eq!(contents.attributes, expected));
         }
     });
 }
