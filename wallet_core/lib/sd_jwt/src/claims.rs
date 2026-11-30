@@ -302,37 +302,39 @@ impl ClaimDisclosability {
                     path.pop();
                 }
                 for digest in object._sd.iter().flatten() {
-                    if let Some(disclosure) = disclosures.get(digest) {
-                        let (_, name, child) = disclosure
-                            .content
-                            .try_as_object_property(digest)
-                            .map_err(NonSelectivelyDisclosableClaimsError::Disclosure)?;
-                        path.push(ClaimPath::SelectByKey(name.to_string()));
-                        let children = self.collect_plain_claims(child, disclosures, path)?;
-                        self.0.entry(path.clone()).or_default().extend(children);
-                        path.pop();
-                    }
+                    let Some(disclosure) = disclosures.get(digest) else {
+                        continue;
+                    };
+                    let (_, name, child) = disclosure
+                        .content
+                        .try_as_object_property(digest)
+                        .map_err(NonSelectivelyDisclosableClaimsError::Disclosure)?;
+                    path.push(ClaimPath::SelectByKey(name.to_string()));
+                    let children = self.collect_plain_claims(child, disclosures, path)?;
+                    self.0.entry(path.clone()).or_default().extend(children);
+                    path.pop();
                 }
             }
             ClaimValue::Array(array) => {
                 let mut element_shapes = Vec::new();
                 let mut index = 0;
                 for element in array {
-                    if let Some(child) = element
+                    let Some(child) = element
                         .resolve_to_value(disclosures)
                         .map_err(NonSelectivelyDisclosableClaimsError::Disclosure)?
-                    {
-                        path.push(ClaimPath::SelectByIndex(index));
-                        let children = self.collect_plain_claims(child, disclosures, path)?;
-                        match element {
-                            ArrayClaim::Hash { .. } => {
-                                self.0.entry(path.clone()).or_default().extend(children);
-                            }
-                            ArrayClaim::Value(_) => element_shapes.push(children),
+                    else {
+                        continue;
+                    };
+                    path.push(ClaimPath::SelectByIndex(index));
+                    let children = self.collect_plain_claims(child, disclosures, path)?;
+                    match element {
+                        ArrayClaim::Hash { .. } => {
+                            self.0.entry(path.clone()).or_default().extend(children);
                         }
-                        path.pop();
-                        index += 1;
+                        ArrayClaim::Value(_) => element_shapes.push(children),
                     }
+                    path.pop();
+                    index += 1;
                 }
                 // A single wildcard must describe the structure of every plain element in this array.
                 if let Some(shape) = element_shapes

@@ -3062,6 +3062,11 @@ mod tests {
         json!([["contact", "location", "street"]]),
     )]
     #[case::requested_array(&[["countries"].as_slice()], false, json!([]))]
+    #[case::unrequested_nested_array(
+        &[["residence", "city"].as_slice()],
+        false,
+        json!([["residence", "countries"], ["residence", "countries", null]]),
+    )]
     #[case::whole_array_of_objects(&[["jobs"].as_slice()], false, json!([]))]
     fn test_nested_non_sd_claims_in_presentation(
         #[case] requested: &[&[&str]],
@@ -3074,6 +3079,7 @@ mod tests {
                 "address": {"city": "Utrecht", "street": "Dorpstraat"},
                 "contact": {"location": {"city": "Utrecht", "street": "Dorpstraat"}},
                 "countries": ["NL", "BE"],
+                "residence": {"city": "Utrecht", "countries": ["NL", "BE"]},
                 "jobs": [{"title": "engineer"}],
             }),
             &MockTimeGenerator::default(),
@@ -3083,24 +3089,29 @@ mod tests {
             concealed.push(ClaimPath::select_by_keys(&["address", "street"]));
             concealed.push(ClaimPath::select_by_keys(&["contact", "location", "street"]));
         }
-        concealed.extend(["contact", "address", "countries", "jobs"].map(|key| ClaimPath::select_by_keys(&[key])));
+        concealed.extend(
+            ["contact", "address", "countries", "residence", "jobs"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
         let credential = conceal_and_sign(&ISSUER_KEY.issuance_key, claims, concealed).into_verified();
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let presentation = disclose_claims(credential, &request.claim_paths().cloned().collect_vec());
+        let presentation = disclose_claims(credential, request.claim_paths());
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
             request,
             &Organization::new_mock(),
         );
-        let missing: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(missing).unwrap();
+        let missing: HashSet<VecNonEmpty<ClaimPath>> = serde_json::from_value(missing).unwrap();
         if missing.is_empty() {
             result.unwrap();
         } else {
-            assert_matches!(result, Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(_, paths, _)) if
-                paths == missing);
+            let error = result.unwrap_err();
+            let DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(_, paths, _) = error else {
+                panic!("unexpected disclosure error: {error:?}");
+            };
+            assert_eq!(paths.into_iter().collect::<HashSet<_>>(), missing);
         }
     }
 

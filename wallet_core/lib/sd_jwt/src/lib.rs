@@ -178,10 +178,10 @@ pub mod test;
 mod tests {
     use std::assert_matches;
     use std::collections::HashMap;
-    use std::collections::HashSet;
 
     use attestation_types::claim_path::ClaimPath;
     use crypto::server_keys::generate::Ca;
+    use indexmap::IndexSet;
     use rstest::rstest;
     use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
     use serde_json::json;
@@ -370,8 +370,8 @@ mod tests {
         let result = verified_sd_jwt.non_selectively_disclosable_claims().unwrap();
 
         assert_eq!(
-            result.into_iter().collect::<HashSet<_>>(),
-            serde_json::from_value::<HashSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
+            result,
+            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
         );
     }
 

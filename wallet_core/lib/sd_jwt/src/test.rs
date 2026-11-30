@@ -54,12 +54,12 @@ pub fn conceal_and_sign(
         .unwrap()
 }
 
-pub fn disclose_claims(
+pub fn disclose_claims<'a>(
     verified_sd_jwt: VerifiedSdJwt,
-    all_claims: &[VecNonEmpty<ClaimPath>],
+    claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
 ) -> UnsignedSdJwtPresentation {
-    all_claims
-        .iter()
+    claim_paths
+        .into_iter()
         .fold(verified_sd_jwt.into_presentation_builder(), |builder, claim_path| {
             builder.disclose(claim_path).unwrap()
         })
