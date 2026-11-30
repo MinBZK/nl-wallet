@@ -139,6 +139,7 @@ pub enum TaskListViewKind {
     Open,
     History,
     Reviewable,
+    AllReviewable,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -368,6 +369,13 @@ where
                 user_id,
                 authorized_task_types: user.authorized_task_types().collect(),
             },
+            TaskListViewKind::AllReviewable => {
+                if !user.is_authorized_to(&Privilege::ShowAllTasks) {
+                    tracing::debug!("unauthorized to list all reviewable tasks, return empty list");
+                    return Ok(vec![]);
+                }
+                TaskListView::AllReviewable
+            }
         };
 
         self.repository.list_tasks(view).await.map_err(ListTasksError::Storage)
@@ -1349,6 +1357,7 @@ mod tests {
         vec![],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
+    #[case::open(TaskListViewKind::AllReviewable, vec![Privilege::ShowAllTasks], TaskListView::AllReviewable)]
     #[tokio::test]
     async fn list_tasks_queries_view_for_the_caller(
         now: DateTime<Utc>,

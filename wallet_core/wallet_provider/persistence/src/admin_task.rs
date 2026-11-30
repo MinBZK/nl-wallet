@@ -222,6 +222,9 @@ where
                     .add(admin_task::Column::CreatedByUserId.ne(user_id))
                     .add(admin_task::Column::TaskType.is_in(authorized_task_types.iter().map(ToString::to_string)))
             }
+            TaskListView::AllReviewable => {
+                Condition::all().add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
+            }
         };
     let tasks = admin_task::Entity::find()
         .filter(condition)
