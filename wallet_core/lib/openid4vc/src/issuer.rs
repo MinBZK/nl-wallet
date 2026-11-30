@@ -1887,8 +1887,11 @@ mod tests {
             Arc::new(MemorySessionStore::default()),
         );
 
+        // Enable either the Authorization Code grant or only the Pre-Authorized Code grant.
         if authorization_code_grant {
             issuer.enable_authorization_code_grant();
+        } else {
+            issuer.enable_pre_authorized_code_grant();
         }
 
         // The PAR and authorize endpoints should only be announced when the Authorization Code grant is enabled.
