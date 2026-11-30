@@ -18,13 +18,8 @@ use coset::iana::CborTag;
 use coset::iana::EnumI64;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
-use crypto::trust_anchor::TrustAnchors;
-use crypto::x509::CertificateExtendedKeyUsage;
 use error_category::ErrorCategory;
-use serde::Deserialize;
-use serde::Deserializer;
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 use utils::generator::Generator;
 use utils::vec_nonempty;
 
@@ -39,16 +34,12 @@ use crate::UnverifiedCose;
 use crate::header::CoseHeaderError;
 use crate::header::NoHeader;
 use crate::header::remove_critical;
-use crate::serialization::cbor_deserialize;
 
 /// ETSI TS 119 475 type for a Wallet Relying Party Registration Certificate encoded as a CWT.
 pub const WRPRC_CWT_TYPE: &str = "rc-wrp+cwt";
 
 /// CWT Claims COSE header parameter, registered by RFC 9597.
 pub const CWT_CLAIMS_HEADER_LABEL: i64 = 15;
-
-// Match jsonwebtoken's default tolerance for clock skew.
-const EXPIRATION_LEEWAY_SECONDS: i64 = 60;
 
 /// The protected header of a WRPRC CWT: the certificate chain of the signer around the WRPRC-specific
 /// [`WrprcCwtInnerHeader`].
@@ -143,27 +134,12 @@ pub enum WrprcCwtError {
     #[error("unexpected CBOR tag for COSE_Sign1: {0}")]
     #[category(critical)]
     UnexpectedCborTag(u64),
-
-    #[error("WRPRC CWT has expired")]
-    #[category(critical)]
-    Expired,
-}
-
-#[derive(Deserialize)]
-struct ExpirationClaims {
-    // An omitted expiry is allowed, but an explicit null is not.
-    #[serde(default, deserialize_with = "deserialize_expiration")]
-    exp: Option<i64>,
-}
-
-fn deserialize_expiration<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i64>, D::Error> {
-    i64::deserialize(deserializer).map(Some)
 }
 
 /// A parsed, but not yet authenticated, WRPRC encoded as a CWT.
 ///
 /// Parsing validates the COSE structure and WRPRC CWT profile, but does not establish the authenticity of the header
-/// or payload. Use [`UnverifiedWrprcCwt::verify_against_trust_anchors`] before consuming either as trusted input.
+/// or payload. Use `verify_against_trust_anchors` before consuming either as trusted input.
 pub type UnverifiedWrprcCwt<T> = UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
 /// A freshly signed WRPRC encoded as a CWT.
@@ -180,48 +156,6 @@ impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
 impl<T> UnverifiedWrprcCwt<T> {
     pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
         self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
-    }
-}
-
-impl<T> UnverifiedWrprcCwt<T>
-where
-    T: DeserializeOwned,
-{
-    /// Verify the certificate path and COSE signature, then return the authenticated header and deserialized payload.
-    /// If payload `exp` is present, it must be an integer timestamp; expiry allows 60 seconds for clock skew.
-    ///
-    /// A `None` certificate usage still validates the certificate path, but does not require a profile-specific
-    /// extended key usage.
-    ///
-    /// The trust anchor is allowed to be present in the `x5chain` header, as HAIP does not profile registration
-    /// certificates.
-    pub fn verify_against_trust_anchors(
-        &self,
-        trust_anchors: &TrustAnchors,
-        time: &impl Generator<DateTime<Utc>>,
-        certificate_usage: Option<CertificateExtendedKeyUsage>,
-    ) -> Result<(&WrprcCwtHeader<T>, T), WrprcCwtError> {
-        let header = self.dangerous_protected_header();
-        let payload = self
-            .verify_with_x5chain(header.x5chain(), trust_anchors, time, certificate_usage)
-            .map_err(WrprcCwtError::Cose)?;
-
-        // Inspect the authenticated payload independently of T, as JWT verification does for registered claims.
-        let claims: ExpirationClaims = cbor_deserialize(
-            self.as_ref()
-                .payload
-                .as_deref()
-                .ok_or(WrprcCwtError::Cose(CoseError::MissingPayload))?,
-        )
-        .map_err(|error| WrprcCwtError::Cose(CoseError::Cbor(error)))?;
-        if claims
-            .exp
-            .is_some_and(|expiration| expiration < time.generate().timestamp() - EXPIRATION_LEEWAY_SECONDS)
-        {
-            return Err(WrprcCwtError::Expired);
-        }
-
-        Ok((header, payload))
     }
 }
 
@@ -317,6 +251,7 @@ mod tests {
     use super::*;
     use crate::COSE_TYP_HEADER_LABEL;
     use crate::COSE_X5CHAIN_HEADER_LABEL;
+    use crate::Validity;
     use crate::serialization::cbor_serialize;
 
     #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -328,13 +263,35 @@ mod tests {
         const TYP: &'static str = WRPRC_CWT_TYPE;
     }
 
-    /// A payload of arbitrary claims, for the tests that vary the `exp` claim.
-    #[derive(Debug, PartialEq, Serialize, Deserialize)]
-    #[serde(transparent)]
-    struct ToyClaims(Value);
+    impl Validity for ToyMessage {
+        fn expiration(&self) -> Option<DateTime<Utc>> {
+            None
+        }
+
+        fn not_before(&self) -> Option<DateTime<Utc>> {
+            None
+        }
+    }
+
+    /// A payload that holds a validity period in seconds, for the tests that vary the `exp` and `nbf` claims.
+    #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+    struct ToyClaims {
+        exp: Option<i64>,
+        nbf: Option<i64>,
+    }
 
     impl CoseTyp for ToyClaims {
         const TYP: &'static str = WRPRC_CWT_TYPE;
+    }
+
+    impl Validity for ToyClaims {
+        fn expiration(&self) -> Option<DateTime<Utc>> {
+            self.exp.and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+        }
+
+        fn not_before(&self) -> Option<DateTime<Utc>> {
+            self.nbf.and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+        }
     }
 
     impl Default for ToyMessage {
@@ -407,9 +364,10 @@ mod tests {
             .to_vec()
             .unwrap();
         UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tagged).unwrap();
-        let (header, payload) = parsed
+        let payload = parsed
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
+        let header = parsed.dangerous_protected_header();
 
         assert_eq!(payload, ToyMessage::default());
         assert_eq!(
@@ -419,56 +377,61 @@ mod tests {
         assert_eq!(header.x5chain().first(), key_pair.certificate());
     }
 
-    #[rstest]
-    #[case::without_expiry(None, false)]
-    #[case::before_expiry(Some(1), false)]
-    #[case::at_expiry(Some(0), false)]
-    #[case::one_second_after_expiry(Some(-1), false)]
-    #[case::just_inside_leeway(Some(-59), false)]
-    #[case::at_leeway_boundary(Some(-60), false)]
-    #[case::just_outside_leeway(Some(-61), true)]
-    #[case::well_outside_leeway(Some(-120), true)]
-    #[tokio::test]
-    async fn verify_wrprc_cwt_checks_payload_expiry(#[case] seconds: Option<i64>, #[case] expired: bool) {
+    const NOW: i64 = 1_700_000_000;
+
+    async fn verify_toy_claims(claims: &ToyClaims) -> Result<ToyClaims, CoseError> {
         let ca = Ca::generate_wrpac_mock_ca().unwrap();
         let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
-        let now = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
-        let time = MockTimeGenerator::new(now);
+        let time = MockTimeGenerator::new(Utc.timestamp_opt(NOW, 0).unwrap());
 
-        let payload = ToyClaims(Value::Map(
-            seconds
-                .map(|seconds| (Value::Text("exp".to_owned()), Value::from(now.timestamp() + seconds)))
-                .into_iter()
-                .collect(),
-        ));
-        let signed = SignedWrprcCwt::sign_with_iat(&payload, &key_pair, &time).await.unwrap();
+        SignedWrprcCwt::sign_with_iat(claims, &key_pair, &time)
+            .await
+            .unwrap()
+            .into_unverified()
+            .unwrap()
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), &time, None)
+    }
 
-        let unverified = signed.into_unverified().unwrap();
-        let result = unverified.verify_against_trust_anchors(&ca.to_trust_anchors(), &time, None);
+    #[rstest]
+    #[case::without_expiry(None)]
+    #[case::before_expiry(Some(1))]
+    #[case::at_expiry(Some(0))]
+    #[case::one_second_after_expiry(Some(-1))]
+    #[case::just_inside_leeway(Some(-59))]
+    #[case::at_leeway_boundary(Some(-60))]
+    #[tokio::test]
+    async fn verify_wrprc_cwt_accepts_payload_that_is_not_expired(#[case] seconds: Option<i64>) {
+        let claims = ToyClaims {
+            exp: seconds.map(|seconds| NOW + seconds),
+            nbf: None,
+        };
 
-        if expired {
-            assert!(matches!(result, Err(WrprcCwtError::Expired)));
-        } else {
-            assert_eq!(result.unwrap().1, payload);
-        }
+        let verified = verify_toy_claims(&claims).await.unwrap();
+
+        assert_eq!(verified, claims);
+    }
+
+    #[rstest]
+    #[case::just_outside_leeway(-61)]
+    #[case::well_outside_leeway(-120)]
+    #[tokio::test]
+    async fn verify_wrprc_cwt_rejects_expired_payload(#[case] seconds: i64) {
+        let claims = ToyClaims {
+            exp: Some(NOW + seconds),
+            nbf: None,
+        };
+
+        assert_matches!(verify_toy_claims(&claims).await, Err(CoseError::Expired));
     }
 
     #[tokio::test]
-    async fn verify_wrprc_cwt_rejects_malformed_payload_expiry() {
-        let ca = Ca::generate_wrpac_mock_ca().unwrap();
-        let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
+    async fn verify_wrprc_cwt_rejects_payload_that_is_not_yet_valid() {
+        let claims = ToyClaims {
+            exp: None,
+            nbf: Some(NOW + 120),
+        };
 
-        for exp in [Value::Null, Value::Text("1700000000".to_owned()), Value::Float(1.5)] {
-            let payload = ToyClaims(Value::Map(vec![(Value::Text("exp".to_owned()), exp)]));
-            let signed = SignedWrprcCwt::sign_with_iat(&payload, &key_pair, &TimeGenerator)
-                .await
-                .unwrap();
-
-            let unverified = signed.into_unverified().unwrap();
-            let result = unverified.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None);
-
-            assert!(matches!(result, Err(WrprcCwtError::Cose(CoseError::Cbor(_)))));
-        }
+        assert_matches!(verify_toy_claims(&claims).await, Err(CoseError::NotYetValid));
     }
 
     #[tokio::test]
@@ -489,9 +452,10 @@ mod tests {
             .build();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
 
-        let (header, payload) = parsed
+        let payload = parsed
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
+        let header = parsed.dangerous_protected_header();
 
         assert_eq!(payload, ToyMessage::default());
         assert_eq!(header.x5chain().len().get(), 2);
@@ -514,9 +478,9 @@ mod tests {
 
         assert_matches!(
             result,
-            Err(WrprcCwtError::Cose(CoseError::CertificateVerify(
+            Err(CoseError::CertificateVerify(
                 CertificateVerifyError::EndEntityIsTrustAnchor
-            )))
+            ))
         );
     }
 
@@ -527,9 +491,10 @@ mod tests {
         let cose = sign_with_header(valid_wrprc_protected_header(&key_pair, None), &key_pair).await;
         let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
 
-        let (header, payload) = cwt
+        let payload = cwt
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
+        let header = cwt.dangerous_protected_header();
 
         assert_eq!(header.header().issued_at(), None);
         assert_eq!(payload, ToyMessage::default());
@@ -829,7 +794,7 @@ mod tests {
 
         assert_matches!(
             cwt.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None,),
-            Err(WrprcCwtError::Cose(CoseError::Esp256SignatureVerificationFailed(_)))
+            Err(CoseError::Esp256SignatureVerificationFailed(_))
         );
     }
 

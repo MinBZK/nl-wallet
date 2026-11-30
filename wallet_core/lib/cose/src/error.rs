@@ -51,6 +51,14 @@ pub enum CoseError {
     #[category(critical)]
     InvalidIssuedAt,
 
+    #[error("CWT has expired")]
+    #[category(critical)]
+    Expired,
+
+    #[error("CWT is not yet valid")]
+    #[category(critical)]
+    NotYetValid,
+
     #[error("mismatch between COSE algorithm and public key: {0:?}")]
     #[category(pd)]
     MismatchAlgorithmWithPublicKey(iana::Algorithm),
@@ -143,6 +151,8 @@ mod tests {
     fn structural_errors_without_input_values_are_critical() {
         assert_eq!(CoseError::MissingPayload.category(), Category::Critical);
         assert_eq!(CoseError::MissingAlgorithm.category(), Category::Critical);
+        assert_eq!(CoseError::Expired.category(), Category::Critical);
+        assert_eq!(CoseError::NotYetValid.category(), Category::Critical);
         assert_eq!(
             CoseError::IncorrectSignatureCount {
                 expected: 2,

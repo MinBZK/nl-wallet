@@ -1,4 +1,5 @@
 use chrono::DateTime;
+use chrono::TimeDelta;
 use chrono::Utc;
 use ciborium::tag::Required;
 use ciborium::value::Value;
@@ -41,6 +42,9 @@ pub const COSE_X5CHAIN_HEADER_LABEL: i64 = 33;
 /// COSE header label for `typ`, defined in RFC 9596.
 pub const COSE_TYP_HEADER_LABEL: i64 = 16;
 
+// Match jsonwebtoken's default tolerance for clock skew.
+const VALIDITY_LEEWAY: TimeDelta = TimeDelta::seconds(60);
+
 pub trait CoseTyp {
     const TYP: &'static str;
 
@@ -55,6 +59,23 @@ pub trait CoseTyp {
 
 impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
     const TYP: &'static str = T::TYP;
+}
+
+/// The validity period of a payload, as held by its `exp` and `nbf` claims.
+pub trait Validity {
+    fn expiration(&self) -> Option<DateTime<Utc>>;
+
+    fn not_before(&self) -> Option<DateTime<Utc>>;
+}
+
+impl<T: Validity> Validity for CborIntMap<T> {
+    fn expiration(&self) -> Option<DateTime<Utc>> {
+        self.0.expiration()
+    }
+
+    fn not_before(&self) -> Option<DateTime<Utc>> {
+        self.0.not_before()
+    }
 }
 
 /// A tagged COSE_Sign1 structure is identified by the CBOR tag 18.
@@ -245,9 +266,9 @@ impl<T> UnverifiedCose<CoseSign1, T, HeaderWithAlg, HeaderWithX5chain> {
     }
 }
 
-impl<T: CoseTyp> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>>, NoHeader> {
+impl<T, H> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<H>, NoHeader> {
     /// Verify the certificate path of the protected `x5chain` header and the COSE signature, then deserialize the
-    /// authenticated payload. The protected `typ` header is known to hold [`CoseTyp::TYP`].
+    /// authenticated payload and check its [`Validity`]. Any other protected header parameters are those of `H`.
     ///
     /// Requires `x5chain` in the protected header, as the working draft ISO 18013-5 second edition v4 (12.3.6.3)
     /// requires for the MSO revocation list; the 2021 edition does not define revocation lists. Note that this differs
@@ -262,19 +283,21 @@ impl<T: CoseTyp> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<HeaderWithTyp<T>
         certificate_usage: Option<CertificateExtendedKeyUsage>,
     ) -> Result<T, CoseError>
     where
-        T: DeserializeOwned,
+        T: DeserializeOwned + Validity,
     {
         let x5chain = self.dangerous_protected_header().x5chain();
+        let claims = self.verify_with_x5chain(x5chain, trust_anchors, time, certificate_usage)?;
+        verify_validity(&claims, time.generate())?;
 
-        self.verify_with_x5chain(x5chain, trust_anchors, time, certificate_usage)
+        Ok(claims)
     }
 }
 
 impl<T, P, U> UnverifiedCose<CoseSign1, T, P, U> {
     /// Verify the certificate path of `x5chain` and the COSE signature, then deserialize the authenticated payload.
     ///
-    /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate
-    /// must not itself be a trust anchor.
+    /// Configured trust anchors present among the intermediate certificates are ignored. The leaf certificate must not
+    /// itself be a trust anchor.
     pub(crate) fn verify_with_x5chain(
         &self,
         x5chain: &VecNonEmpty<BorrowingCertificate>,
@@ -314,6 +337,28 @@ impl<T, P, U> UnverifiedCose<CoseSign1, T, P, U> {
     }
 }
 
+/// Check the validity period of a payload against the current time.
+///
+/// RFC 8392, sections 3.1.4 and 3.1.5 give the `exp` and `nbf` claims of a CWT the processing rules of RFC 7519,
+/// sections 4.1.4 and 4.1.5: the current time has to be before `exp` and after or equal to `nbf`, where some leeway
+/// for clock skew is allowed.
+fn verify_validity(claims: &impl Validity, time: DateTime<Utc>) -> Result<(), CoseError> {
+    if claims
+        .expiration()
+        .is_some_and(|expiration| expiration < time - VALIDITY_LEEWAY)
+    {
+        return Err(CoseError::Expired);
+    }
+    if claims
+        .not_before()
+        .is_some_and(|not_before| not_before > time + VALIDITY_LEEWAY)
+    {
+        return Err(CoseError::NotYetValid);
+    }
+
+    Ok(())
+}
+
 fn signature_data_with_header(payload: &[u8], header: Header) -> (Vec<u8>, ProtectedHeader) {
     let protected_header = ProtectedHeader {
         original_data: None,
@@ -333,6 +378,7 @@ fn signature_data_with_header(payload: &[u8], header: Header) -> (Vec<u8>, Prote
 mod tests {
     use std::assert_matches;
 
+    use chrono::SubsecRound;
     use coset::Label;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::DisclosureMockRemoteWscdError;
@@ -343,6 +389,7 @@ mod tests {
     use rstest::rstest;
     use serde::Deserialize;
     use utils::generator::TimeGenerator;
+    use utils::generator::mock::MockTimeGenerator;
 
     use super::*;
     use crate::header::CoseHeaderError;
@@ -359,6 +406,16 @@ mod tests {
         const TYP: &'static str = TOY_TYP;
     }
 
+    impl Validity for ToyMessage {
+        fn expiration(&self) -> Option<DateTime<Utc>> {
+            None
+        }
+
+        fn not_before(&self) -> Option<DateTime<Utc>> {
+            None
+        }
+    }
+
     fn toy_message() -> ToyMessage {
         ToyMessage {
             string: "Hello, World!".to_owned(),
@@ -366,6 +423,119 @@ mod tests {
     }
 
     type ToyCwt = UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain<HeaderWithTyp<ToyMessage>>, NoHeader>;
+
+    /// Claims that hold a validity period in seconds, for the tests that vary the `exp` and `nbf` claims.
+    #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+    struct ToyClaims {
+        exp: Option<i64>,
+        nbf: Option<i64>,
+    }
+
+    impl CoseTyp for ToyClaims {
+        const TYP: &'static str = TOY_TYP;
+    }
+
+    impl Validity for ToyClaims {
+        fn expiration(&self) -> Option<DateTime<Utc>> {
+            self.exp.and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+        }
+
+        fn not_before(&self) -> Option<DateTime<Utc>> {
+            self.nbf.and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+        }
+    }
+
+    async fn verify_toy_claims(claims: &ToyClaims, time: &MockTimeGenerator) -> Result<ToyClaims, CoseError> {
+        let ca = Ca::generate_mock();
+        let key_pair = ca.generate_issuer_status_list_mock().unwrap();
+
+        SignedCose::sign_with_typ_and_certificate(claims, &key_pair)
+            .await
+            .unwrap()
+            .into_unverified()
+            .unwrap()
+            .verify_against_trust_anchors(&ca.to_trust_anchors(), time, None)
+    }
+
+    /// The claims hold whole seconds, so the current time has to as well for the cases at the leeway boundary.
+    fn whole_second_time() -> MockTimeGenerator {
+        MockTimeGenerator::new(Utc::now().trunc_subsecs(0))
+    }
+
+    /// The timestamp that lies the given number of seconds after the current time.
+    fn seconds_from_now(seconds: Option<i64>, time: &MockTimeGenerator) -> Option<i64> {
+        seconds.map(|seconds| time.generate().timestamp() + seconds)
+    }
+
+    /// RFC 8392, section 3.1.4 gives the `exp` claim of a CWT the processing rules of RFC 7519, section 4.1.4: the
+    /// current time has to be before it, where some leeway for clock skew is allowed.
+    #[rstest]
+    #[case::absent(None)]
+    #[case::in_the_future(Some(60))]
+    #[case::at_leeway_boundary(Some(-60))]
+    #[tokio::test]
+    async fn verify_against_trust_anchors_accepts_cwt_that_is_not_expired(#[case] seconds: Option<i64>) {
+        let time = whole_second_time();
+        let claims = ToyClaims {
+            exp: seconds_from_now(seconds, &time),
+            nbf: None,
+        };
+
+        let verified = verify_toy_claims(&claims, &time).await.unwrap();
+
+        assert_eq!(verified, claims);
+    }
+
+    #[rstest]
+    #[case::just_outside_leeway(-61)]
+    #[case::well_outside_leeway(-120)]
+    #[tokio::test]
+    async fn verify_against_trust_anchors_rejects_expired_cwt(#[case] seconds: i64) {
+        let time = whole_second_time();
+        let claims = ToyClaims {
+            exp: seconds_from_now(Some(seconds), &time),
+            nbf: None,
+        };
+
+        let result = verify_toy_claims(&claims, &time).await;
+
+        assert_matches!(result, Err(CoseError::Expired));
+    }
+
+    /// RFC 8392, section 3.1.5 gives the `nbf` claim of a CWT the processing rules of RFC 7519, section 4.1.5: the
+    /// current time has to be after or equal to it, where some leeway for clock skew is allowed.
+    #[rstest]
+    #[case::absent(None)]
+    #[case::in_the_past(Some(-60))]
+    #[case::at_leeway_boundary(Some(60))]
+    #[tokio::test]
+    async fn verify_against_trust_anchors_accepts_cwt_that_is_valid_already(#[case] seconds: Option<i64>) {
+        let time = whole_second_time();
+        let claims = ToyClaims {
+            exp: None,
+            nbf: seconds_from_now(seconds, &time),
+        };
+
+        let verified = verify_toy_claims(&claims, &time).await.unwrap();
+
+        assert_eq!(verified, claims);
+    }
+
+    #[rstest]
+    #[case::just_outside_leeway(61)]
+    #[case::well_outside_leeway(120)]
+    #[tokio::test]
+    async fn verify_against_trust_anchors_rejects_cwt_that_is_not_yet_valid(#[case] seconds: i64) {
+        let time = whole_second_time();
+        let claims = ToyClaims {
+            exp: None,
+            nbf: seconds_from_now(Some(seconds), &time),
+        };
+
+        let result = verify_toy_claims(&claims, &time).await;
+
+        assert_matches!(result, Err(CoseError::NotYetValid));
+    }
 
     #[tokio::test]
     async fn signs_with_typ_and_certificate_in_protected_header() {

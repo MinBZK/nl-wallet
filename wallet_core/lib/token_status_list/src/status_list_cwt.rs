@@ -13,10 +13,9 @@ use cose::HeaderWithTyp;
 use cose::HeaderWithX5chain;
 use cose::SignedCose;
 use cose::TaggedCoseSign1;
+use cose::Validity;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
-use derive_more::AsRef;
-use derive_more::Into;
 use mdoc_derive::CborIndexedFields;
 use serde::Deserialize;
 use serde::Serialize;
@@ -36,7 +35,7 @@ pub static TOKEN_STATUS_LIST_CWT_TYP: &str = "application/statuslist+cwt";
 /// Status List Token encoded as CWT
 ///
 /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
-#[derive(Debug, Clone, AsRef, Into, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusListCwt(
     TaggedCoseSign1<CborIntMap<StatusListCwtClaims>, HeaderWithX5chain<HeaderWithTyp<CborIntMap<StatusListCwtClaims>>>>,
 );
@@ -77,6 +76,11 @@ pub struct StatusListCwtClaims {
     #[serde(with = "ts_seconds_option")]
     exp: Option<DateTime<Utc>>,
 
+    #[cbor_index = 5]
+    #[serde(default)]
+    #[serde(with = "ts_seconds_option")]
+    nbf: Option<DateTime<Utc>>,
+
     #[cbor_index = 6]
     #[serde(with = "ts_seconds")]
     iat: DateTime<Utc>,
@@ -95,11 +99,22 @@ impl CoseTyp for StatusListCwtClaims {
     const TYP: &'static str = TOKEN_STATUS_LIST_CWT_TYP;
 }
 
+impl Validity for StatusListCwtClaims {
+    fn expiration(&self) -> Option<DateTime<Utc>> {
+        self.exp
+    }
+
+    fn not_before(&self) -> Option<DateTime<Utc>> {
+        self.nbf
+    }
+}
+
 impl From<StatusListTokenClaims> for StatusListCwtClaims {
     fn from(claims: StatusListTokenClaims) -> Self {
         Self {
             sub: claims.sub,
             exp: claims.exp,
+            nbf: None,
             iat: claims.iat,
             status_list: claims.status_list,
             ttl: claims.ttl,
@@ -164,7 +179,6 @@ pub mod verification {
                 return Err(StatusListCwtVerificationError::AlgorithmNotAccepted(algorithm));
             }
 
-            // TODO Add a generic CWT `exp` check at the cose level, as required by the spec. (PVW-6512)
             let claims = self
                 .0
                 .0
@@ -221,13 +235,18 @@ mod verification_test {
     use chrono::Days;
     use chrono::SubsecRound;
     use chrono::Utc;
+    use ciborium::tag::Required;
+    use cose::CborIntMap;
+    use cose::CoseError;
     use cose::SUPPORTED_SIGN1_ALGORITHMS;
+    use cose::SignedCose;
     use coset::iana;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use utils::generator::mock::MockTimeGenerator;
 
     use crate::status_list_cwt::StatusListCwt;
+    use crate::status_list_cwt::StatusListCwtClaims;
     use crate::status_list_cwt::mock::mock_status_list_cwt;
     use crate::status_list_cwt::verification::StatusListCwtVerificationError;
     use crate::status_list_token::StatusListTokenClaims;
@@ -311,9 +330,37 @@ mod verification_test {
             )
             .unwrap_err();
 
+        assert_matches!(err, StatusListCwtVerificationError::CwtVerification(CoseError::Expired));
+    }
+
+    /// The status list spec does not define `nbf`, but it is a registered claim of any CWT, see RFC 8392,
+    /// section 3.1.5.
+    #[tokio::test]
+    async fn test_status_list_cwt_verification_rejects_not_yet_valid() {
+        let (_, claims, ca) = mock_signed_status_list_cwt().await;
+        let keypair = ca.generate_issuer_status_list_mock().unwrap();
+        let cwt_claims = StatusListCwtClaims {
+            nbf: Some(Utc::now().add(Days::new(1)).trunc_subsecs(0)),
+            ..StatusListCwtClaims::from(claims.clone())
+        };
+        let cose = SignedCose::sign_with_typ_and_certificate(&CborIntMap(cwt_claims), &keypair)
+            .await
+            .unwrap()
+            .into_unverified()
+            .unwrap();
+
+        let err = StatusListCwt(Required(cose))
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
+            .unwrap_err();
+
         assert_matches!(
             err,
-            StatusListCwtVerificationError::Claims(StatusListTokenClaimsVerificationError::Expired)
+            StatusListCwtVerificationError::CwtVerification(CoseError::NotYetValid)
         );
     }
 
