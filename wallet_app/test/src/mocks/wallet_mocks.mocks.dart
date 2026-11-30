@@ -3362,10 +3362,12 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
   _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(
     String? pin,
     List<int>? selectedIndices,
+    String? uiLanguage,
   ) => (super.noSuchMethod(
     Invocation.method(#continueDisclosureBasedIssuance, [
       pin,
       selectedIndices,
+      uiLanguage,
     ]),
     returnValue: _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult>.value(
       _i11.dummyValue<_i15.DisclosureBasedIssuanceInstructionResult>(
@@ -3373,6 +3375,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
         Invocation.method(#continueDisclosureBasedIssuance, [
           pin,
           selectedIndices,
+          uiLanguage,
         ]),
       ),
     ),
@@ -3382,6 +3385,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
         Invocation.method(#continueDisclosureBasedIssuance, [
           pin,
           selectedIndices,
+          uiLanguage,
         ]),
       ),
     ),
@@ -3390,18 +3394,19 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
   @override
   _i9.Future<_i15.IssuanceStartResult> startIssuanceFromOffer(
     String? offerUri,
+    String? uiLanguage,
   ) => (super.noSuchMethod(
-    Invocation.method(#startIssuanceFromOffer, [offerUri]),
+    Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
     returnValue: _i9.Future<_i15.IssuanceStartResult>.value(
       _i11.dummyValue<_i15.IssuanceStartResult>(
         this,
-        Invocation.method(#startIssuanceFromOffer, [offerUri]),
+        Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
       ),
     ),
     returnValueForMissingStub: _i9.Future<_i15.IssuanceStartResult>.value(
       _i11.dummyValue<_i15.IssuanceStartResult>(
         this,
-        Invocation.method(#startIssuanceFromOffer, [offerUri]),
+        Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
       ),
     ),
   ) as _i9.Future<_i15.IssuanceStartResult>);

@@ -397,18 +397,18 @@ void main() {
     });
 
     test('continueDisclosureBasedIssuance is passed on to core', () async {
-      await typedWalletCore.continueDisclosureBasedIssuance(_kSamplePin, [1, 2]);
+      await typedWalletCore.continueDisclosureBasedIssuance(_kSamplePin, [1, 2], 'en');
       verify(
-        core.crateApiFullContinueDisclosureBasedIssuance(pin: _kSamplePin, selectedIndices: [1, 2], uiLanguage: 'nl'),
+        core.crateApiFullContinueDisclosureBasedIssuance(pin: _kSamplePin, selectedIndices: [1, 2], uiLanguage: 'en'),
       ).called(1);
     });
 
     test('startIssuanceFromOffer is passed on to core', () async {
-      when(core.crateApiFullStartIssuanceFromOffer(offerUri: 'uri', uiLanguage: 'nl')).thenAnswer(
+      when(core.crateApiFullStartIssuanceFromOffer(offerUri: 'uri', uiLanguage: 'en')).thenAnswer(
         (_) async => const IssuanceStartResult.authorizationUrl('https://example.org/auth'),
       );
-      await typedWalletCore.startIssuanceFromOffer('uri');
-      verify(core.crateApiFullStartIssuanceFromOffer(offerUri: 'uri', uiLanguage: 'nl')).called(1);
+      await typedWalletCore.startIssuanceFromOffer('uri', 'en');
+      verify(core.crateApiFullStartIssuanceFromOffer(offerUri: 'uri', uiLanguage: 'en')).called(1);
     });
 
     test('acceptPidIssuance is passed on to core', () async {
@@ -626,13 +626,13 @@ void main() {
       when(
         core.crateApiFullContinueDisclosureBasedIssuance(pin: _kSamplePin, selectedIndices: [], uiLanguage: 'nl'),
       ).thenThrow(ffiException);
-      expect(() => typedWalletCore.continueDisclosureBasedIssuance(_kSamplePin, []), throwsA(isA<CoreError>()));
+      expect(() => typedWalletCore.continueDisclosureBasedIssuance(_kSamplePin, [], 'nl'), throwsA(isA<CoreError>()));
     });
 
     test('startIssuanceFromOffer', () async {
       when(core.crateApiFullStartIssuanceFromOffer(offerUri: 'https://example.org', uiLanguage: 'nl'))
           .thenThrow(ffiException);
-      expect(() => typedWalletCore.startIssuanceFromOffer('https://example.org'), throwsA(isA<CoreError>()));
+      expect(() => typedWalletCore.startIssuanceFromOffer('https://example.org', 'nl'), throwsA(isA<CoreError>()));
     });
 
     test('acceptDisclosure', () async {
