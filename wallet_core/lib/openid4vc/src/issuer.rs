@@ -138,7 +138,7 @@ pub enum IssuanceError {
     #[error("session not in expected state")]
     UnexpectedState,
 
-    #[error("unknown session: {0:?}")]
+    #[error("unknown session: {0}")]
     UnknownSession(AuthorizationCode),
 
     #[error("failed to retrieve session: {0}")]
@@ -161,10 +161,7 @@ pub enum IssuableDocumentError {
 #[derive(Debug, thiserror::Error)]
 pub enum TokenRequestError {
     #[error("issuance error: {0}")]
-    IssuanceError(#[from] IssuanceError),
-
-    #[error("session not found for the supplied code")]
-    SessionNotFound,
+    IssuanceError(#[source] IssuanceError),
 
     #[error("unexpected grant type for this session: expected {expected}, got {actual}")]
     UnexpectedGrantType { expected: String, actual: String },
@@ -780,7 +777,11 @@ where
         Ok(token)
     }
 
-    async fn get_session(&self, code: AuthorizationCode) -> Result<Session<AccessTokenIssued>, IssuanceError> {
+    async fn get_session<T>(&self, code: AuthorizationCode) -> Result<Session<T>, IssuanceError>
+    where
+        T: IssuanceState,
+        SessionState<IssuanceData>: TryInto<Session<T>, Error = IssuanceError>,
+    {
         self.sessions
             .get(&code.clone().into())
             .await
@@ -891,17 +892,14 @@ where
         dpop: Dpop,
         wia_disclosure: WiaDisclosure,
     ) -> Result<VciTokenResponse, TokenRequestError> {
-        let session_token = token_request.code().clone().into();
+        let code = token_request.code().clone();
 
         let session = self
-            .sessions
-            .get(&session_token)
+            .get_session::<AuthCodeIssued>(code)
             .await
-            .map_err(IssuanceError::SessionStore)?
-            .ok_or(TokenRequestError::SessionNotFound)?;
+            .map_err(TokenRequestError::IssuanceError)?;
 
-        let result = Session::<AuthCodeIssued>::try_from(session)
-            .map_err(TokenRequestError::IssuanceError)?
+        let result = session
             .process_token_request(
                 &token_request,
                 dpop,
@@ -948,7 +946,7 @@ where
     {
         let code = access_token.code().ok_or(CredentialRequestError::MalformedToken)?;
         let session = self
-            .get_session(code)
+            .get_session::<AccessTokenIssued>(code)
             .await
             .map_err(CredentialRequestError::IssuanceError)?;
 
@@ -3123,7 +3121,10 @@ mod tests {
     async fn test_credential_endpoint_dpop_nonce_expiry(#[case] age_seconds: u64, #[case] valid: bool) {
         let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
-        let session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
+        let session = issuer
+            .get_session::<AccessTokenIssued>(access_token.code().unwrap())
+            .await
+            .unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
         let nonce = dpop
             .clone()
@@ -3159,7 +3160,10 @@ mod tests {
     async fn test_invalid_dpop_key_does_not_consume_nonce() {
         let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
-        let mut session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
+        let mut session = issuer
+            .get_session::<AccessTokenIssued>(access_token.code().unwrap())
+            .await
+            .unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
         let expected_key = session.state.data.dpop_public_key.clone();
         session.state.data.dpop_public_key = (*SigningKey::generate().verifying_key()).into();
