@@ -343,7 +343,7 @@ impl ClaimDisclosability {
                     plain = prefix_all(shape, ClaimPath::SelectAll);
                 }
             }
-            _ => {}
+            ClaimValue::Null | ClaimValue::Bool(_) | ClaimValue::Number(_) | ClaimValue::String(_) => {}
         }
         Ok(plain)
     }

@@ -1041,8 +1041,9 @@ mod tests {
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
-    use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
+    use sd_jwt::test::conceal_and_sign;
+    use sd_jwt::test::disclose_claims;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
     use sd_jwt_vc_metadata::UncheckedTypeMetadata;
     use serde::de::Error;
@@ -3055,11 +3056,14 @@ mod tests {
     #[case::both_requested(&[["address", "city"].as_slice(), ["address", "street"].as_slice()], false, json!([]))]
     #[case::whole_address(&[["address"].as_slice()], false, json!([]))]
     #[case::plain_parent_of_requested_city(&[["contact", "location", "city"].as_slice()], true, json!([]))]
-    #[case::plain_sibling_of_requested_city(&[["contact", "location", "city"].as_slice()], false, json!([["contact", "location", "street"]]))]
+    #[case::plain_sibling_of_requested_city(
+        &[["contact", "location", "city"].as_slice()],
+        false,
+        json!([["contact", "location", "street"]]),
+    )]
     #[case::requested_array(&[["countries"].as_slice()], false, json!([]))]
     #[case::whole_array_of_objects(&[["jobs"].as_slice()], false, json!([]))]
-    #[tokio::test]
-    async fn test_nested_non_sd_claims_in_presentation(
+    fn test_nested_non_sd_claims_in_presentation(
         #[case] requested: &[&[&str]],
         #[case] conceal_street: bool,
         #[case] missing: serde_json::Value,
@@ -3074,36 +3078,17 @@ mod tests {
             }),
             &MockTimeGenerator::default(),
         );
-        let mut builder = SdJwtBuilder::new(claims);
+        let mut concealed = Vec::new();
         if conceal_street {
-            builder = builder
-                .make_concealable(ClaimPath::select_by_keys(&["address", "street"]))
-                .unwrap()
-                .make_concealable(ClaimPath::select_by_keys(&["contact", "location", "street"]))
-                .unwrap();
+            concealed.push(ClaimPath::select_by_keys(&["address", "street"]));
+            concealed.push(ClaimPath::select_by_keys(&["contact", "location", "street"]));
         }
-        let credential = builder
-            .make_concealable(ClaimPath::select_by_keys(&["contact"]))
-            .unwrap()
-            .make_concealable(ClaimPath::select_by_keys(&["address"]))
-            .unwrap()
-            .make_concealable(ClaimPath::select_by_keys(&["countries"]))
-            .unwrap()
-            .make_concealable(ClaimPath::select_by_keys(&["jobs"]))
-            .unwrap()
-            .finish(&ISSUER_KEY.issuance_key)
-            .await
-            .unwrap()
-            .into_verified();
+        concealed.extend(["contact", "address", "countries", "jobs"].map(|key| ClaimPath::select_by_keys(&[key])));
+        let credential = conceal_and_sign(&ISSUER_KEY.issuance_key, claims, concealed).into_verified();
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let presentation = request
-            .claim_paths()
-            .fold(credential.into_presentation_builder(), |builder, path| {
-                builder.disclose(path).unwrap()
-            })
-            .finish();
+        let presentation = disclose_claims(credential, &request.claim_paths().cloned().collect_vec());
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
