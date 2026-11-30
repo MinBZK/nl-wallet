@@ -6,8 +6,8 @@ use indexmap::IndexSet;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_with::DeserializeFromStr;
+use serde_with::FromInto;
 use serde_with::SerializeDisplay;
-use serde_with::VecSkipError;
 use serde_with::serde_as;
 use serde_with::skip_serializing_none;
 use url::Url;
@@ -46,10 +46,10 @@ pub struct AuthorizationServerMetadata {
     #[serde(default)]
     pub response_modes_supported: Option<IndexSet<String>>,
     // The grant types supported by this Authorization Server, limited to those modelled by [`GrantType`]: unknown
-    // values are skipped when deserializing. When omitted, RFC 8414 specifies `["authorization_code", "implicit"]` as
-    // the default, of which only `authorization_code` is modelled.
+    // grant types are skipped when deserializing, but values that are not strings are rejected. When omitted, RFC 8414
+    // specifies `["authorization_code", "implicit"]` as the default, of which only `authorization_code` is modelled.
     #[serde(default = "GrantType::rfc8414_default")]
-    #[serde_as(as = "VecSkipError<_>")]
+    #[serde_as(deserialize_as = "FromInto<GrantTypesWireFormat>")]
     pub grant_types_supported: Vec<GrantType>,
     // Spec options are client_secret_post, client_secret_basic, client_secret_jwt, private_key_jwt
     // If omitted, client_secret_basic is used
@@ -168,6 +168,21 @@ impl GrantType {
     /// [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414#section-2), limited to the grant types modelled here.
     fn rfc8414_default() -> Vec<GrantType> {
         vec![GrantType::AuthorizationCode]
+    }
+}
+
+/// The `grant_types_supported` field as it appears in JSON: an array of strings, which may include grant types that
+/// are not modelled by [`GrantType`].
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct GrantTypesWireFormat(Vec<String>);
+
+impl From<GrantTypesWireFormat> for Vec<GrantType> {
+    fn from(GrantTypesWireFormat(grant_types): GrantTypesWireFormat) -> Self {
+        grant_types
+            .iter()
+            .filter_map(|grant_type| grant_type.parse().ok())
+            .collect()
     }
 }
 
@@ -472,7 +487,9 @@ pub mod tests {
 
     /// Deserialize minimal Authorization Server metadata, with `grant_types_supported` set to the given JSON value or
     /// omitted when `None`.
-    fn metadata_with_grant_types(grant_types_supported: Option<serde_json::Value>) -> AuthorizationServerMetadata {
+    fn metadata_with_grant_types(
+        grant_types_supported: Option<serde_json::Value>,
+    ) -> Result<AuthorizationServerMetadata, serde_json::Error> {
         let mut metadata_json = json!({
             "issuer": "https://example.com",
             "token_endpoint": "https://example.com/token",
@@ -482,7 +499,7 @@ pub mod tests {
             metadata_json["grant_types_supported"] = grant_types_supported;
         }
 
-        serde_json::from_value(metadata_json).expect("metadata should deserialize")
+        serde_json::from_value(metadata_json)
     }
 
     #[rstest]
@@ -506,7 +523,7 @@ pub mod tests {
         #[case] expected_authorization_code: bool,
         #[case] expected_pre_authorized_code: bool,
     ) {
-        let metadata = metadata_with_grant_types(grant_types_supported);
+        let metadata = metadata_with_grant_types(grant_types_supported).expect("metadata should deserialize");
 
         assert_eq!(
             metadata.supports_grant_type(GrantType::AuthorizationCode),
@@ -516,5 +533,15 @@ pub mod tests {
             metadata.supports_grant_type(GrantType::PreAuthorizedCode),
             expected_pre_authorized_code
         );
+    }
+
+    #[rstest]
+    #[case::null(json!(null))]
+    #[case::string(json!("authorization_code"))]
+    #[case::number_entry(json!(["authorization_code", 7]))]
+    #[case::null_entry(json!(["authorization_code", null]))]
+    fn test_grant_types_supported_invalid_error(#[case] grant_types_supported: serde_json::Value) {
+        let _error = metadata_with_grant_types(Some(grant_types_supported))
+            .expect_err("metadata with invalid grant_types_supported should not deserialize");
     }
 }
