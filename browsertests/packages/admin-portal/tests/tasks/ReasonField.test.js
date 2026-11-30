@@ -4,16 +4,16 @@ import { aTask, openAndGoToReasonStep, mockTaskLists, test } from "./helpers.js"
 
 test.describe("Admin portal tasks", () => {
   test.describe("The reason field", () => {
-    test("A reason of only whitespace is not accepted", async ({ adminPortal }) => {
-      await openAndGoToReasonStep(adminPortal)
+    test("A reason of only whitespace is not accepted", async ({ page, adminPortal }) => {
+      await openAndGoToReasonStep(page, adminPortal)
 
       await adminPortal.reasonInput.fill(" \t\n ")
 
       await expect(adminPortal.nextStepButton).toBeDisabled()
     })
 
-    test("It accepts 500 characters and no more, and counts them", async ({ adminPortal }) => {
-      await openAndGoToReasonStep(adminPortal)
+    test("It accepts 500 characters and no more, and counts them", async ({ page, adminPortal }) => {
+      await openAndGoToReasonStep(page, adminPortal)
       await expect(adminPortal.reasonCounter).toHaveText("0/500")
 
       await adminPortal.reasonInput.fill("a".repeat(499))
@@ -27,7 +27,7 @@ test.describe("Admin portal tasks", () => {
     })
 
     test("A long reason without spaces stays inside the overview", async ({ page, adminPortal }) => {
-      await openAndGoToReasonStep(adminPortal)
+      await openAndGoToReasonStep(page, adminPortal)
       await adminPortal.fillReasonAndGoToCheckStep("a".repeat(500))
       const row = adminPortal.detailRow("Reden")
       await expect(row).toBeVisible()
@@ -48,7 +48,7 @@ test.describe("Admin portal tasks", () => {
       test(`A reason with ${name} is shown and sent unchanged`, async ({ page, adminPortal }) => {
         const createUrl = "**/admin-portal/tasks"
         await page.route(createUrl, (route) => route.fulfill({ status: 201, json: aTask() }))
-        await openAndGoToReasonStep(adminPortal)
+        await openAndGoToReasonStep(page, adminPortal)
 
         await adminPortal.fillReasonAndGoToCheckStep(reason)
         await expect(adminPortal.detailRow("Reden")).toContainText(reason)

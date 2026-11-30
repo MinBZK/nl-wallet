@@ -1,16 +1,27 @@
 import { expect } from "@playwright/test"
 import { USERS } from "../../data/users.js"
-import { aTask, expectReviewActions, mockTaskBackend, mockTaskLists, ownTask, test } from "./helpers.js"
+import {
+  aTask,
+  BLOCKED_RECOVERY_CODE,
+  expectReviewActions,
+  mockBlockedUser,
+  mockTaskBackend,
+  mockTaskLists,
+  ownTask,
+  test,
+} from "./helpers.js"
 
 test.describe("Admin portal tasks", () => {
   test("The create-task wizard requires a reason and shows an overview", async ({
+    page,
     adminPortal,
     accessibilityCheck,
   }) => {
+    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
 
-    await adminPortal.openCreateTaskDialog()
-    await adminPortal.selectTaskAction("Gebruiker deblokkeren")
+    await adminPortal.startCreateTask("Gebruiker deblokkeren")
+    await adminPortal.addRecoveryCode(BLOCKED_RECOVERY_CODE)
     await accessibilityCheck()
 
     await adminPortal.goToReasonStep()
@@ -30,12 +41,13 @@ test.describe("Admin portal tasks", () => {
   }) => {
     const attachBackend = mockTaskBackend()
     await attachBackend(page, USERS.operator)
+    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
 
     let taskId
 
     await test.step("The wizard creates the task", async () => {
-      taskId = await adminPortal.createTask("Gebruiker deblokkeren", "Browsertest")
+      taskId = await adminPortal.createUnblockUserTask(BLOCKED_RECOVERY_CODE, "Browsertest")
     })
 
     await test.step("The task is in 'my open tasks', not in 'open tasks' or the history", async () => {
@@ -87,9 +99,10 @@ test.describe("Admin portal tasks", () => {
     const task = ownTask()
     const createUrl = "**/admin-portal/tasks"
     await page.route(createUrl, (route) => route.fulfill({ status: 201, json: task }))
+    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
 
-    await adminPortal.startCreateTask("Gebruiker deblokkeren")
+    await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
     await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
     const createRequest = page.waitForRequest(createUrl)
     await adminPortal.submitTask()
@@ -134,8 +147,9 @@ test.describe("Admin portal tasks", () => {
     const attachBackend = mockTaskBackend()
     await attachBackend(page, USERS.operator)
     await attachBackend(teamleadSession.page, USERS.teamlead)
+    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
-    const taskId = await adminPortal.createTask("Gebruiker deblokkeren", "Browsertest")
+    const taskId = await adminPortal.createUnblockUserTask(BLOCKED_RECOVERY_CODE, "Browsertest")
 
     await teamleadSession.openAs(USERS.teamlead)
     await teamleadSession.page.goto(`/tasks/${taskId}`)
