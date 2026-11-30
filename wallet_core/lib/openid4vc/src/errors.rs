@@ -302,27 +302,6 @@ impl ErrorWithCode for TokenRequestError {
     }
 }
 
-/// Error codes for the credential preview endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, strum::Display, EnumString)]
-#[strum(serialize_all = "snake_case")]
-pub enum CredentialPreviewErrorCode {
-    InvalidRequest,
-    InvalidToken,
-    ServerError,
-}
-
-impl ErrorStatusCode for CredentialPreviewErrorCode {
-    fn status_code(&self) -> StatusCode {
-        match self {
-            Self::InvalidRequest => StatusCode::BAD_REQUEST,
-
-            Self::InvalidToken => StatusCode::UNAUTHORIZED,
-
-            Self::ServerError => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-}
-
 /// See <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3.1>.
 #[derive(Debug, Clone, PartialEq, Eq, strum::Display, EnumString)]
 #[strum(serialize_all = "snake_case")]

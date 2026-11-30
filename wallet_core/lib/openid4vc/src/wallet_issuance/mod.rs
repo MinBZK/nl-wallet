@@ -71,7 +71,6 @@ use crate::client_auth::ClientAttestationChallengeError;
 use crate::client_auth::ClientAttestationChallengeMechanismError;
 use crate::client_auth::ClientAttestationMetadataError;
 use crate::errors::CredentialErrorCode;
-use crate::errors::CredentialPreviewErrorCode;
 use crate::errors::VciTokenErrorCode;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::CredentialMetadata;
@@ -124,13 +123,6 @@ pub enum WalletIssuanceError {
     #[category(pd)]
     CredentialRequestEncryption(#[source] JweJsonEncryptionError),
 
-    #[error("mismatch between issued and previewed credential, issued: {actual:?} , previewed: {expected:?}")]
-    #[category(pd)]
-    IssuedCredentialMismatch {
-        actual: Box<CredentialContents>,
-        expected: Box<CredentialContents>,
-    },
-
     #[error("mdoc verification failed: {0}")]
     MdocVerification(#[source] mdoc::Error),
 
@@ -168,14 +160,6 @@ pub enum WalletIssuanceError {
     #[error("pre-authorized code is no longer valid: it has expired or was already used")]
     #[category(expected)]
     PreAuthorizedCodeExpired,
-
-    #[error("could not retrieve credential preview from issuer: {0:?}")]
-    #[category(expected)]
-    CredentialPreviewHttp(#[source] reqwest::Error),
-
-    #[error("retrieving credential preview from issuer reported an error: {0:?}")]
-    #[category(pd)]
-    CredentialPreview(Box<RemoteErrorResponse<CredentialPreviewErrorCode>>),
 
     #[error("could not retrieve type metadata from issuer: {0:?}")]
     #[category(expected)]
@@ -237,9 +221,9 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     DeferredIssuanceUnsupported,
 
-    #[error("credential preview with mdoc format has credential configuration with SD-JWT VC Type Metadata")]
+    #[error("credential with mdoc format has credential configuration with SD-JWT VC Type Metadata")]
     #[category(impossible)]
-    MdocPreviewWithSdJwtVcTypeMetadata,
+    MdocWithSdJwtVcTypeMetadata,
 
     #[error("received credential response: {actual}, expected type {expected}")]
     #[category(pd)]
@@ -402,33 +386,6 @@ pub enum WalletIssuanceError {
 
     #[error("error converting SD-JWT to a CredentialPayload: {0}")]
     SdJwtCredentialPayloadError(#[from] CredentialPayloadFromSdJwtError),
-
-    #[error(
-        "the received credential preview is missing credentials the issuer offered: {}",
-        .0.iter()
-            .map(|(config_id, credential_id, format)| {
-                format!(
-                    "config id: \"{}\"{} format: {}",
-                    config_id,
-                    credential_id.as_ref().map(|id| format!(" credential_id: \"{id}\"")).unwrap_or_default(),
-                    format
-                )
-            })
-            .join(", ")
-    )]
-    #[category(pd)]
-    PreviewMissingCredentials(HashSet<(CredentialConfigurationId, Option<CredentialId>, Format)>),
-
-    #[error(
-        "the received credential preview contains more credentials than the issuer offered: {}",
-        .0.iter()
-            .map(|(config_id, credential_id, format)| {
-                format!("config id: \"{config_id}\" credential id: \"{credential_id}\" format: {format}")
-            })
-            .join(", ")
-    )]
-    #[category(pd)]
-    PreviewExcessCredentials(Vec<(CredentialConfigurationId, CredentialId, Format)>),
 
     #[error("missing query in credential offer URI")]
     #[category(critical)]
@@ -601,8 +558,8 @@ pub trait AuthorizationSession {
     /// Returns the data needed to resume the authorization code flow after an app restart.
     fn persist(&self) -> Self::Persisted;
 
-    /// Exchanges the authorization code in `received_redirect_uri` for an access token and
-    /// credential previews, returning an [`IssuanceSession`].
+    /// Exchanges the authorization code in `received_redirect_uri` for an access token, returning an
+    /// [`IssuanceSession`].
     async fn start_issuance(
         self,
         received_redirect_uri: &Url,

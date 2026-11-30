@@ -514,8 +514,8 @@ impl<K, L> IssuerData<K, L> {
 }
 
 impl PreparedCredential {
-    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to both serve
-    /// previews and actually issue credentials by adding the required timestamps. This will return the passed
+    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to issue
+    /// credentials by adding the required timestamps. This will return the passed
     /// [`CredentialConfigurationId`] as the `Err` variant if the corresponding [`CredentialConfiguration`] cannot
     /// be found.
     fn try_new<K, L>(
@@ -670,7 +670,7 @@ where
 
         let metadata = IssuerMetadata::new(
             issuer_identifier,
-            IssuerEndpoints::new(credential_endpoint, nonce_endpoint, None),
+            IssuerEndpoints::new(credential_endpoint, nonce_endpoint),
             credential_request_public_key,
             AtLeastTwoU64::try_new(batch_size.into()).ok(),
             registration_certificate,
@@ -1822,7 +1822,6 @@ mod tests {
     use crate::nonce::memory_store::MemoryNonceStore;
     use crate::nonce::response::NonceResponse;
     use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
-    use crate::preview::CredentialPreviewResponse;
     use crate::server_state::MemorySessionStore;
     use crate::server_state::test::memory_session_store_with_mock_time;
     use crate::server_state::test::test_memory_store_with_cleanup_task;
@@ -2191,14 +2190,6 @@ mod tests {
 
         async fn request_challenge(&self, _url: Url) -> Result<Nonce, WalletIssuanceError> {
             Ok(self.issuer().generate_nonce().await.unwrap())
-        }
-
-        async fn request_credential_preview(
-            &self,
-            _url: Url,
-            _access_token: &AccessToken,
-        ) -> Result<CredentialPreviewResponse, WalletIssuanceError> {
-            unreachable!("the issuer does not offer credential previews")
         }
 
         async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {

@@ -243,24 +243,15 @@ pub struct IssuerEndpoints {
     /// scheme and MAY contain port, path, and query parameter components. If omitted, the Credential Issuer does not
     /// support the Notification Endpoint.
     pub notification_endpoint: Option<IssuerUrl>,
-
-    /// URL of the credential issuer's credential preview endpoint. This URL MUST use the https scheme and MAY contain
-    /// port, path and query parameter components.
-    pub credential_preview_endpoint: Option<IssuerUrl>,
 }
 
 impl IssuerEndpoints {
-    pub fn new(
-        credential_endpoint: IssuerUrl,
-        nonce_endpoint: IssuerUrl,
-        credential_preview_endpoint: Option<IssuerUrl>,
-    ) -> Self {
+    pub fn new(credential_endpoint: IssuerUrl, nonce_endpoint: IssuerUrl) -> Self {
         Self {
             credential_endpoint,
             nonce_endpoint: Some(nonce_endpoint),
             deferred_credential_endpoint: None,
             notification_endpoint: None,
-            credential_preview_endpoint,
         }
     }
 }

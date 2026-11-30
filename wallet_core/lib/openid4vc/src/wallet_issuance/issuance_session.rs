@@ -2,10 +2,8 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::convert::identity;
 use std::num::NonZeroU8;
-use std::num::NonZeroUsize;
 
 use attestation_data::attributes::AttributesTraversalBehaviour;
-use attestation_data::credential_payload::CredentialContents;
 use attestation_data::credential_payload::CredentialPayload;
 use attestation_data::metadata::AttestationClaims;
 use attestation_types::claim_path::ClaimPath;
@@ -16,7 +14,6 @@ use crypto::keys::PublicKey;
 use crypto::trust_anchor::TrustAnchors;
 use derive_more::Debug;
 use futures::TryFutureExt;
-use futures::try_join;
 use http::HeaderMap;
 use http::HeaderValue;
 use http::header;
@@ -35,7 +32,6 @@ use mdoc::MIN_ATTR_RANDOM_LENGTH;
 use mdoc::holder::Mdoc;
 use mdoc::utils::serialization::TaggedBytes;
 use mime::Mime;
-use nonempty_collections::NEEither;
 use nonempty_collections::NEMap;
 use nonempty_collections::NESet;
 use oauth::dpop::DPOP_HEADER_NAME;
@@ -107,7 +103,6 @@ use crate::credential::Credentials;
 use crate::credential::MdocCredential;
 use crate::credential::SdJwtCredential;
 use crate::errors::CredentialErrorCode;
-use crate::errors::CredentialPreviewErrorCode;
 use crate::errors::VciTokenErrorCode;
 use crate::metadata::issuer_metadata::CredentialConfiguration;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
@@ -115,8 +110,6 @@ use crate::metadata::issuer_metadata::CredentialFormat;
 use crate::metadata::issuer_metadata::CredentialMetadata;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::nonce::response::NonceResponse;
-use crate::preview::CredentialPreviewResponse;
-use crate::token::CredentialPreview;
 use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
@@ -152,12 +145,6 @@ pub trait VcMessageClient {
     ) -> Result<AuthorizationServerResponse<(VciTokenResponse, Option<DpopNonce>)>, WalletIssuanceError>;
 
     async fn request_challenge(&self, url: Url) -> Result<Nonce, WalletIssuanceError>;
-
-    async fn request_credential_preview(
-        &self,
-        url: Url,
-        access_token: &AccessToken,
-    ) -> Result<CredentialPreviewResponse, WalletIssuanceError>;
 
     async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError>;
 
@@ -244,37 +231,6 @@ impl VcMessageClient for HttpVcMessageClient {
         fetch_client_auth_challenge(&self.http_client, challenge_endpoint)
             .await
             .map_err(WalletIssuanceError::ClientAttestationChallenge)
-    }
-
-    async fn request_credential_preview(
-        &self,
-        url: Url,
-        access_token: &AccessToken,
-    ) -> Result<CredentialPreviewResponse, WalletIssuanceError> {
-        self.http_client
-            .post(url, |builder| builder.bearer_auth(access_token.as_ref()))
-            .map_err(WalletIssuanceError::CredentialPreviewHttp)
-            .and_then(|response| async {
-                // If the HTTP response code is 4xx or 5xx, parse the JSON as an error
-                let status = response.status();
-
-                if status.is_client_error() || status.is_server_error() {
-                    let error = response
-                        .json::<RemoteErrorResponse<CredentialPreviewErrorCode>>()
-                        .await
-                        .map_err(WalletIssuanceError::CredentialPreviewHttp)?;
-
-                    Err(WalletIssuanceError::CredentialPreview(Box::new(error)))
-                } else {
-                    let response = response
-                        .json()
-                        .await
-                        .map_err(WalletIssuanceError::CredentialPreviewHttp)?;
-
-                    Ok(response)
-                }
-            })
-            .await
     }
 
     async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
@@ -612,70 +568,6 @@ impl SupportedConfigurations {
                 .collect(),
         }
     }
-
-    /// Create an [`OfferedCredentials`] without previews, containing an entry for every offered Credential
-    /// Configuration or, if applicable, every offered Credential Identifier.
-    fn into_offered_credentials_without_previews(self) -> OfferedCredentials {
-        OfferedCredentials::WithoutPreviews(self.into_offered_credential_set())
-    }
-
-    /// Create an [`OfferedCredentials`] with previews, checking that the `CredentialPreview`s exactly match the
-    /// credentials that were offered by the issuer. This returns an error when any previews are missing or when excess
-    /// previews are received.
-    fn into_offered_credentials_with_previews(
-        self,
-        credential_previews: VecNonEmpty<CredentialPreview>,
-    ) -> Result<OfferedCredentials, WalletIssuanceError> {
-        // If the issuer did not send `authorization_details`, the offered credentials do not contain credential
-        // identifiers, so match every preview against its `config_id` and `format` only. Otherwise, match every preview
-        // exactly against its `config_id`, `credential_id` and `format`.
-        let has_credential_ids = matches!(self, Self::WithIdentifiers(_));
-
-        // Convert to a regular set so that matched offered credentials can be removed from it.
-        let mut remaining = HashSet::from(self.into_offered_credential_set());
-
-        let (offered_credentials, excess_identifiers): (Vec<_>, Vec<_>) =
-            credential_previews.into_iter().partition_map(|preview| {
-                let candidate = OfferedCredential {
-                    credential_id: has_credential_ids.then(|| preview.credential_id.clone()),
-                    config_id: preview.config_id,
-                    format: preview.format,
-                };
-
-                // If the preview matches an offered credential, remove it from the set. Otherwise, consider this
-                // Credential Preview an excess preview.
-                match remaining.take(&candidate) {
-                    Some(offered_credential) => Either::Left((offered_credential, preview.credential_payload)),
-                    None => Either::Right((candidate.config_id, preview.credential_id, candidate.format)),
-                }
-            });
-
-        // If there are any offered credentials remaining, the preview did not contain everything that was offered.
-        if !remaining.is_empty() {
-            let missing = remaining
-                .into_iter()
-                .map(|offered_credential| {
-                    (
-                        offered_credential.config_id,
-                        offered_credential.credential_id,
-                        offered_credential.format,
-                    )
-                })
-                .collect();
-
-            return Err(WalletIssuanceError::PreviewMissingCredentials(missing));
-        }
-
-        // If any of the previews could not be resolved against what was offered, report this as an error. As there is
-        // at least one preview, having no offered credentials implies that every preview was in excess.
-        match (
-            VecNonEmpty::try_from(offered_credentials),
-            excess_identifiers.is_empty(),
-        ) {
-            (Ok(offered_credentials), true) => Ok(OfferedCredentials::WithPreviews(offered_credentials)),
-            _ => Err(WalletIssuanceError::PreviewExcessCredentials(excess_identifiers)),
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -688,7 +580,8 @@ struct IssuanceState {
     // configuration, not per credential. `HttpIssuanceSession::create` enforces that every credential configuration
     // has metadata.
     metadata: HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
-    offered_credentials: OfferedCredentials,
+    /// The offered credentials, which have no meaningful order.
+    offered_credentials: NESet<OfferedCredential>,
     issuer_registration: IssuerRegistration,
     #[debug(skip)]
     dpop_signing_key: SigningKey,
@@ -743,41 +636,6 @@ impl CredentialResponseDecrypter {
 
     fn decrypt(&self, jwe: &str) -> Result<CredentialResponse, JweJsonDecryptionError> {
         CredentialResponse::decrypt(jwe, &self.decrypter, self.encryption_algorithm)
-    }
-}
-
-#[derive(Debug)]
-enum OfferedCredentials {
-    /// The issuer provided a preview for each offered credential. Maintains the order as received from the Credential
-    /// Preview endpoint.
-    WithPreviews(VecNonEmpty<(OfferedCredential, CredentialContents)>),
-
-    /// The issuer does not have a Credential Preview endpoint. The offered credentials have no meaningful order.
-    WithoutPreviews(NESet<OfferedCredential>),
-}
-
-impl OfferedCredentials {
-    fn len(&self) -> NonZeroUsize {
-        match self {
-            OfferedCredentials::WithPreviews(creds) => creds.len(),
-            OfferedCredentials::WithoutPreviews(creds) => creds.len(),
-        }
-    }
-
-    /// Iterate over the offered credentials and optional previews.
-    fn nonempty_iter(&self) -> impl NonEmptyIterator<Item = (&OfferedCredential, Option<&CredentialContents>)> {
-        match self {
-            OfferedCredentials::WithPreviews(creds) => NEEither::Left(
-                creds
-                    .nonempty_iter()
-                    .map(|(offered_credential, preview)| (offered_credential, Some(preview))),
-            ),
-            OfferedCredentials::WithoutPreviews(creds) => NEEither::Right(
-                creds
-                    .nonempty_iter()
-                    .map(|offered_credential| (offered_credential, None)),
-            ),
-        }
     }
 }
 
@@ -896,40 +754,14 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         .into_supported()
         .ok_or(WalletIssuanceError::NoSupportedCredentialConfigurations)?;
 
-        let (metadata, offered_credentials) = match issuer_endpoints.credential_preview_endpoint.as_ref() {
-            Some(preview_endpoint) => {
-                let (metadata, credential_previews) = try_join!(
-                    Self::fetch_metadata(
-                        offered_configurations.credential_config_iter(),
-                        &credential_issuer,
-                        &message_client
-                    ),
-                    Self::request_previews(
-                        preview_endpoint.as_url().clone(),
-                        &token_response.oauth_response.access_token,
-                        &message_client
-                    )
-                )?;
+        let metadata = Self::fetch_metadata(
+            offered_configurations.credential_config_iter(),
+            &credential_issuer,
+            &message_client,
+        )
+        .await?;
 
-                (
-                    metadata,
-                    offered_configurations.into_offered_credentials_with_previews(credential_previews)?,
-                )
-            }
-            None => {
-                let metadata = Self::fetch_metadata(
-                    offered_configurations.credential_config_iter(),
-                    &credential_issuer,
-                    &message_client,
-                )
-                .await?;
-
-                (
-                    metadata,
-                    offered_configurations.into_offered_credentials_without_previews(),
-                )
-            }
-        };
+        let offered_credentials = offered_configurations.into_offered_credential_set();
 
         let credential_message_encryption = encryption_parameters.map(CredentialMessageEncryption::from);
 
@@ -950,18 +782,6 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         };
 
         Ok(issuance_client)
-    }
-
-    async fn request_previews(
-        preview_endpoint: Url,
-        access_token: &AccessToken,
-        message_client: &H,
-    ) -> Result<VecNonEmpty<CredentialPreview>, WalletIssuanceError> {
-        let CredentialPreviewResponse { credential_previews } = message_client
-            .request_credential_preview(preview_endpoint, access_token)
-            .await?;
-
-        Ok(credential_previews)
     }
 
     // Determine how each offered configuration's metadata is obtained. An SD-JWT that carries a `type_metadata_uri`
@@ -1075,11 +895,9 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         Ok(metadata_per_config_id)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "internal method")]
     async fn fetch_credential<'a, G>(
         &self,
         offered_credential: &OfferedCredential,
-        credential_preview: Option<&CredentialContents>,
         key_result: IssuanceKeyResult,
         dpop_nonce: Option<DpopNonce>,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
@@ -1262,26 +1080,21 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                     // `IssuanceState` should never occur for the following reasons:
                     //
                     // 1. SD-JWT VC Type Metadata is only fetched for Credential Configurations with the SD-JWT format.
-                    // 2. The format of each offered credential is that of its Credential Configuration. When previews
-                    //    are received, the format of each preview is matched against the Credential Configuration with
-                    //    the same Credential Configuration Identifier. On a mismatch an error is returned.
+                    // 2. The format of each offered credential is that of its Credential Configuration.
                     //
                     // This means that the metadata stored for a particular offered credential's Credential
                     // Configuration Identifier should always be appropriate for its format.
                     //
                     // The error variant returned is categorized as `impossible`. Note that this does not include any
                     // details, as these could reveal personal data.
-                    return Err(WalletIssuanceError::MdocPreviewWithSdJwtVcTypeMetadata);
+                    return Err(WalletIssuanceError::MdocWithSdJwtVcTypeMetadata);
                 }
             };
 
         let first_credential_payload = verify_copies_consistency(&credential_copies, credential_payloads)?;
 
-        // All copies are equal at this point, so it suffices to check the first one against the metadata and preview.
+        // All copies are equal at this point, so it suffices to check the first one against the metadata.
         validate_attributes(&first_credential_payload, offered_metadata)?;
-        if let Some(preview) = credential_preview {
-            verify_preview(&first_credential_payload, preview)?;
-        }
 
         let credential_with_metadata = CredentialWithMetadata::new(
             credential_copies,
@@ -1361,8 +1174,8 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
                 .nonempty_iter()
                 .zip(key_results)
                 .zip(dpop_nonces)
-                .map(|(((offered_credential, preview), key_result), dpop_nonce)| {
-                    self.fetch_credential(offered_credential, preview, key_result, dpop_nonce, trust_anchors, time)
+                .map(|((offered_credential, key_result), dpop_nonce)| {
+                    self.fetch_credential(offered_credential, key_result, dpop_nonce, trust_anchors, time)
                 }),
         )
         .await?;
@@ -1371,24 +1184,8 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
     }
 
     fn credential_previews(&self) -> Option<impl NonEmptyIterator<Item = OfferedCredentialPreview<'_>>> {
-        match &self.session_state.offered_credentials {
-            OfferedCredentials::WithPreviews(creds) => {
-                Some(creds.nonempty_iter().map(|(offered_credential, credential_payload)| {
-                    let metadata = self
-                        .session_state
-                        .metadata
-                        .get(&offered_credential.config_id)
-                        .expect("`IssuanceState::metadata` has an entry for every offered configuration");
-
-                    OfferedCredentialPreview {
-                        format: offered_credential.format,
-                        credential_payload,
-                        metadata,
-                    }
-                }))
-            }
-            OfferedCredentials::WithoutPreviews(_) => None,
-        }
+        // TODO (PVW-6531): Remove this method from `IssuanceSession`, as issuers no longer provide previews.
+        None::<VecNonEmpty<OfferedCredentialPreview<'_>>>.map(IntoNonEmptyIterator::into_nonempty_iter)
     }
 
     fn issuer_registration(&self) -> &IssuerRegistration {
@@ -1676,22 +1473,6 @@ fn validate_attributes(
         .map_err(WalletIssuanceError::AttributesVerification)
 }
 
-/// Verifies that the issued credential matches the preview the issuer announced, i.e. that it contains exactly the
-/// attributes and validity information the issuer said it would have.
-fn verify_preview(
-    credential_payload: &CredentialPayload,
-    contents: &CredentialContents,
-) -> Result<(), WalletIssuanceError> {
-    if credential_payload.contents != *contents {
-        return Err(WalletIssuanceError::IssuedCredentialMismatch {
-            actual: Box::new(credential_payload.contents.clone()),
-            expected: Box::new(contents.clone()),
-        });
-    }
-
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
@@ -1771,8 +1552,6 @@ mod tests {
     use crate::metadata::issuer_metadata::CredentialFormat;
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
-    use crate::preview::CredentialPreviewResponse;
-    use crate::token::CredentialPreview;
     use crate::token::VciTokenRequest;
     use crate::token::VciTokenResponse;
     use crate::wallet_issuance::TypeMetadataChainError;
@@ -1861,7 +1640,7 @@ mod tests {
         // Fail the token request (the step right after the challenge is resolved and the WIA is issued) with an
         // unambiguous, recognizable error, so `create()` short-circuits there. This keeps the fixture minimal: only
         // `request_token` (and `request_challenge`) need to be mocked, without also having to mock the type
-        // metadata/preview fetching, trust anchors, etc. that follow.
+        // metadata fetching, trust anchors, etc. that follow.
         mock_msg_client
             .expect_request_token()
             .once()
@@ -1913,10 +1692,8 @@ mod tests {
 
     fn test_start_issuance(
         issuer_metadata: IssuerMetadata,
-        preview_payloads: Vec<(CredentialId, CredentialConfigurationId, Format, CredentialContents)>,
         type_metadata: TypeMetadata,
         token_response_fields: &TokenResponseFields,
-        expect_preview_request: bool,
     ) -> Result<HttpIssuanceSession<MockVcMessageClient>, WalletIssuanceError> {
         let authorization_details = match &token_response_fields {
             TokenResponseFields::AuthorizationDetails(identifiers) | TokenResponseFields::Both(identifiers, _) => {
@@ -1973,29 +1750,6 @@ mod tests {
 
             Ok(metadata_documents)
         });
-
-        mock_msg_client
-            .expect_request_credential_preview()
-            .times(usize::from(expect_preview_request))
-            .return_once(move |_url, _access_token| {
-                let previews = preview_payloads
-                    .into_iter()
-                    .map(
-                        |(credential_id, config_id, format, preview_payload)| CredentialPreview {
-                            credential_id,
-                            config_id,
-                            format,
-                            credential_payload: preview_payload,
-                        },
-                    )
-                    .collect_vec()
-                    .try_into()
-                    .unwrap();
-
-                Ok(CredentialPreviewResponse {
-                    credential_previews: previews,
-                })
-            });
 
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_metadata.issuer_identifier().clone());
 
@@ -2069,27 +1823,21 @@ mod tests {
 
         let session = test_start_issuance(
             IssuerMetadata::new_mock("https://example.com".parse().unwrap(), credential_configs),
-            vec![(
-                "credential_id".to_string().into(),
-                config_id,
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &token_response_fields,
-            true,
         )
         .expect("starting issuance session should succeed");
 
-        let Ok(preview) = session.credential_previews().unwrap().into_iter().exactly_one() else {
-            panic!("issuance session should contain exactly one preview")
+        // Only the Credential Configuration granted by the Token Response should be offered.
+        let Ok(offered_credential) = session.session_state.offered_credentials.iter().exactly_one() else {
+            panic!("issuance session should contain exactly one offered credential")
         };
+        assert_eq!(offered_credential.config_id, config_id);
+        assert_eq!(offered_credential.format, Format::SdJwt);
 
-        assert_matches!(
-                &preview.credential_payload.attributes.as_ref()["family_name"],
-                Attribute::Text(v) if v == "De Bruijn");
-
-        let OfferedCredentialMetadata::TypeMetadata { normalized, .. } = preview.metadata else {
+        let Some(OfferedCredentialMetadata::TypeMetadata { normalized, .. }) =
+            session.session_state.metadata.get(&config_id)
+        else {
             panic!("session should contain type metadata for the credential configuration");
         };
 
@@ -2097,7 +1845,7 @@ mod tests {
             *normalized,
             TypeMetadataDocuments::from_single_example(TypeMetadata::pid_example())
                 .2
-                .into_normalized(&preview.credential_payload.attestation_type)
+                .into_normalized(PID_ATTESTATION_TYPE)
                 .unwrap()
                 .0
         );
@@ -2127,43 +1875,29 @@ mod tests {
         TokenResponseFields::Neither,
         vec![OfferedCredential::new_by_config_id("config_id".to_string().into(), Format::SdJwt)]
     )]
-    fn test_start_issuance_without_preview_endpoint(
+    fn test_start_issuance_offered_credentials(
         #[case] token_response_fields: TokenResponseFields,
         #[case] expected_offered_credentials: Vec<OfferedCredential>,
     ) {
         let config_id = CredentialConfigurationId::from("config_id".to_string());
-        let mut issuer_metadata = IssuerMetadata::new_mock(
+        let issuer_metadata = IssuerMetadata::new_mock(
             "https://example.com".parse().unwrap(),
             vec![(
                 config_id.clone(),
                 CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
             )],
         );
-        issuer_metadata.endpoints.credential_preview_endpoint = None;
 
-        let session = test_start_issuance(
-            issuer_metadata,
-            vec![],
-            TypeMetadata::pid_example(),
-            &token_response_fields,
-            false,
-        )
-        .expect("starting issuance session should succeed");
+        let session = test_start_issuance(issuer_metadata, TypeMetadata::pid_example(), &token_response_fields)
+            .expect("starting issuance session should succeed");
 
-        assert!(session.credential_previews().is_none());
-
-        // Without previews, the offered credentials are determined by the Credential Configurations and the Token
-        // Response only.
-        let OfferedCredentials::WithoutPreviews(offered_credentials) = &session.session_state.offered_credentials
-        else {
-            panic!("issuance session should not contain previews");
-        };
+        // The offered credentials are determined by the Credential Configurations and the Token Response.
         assert_eq!(
-            offered_credentials.iter().collect::<HashSet<_>>(),
+            session.session_state.offered_credentials.iter().collect::<HashSet<_>>(),
             expected_offered_credentials.iter().collect::<HashSet<_>>()
         );
 
-        // The metadata of the Credential Configuration should still be fetched.
+        // The metadata of the Credential Configuration should be fetched.
         assert_matches!(
             session.session_state.metadata.get(&config_id),
             Some(OfferedCredentialMetadata::TypeMetadata { .. })
@@ -2186,26 +1920,11 @@ mod tests {
                     ),
                 ],
             ),
-            vec![
-                (
-                    "credential_id".to_string().into(),
-                    CredentialConfigurationId::from("mdoc_config_id".to_string()),
-                    Format::MsoMdoc,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "credential_id".to_string().into(),
-                    CredentialConfigurationId::from("sd_jwt_config_id".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-            ],
             TypeMetadata::pid_example(),
             &TokenResponseFields::AuthorizationDetails(vec![
                 ("mdoc_config_id", vec!["credential_id"]),
                 ("sd_jwt_config_id", vec!["credential_id"]),
             ]),
-            false,
         )
         .expect_err("starting issuance session should fail");
 
@@ -2233,15 +1952,8 @@ mod tests {
                     CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
                 )],
             ),
-            vec![(
-                "credential_id".to_string().into(),
-                CredentialConfigurationId::from("config_id".to_string()),
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::AuthorizationDetails(vec![("unknown_config_id", vec!["credential_id"])]),
-            false,
         )
         .expect_err("starting issuance session should fail");
 
@@ -2262,15 +1974,8 @@ mod tests {
                     CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
                 )],
             ),
-            vec![(
-                "credential_id".to_string().into(),
-                CredentialConfigurationId::from("config_id".to_string()),
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Scope(vec![]),
-            false,
         )
         .expect_err("starting issuance session should fail");
 
@@ -2287,15 +1992,8 @@ mod tests {
                     CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
                 )],
             ),
-            vec![(
-                "credential_id".to_string().into(),
-                CredentialConfigurationId::from("config_id".to_string()),
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Scope(vec!["unknown_config_id_scope"]),
-            false,
         )
         .expect_err("starting issuance session should fail");
 
@@ -2317,15 +2015,8 @@ mod tests {
                     CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
                 )],
             ),
-            vec![(
-                "credential_id".to_string().into(),
-                config_id,
-                Format::SdJwt,
-                CredentialContents::example_empty(PID_ATTESTATION_TYPE, &MockTimeGenerator::default()),
-            )],
             TypeMetadata::empty_example_with_attestation_type("other_attestation_type"),
             &TokenResponseFields::Neither,
-            false,
         )
         .expect_err("starting issuance session should not succeed");
 
@@ -2354,15 +2045,8 @@ mod tests {
 
         let error = test_start_issuance(
             issuer_metadata,
-            vec![(
-                "credential_id".to_string().into(),
-                config_id.clone(),
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Neither,
-            false,
         )
         .expect_err("starting issuance session should not succeed");
 
@@ -2418,28 +2102,10 @@ mod tests {
             &[unsupported_config_id],
         );
 
-        // The issuer only provides a preview for the configuration with a supported format.
-        let session = test_start_issuance(
-            issuer_metadata,
-            vec![(
-                "credential_id".to_string().into(),
-                config_id.clone(),
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
-            TypeMetadata::pid_example(),
-            &token_response_fields,
-            true,
-        )
-        .expect("starting issuance session should succeed");
+        let session = test_start_issuance(issuer_metadata, TypeMetadata::pid_example(), &token_response_fields)
+            .expect("starting issuance session should succeed");
 
-        let Ok((offered_credential, _preview)) = session
-            .session_state
-            .offered_credentials
-            .nonempty_iter()
-            .into_iter()
-            .exactly_one()
-        else {
+        let Ok(offered_credential) = session.session_state.offered_credentials.iter().exactly_one() else {
             panic!("issuance session should contain exactly one offered credential")
         };
         assert_eq!(offered_credential.config_id, config_id);
@@ -2458,19 +2124,8 @@ mod tests {
             std::slice::from_ref(&unsupported_config_id),
         );
 
-        let error = test_start_issuance(
-            issuer_metadata,
-            vec![(
-                "unsupported_credential_id".to_string().into(),
-                unsupported_config_id,
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
-            TypeMetadata::pid_example(),
-            &token_response_fields,
-            false,
-        )
-        .expect_err("starting issuance session should not succeed");
+        let error = test_start_issuance(issuer_metadata, TypeMetadata::pid_example(), &token_response_fields)
+            .expect_err("starting issuance session should not succeed");
 
         assert_matches!(error, WalletIssuanceError::NoSupportedCredentialConfigurations);
     }
@@ -2497,24 +2152,16 @@ mod tests {
 
         let session = test_start_issuance(
             issuer_metadata,
-            vec![(
-                "credential_id".to_string().into(),
-                config_id,
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Neither,
-            true,
         )
         .expect("starting issuance session should succeed");
 
-        let Ok(preview) = session.credential_previews().unwrap().into_iter().exactly_one() else {
-            panic!("issuance session should contain exactly one preview")
-        };
-
         // The SD-JWT configuration has no type metadata URI, so it should fall back to its Credential Metadata.
-        assert_matches!(preview.metadata, OfferedCredentialMetadata::CredentialMetadata(_));
+        assert_matches!(
+            session.session_state.metadata.get(&config_id),
+            Some(OfferedCredentialMetadata::CredentialMetadata(_))
+        );
     }
 
     #[test]
@@ -2537,31 +2184,15 @@ mod tests {
 
         let session = test_start_issuance(
             issuer_metadata,
-            vec![(
-                "credential_id".to_string().into(),
-                config_id,
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Neither,
-            true,
         )
         .expect("starting issuance session should succeed");
 
-        let Ok(credential_preview) = session
-            .credential_previews()
-            .expect("issuance session should contain previews")
-            .into_iter()
-            .exactly_one()
-        else {
-            panic!("issuance session should contain exactly one preview")
-        };
-
         // The SD-JWT configuration has a type metadata URI, so its Type Metadata should be used.
         assert_matches!(
-            credential_preview.metadata,
-            OfferedCredentialMetadata::TypeMetadata { .. }
+            session.session_state.metadata.get(&config_id),
+            Some(OfferedCredentialMetadata::TypeMetadata { .. })
         );
     }
 
@@ -2587,15 +2218,8 @@ mod tests {
         let configured_issuer_identifier = issuer_metadata.credential_issuer.clone();
         let error = test_start_issuance(
             issuer_metadata,
-            vec![(
-                "credential_id".to_string().into(),
-                config_id,
-                Format::SdJwt,
-                CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-            )],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Neither,
-            false,
         )
         .expect_err("starting issuance session should not succeed");
 
@@ -2704,23 +2328,8 @@ mod tests {
 
         let error = test_start_issuance(
             issuer_metadata,
-            vec![
-                (
-                    "pid_credential_id".to_string().into(),
-                    pid_config_id,
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "address_credential_id".to_string().into(),
-                    address_config_id,
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_address_example(&MockTimeGenerator::default()),
-                ),
-            ],
             TypeMetadata::pid_example(),
             &TokenResponseFields::Neither,
-            false,
         )
         .expect_err("starting issuance session should not succeed");
 
@@ -2738,147 +2347,6 @@ mod tests {
                         .sorted()
                         .eq([ADDRESS_ATTESTATION_TYPE, PID_ATTESTATION_TYPE])
         );
-    }
-
-    #[rstest]
-    #[case::authorization_details(
-        TokenResponseFields::AuthorizationDetails(vec![
-            ("config_id_1", vec!["credential_id_1"]),
-            ("config_id_2", vec!["credential_id_2"]),
-            ("config_id_3", vec!["credential_id_3"])
-        ])
-    )]
-    #[case::scope(TokenResponseFields::Scope(vec!["config_id_1_scope", "config_id_2_scope", "config_id_3_scope"]))]
-    #[case::no_authorization_details_or_scope(TokenResponseFields::Neither)]
-    fn test_start_issuance_error_preview_missing_credential(#[case] token_response_fields: TokenResponseFields) {
-        let error = test_start_issuance(
-            IssuerMetadata::new_mock(
-                "https://example.com".parse().unwrap(),
-                vec![
-                    (
-                        CredentialConfigurationId::from("config_id_1".to_string()),
-                        CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
-                    ),
-                    (
-                        CredentialConfigurationId::from("config_id_2".to_string()),
-                        CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
-                    ),
-                    (
-                        CredentialConfigurationId::from("config_id_3".to_string()),
-                        CredentialKind::new(Format::MsoMdoc, PID_ATTESTATION_TYPE.to_string()),
-                    ),
-                ],
-            ),
-            vec![
-                (
-                    "credential_id_1".to_string().into(),
-                    CredentialConfigurationId::from("config_id_1".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "credential_id_3".to_string().into(),
-                    CredentialConfigurationId::from("config_id_3".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-            ],
-            TypeMetadata::pid_example(),
-            &token_response_fields,
-            true,
-        )
-        .expect_err("starting issuance session should fail");
-
-        let (expected_credential_id_2, expected_credential_id_3) = match token_response_fields {
-            TokenResponseFields::AuthorizationDetails(_) | TokenResponseFields::Both(_, _) => (
-                Some("credential_id_2".to_string().into()),
-                Some("credential_id_3".to_string().into()),
-            ),
-            TokenResponseFields::Scope(_) | TokenResponseFields::Neither => (None, None),
-        };
-        let expected_missing = HashSet::from([
-            (
-                "config_id_2".to_string().into(),
-                expected_credential_id_2,
-                Format::SdJwt,
-            ),
-            (
-                "config_id_3".to_string().into(),
-                expected_credential_id_3,
-                Format::MsoMdoc,
-            ),
-        ]);
-        assert_matches!(
-            error,
-            WalletIssuanceError::PreviewMissingCredentials(missing) if missing == expected_missing
-        );
-    }
-
-    #[rstest]
-    #[case::authorization_details(
-        TokenResponseFields::AuthorizationDetails(vec![("config_id_1", vec!["credential_id_1_1"])])
-    )]
-    #[case::scope(TokenResponseFields::Scope(vec!["config_id_1_scope"]))]
-    #[case::no_authorization_details_or_scope(TokenResponseFields::Neither)]
-    fn test_start_issuance_error_preview_excess_credentials(#[case] token_response_fields: TokenResponseFields) {
-        let error = test_start_issuance(
-            IssuerMetadata::new_mock(
-                "https://example.com".parse().unwrap(),
-                vec![(
-                    CredentialConfigurationId::from("config_id_1".to_string()),
-                    CredentialKind::new(Format::SdJwt, PID_ATTESTATION_TYPE.to_string()),
-                )],
-            ),
-            vec![
-                (
-                    "credential_id_1_1".to_string().into(),
-                    CredentialConfigurationId::from("config_id_1".to_string()),
-                    Format::MsoMdoc,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "credential_id_1_1".to_string().into(),
-                    CredentialConfigurationId::from("config_id_1".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "credential_id_2_1".to_string().into(),
-                    CredentialConfigurationId::from("config_id_2".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-                (
-                    "credential_id_1_2".to_string().into(),
-                    CredentialConfigurationId::from("config_id_1".to_string()),
-                    Format::SdJwt,
-                    CredentialContents::nl_pid_example(&MockTimeGenerator::default()),
-                ),
-            ],
-            TypeMetadata::pid_example(),
-            &token_response_fields,
-            true,
-        )
-        .expect_err("starting issuance session should fail");
-
-        let expected_excess = vec![
-            (
-                "config_id_1".to_string().into(),
-                "credential_id_1_1".to_string().into(),
-                Format::MsoMdoc,
-            ),
-            (
-                "config_id_2".to_string().into(),
-                "credential_id_2_1".to_string().into(),
-                Format::SdJwt,
-            ),
-            (
-                "config_id_1".to_string().into(),
-                "credential_id_1_2".to_string().into(),
-                Format::SdJwt,
-            ),
-        ];
-        assert_matches!(error, WalletIssuanceError::PreviewExcessCredentials(excess) if excess == expected_excess);
     }
 
     /// Replace the `type_metadata_uri` of an SD-JWT credential configuration.
@@ -2972,24 +2440,19 @@ mod tests {
         Encrypted(EcdhAlgorithm, EncryptionAlgorithm),
     }
 
-    /// Return a new session ready for `accept_issuance()`. If `has_previews` is `false`, the previews are only used to
-    /// determine the offered credentials and then discarded, as if the issuer had no Credential Preview endpoint.
+    /// Return a new session ready for `accept_issuance()`.
     fn new_session_state(
-        credential_previews: Vec<CredentialPreview>,
+        offered_credentials: Vec<OfferedCredential>,
         metadata: HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         batch_size: NonZeroU8,
         credential_message_encrypter_and_options: Option<(JweEncrypter, CredentialMessageEncryptionOptions)>,
         has_nonce_endpoint: bool,
-        has_previews: bool,
     ) -> IssuanceState {
         let issuer_identifier = "https://issuer.example.com".parse().unwrap();
 
         let mut issuer_endpoints = IssuerEndpoints::new_mock(&issuer_identifier);
         if !has_nonce_endpoint {
             issuer_endpoints.nonce_endpoint = None;
-        }
-        if !has_previews {
-            issuer_endpoints.credential_preview_endpoint = None;
         }
 
         let credential_message_encryption = credential_message_encrypter_and_options.map(|(encrypter, parameters)| {
@@ -3016,28 +2479,7 @@ mod tests {
             }
         });
 
-        let offered_credentials_and_previews = credential_previews.into_iter().map(|preview| {
-            let offered_credential = OfferedCredential::new_by_credential_id(
-                preview.credential_id.clone(),
-                preview.config_id.clone(),
-                preview.format,
-            );
-
-            (offered_credential, preview.credential_payload)
-        });
-
-        let offered_credentials = if has_previews {
-            OfferedCredentials::WithPreviews(offered_credentials_and_previews.collect_vec().try_into().unwrap())
-        } else {
-            OfferedCredentials::WithoutPreviews(
-                NESet::try_from_set(
-                    offered_credentials_and_previews
-                        .map(|(offered_credential, _preview)| offered_credential)
-                        .collect(),
-                )
-                .unwrap(),
-            )
-        };
+        let offered_credentials = NESet::try_from_set(offered_credentials.into_iter().collect()).unwrap();
 
         IssuanceState {
             access_token: "access_token".to_string().into(),
@@ -3113,25 +2555,24 @@ mod tests {
         ) -> (
             Self,
             Option<JweEncrypter>,
-            Vec<CredentialPreview>,
+            Vec<OfferedCredential>,
             HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         ) {
-            let sd_jwt_preview_payload = CredentialContents::example_family_name(&MockTimeGenerator::default());
-            let mdoc_preview_payload = CredentialContents::example_family_name_mdoc(&MockTimeGenerator::default());
-            let type_metadata =
-                TypeMetadata::example_with_claim_name(&sd_jwt_preview_payload.attestation_type, "family_name");
+            let sd_jwt_contents = CredentialContents::example_family_name(&MockTimeGenerator::default());
+            let mdoc_contents = CredentialContents::example_family_name_mdoc(&MockTimeGenerator::default());
+            let type_metadata = TypeMetadata::example_with_claim_name(&sd_jwt_contents.attestation_type, "family_name");
 
-            Self::from_metadata_and_preview(
+            Self::from_metadata_and_contents(
                 formats_by_credential_id,
                 type_metadata,
-                mdoc_preview_payload,
-                sd_jwt_preview_payload,
+                mdoc_contents,
+                sd_jwt_contents,
                 sd_jwt_uses_credential_metadata,
                 credential_message_encryption_options,
             )
         }
 
-        fn from_metadata_and_preview(
+        fn from_metadata_and_contents(
             formats_by_credential_id: HashMap<CredentialId, Format>,
             type_metadata: TypeMetadata,
             mdoc_contents: CredentialContents,
@@ -3141,7 +2582,7 @@ mod tests {
         ) -> (
             Self,
             Option<JweEncrypter>,
-            Vec<CredentialPreview>,
+            Vec<OfferedCredential>,
             HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         ) {
             let ca = Ca::generate_issuer_mock_ca().unwrap();
@@ -3165,16 +2606,14 @@ mod tests {
                 TypeMetadataDocuments::from_single_example(type_metadata);
             let (normalized_metadata, raw_metadata) = metadata_documents.into_normalized(&attestation_type).unwrap();
 
-            let previews = formats_by_credential_id
+            let offered_credentials = formats_by_credential_id
                 .iter()
-                .map(|(credential_id, format)| CredentialPreview {
-                    credential_id: credential_id.clone(),
-                    config_id: Self::config_id_for_format(*format),
-                    format: *format,
-                    credential_payload: match format {
-                        Format::MsoMdoc => mdoc_contents.clone(),
-                        Format::SdJwt => sd_jwt_contents.clone(),
-                    },
+                .map(|(credential_id, format)| {
+                    OfferedCredential::new_by_credential_id(
+                        credential_id.clone(),
+                        Self::config_id_for_format(*format),
+                        *format,
+                    )
                 })
                 .collect_vec();
 
@@ -3218,7 +2657,7 @@ mod tests {
                 normalized_metadata,
             };
 
-            (signer, credential_request_encrypter, previews, metadata)
+            (signer, credential_request_encrypter, offered_credentials, metadata)
         }
 
         /// Sign the copy at `index` with another key pair issued by the same CA, i.e. with a different leaf
@@ -3561,7 +3000,6 @@ mod tests {
             TestNonceEndpoint::PresentWithDpopNonce
         )]
         nonce_endpoint: TestNonceEndpoint,
-        #[values(true, false)] has_previews: bool,
     ) {
         let formats_by_credential_id = match formats {
             AcceptIssuanceTestFormats::CredentialId(formats) => formats
@@ -3575,7 +3013,7 @@ mod tests {
         };
         let credential_count = formats_by_credential_id.len();
 
-        let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             formats_by_credential_id,
             SdJwtMetadataUsage::TypeMetadata,
             credential_message_encryption_options,
@@ -3602,12 +3040,11 @@ mod tests {
         };
 
         let session_state = new_session_state(
-            previews,
+            offered_credentials,
             metadata,
             batch_size,
             encrypter.zip(credential_message_encryption_options),
             has_nonce_endpoint,
-            has_previews,
         );
         let expected_issuer_registration = serde_json::to_value(&session_state.issuer_registration).unwrap();
 
@@ -3636,8 +3073,6 @@ mod tests {
             message_client: mock_msg_client,
             session_state,
         };
-
-        assert_eq!(session.credential_previews().is_some(), has_previews);
 
         let credentials = session
             .accept_issuance(
@@ -3669,7 +3104,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_with_identifier_list_status() {
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_owned().into(), Format::MsoMdoc)]),
             SdJwtMetadataUsage::CredentialMetadata,
             None,
@@ -3719,7 +3154,7 @@ mod tests {
 
         let credentials = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MIN,
@@ -3740,7 +3175,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_sd_jwt_credential_metadata_fallback() {
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::CredentialMetadata,
             None,
@@ -3761,7 +3196,7 @@ mod tests {
 
         let credential_copies = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -3839,7 +3274,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_error_private_key_credential_count() {
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([
                 ("credential_id_1".to_string().into(), Format::SdJwt),
                 ("credential_id_2".to_string().into(), Format::SdJwt),
@@ -3859,7 +3294,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -3880,7 +3315,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_error_invalid_key_attestation() {
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -3899,7 +3334,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, key_count, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, key_count, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -3919,7 +3354,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_error_mdoc_described_by_type_metadata() {
-        let (signer, _encrypter, previews, mut metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, mut metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::MsoMdoc)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -3949,7 +3384,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -3961,12 +3396,12 @@ mod tests {
         .unwrap()
         .expect_err("accepting issuance should not succeed");
 
-        assert_matches!(error, WalletIssuanceError::MdocPreviewWithSdJwtVcTypeMetadata);
+        assert_matches!(error, WalletIssuanceError::MdocWithSdJwtVcTypeMetadata);
     }
 
     #[test]
     fn test_accept_issuance_error_metadata_integrity_failed() {
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id_1".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -3990,7 +3425,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4007,7 +3442,7 @@ mod tests {
 
     #[test]
     fn test_accept_issuance_error_metadata_integrity_inconsistent() {
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id_1".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -4031,7 +3466,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4050,14 +3485,14 @@ mod tests {
     fn test_accept_issuance_error_credential_copies_inconsistent(
         #[values(Format::MsoMdoc, Format::SdJwt)] format: Format,
     ) {
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), format)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
         );
         let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
 
-        // Have the first copy expire later than the others. Without previews, only the consistency check catches this.
+        // Have the first copy expire later than the others. Only the consistency check catches this.
         signer.first_copy_expires_later = true;
 
         let mut mock_msg_client = mock_openid_message_client_nonce(None, 1);
@@ -4074,7 +3509,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, false),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4094,7 +3529,7 @@ mod tests {
         #[values(Format::MsoMdoc, Format::SdJwt)] format: Format,
         #[values(0, 1, 3)] other_issuer_key_index: usize,
     ) {
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), format)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -4119,7 +3554,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, false),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4139,7 +3574,7 @@ mod tests {
         #[values(0, 1, 3)] non_selectively_disclosable_copy_index: usize,
     ) {
         // Credential Metadata does not prescribe selective disclosability, so per copy either is accepted.
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::CredentialMetadata,
             None,
@@ -4164,7 +3599,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, false),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4201,7 +3636,7 @@ mod tests {
 
         let type_metadata = TypeMetadata::example_with_claim_name(&sd_jwt_payload.attestation_type, "family_name");
 
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::from_metadata_and_preview(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::from_metadata_and_contents(
             HashMap::from([("credential_id".to_string().into(), format)]),
             type_metadata,
             mdoc_payload,
@@ -4225,7 +3660,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, 4.try_into().unwrap(), None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4484,37 +3919,6 @@ mod tests {
     }
 
     #[test]
-    fn test_verify_preview() {
-        let payload = example_credential_payload();
-        let preview = payload.contents.clone();
-
-        verify_preview(&payload, &preview).expect("payload should match preview");
-    }
-
-    #[rstest]
-    #[case::attributes(|preview: &mut CredentialContents| {
-        preview.attributes = Attributes::example([(["family_name"], Attribute::Text(String::from("De Vries")))]);
-    })]
-    #[case::attestation_type(|preview: &mut CredentialContents| {
-        preview.attestation_type = String::from("other.attestation_type");
-    })]
-    #[case::expires(|preview: &mut CredentialContents| {
-        preview.expires = None;
-    })]
-    #[case::not_before(|preview: &mut CredentialContents| {
-        preview.not_before = Some((Utc::now() + chrono::Duration::days(1)).into());
-    })]
-    fn test_verify_preview_error(#[case] modify: fn(&mut CredentialContents)) {
-        let payload = example_credential_payload();
-        let mut preview = payload.contents.clone();
-        modify(&mut preview);
-
-        let error = verify_preview(&payload, &preview).expect_err("payload should not match preview");
-
-        assert_matches!(error, WalletIssuanceError::IssuedCredentialMismatch { .. });
-    }
-
-    #[test]
     fn test_verify_payloads_consistency_single_copy() {
         let first = example_credential_payload();
 
@@ -4557,7 +3961,7 @@ mod tests {
     #[test]
     fn test_accept_issuance_incorrect_resource_integrity() {
         // Only an SD-JWT binds to a Type Metadata integrity digest, so only that format can mismatch it.
-        let (mut signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (mut signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -4581,7 +3985,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4601,7 +4005,7 @@ mod tests {
 
     #[rstest]
     fn test_accept_issuance_error_deferred_issuance_unsupported() {
-        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             None,
@@ -4624,7 +4028,7 @@ mod tests {
 
         let error = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
+            session_state: new_session_state(offered_credentials, metadata, NonZeroU8::MIN, None, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -4657,7 +4061,7 @@ mod tests {
         let credential_message_encryption_options =
             CredentialMessageEncryptionOptions::new(RequestEncryptionCompression::WithoutCompression, response_payload);
 
-        let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
+        let (signer, encrypter, offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::TypeMetadata,
             Some(credential_message_encryption_options),
@@ -4680,11 +4084,10 @@ mod tests {
         HttpIssuanceSession {
             message_client: mock_msg_client,
             session_state: new_session_state(
-                previews,
+                offered_credentials,
                 metadata,
                 NonZeroU8::MIN,
                 Some((encrypter.unwrap(), credential_message_encryption_options)),
-                true,
                 true,
             ),
         }
@@ -4756,7 +4159,7 @@ mod tests {
         sd_jwt_uses_credential_metadata: SdJwtMetadataUsage,
     ) -> (Credentials, OfferedCredentialMetadata, PublicKey, TrustAnchors) {
         let credential_id: CredentialId = "credential_id".to_string().into();
-        let (signer, _encrypter, _previews, metadata) = MockCredentialSigner::new(
+        let (signer, _encrypter, _offered_credentials, metadata) = MockCredentialSigner::new(
             HashMap::from([(credential_id.clone(), format)]),
             sd_jwt_uses_credential_metadata,
             None,
@@ -4930,69 +4333,6 @@ mod tests {
         .expect_err("should not be able to convert CredentialResponse into Mdoc");
 
         assert_matches!(error, WalletIssuanceError::MdocVerification(_));
-    }
-
-    #[rstest]
-    #[case::attributes(|preview: &mut CredentialContents, format: Format| {
-        let attestation_type = preview.attestation_type.clone();
-        preview.attributes = match format {
-            Format::MsoMdoc => Attributes::example([
-                ([attestation_type.as_str(), "new"], Attribute::Bool(true)),
-                ([attestation_type.as_str(), "family_name"], Attribute::Text(String::from("De Bruijn"))),
-            ]),
-            Format::SdJwt => Attributes::example([
-                (["new"], Attribute::Bool(true)),
-                (["family_name"], Attribute::Text(String::from("De Bruijn"))),
-            ]),
-        };
-    })]
-    #[case::attestation_type(|preview: &mut CredentialContents, _format: Format| {
-        preview.attestation_type = String::from("other.attestation_type");
-    })]
-    #[case::not_before(|preview: &mut CredentialContents, _format: Format| {
-        preview.not_before = Some((Utc::now() + chrono::Duration::days(1)).into());
-    })]
-    fn test_accept_issuance_error_issued_credential_mismatch(
-        #[case] modify_preview: fn(&mut CredentialContents, Format),
-        #[values(Format::MsoMdoc, Format::SdJwt)] format: Format,
-    ) {
-        let (signer, _encrypter, mut previews, metadata) = MockCredentialSigner::new(
-            HashMap::from([("credential_id".to_string().into(), format)]),
-            SdJwtMetadataUsage::TypeMetadata,
-            None,
-        );
-        let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
-
-        // The issuer announces a preview that differs from the credential it ends up issuing.
-        modify_preview(&mut previews[0].credential_payload, format);
-
-        let mut mock_msg_client = mock_openid_message_client_nonce(None, 1);
-
-        mock_msg_client.expect_request_credential().times(1).return_once(
-            move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(
-                    signer.response_from_request(&credential_request, None),
-                ))
-            },
-        );
-
-        let (wscd, wptl_trust_anchors) = create_mock_wscd();
-
-        let error = HttpIssuanceSession {
-            message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, 4.try_into().unwrap(), None, true, true),
-        }
-        .accept_issuance(
-            NonZeroU8::MAX,
-            AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &wscd,
-            &MockTimeGenerator::default(),
-        )
-        .now_or_never()
-        .unwrap()
-        .expect_err("accepting issuance should not succeed");
-
-        assert_matches!(error, WalletIssuanceError::IssuedCredentialMismatch { .. });
     }
 
     #[rstest]
