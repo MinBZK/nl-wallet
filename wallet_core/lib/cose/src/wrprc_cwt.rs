@@ -97,18 +97,22 @@ impl<T: CoseTyp> TryFrom<Header> for WrprcCwtInnerHeader<T> {
 
     fn try_from(mut header: Header) -> Result<Self, Self::Error> {
         // The CWT Claims have to be well-formed as a whole, but only the claimed signing time is read from them.
-        let issued_at = header
+        let claims = header
             .rest
             .iter()
             .position(|(label, _)| label == &Label::Int(CWT_CLAIMS_HEADER_LABEL))
             .map(|index| ClaimsSet::from_cbor_value(header.rest.remove(index).1))
             .transpose()
-            .map_err(CoseError::InvalidCwtClaims)?
-            .and_then(|claims| claims.issued_at);
+            .map_err(CoseError::InvalidCwtClaims)?;
+        // RFC 9052, section 3.1: `crit` may only list a header parameter that is present.
+        if claims.is_some() {
+            remove_critical(&mut header, iana::HeaderParameter::CwtClaims);
+        }
+
+        let issued_at = claims.and_then(|claims| claims.issued_at);
         if matches!(issued_at, Some(Timestamp::FractionalSeconds(value)) if !value.is_finite()) {
             return Err(CoseError::InvalidIssuedAt);
         }
-        remove_critical(&mut header, iana::HeaderParameter::CwtClaims);
 
         Ok(Self {
             header: header.try_into()?,
@@ -671,6 +675,26 @@ mod tests {
             UnverifiedWrprcCwt::<ToyMessage>::try_from(cose),
             Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(label)))
                 if label == Label::Int(iana::HeaderParameter::Crit.to_i64())
+        );
+    }
+
+    /// RFC 9052, section 3.1: it is a fatal error if `crit` lists a header parameter that is not present in the
+    /// protected header.
+    #[tokio::test]
+    async fn critical_cwt_claims_that_are_absent_are_rejected() {
+        let ca = Ca::generate_wrpac_mock_ca().unwrap();
+        let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
+
+        let mut header = valid_wrprc_protected_header(&key_pair, None);
+        header
+            .crit
+            .push(RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::CwtClaims));
+
+        assert_matches!(
+            UnverifiedWrprcCwt::try_from(sign_with_header(header, &key_pair).await),
+            Err(WrprcCwtError::Cose(CoseError::UnsupportedCriticalHeader(
+                RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::CwtClaims)
+            )))
         );
     }
 
