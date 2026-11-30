@@ -177,32 +177,25 @@ be found
   authenticated themselves. In OpenID4VCI, it is additionally assumed that at
   this moment in the flow, i.e. during the issuer-controlled part, the user is
   informed of the attribute names and maybe the values that it will receive.
-  However, in this implementation instead we wish to ask for the user consent in
+  However, in this implementation we additionally ask for the user consent in
   the Wallet App itself, to unify the UX of this experience. Therefore, user
   consent is implemented here as follows:
     - The issuer-controlled part is not assumed to inform the user of the
       attribute values; instead it is only responsible for authenticating the
       user, as it was already.
-    - This implementation adds a custom Credential Preview endpoint, the path to
-      which is included in the Issuer Metadata.
-    - After receiving the Access Token, the Wallet App retrieves the Credential
-      Preview from the Issuer, which contains all claims of all the credentials
-      offered in the issuance session.
-    - The Wallet App shows the attestation previews to the user and asks for
-      their consent. Only then does the Wallet app invoke the Credential
-      Endpoint to obtain the attestations. (By contrast, normally in
-      OAuth/OpenID(4VCI) the Authorization Code / Pre-Authorized Code itself
-      represents the user consent, so that the OAuth 2.0 Protected Resource
-      would be invoked immediately after receiving the Access Token.)
-    - The user can choose to abort issuance, after which the Wallet App will not
-      call the Credential Endpoint.
+    - After receiving the Access Token, the Wallet App shows the issuer to the
+      user and asks for their PIN. Only then does the Wallet App invoke the
+      Credential Endpoint to obtain the attestations.
+    - The Wallet App shows the received attestations to the user and asks for
+      their consent before storing them. The user can choose to decline them,
+      after which the Wallet App discards them.
 - As OpenID4VCI does not contain a provision to distribute SD-JWT VC Type
   Metadata, this implementation includes a Credential Metadata Endpoint. The
   Issuer anounces this endpoint in the Issuer Metadata and the Wallet App
   retrieves SD-JWT VC Type Metadata documents for all issued credentials.
 - This implementation is currently not compatible with potential other
-  implementations that are unaware of (and thus do not implement) both the
-  Credential Preview and Credential Metadata endpoints; this is left for later.
+  implementations that are unaware of (and thus do not implement) the Credential
+  Metadata endpoint; this is left for later.
 - The OpenID4VCI specification states that it is up to the issuer to decide how
   long a nonce provided at the Nonce Endpoint is valid. It also specifies that
   the security this nonce provides relies on its ephemeral nature. In order to

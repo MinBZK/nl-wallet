@@ -51,8 +51,7 @@ sequenceDiagram
     
     note over User, WP: Account status is 'blocked' or user forgot PIN 
     User ->> Wallet : Start PIN Recovery 
-    note over User, PID:Steps 2-17 from PID-issuance flow. <br/> Wallet has received access token from PID Issuer (and PID-preview)
-    Wallet ->> Wallet: Check Recovery code in stored PID against recovery code in PID-preview<br/>Must match, else terminate with error
+    note over User, PID:Steps 2-17 from PID-issuance flow. <br/> Wallet has received access token from PID Issuer
     Wallet ->> User: Request new PIN
     User ->> Wallet: Give new PIN (including confirmation)
     Wallet ->> WP: Send start_pin_recovery(new PIN public key, c_nonce for PID issuance)
@@ -60,6 +59,7 @@ sequenceDiagram
     WP ->> Wallet: New PIN OK, return new Wallet Certificate, WIA, signed PoP's
     Wallet ->> Wallet: Delete previous Wallet Certificate,<br/> store new Wallet Certificate    
     note over Wallet, PID: Steps 22-24 from PID-issuance flow. <br/> Wallet has requested and received attestations from PID-issuer. 
+    Wallet ->> Wallet: Check Recovery code in stored PID against recovery code in received PID<br/>Must match, else terminate with error
     Wallet ->> WP: Send DiscloseRecoveryCodePinRecovery(new PID, with recovery code) instruction
     WP ->> WP: Verify recovery code with account (must match)<br/>Remove private keys that were created at start_pin_recovery<br/>Update account to 'active'
     WP ->> Wallet: Report PIN Recovery success
@@ -182,9 +182,9 @@ sequenceDiagram
     
     note over User, Wallet: Wallet is active, PID is revoked/expired' 
     User ->> Wallet : Start PID renewal
-    note over Wallet, PID:Steps 2-17 from DigiD authentication / PID-issuance flow. <br/> Wallet has received access token from PID Issuer (and PID-preview)
-    Wallet ->> Wallet: Check Recovery code in stored PID against recovery code in PID-preview    
+    note over Wallet, PID:Steps 2-17 from DigiD authentication / PID-issuance flow. <br/> Wallet has received access token from PID Issuer
     note over Wallet, PID: Steps 20-23 from PID-issuance flow. <br/> Wallet has requested and received attestations from PID-issuer. Wallet Backend creates PoPs and new WIA. <br/>Issuance of new WIA will put account into 'recovery' and disable existing keys except the newly created keys for PID issuance.
+    Wallet ->> Wallet: Check Recovery code in stored PID against recovery code in received PID<br/>Must match, else terminate with error
     Wallet ->> WP: Call DiscloseRecoveryCode(recovery_code) (Recovery Code from new PID is used) to Wallet Backend.
     WP ->> WP: Check recovery code with account (fail if not matching) <br/> and update account to 'active'
     WP ->> Wallet: New PID accepted
