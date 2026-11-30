@@ -163,13 +163,13 @@ class TypedWalletCore {
   ) => _callWithFlowBreadcrumb(
     'issuance.disclosure_based.continue',
     failureCode: 'issuance.disclosure_based.fail.continue',
-    runnable: () => core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin),
+    runnable: () => core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin, uiLanguage: 'nl'),
   );
 
   Future<core.IssuanceStartResult> startIssuanceFromOffer(String offerUri) => _callWithFlowBreadcrumb(
     'issuance.start',
     failureCode: 'issuance.fail.start',
-    runnable: () => core.startIssuanceFromOffer(offerUri: offerUri),
+    runnable: () => core.startIssuanceFromOffer(offerUri: offerUri, uiLanguage: 'nl'),
   );
 
   /// Accept offered attestations

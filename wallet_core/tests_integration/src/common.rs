@@ -1534,7 +1534,7 @@ pub async fn do_degree_issuance(
         .unwrap();
 
     let result = wallet
-        .continue_disclosure_based_issuance(&[0], pin.clone())
+        .continue_disclosure_based_issuance(&[0], pin.clone(), "nl".parse().unwrap())
         .await
         .unwrap();
 

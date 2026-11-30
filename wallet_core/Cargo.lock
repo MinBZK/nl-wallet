@@ -10629,6 +10629,7 @@ dependencies = [
  "jwe",
  "jwk-simple",
  "jwt",
+ "language-tags",
  "libsqlite3-sys",
  "mdoc",
  "mime",

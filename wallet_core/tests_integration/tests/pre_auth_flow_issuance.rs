@@ -48,7 +48,7 @@ async fn test_pre_authorized_code_issuance() {
 
     // The wallet should resolve the offer and return credential previews immediately.
     let IssuanceStartResult::Previews(previews) = wallet
-        .start_issuance_from_offer(offer_response.credential_offer_url)
+        .start_issuance_from_offer(offer_response.credential_offer_url, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {

@@ -171,7 +171,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
 
     // Starting issuance pushes the PAR and returns the authorize URL for the user-agent to open.
     let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri)
+        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {
@@ -229,7 +229,7 @@ async fn test_acf_demo_issuer_wallet_issuance_without_previews() {
     let offer_uri = create_auth_code_credential_offer(&acf.public, ISSUER_STATE, "com.example.insurance");
 
     let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri)
+        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {
@@ -297,7 +297,7 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
     let offer_uri = create_auth_code_credential_offer(&acf.public, "loyalty", "com.example.jum.bonuskaart");
 
     let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri)
+        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {

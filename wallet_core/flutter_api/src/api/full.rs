@@ -384,12 +384,13 @@ pub async fn cancel_pin_recovery() -> anyhow::Result<()> {
 }
 
 #[flutter_api_error]
-pub async fn start_issuance_from_offer(offer_uri: String) -> anyhow::Result<IssuanceStartResult> {
+pub async fn start_issuance_from_offer(offer_uri: String, ui_language: String) -> anyhow::Result<IssuanceStartResult> {
     let offer_uri = Url::parse(&offer_uri)?;
+    let ui_language = ui_language.parse()?;
 
     let mut wallet = wallet().write().await;
 
-    let issuance_start_result = wallet.start_issuance_from_offer(offer_uri).await?;
+    let issuance_start_result = wallet.start_issuance_from_offer(offer_uri, ui_language).await?;
 
     Ok(issuance_start_result.into())
 }
@@ -517,13 +518,15 @@ pub async fn accept_disclosure(selected_indices: Vec<u16>, pin: String) -> anyho
 pub async fn continue_disclosure_based_issuance(
     selected_indices: Vec<u16>,
     pin: String,
+    ui_language: String,
 ) -> anyhow::Result<DisclosureBasedIssuanceInstructionResult> {
     let selected_indices = selected_indices.into_iter().map(usize::from).collect_vec();
+    let ui_language = ui_language.parse()?;
 
     let mut wallet = wallet().write().await;
 
     let result = wallet
-        .continue_disclosure_based_issuance(&selected_indices, pin.into())
+        .continue_disclosure_based_issuance(&selected_indices, pin.into(), ui_language)
         .await
         .try_into()?;
 

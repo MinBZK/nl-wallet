@@ -68,7 +68,7 @@ async fn init_wallets(db_setup: &DbSetup, hsm_setup: &HsmSetup) -> (WalletData, 
         .await
         .unwrap();
     source
-        .continue_disclosure_based_issuance(&[0], source_wallet_pin.clone())
+        .continue_disclosure_based_issuance(&[0], source_wallet_pin.clone(), "nl".parse().unwrap())
         .await
         .unwrap();
     source.accept_issuance(source_wallet_pin.clone()).await.unwrap();
