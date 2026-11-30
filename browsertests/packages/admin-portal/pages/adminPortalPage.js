@@ -61,13 +61,16 @@ export class AdminPortalPage {
 
     // wallet step of the revoke wallet wizard
     this.walletSearchInput = page.getByRole("textbox", { name: "Zoeken Wallet ID" })
-    this.walletSearchButton = page.getByRole("button", { name: "Zoeken", exact: true })
+    this.searchButton = page.getByRole("button", { name: "Zoeken", exact: true })
     this.walletSearchClearButton = page.getByRole("button", { name: "Wis invoer" })
     this.walletStepError = page.getByRole("alert")
     this.foundWallet = page.getByRole("region", { name: "Wallet gevonden" })
     this.walletListHeading = page.getByRole("heading", { level: 3, name: /in de lijst/ })
     this.walletNotActiveDialog = page.getByRole("dialog", { name: "Deze wallet is niet actief" })
     this.walletNotActiveConfirmButton = page.getByRole("button", { name: "Begrepen" })
+
+    // recovery code step of the block and unblock user wizards
+    this.recoveryCodeSearchInput = page.getByRole("textbox", { name: "Zoek herstelcode" })
 
     // reason field, in the wizard and in modals
     this.reasonInput = page.getByRole("textbox", { name: "Reden" })
@@ -201,25 +204,38 @@ export class AdminPortalPage {
   async startCreateTask(action) {
     await this.openCreateTaskDialog()
     await this.selectTaskAction(action)
+  }
+
+  /** Starts an unblock user task for `recoveryCode` and continues to the reason step. */
+  async startUnblockUserTask(recoveryCode) {
+    await this.startCreateTask("Gebruiker deblokkeren")
+    await this.addRecoveryCode(recoveryCode)
     await this.goToReasonStep()
   }
 
-  addWalletButton(walletId) {
-    return this.page.getByRole("button", { name: `Voeg toe aan de lijst ${walletId}`, exact: true })
+  /** The button that adds a found wallet or user, by its Wallet-ID or recovery code, to the list of the wizard. */
+  addToListButton(id) {
+    return this.page.getByRole("button", { name: `Voeg toe aan de lijst ${id}`, exact: true })
   }
 
-  removeWalletButton(walletId) {
-    return this.page.getByRole("button", { name: `Verwijder uit de lijst ${walletId}`, exact: true })
+  removeFromListButton(id) {
+    return this.page.getByRole("button", { name: `Verwijder uit de lijst ${id}`, exact: true })
   }
 
   async searchWallet(walletId) {
     await this.walletSearchInput.fill(walletId)
-    await this.walletSearchButton.click()
+    await this.searchButton.click()
   }
 
   async addWallet(walletId) {
     await this.searchWallet(walletId)
-    await this.addWalletButton(walletId).click()
+    await this.addToListButton(walletId).click()
+  }
+
+  async addRecoveryCode(recoveryCode) {
+    await this.recoveryCodeSearchInput.fill(recoveryCode)
+    await this.searchButton.click()
+    await this.addToListButton(recoveryCode).click()
   }
 
   async fillReasonAndGoToCheckStep(reason) {
@@ -227,9 +243,9 @@ export class AdminPortalPage {
     await this.goToCheckStep()
   }
 
-  /** Completes the create-task wizard and returns the id of the created task. */
-  async createTask(action, reason) {
-    await this.startCreateTask(action)
+  /** Completes the unblock user wizard and returns the id of the created task. */
+  async createUnblockUserTask(recoveryCode, reason) {
+    await this.startUnblockUserTask(recoveryCode)
     await this.fillReasonAndGoToCheckStep(reason)
     await this.submitTask()
     await this.taskCreatedHeading.waitFor()

@@ -4,6 +4,8 @@ import { USERS } from "../../data/users.js"
 import { authFile } from "../../data/auth.js"
 import { test as base } from "../fixtures.js"
 
+export const BLOCKED_RECOVERY_CODE = "browsertest-blocked-recovery-code"
+
 export const test = base.extend({
   // Every task test starts with the operator session of auth.setup.js, instead of logging in through KeyCloak.
   storageState: authFile("operator"),
@@ -45,10 +47,11 @@ export function mockTaskBackend() {
       return visible ? route.fulfill({ json: asSeenBy(user, task) }) : route.fulfill({ status: 404, json: {} })
     })
     await page.route("**/admin-portal/tasks", (route) => {
-      const { taskType, taskReason } = route.request().postDataJSON()
+      const { taskType, taskParameters, taskReason } = route.request().postDataJSON()
       const task = aTask({
         taskId: crypto.randomUUID(),
         taskType,
+        taskParameters,
         taskReason,
         createdAt: new Date().toISOString(),
         createdBy: user.displayName,
@@ -75,7 +78,7 @@ export function aTask(overrides = {}) {
   return {
     taskId: "01a19bb9-0000-7000-8000-000000000001",
     taskType: "unblock_user",
-    taskParameters: {},
+    taskParameters: { recoveryCodes: [BLOCKED_RECOVERY_CODE] },
     status: "created",
     taskReason: "Reden van een collega",
     createdAt: "2026-01-15T10:00:00Z",
@@ -121,14 +124,23 @@ export function recordWrites(page) {
   const writes = []
   page.on("request", (request) => {
     const url = request.url()
-    // The wallet lookup is a POST, but only reads.
-    const isWalletCheck = url.endsWith("/admin-portal/wallets/check")
-    if (request.method() !== "GET" && url.includes("/admin-portal/") && !isWalletCheck) writes.push(url)
+    // The wallet and recovery code lookups are a POST, but only read.
+    const isLookup = /\/admin-portal\/(wallets|recovery-codes)\/check$/.test(url)
+    if (request.method() !== "GET" && url.includes("/admin-portal/") && !isLookup) writes.push(url)
   })
   return writes
 }
 
-export async function openAndGoToReasonStep(adminPortal) {
+// Only a user on the block list can be unblocked, and the devenv has none with a known recovery code.
+/** Mocks the recovery code lookup, so that every code belongs to a user on the block list. */
+export async function mockBlockedUser(page) {
+  await page.route("**/admin-portal/recovery-codes/check", (route) =>
+    route.fulfill({ json: { status: "denied", activeWalletCount: 0, inactiveWalletCount: 0 } }),
+  )
+}
+
+export async function openAndGoToReasonStep(page, adminPortal) {
+  await mockBlockedUser(page)
   await adminPortal.openAs(USERS.operator)
-  await adminPortal.startCreateTask("Gebruiker deblokkeren")
+  await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
 }

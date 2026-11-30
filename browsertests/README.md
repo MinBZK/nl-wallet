@@ -104,14 +104,14 @@ one its own username as password. In CI the passwords come from the
 `nl-wallet-keycloak-passwords` secret instead — see
 [`automation-tests.yml`](../deploy/gitlab/automation-tests.yml).
 
-Serving the portal locally takes three processes, the last two in their own
-shell:
+Serving the portal locally needs KeyCloak, PostgreSQL and the wallet_provider
+from the devenv, plus the SPA in its own shell. The Vite dev server proxies
+`/admin-portal` to the wallet_provider on `https://localhost:3000`:
 
 ```bash
-scripts/start-devenv.sh kc     # KeyCloak, from the repo root
+scripts/start-devenv.sh postgres kc wp   # from the repo root; needs Docker
 cd wallet_admin_portal
-pnpm mock:auth-server          # backend (BFF) mock on :3000
-pnpm dev                       # SPA on :5173
+pnpm dev                                 # SPA on :5173
 ```
 
 What the tests assert per user — display name, role, sidebar entries and the
