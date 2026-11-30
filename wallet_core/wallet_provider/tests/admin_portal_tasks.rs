@@ -545,9 +545,11 @@ async fn test_revoke_solution_task_creation_and_approval() {
     let creator_cookie = seed_session(&repositories, &alice, &[TaskType::RevokeSolution]).await;
     let reviewer_cookie = seed_session(&repositories, &bob, &[TaskType::RevokeSolution]).await;
 
-    let request = post_json_request(
+    let creator_token = csrf_token(&app, &creator_cookie).await;
+    let request = post_json_request_with_csrf(
         "/tasks",
         &creator_cookie,
+        &creator_token,
         &json!({"taskType": "revoke_solution", "taskParameters": {}, "taskReason": "integration test"}),
     );
     let response = app.clone().oneshot(request).await.unwrap();
@@ -560,10 +562,12 @@ async fn test_revoke_solution_task_creation_and_approval() {
     assert_eq!(created.status, TaskStatus::Created);
     assert!(!repositories.get_flag(WalletFlag::SolutionRevoked).await.unwrap());
 
+    let reviewer_token = csrf_token(&app, &reviewer_cookie).await;
     let response = app
         .oneshot(review_request(
             created.task_id,
             &reviewer_cookie,
+            &reviewer_token,
             ReviewVerdict::Approve,
         ))
         .await
