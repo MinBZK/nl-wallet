@@ -2219,11 +2219,6 @@ impl SseDecode for crate::models::issuance::DisclosureBasedIssuanceResult {
             1 => {
                 let mut var_field0 =
                     <Vec<crate::models::attestation::AttestationPresentation>>::sse_decode(deserializer);
-                return crate::models::issuance::DisclosureBasedIssuanceResult::Previews(var_field0);
-            }
-            2 => {
-                let mut var_field0 =
-                    <Vec<crate::models::attestation::AttestationPresentation>>::sse_decode(deserializer);
                 return crate::models::issuance::DisclosureBasedIssuanceResult::IssuedForReview(var_field0);
             }
             _ => {
@@ -2490,13 +2485,8 @@ impl SseDecode for crate::models::issuance::IssuanceStartResult {
                 return crate::models::issuance::IssuanceStartResult::AuthorizationUrl(var_field0);
             }
             1 => {
-                let mut var_field0 =
-                    <Vec<crate::models::attestation::AttestationPresentation>>::sse_decode(deserializer);
-                return crate::models::issuance::IssuanceStartResult::Previews(var_field0);
-            }
-            2 => {
                 let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
-                return crate::models::issuance::IssuanceStartResult::NoPreviews { issuer: var_issuer };
+                return crate::models::issuance::IssuanceStartResult::Authorized { issuer: var_issuer };
             }
             _ => {
                 unimplemented!("");
@@ -3669,11 +3659,8 @@ impl flutter_rust_bridge::IntoDart for crate::models::issuance::DisclosureBasedI
             crate::models::issuance::DisclosureBasedIssuanceResult::NoIssuableAttestations => {
                 [0.into_dart()].into_dart()
             }
-            crate::models::issuance::DisclosureBasedIssuanceResult::Previews(field0) => {
-                [1.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
             crate::models::issuance::DisclosureBasedIssuanceResult::IssuedForReview(field0) => {
-                [2.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+                [1.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -3962,11 +3949,8 @@ impl flutter_rust_bridge::IntoDart for crate::models::issuance::IssuanceStartRes
             crate::models::issuance::IssuanceStartResult::AuthorizationUrl(field0) => {
                 [0.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
-            crate::models::issuance::IssuanceStartResult::Previews(field0) => {
-                [1.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
-            crate::models::issuance::IssuanceStartResult::NoPreviews { issuer } => {
-                [2.into_dart(), issuer.into_into_dart().into_dart()].into_dart()
+            crate::models::issuance::IssuanceStartResult::Authorized { issuer } => {
+                [1.into_dart(), issuer.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -4858,12 +4842,8 @@ impl SseEncode for crate::models::issuance::DisclosureBasedIssuanceResult {
             crate::models::issuance::DisclosureBasedIssuanceResult::NoIssuableAttestations => {
                 <i32>::sse_encode(0, serializer);
             }
-            crate::models::issuance::DisclosureBasedIssuanceResult::Previews(field0) => {
-                <i32>::sse_encode(1, serializer);
-                <Vec<crate::models::attestation::AttestationPresentation>>::sse_encode(field0, serializer);
-            }
             crate::models::issuance::DisclosureBasedIssuanceResult::IssuedForReview(field0) => {
-                <i32>::sse_encode(2, serializer);
+                <i32>::sse_encode(1, serializer);
                 <Vec<crate::models::attestation::AttestationPresentation>>::sse_encode(field0, serializer);
             }
             _ => {
@@ -5114,12 +5094,8 @@ impl SseEncode for crate::models::issuance::IssuanceStartResult {
                 <i32>::sse_encode(0, serializer);
                 <String>::sse_encode(field0, serializer);
             }
-            crate::models::issuance::IssuanceStartResult::Previews(field0) => {
+            crate::models::issuance::IssuanceStartResult::Authorized { issuer } => {
                 <i32>::sse_encode(1, serializer);
-                <Vec<crate::models::attestation::AttestationPresentation>>::sse_encode(field0, serializer);
-            }
-            crate::models::issuance::IssuanceStartResult::NoPreviews { issuer } => {
-                <i32>::sse_encode(2, serializer);
                 <crate::models::organization::Organization>::sse_encode(issuer, serializer);
             }
             _ => {
@@ -6295,10 +6271,6 @@ mod io {
             match self.tag {
                 0 => crate::models::issuance::DisclosureBasedIssuanceResult::NoIssuableAttestations,
                 1 => {
-                    let ans = unsafe { self.kind.Previews };
-                    crate::models::issuance::DisclosureBasedIssuanceResult::Previews(ans.field0.cst_decode())
-                }
-                2 => {
                     let ans = unsafe { self.kind.IssuedForReview };
                     crate::models::issuance::DisclosureBasedIssuanceResult::IssuedForReview(ans.field0.cst_decode())
                 }
@@ -6437,12 +6409,8 @@ mod io {
                     crate::models::issuance::IssuanceStartResult::AuthorizationUrl(ans.field0.cst_decode())
                 }
                 1 => {
-                    let ans = unsafe { self.kind.Previews };
-                    crate::models::issuance::IssuanceStartResult::Previews(ans.field0.cst_decode())
-                }
-                2 => {
-                    let ans = unsafe { self.kind.NoPreviews };
-                    crate::models::issuance::IssuanceStartResult::NoPreviews {
+                    let ans = unsafe { self.kind.Authorized };
+                    crate::models::issuance::IssuanceStartResult::Authorized {
                         issuer: ans.issuer.cst_decode(),
                     }
                 }
@@ -8415,14 +8383,8 @@ mod io {
     #[repr(C)]
     #[derive(Clone, Copy)]
     pub union DisclosureBasedIssuanceResultKind {
-        Previews: wire_cst_DisclosureBasedIssuanceResult_Previews,
         IssuedForReview: wire_cst_DisclosureBasedIssuanceResult_IssuedForReview,
         nil__: (),
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct wire_cst_DisclosureBasedIssuanceResult_Previews {
-        field0: *mut wire_cst_list_attestation_presentation,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -8552,8 +8514,7 @@ mod io {
     #[derive(Clone, Copy)]
     pub union IssuanceStartResultKind {
         AuthorizationUrl: wire_cst_IssuanceStartResult_AuthorizationUrl,
-        Previews: wire_cst_IssuanceStartResult_Previews,
-        NoPreviews: wire_cst_IssuanceStartResult_NoPreviews,
+        Authorized: wire_cst_IssuanceStartResult_Authorized,
         nil__: (),
     }
     #[repr(C)]
@@ -8563,12 +8524,7 @@ mod io {
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
-    pub struct wire_cst_IssuanceStartResult_Previews {
-        field0: *mut wire_cst_list_attestation_presentation,
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct wire_cst_IssuanceStartResult_NoPreviews {
+    pub struct wire_cst_IssuanceStartResult_Authorized {
         issuer: *mut wire_cst_organization,
     }
     #[repr(C)]

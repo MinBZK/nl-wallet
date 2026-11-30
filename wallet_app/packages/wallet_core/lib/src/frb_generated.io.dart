@@ -1422,15 +1422,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
       wireObj.tag = 0;
       return;
     }
-    if (apiObj is DisclosureBasedIssuanceResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 1;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
     if (apiObj is DisclosureBasedIssuanceResult_IssuedForReview) {
       var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 2;
+      wireObj.tag = 1;
       wireObj.kind.IssuedForReview.field0 = pre_field0;
       return;
     }
@@ -1561,16 +1555,10 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
       wireObj.kind.AuthorizationUrl.field0 = pre_field0;
       return;
     }
-    if (apiObj is IssuanceStartResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 1;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
-    if (apiObj is IssuanceStartResult_NoPreviews) {
+    if (apiObj is IssuanceStartResult_Authorized) {
       var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
-      wireObj.tag = 2;
-      wireObj.kind.NoPreviews.issuer = pre_issuer;
+      wireObj.tag = 1;
+      wireObj.kind.Authorized.issuer = pre_issuer;
       return;
     }
   }
@@ -4203,17 +4191,11 @@ final class wire_cst_list_attestation_presentation extends ffi.Struct {
   external int len;
 }
 
-final class wire_cst_DisclosureBasedIssuanceResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
 final class wire_cst_DisclosureBasedIssuanceResult_IssuedForReview extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
 }
 
 final class DisclosureBasedIssuanceResultKind extends ffi.Union {
-  external wire_cst_DisclosureBasedIssuanceResult_Previews Previews;
-
   external wire_cst_DisclosureBasedIssuanceResult_IssuedForReview IssuedForReview;
 }
 
@@ -4569,20 +4551,14 @@ final class wire_cst_IssuanceStartResult_AuthorizationUrl extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> field0;
 }
 
-final class wire_cst_IssuanceStartResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
-final class wire_cst_IssuanceStartResult_NoPreviews extends ffi.Struct {
+final class wire_cst_IssuanceStartResult_Authorized extends ffi.Struct {
   external ffi.Pointer<wire_cst_organization> issuer;
 }
 
 final class IssuanceStartResultKind extends ffi.Union {
   external wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
 
-  external wire_cst_IssuanceStartResult_Previews Previews;
-
-  external wire_cst_IssuanceStartResult_NoPreviews NoPreviews;
+  external wire_cst_IssuanceStartResult_Authorized Authorized;
 }
 
 final class wire_cst_issuance_start_result extends ffi.Struct {

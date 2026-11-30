@@ -27,16 +27,7 @@ class WalletPersonalizeContinuePidIssuance extends WalletPersonalizeEvent {
   List<Object?> get props => [authUrl, ...super.props];
 }
 
-class WalletPersonalizeLoginWithDigidSucceeded extends WalletPersonalizeEvent {
-  final List<Attribute> previewAttributes;
-
-  const WalletPersonalizeLoginWithDigidSucceeded(this.previewAttributes);
-
-  @override
-  List<Object?> get props => [previewAttributes, ...super.props];
-}
-
-/// The PID was retrieved, after entering the PIN, from an issuer that does not provide previews.
+/// The PID was retrieved after entering the PIN.
 class WalletPersonalizePidRetrieved extends WalletPersonalizeEvent {
   final List<Attribute> attributes;
 
@@ -67,12 +58,12 @@ class WalletPersonalizeAcceptPidFailed extends WalletPersonalizeEvent {
 }
 
 class WalletPersonalizeOfferingAccepted extends WalletPersonalizeEvent {
-  final List<Attribute> previewAttributes;
+  final List<Attribute> attributes;
 
-  const WalletPersonalizeOfferingAccepted(this.previewAttributes);
+  const WalletPersonalizeOfferingAccepted(this.attributes);
 
   @override
-  List<Object?> get props => [previewAttributes, ...super.props];
+  List<Object?> get props => [attributes, ...super.props];
 }
 
 class WalletPersonalizeOfferingRejected extends WalletPersonalizeEvent {}

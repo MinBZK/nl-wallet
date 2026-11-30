@@ -10,7 +10,6 @@ import 'package:wallet/src/data/service/announcement_service.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/domain/model/flow_progress.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
-import 'package:wallet/src/domain/usecase/pid/accept_offered_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart';
@@ -230,8 +229,8 @@ void main() {
             ),
         providers: [
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-          RepositoryProvider<AcceptOfferedPidUseCase>(
-            create: (_) => Mocks.create<AcceptOfferedPidUseCase>(),
+          RepositoryProvider<CommitIssuedPidUseCase>(
+            create: (_) => Mocks.create<CommitIssuedPidUseCase>(),
           ),
         ],
       );
@@ -677,29 +676,10 @@ void main() {
         providers: [
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
           RepositoryProvider<PinBloc>(create: (_) => MockPinBloc()),
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (_) => MockAcceptOfferedPidUseCase()),
-        ],
-      );
-      expect(find.byType(WalletPersonalizeConfirmPinPage), findsOneWidget);
-    });
-
-    testWidgets('Verify WalletPersonalizeConfirmPin with issuedForReview commits the issued pid', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
-          MockWalletPersonalizeBloc(),
-          WalletPersonalizeConfirmPin(sampleMaleAttributes, issuedForReview: true),
-        ),
-        providers: [
-          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
           RepositoryProvider<CommitIssuedPidUseCase>(create: (_) => MockCommitIssuedPidUseCase()),
         ],
       );
-
       expect(find.byType(WalletPersonalizeConfirmPinPage), findsOneWidget);
-      expect(
-        tester.widget<WalletPersonalizeConfirmPinPage>(find.byType(WalletPersonalizeConfirmPinPage)).issuedForReview,
-        isTrue,
-      );
     });
 
     testWidgets('Verify WalletPersonalizeConfirmPinToRetrieve shows WalletPersonalizeConfirmPinToRetrievePage', (

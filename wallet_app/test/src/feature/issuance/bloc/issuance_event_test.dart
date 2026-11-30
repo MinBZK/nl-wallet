@@ -13,10 +13,10 @@ void main() {
     expect(actual, isNot(diff));
   });
 
-  test('ltc5 IssuanceApproveCards equals works', () {
-    final actual = IssuanceApproveCards(cards: [WalletMockData.card, WalletMockData.altCard]);
-    final equal = IssuanceApproveCards(cards: [WalletMockData.card, WalletMockData.altCard]);
-    final diff = IssuanceApproveCards(cards: [WalletMockData.card]);
+  test('ltc5 IssuancePinToRetrieveCardsConfirmed equals works', () {
+    final actual = IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card, WalletMockData.altCard]);
+    final equal = IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card, WalletMockData.altCard]);
+    final diff = IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]);
     expect(actual, equals(equal));
     expect(actual, isNot(diff));
   });
@@ -25,14 +25,6 @@ void main() {
     final actual = const IssuanceConfirmPinFailed(error: GenericError('test', sourceError: 'test'));
     final equal = const IssuanceConfirmPinFailed(error: GenericError('test', sourceError: 'test'));
     final diff = const IssuanceConfirmPinFailed(error: GenericError('alternative', sourceError: 'alternative'));
-    expect(actual, equals(equal));
-    expect(actual, isNot(diff));
-  });
-
-  test('ltc5 IssuanceCardToggled equals works', () {
-    final actual = IssuanceCardToggled(WalletMockData.card);
-    final equal = IssuanceCardToggled(WalletMockData.card);
-    final diff = IssuanceCardToggled(WalletMockData.altCard);
     expect(actual, equals(equal));
     expect(actual, isNot(diff));
   });

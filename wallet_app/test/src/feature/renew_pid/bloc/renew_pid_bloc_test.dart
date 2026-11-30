@@ -1,7 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
-import 'package:wallet/src/domain/model/issuance/continue_pid_issuance_result.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/feature/renew_pid/bloc/renew_pid_bloc.dart';
@@ -50,51 +49,12 @@ void main() {
     });
 
     blocTest<RenewPidBloc, RenewPidState>(
-      'ltc66 happy path: login with DigiD, confirm attributes, confirm pin, succeed',
+      'ltc66 happy path: login with DigiD, pin to retrieve, review, pin to commit, succeed',
       build: () {
         when(getPidRenewalUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('mock_auth_url'));
         when(
           continuePidIssuanceUseCase.invoke('mock_auth_url'),
-        ).thenAnswer(
-          (_) async => Result.success(ContinuePidIssuanceResult.previews([WalletMockData.textDataAttribute])),
-        );
-        when(getPidCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
-        when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
-        return RenewPidBloc(
-          getPidRenewalUrlUseCase,
-          continuePidIssuanceUseCase,
-          cancelActiveSessionUseCase,
-          getPidCardsUseCase,
-          continueFromDigiD: false,
-        );
-      },
-      act: (bloc) async {
-        bloc.add(const RenewPidLoginWithDigidClicked());
-        await Future.delayed(const Duration(milliseconds: 10));
-        bloc.add(const RenewPidContinuePidRenewal('mock_auth_url'));
-        await Future.delayed(const Duration(milliseconds: 10));
-        bloc.add(RenewPidAttributesConfirmed([WalletMockData.textDataAttribute]));
-        await Future.delayed(const Duration(milliseconds: 10));
-        bloc.add(RenewPidPinConfirmed());
-      },
-      expect: () => [
-        const RenewPidLoadingDigidUrl(),
-        const RenewPidAwaitingDigidAuthentication('mock_auth_url'),
-        const RenewPidVerifyingDigidAuthentication(),
-        RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute]),
-        RenewPidConfirmPin([WalletMockData.textDataAttribute]),
-        const RenewPidUpdatingCards(),
-        RenewPidSuccess([WalletMockData.card]),
-      ],
-    );
-
-    blocTest<RenewPidBloc, RenewPidState>(
-      'happy path without previews: pin to retrieve, review, pin to commit, succeed',
-      build: () {
-        when(getPidRenewalUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('mock_auth_url'));
-        when(
-          continuePidIssuanceUseCase.invoke('mock_auth_url'),
-        ).thenAnswer((_) async => const Result.success(ContinuePidIssuanceResult.noPreviews()));
+        ).thenAnswer((_) async => const Result.success(null));
         when(getPidCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
         when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
         return RenewPidBloc(
@@ -121,8 +81,8 @@ void main() {
         const RenewPidAwaitingDigidAuthentication('mock_auth_url'),
         const RenewPidVerifyingDigidAuthentication(),
         const RenewPidConfirmPinToRetrieve(),
-        RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute], issuedForReview: true),
-        RenewPidConfirmPin([WalletMockData.textDataAttribute], issuedForReview: true),
+        RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute]),
+        RenewPidConfirmPin([WalletMockData.textDataAttribute]),
         const RenewPidUpdatingCards(),
         RenewPidSuccess([WalletMockData.card]),
       ],

@@ -193,7 +193,6 @@ class RenewPidScreen extends StatelessWidget {
 
   Widget _buildConfirmPinPage(BuildContext context, RenewPidConfirmPin state) {
     return RenewPidConfirmPinPage(
-      issuedForReview: state.issuedForReview,
       onPidAccepted: (_) => context.bloc.add(RenewPidPinConfirmed()),
       onAcceptPidFailed: (BuildContext context, ErrorState state) => context.bloc.add(
         RenewPidPinConfirmationFailed(error: state.error),

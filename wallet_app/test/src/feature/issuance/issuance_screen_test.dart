@@ -13,7 +13,6 @@ import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/issuance/issue_cards_for_review_usecase.dart';
-import 'package:wallet/src/domain/usecase/pin/disclose_for_issuance_usecase.dart';
 import 'package:wallet/src/domain/usecase/pin/unlock_wallet_with_pin_usecase.dart';
 import 'package:wallet/src/feature/common/widget/button/icon/close_icon_button.dart';
 import 'package:wallet/src/feature/common/widget/button/icon/help_icon_button.dart';
@@ -180,11 +179,11 @@ void main() {
       await screenMatchesGolden('provide_pin.disclosure.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Light - Single card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - Single card', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [WalletMockData.card.copyWith(attestationId: null)],
           ),
         ),
@@ -192,11 +191,11 @@ void main() {
       await screenMatchesGolden('review_card.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Light Scaled - Single card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Light Scaled - Single card', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [WalletMockData.card.copyWith(attestationId: null)],
           ),
         ),
@@ -206,11 +205,11 @@ void main() {
       await screenMatchesGolden('review_card.light.scaled');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Light - New and updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - New and updated cards', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [
               WalletMockData.altCard.copyWith(attestationId: null),
               WalletMockData.card,
@@ -221,11 +220,11 @@ void main() {
       await screenMatchesGolden('review_new_and_updated_cards.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Light - Only updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - Only updated cards', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [
               WalletMockData.card.copyWith(attestationId: '1'),
               WalletMockData.altCard.copyWith(attestationId: '2'),
@@ -236,11 +235,11 @@ void main() {
       await screenMatchesGolden('review_updated_cards.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Dark Landscape - Only updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Dark Landscape - Only updated cards', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [
               WalletMockData.card.copyWith(attestationId: '1'),
               WalletMockData.altCard.copyWith(attestationId: '2'),
@@ -253,11 +252,11 @@ void main() {
       await screenMatchesGolden('review_updated_cards.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceReviewCards Dark Landscape - Multi card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards Dark Landscape - Multi card', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(
+          IssuanceReviewRetrievedCards(
             cards: [
               WalletMockData.card.copyWith(attestationId: null),
               WalletMockData.altCard.copyWith(attestationId: null),
@@ -290,40 +289,6 @@ void main() {
         surfaceSize: iphoneXSizeLandscape,
       );
       await screenMatchesGolden('confirm_issuer.dark.landscape');
-    });
-
-    testGoldens('ltc5 IssuanceProvidePinForIssuance Light', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
-          MockIssuanceBloc(),
-          IssuanceProvidePinForIssuance(
-            cards: [WalletMockData.card],
-          ),
-        ),
-        providers: [
-          RepositoryProvider<DiscloseForIssuanceUseCase>(create: (c) => MockDiscloseForIssuanceUseCase()),
-          RepositoryProvider<IssuanceRepository>(create: (c) => MockIssuanceRepository()),
-        ],
-      );
-      await screenMatchesGolden('provide_pin.issuance.light');
-    });
-
-    testGoldens('ltc5 IssuanceProvidePinForIssuance Dark Landscape', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
-          MockIssuanceBloc(),
-          const IssuanceProvidePinForIssuance(
-            cards: [],
-          ),
-        ),
-        brightness: Brightness.dark,
-        surfaceSize: iphoneXSizeLandscape,
-        providers: [
-          RepositoryProvider<DiscloseForIssuanceUseCase>(create: (c) => MockDiscloseForIssuanceUseCase()),
-          RepositoryProvider<IssuanceRepository>(create: (c) => MockIssuanceRepository()),
-        ],
-      );
-      await screenMatchesGolden('provide_pin.issuance.dark.landscape');
     });
 
     testGoldens('IssuanceProvidePinToRetrieveCards Light', (tester) async {
@@ -399,7 +364,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(cards: [WalletMockData.card.copyWith(attestationId: null)]),
+          IssuanceReviewRetrievedCards(cards: [WalletMockData.card.copyWith(attestationId: null)]),
         ),
       );
 
@@ -692,7 +657,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
-          IssuanceReviewCards.init(cards: [WalletMockData.card]),
+          IssuanceReviewRetrievedCards(cards: [WalletMockData.card]),
         ),
       );
 

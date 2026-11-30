@@ -266,16 +266,11 @@ typedef struct wire_cst_list_attestation_presentation {
   int32_t len;
 } wire_cst_list_attestation_presentation;
 
-typedef struct wire_cst_DisclosureBasedIssuanceResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_DisclosureBasedIssuanceResult_Previews;
-
 typedef struct wire_cst_DisclosureBasedIssuanceResult_IssuedForReview {
   struct wire_cst_list_attestation_presentation *field0;
 } wire_cst_DisclosureBasedIssuanceResult_IssuedForReview;
 
 typedef union DisclosureBasedIssuanceResultKind {
-  struct wire_cst_DisclosureBasedIssuanceResult_Previews Previews;
   struct wire_cst_DisclosureBasedIssuanceResult_IssuedForReview IssuedForReview;
 } DisclosureBasedIssuanceResultKind;
 
@@ -544,18 +539,13 @@ typedef struct wire_cst_IssuanceStartResult_AuthorizationUrl {
   struct wire_cst_list_prim_u_8_strict *field0;
 } wire_cst_IssuanceStartResult_AuthorizationUrl;
 
-typedef struct wire_cst_IssuanceStartResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_IssuanceStartResult_Previews;
-
-typedef struct wire_cst_IssuanceStartResult_NoPreviews {
+typedef struct wire_cst_IssuanceStartResult_Authorized {
   struct wire_cst_organization *issuer;
-} wire_cst_IssuanceStartResult_NoPreviews;
+} wire_cst_IssuanceStartResult_Authorized;
 
 typedef union IssuanceStartResultKind {
   struct wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
-  struct wire_cst_IssuanceStartResult_Previews Previews;
-  struct wire_cst_IssuanceStartResult_NoPreviews NoPreviews;
+  struct wire_cst_IssuanceStartResult_Authorized Authorized;
 } IssuanceStartResultKind;
 
 typedef struct wire_cst_issuance_start_result {

@@ -58,10 +58,11 @@ void main() {
       expect(await walletCore.crateApiFullGetWalletState(), const WalletState.inIssuanceFlow());
     });
 
-    test('Wallet is ready after accepting the PID', () async {
+    test('Wallet is ready after committing the PID', () async {
       await walletCore.crateApiFullRegister(pin: kPin);
       await walletCore.crateApiFullCreatePidIssuanceRedirectUri();
-      await walletCore.crateApiFullAcceptPidIssuance(pin: kPin);
+      await walletCore.crateApiFullIssueCredentialsForReview(pin: kPin);
+      await walletCore.crateApiFullCommitIssuedPid(pin: kPin);
       expect(await walletCore.crateApiFullGetWalletState(), const WalletState.ready());
     });
 
@@ -75,7 +76,8 @@ void main() {
     test('Wallet is in the issuance flow during PID renewal', () async {
       await walletCore.crateApiFullRegister(pin: kPin);
       await walletCore.crateApiFullCreatePidIssuanceRedirectUri();
-      await walletCore.crateApiFullAcceptPidIssuance(pin: kPin);
+      await walletCore.crateApiFullIssueCredentialsForReview(pin: kPin);
+      await walletCore.crateApiFullCommitIssuedPid(pin: kPin);
       await walletCore.crateApiFullCreatePidRenewalRedirectUri();
       expect(await walletCore.crateApiFullGetWalletState(), const WalletState.inIssuanceFlow());
     });

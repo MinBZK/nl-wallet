@@ -1,10 +1,7 @@
 part of 'wallet_personalize_bloc.dart';
 
-// The last steps of the onboarding are based on the flow without previews: DigiD (-4), provide the PIN to retrieve the
-// PID (-3), review the retrieved PID (-2), provide the PIN to add it to the wallet (-1) and success (0). The states of
-// the flow with previews are mapped onto the same steps, so the stepper never exceeds the total while that flow is
-// still supported. See also [OnboardingHelper].
-// TODO(PVW-6531): remove the mapping of the preview states once the previews are removed.
+// The last steps of the onboarding are: DigiD (-4), provide the PIN to retrieve the PID (-3), review the retrieved PID
+// (-2), provide the PIN to add it to the wallet (-1) and success (0). See also [OnboardingHelper].
 sealed class WalletPersonalizeState extends Equatable {
   FlowProgress? get stepperProgress => null;
 
@@ -46,7 +43,7 @@ class WalletPersonalizeAuthenticating extends WalletPersonalizeState {
   const WalletPersonalizeAuthenticating();
 }
 
-/// Asks for the PIN to retrieve the PID from an issuer that does not provide previews.
+/// Asks for the PIN to retrieve the PID.
 class WalletPersonalizeConfirmPinToRetrieve extends WalletPersonalizeState {
   const WalletPersonalizeConfirmPinToRetrieve();
 
@@ -55,37 +52,29 @@ class WalletPersonalizeConfirmPinToRetrieve extends WalletPersonalizeState {
       FlowProgress(currentStep: OnboardingHelper.totalSteps - 3, totalSteps: OnboardingHelper.totalSteps);
 }
 
+/// Shows the attributes of the retrieved PID. The PID is only added to the wallet after the user accepts it and
+/// confirms with their PIN again.
 class WalletPersonalizeCheckData extends WalletPersonalizeState {
   final List<Attribute> availableAttributes;
   @override
   final bool didGoBack;
 
-  /// True when [availableAttributes] are of the issued PID instead of a preview, in which case the PID is only added
-  /// to the wallet after the user accepts it and confirms with their PIN again.
-  final bool issuedForReview;
-
-  const WalletPersonalizeCheckData({
-    required this.availableAttributes,
-    this.didGoBack = false,
-    this.issuedForReview = false,
-  });
+  const WalletPersonalizeCheckData({required this.availableAttributes, this.didGoBack = false});
 
   @override
   FlowProgress get stepperProgress =>
       FlowProgress(currentStep: OnboardingHelper.totalSteps - 2, totalSteps: OnboardingHelper.totalSteps);
 
   @override
-  List<Object?> get props => [availableAttributes, issuedForReview, ...super.props];
+  List<Object?> get props => [availableAttributes, ...super.props];
 }
 
+/// Asks for the PIN to add the retrieved PID to the wallet.
 class WalletPersonalizeConfirmPin extends WalletPersonalizeState {
   /// Used to return to [WalletPersonalizeCheckData] when user presses back
   final List<Attribute> attributes;
 
-  /// True when the PID was already issued for review, so confirming with the PIN commits it to the wallet.
-  final bool issuedForReview;
-
-  const WalletPersonalizeConfirmPin(this.attributes, {this.issuedForReview = false});
+  const WalletPersonalizeConfirmPin(this.attributes);
 
   @override
   FlowProgress get stepperProgress =>
@@ -95,7 +84,7 @@ class WalletPersonalizeConfirmPin extends WalletPersonalizeState {
   bool get canGoBack => true;
 
   @override
-  List<Object?> get props => [attributes, issuedForReview, ...super.props];
+  List<Object?> get props => [attributes, ...super.props];
 }
 
 class WalletPersonalizeSuccess extends WalletPersonalizeState {

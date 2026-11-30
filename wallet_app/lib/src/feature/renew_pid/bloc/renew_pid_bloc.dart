@@ -57,11 +57,8 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     emit(const RenewPidVerifyingDigidAuthentication());
     final result = await _continuePidIssuanceUseCase.invoke(event.authUrl);
     await result.process(
-      onSuccess: (result) => switch (result) {
-        ContinuePidIssuancePreviews(:final attributes) => emit(RenewPidCheckData(availableAttributes: attributes)),
-        // Without previews there is nothing to check yet, the PID is retrieved after entering the PIN.
-        ContinuePidIssuanceNoPreviews() => emit(const RenewPidConfirmPinToRetrieve()),
-      },
+      // There is nothing to check yet, the PID is retrieved after entering the PIN.
+      onSuccess: (_) => emit(const RenewPidConfirmPinToRetrieve()),
       onError: (error) => _handleApplicationError(error, emit),
     );
   }
@@ -85,13 +82,11 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
   }
 
   FutureOr<void> _onPidRetrieved(RenewPidPidRetrieved event, Emitter<RenewPidState> emit) {
-    emit(RenewPidCheckData(availableAttributes: event.attributes, issuedForReview: true));
+    emit(RenewPidCheckData(availableAttributes: event.attributes));
   }
 
   FutureOr<void> _onAttributesConfirmed(RenewPidAttributesConfirmed event, Emitter<RenewPidState> emit) {
-    final state = this.state;
-    final issuedForReview = state is RenewPidCheckData && state.issuedForReview;
-    emit(RenewPidConfirmPin(event.previewAttributes, issuedForReview: issuedForReview));
+    emit(RenewPidConfirmPin(event.attributes));
   }
 
   FutureOr<void> _onAttributesRejected(RenewPidAttributesRejected event, Emitter<RenewPidState> emit) {
@@ -115,13 +110,7 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     final state = this.state;
     if (!state.canGoBack) return;
     if (state is RenewPidConfirmPin) {
-      emit(
-        RenewPidCheckData(
-          availableAttributes: state.attributes,
-          didGoBack: true,
-          issuedForReview: state.issuedForReview,
-        ),
-      );
+      emit(RenewPidCheckData(availableAttributes: state.attributes, didGoBack: true));
     }
   }
 

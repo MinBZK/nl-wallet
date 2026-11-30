@@ -2340,10 +2340,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
       case 0:
         return DisclosureBasedIssuanceResult_NoIssuableAttestations();
       case 1:
-        return DisclosureBasedIssuanceResult_Previews(
-          dco_decode_list_attestation_presentation(raw[1]),
-        );
-      case 2:
         return DisclosureBasedIssuanceResult_IssuedForReview(
           dco_decode_list_attestation_presentation(raw[1]),
         );
@@ -2537,11 +2533,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
           dco_decode_String(raw[1]),
         );
       case 1:
-        return IssuanceStartResult_Previews(
-          dco_decode_list_attestation_presentation(raw[1]),
-        );
-      case 2:
-        return IssuanceStartResult_NoPreviews(
+        return IssuanceStartResult_Authorized(
           issuer: dco_decode_box_autoadd_organization(raw[1]),
         );
       default:
@@ -3445,9 +3437,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
         return DisclosureBasedIssuanceResult_NoIssuableAttestations();
       case 1:
         var var_field0 = sse_decode_list_attestation_presentation(deserializer);
-        return DisclosureBasedIssuanceResult_Previews(var_field0);
-      case 2:
-        var var_field0 = sse_decode_list_attestation_presentation(deserializer);
         return DisclosureBasedIssuanceResult_IssuedForReview(var_field0);
       default:
         throw UnimplementedError('');
@@ -3646,11 +3635,8 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
         var var_field0 = sse_decode_String(deserializer);
         return IssuanceStartResult_AuthorizationUrl(var_field0);
       case 1:
-        var var_field0 = sse_decode_list_attestation_presentation(deserializer);
-        return IssuanceStartResult_Previews(var_field0);
-      case 2:
         var var_issuer = sse_decode_box_autoadd_organization(deserializer);
-        return IssuanceStartResult_NoPreviews(issuer: var_issuer);
+        return IssuanceStartResult_Authorized(issuer: var_issuer);
       default:
         throw UnimplementedError('');
     }
@@ -4926,11 +4912,8 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
     switch (self) {
       case DisclosureBasedIssuanceResult_NoIssuableAttestations():
         sse_encode_i_32(0, serializer);
-      case DisclosureBasedIssuanceResult_Previews(field0: final field0):
-        sse_encode_i_32(1, serializer);
-        sse_encode_list_attestation_presentation(field0, serializer);
       case DisclosureBasedIssuanceResult_IssuedForReview(field0: final field0):
-        sse_encode_i_32(2, serializer);
+        sse_encode_i_32(1, serializer);
         sse_encode_list_attestation_presentation(field0, serializer);
     }
   }
@@ -5088,11 +5071,8 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
       case IssuanceStartResult_AuthorizationUrl(field0: final field0):
         sse_encode_i_32(0, serializer);
         sse_encode_String(field0, serializer);
-      case IssuanceStartResult_Previews(field0: final field0):
+      case IssuanceStartResult_Authorized(issuer: final issuer):
         sse_encode_i_32(1, serializer);
-        sse_encode_list_attestation_presentation(field0, serializer);
-      case IssuanceStartResult_NoPreviews(issuer: final issuer):
-        sse_encode_i_32(2, serializer);
         sse_encode_box_autoadd_organization(issuer, serializer);
     }
   }

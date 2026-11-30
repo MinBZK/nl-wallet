@@ -3,8 +3,7 @@ use crate::models::organization::Organization;
 
 pub enum IssuanceStartResult {
     AuthorizationUrl(String),
-    Previews(Vec<AttestationPresentation>),
-    NoPreviews { issuer: Organization },
+    Authorized { issuer: Organization },
 }
 
 impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
@@ -12,7 +11,7 @@ impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
         use wallet::IssuanceStartResult::*;
         match source {
             AuthorizationUrl(url) => IssuanceStartResult::AuthorizationUrl(url.into()),
-            Authorized { issuer } => IssuanceStartResult::NoPreviews {
+            Authorized { issuer } => IssuanceStartResult::Authorized {
                 issuer: (*issuer).into(),
             },
         }
@@ -21,7 +20,6 @@ impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
 
 pub enum DisclosureBasedIssuanceResult {
     NoIssuableAttestations,
-    Previews(Vec<AttestationPresentation>),
     IssuedForReview(Vec<AttestationPresentation>),
 }
 

@@ -5,8 +5,6 @@ import '../../../../domain/model/attribute/attribute.dart';
 import '../../../../domain/model/card/wallet_card.dart';
 import '../../../../domain/model/disclosure/disclose_card_request.dart';
 import '../../../../domain/model/disclosure/disclosure_session_type.dart';
-import '../../../../domain/model/issuance/continue_issuance_result.dart';
-import '../../../../domain/model/issuance/disclose_for_issuance_result.dart';
 import '../../../../domain/model/issuance/start_issuance_result.dart';
 import '../../../../domain/model/organization.dart';
 import '../../../../util/mapper/mapper.dart';
@@ -65,25 +63,21 @@ class CoreIssuanceRepository implements IssuanceRepository {
     switch (result) {
       case core.IssuanceStartResult_AuthorizationUrl(field0: final authUrl):
         return StartIssuanceAuthorizationRequired(authUrl);
-      case core.IssuanceStartResult_Previews(field0: final cards):
-        return StartIssuancePreAuthorizedOffer(_attestationMapper.mapList(cards));
-      case core.IssuanceStartResult_NoPreviews(:final issuer):
-        return StartIssuanceNoPreviews(issuer: _relyingPartyMapper.map(issuer));
+      case core.IssuanceStartResult_Authorized(:final issuer):
+        return StartIssuanceAuthorized(issuer: _relyingPartyMapper.map(issuer));
     }
   }
 
   @override
-  Future<DiscloseForIssuanceResult> discloseForIssuance(String pin, List<int> selectedIndices) async {
+  Future<List<WalletCard>> discloseForIssuance(String pin, List<int> selectedIndices) async {
     final result = await _walletCore.continueDisclosureBasedIssuance(pin, selectedIndices);
     switch (result) {
       case core.DisclosureBasedIssuanceInstructionResult_Ok(field0: final result):
         switch (result) {
-          case core.DisclosureBasedIssuanceResult_Previews(field0: final cards):
-            return DiscloseForIssuanceResult.previews(_attestationMapper.mapList(cards));
           case core.DisclosureBasedIssuanceResult_NoIssuableAttestations():
-            return const DiscloseForIssuanceResult.previews([]);
+            return [];
           case core.DisclosureBasedIssuanceResult_IssuedForReview(field0: final cards):
-            return DiscloseForIssuanceResult.issuedForReview(_attestationMapper.mapList(cards));
+            return _attestationMapper.mapList(cards);
         }
       case core.DisclosureBasedIssuanceInstructionResult_InstructionError():
         throw result.error;
@@ -91,26 +85,9 @@ class CoreIssuanceRepository implements IssuanceRepository {
   }
 
   @override
-  Future<ContinueIssuanceResult> continueIssuance(String uri) async {
-    final result = await _walletCore.continueIssuance(uri);
-    switch (result) {
-      case core.IssuanceContinueResult_Previews(field0: final cards):
-        return ContinueIssuancePreviews(_attestationMapper.mapList(cards));
-      case core.IssuanceContinueResult_NoPreviews(:final issuer):
-        return ContinueIssuanceNoPreviews(issuer: _relyingPartyMapper.map(issuer));
-    }
-  }
-
-  @override
-  Future<void> acceptIssuance(String pin, Iterable<WalletCard> cards) async {
-    // [cards] are currently unused, these will become relevant when we implement selective issuance.
-    final result = await _walletCore.acceptIssuance(pin);
-    switch (result) {
-      case core.WalletInstructionResult_Ok():
-        return;
-      case core.WalletInstructionResult_InstructionError():
-        throw result.error;
-    }
+  Future<Organization> continueIssuance(String uri) async {
+    final issuer = await _walletCore.continueIssuance(uri);
+    return _relyingPartyMapper.map(issuer);
   }
 
   @override

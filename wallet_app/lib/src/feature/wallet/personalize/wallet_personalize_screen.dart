@@ -318,7 +318,6 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
 
   Widget _buildConfirmPinPage(BuildContext context, WalletPersonalizeConfirmPin state) {
     return WalletPersonalizeConfirmPinPage(
-      issuedForReview: state.issuedForReview,
       onPidAccepted: (result) => context.bloc.add(WalletPersonalizePinConfirmed(result)),
       onAcceptPidFailed: (context, state) => context.bloc.add(WalletPersonalizeAcceptPidFailed(error: state.error)),
     );

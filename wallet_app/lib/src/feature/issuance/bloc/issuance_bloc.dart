@@ -11,8 +11,6 @@ import '../../../domain/model/card/wallet_card.dart';
 import '../../../domain/model/disclosure/disclose_card_request.dart';
 import '../../../domain/model/disclosure/disclosure_session_type.dart';
 import '../../../domain/model/flow_progress.dart';
-import '../../../domain/model/issuance/continue_issuance_result.dart';
-import '../../../domain/model/issuance/disclose_for_issuance_result.dart';
 import '../../../domain/model/issuance/start_issuance_result.dart';
 import '../../../domain/model/organization.dart';
 import '../../../domain/model/result/application_error.dart';
@@ -35,10 +33,10 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
 
   StartIssuanceResult? _startIssuanceResult;
 
-  /// The issuer of a session without previews, set when the user is asked to confirm it.
-  Organization? _issuerWithoutPreviews;
+  /// The issuer, set when the user is asked to confirm it.
+  Organization? _issuer;
 
-  Organization? get relyingParty => _startIssuanceResult?.relyingParty ?? _issuerWithoutPreviews;
+  Organization? get relyingParty => _startIssuanceResult?.relyingParty ?? _issuer;
 
   bool get isCrossDeviceFlow {
     assert(_startIssuanceResult != null, '_startIssuanceResult should be set to correctly fetch isCrossDeviceFlow');
@@ -60,12 +58,9 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     on<IssuanceIssuerApproved>(_onIssuanceIssuerApproved);
     on<IssuanceShareRequestedAttributesDeclined>(_onIssuanceShareRequestedAttributesDeclined);
     on<IssuancePinForDisclosureConfirmed>(_onPinConfirmedForDisclosure);
-    on<IssuancePinForIssuanceConfirmed>(_onPinConfirmedForIssuance);
     on<IssuancePinToRetrieveCardsConfirmed>(_onPinConfirmedToRetrieveCards);
     on<IssuanceRetrievedCardsApproved>(_onRetrievedCardsApproved);
     on<IssuanceConfirmPinFailed>(_onIssuanceConfirmPinFailed);
-    on<IssuanceApproveCards>(_onCardsApproved);
-    on<IssuanceCardToggled>(_onIssuanceCardToggled);
     on<IssuanceStopRequested>(_onIssuanceStopRequested);
     on<IssuanceAlternativeCardSelected>(_onAlternativeCardSelected);
     on<IssuanceSessionContinued>(_onSessionContinued);
@@ -104,9 +99,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
             );
           case StartIssuanceAuthorizationRequired(:final authUrl):
             emit(IssuanceAuthenticateWithIssuer(authUrl: authUrl));
-          case StartIssuancePreAuthorizedOffer():
-            emit(IssuanceReviewCards.init(cards: result.previews));
-          case StartIssuanceNoPreviews(:final issuer):
+          case StartIssuanceAuthorized(:final issuer):
             _emitConfirmIssuer(issuer, emit);
         }
       },
@@ -130,12 +123,6 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
 
     // Shortcut back behaviour, as [_startIssuanceResult] is not necessarily set
     // in the credential-offer flow (i.e. IssuanceSessionContinued)
-    if (state is IssuanceProvidePinForIssuance && state.cards.isNotEmpty) {
-      emit(IssuanceReviewCards.init(cards: state.cards, afterBackPressed: true));
-      return;
-    }
-
-    // Without previews there are no cards to review yet, so navigate back to confirming the issuer.
     if (state is IssuanceProvidePinToRetrieveCards) {
       emit(IssuanceConfirmIssuer(organization: state.organization, afterBackPressed: true));
       return;
@@ -154,9 +141,6 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
             afterBackPressed: true,
           ),
         );
-      case IssuanceProvidePinForIssuance():
-        // Once we support selecting cards, we need to make sure we also provide the previously unselected cards here
-        emit(IssuanceReviewCards.init(cards: state.cards, afterBackPressed: true));
       default:
         assert(!state.canGoBack, 'State indicates user can navigate back, but state not updated');
         Fimber.w('State $state does not support back navigation');
@@ -179,8 +163,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
           ),
         );
       case StartIssuanceAuthorizationRequired():
-      case StartIssuancePreAuthorizedOffer():
-      case StartIssuanceNoPreviews():
+      case StartIssuanceAuthorized():
         final error = UnsupportedError('Can not navigate with ${result.runtimeType} result from $state state');
         await _handleApplicationError(GenericError('Unexpected flow', sourceError: error), emit);
     }
@@ -189,12 +172,12 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
   void _onIssuanceIssuerApproved(IssuanceIssuerApproved event, Emitter<IssuanceState> emit) {
     final state = this.state;
     if (state is! IssuanceConfirmIssuer) throw UnsupportedError('Incorrect state to $state');
-    // Without previews there are no cards to show yet, they are retrieved after entering the PIN and reviewed afterwards.
+    // There are no cards to show yet, they are retrieved after entering the PIN and reviewed afterwards.
     emit(IssuanceProvidePinToRetrieveCards(organization: state.organization));
   }
 
   void _emitConfirmIssuer(Organization organization, Emitter<IssuanceState> emit) {
-    _issuerWithoutPreviews = organization;
+    _issuer = organization;
     emit(IssuanceConfirmIssuer(organization: organization));
   }
 
@@ -210,26 +193,13 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     emit(IssuanceLoadInProgress(state.stepperProgress));
     await Future.delayed(Duration(seconds: Environment.mockRepositories ? 2 : 0));
 
-    switch (event.result) {
-      case DiscloseForIssuancePreviews(:final cards) when cards.isEmpty:
-        final relyingParty = _startIssuanceResult?.relyingParty;
-        assert(relyingParty != null, 'Relying party should be available after disclosing successfully');
-        emit(IssuanceNoCardsRetrieved(organization: relyingParty!));
-      case DiscloseForIssuancePreviews(:final cards):
-        emit(IssuanceReviewCards.init(cards: cards));
-      case DiscloseForIssuanceIssuedForReview(:final cards):
-        emit(IssuanceReviewRetrievedCards(cards: cards));
+    if (event.cards.isEmpty) {
+      final relyingParty = _startIssuanceResult?.relyingParty;
+      assert(relyingParty != null, 'Relying party should be available after disclosing successfully');
+      emit(IssuanceNoCardsRetrieved(organization: relyingParty!));
+    } else {
+      emit(IssuanceReviewRetrievedCards(cards: event.cards));
     }
-  }
-
-  Future<void> _onPinConfirmedForIssuance(IssuancePinForIssuanceConfirmed event, Emitter<IssuanceState> emit) async {
-    final state = tryCast<IssuanceProvidePinForIssuance>(this.state);
-    if (state == null) throw StateError('Bloc in invalid state: $state');
-
-    emit(IssuanceLoadInProgress(state.stepperProgress));
-    await Future.delayed(Duration(seconds: Environment.mockRepositories ? 2 : 0));
-
-    emit(IssuanceCompleted(addedCards: state.cards));
   }
 
   Future<void> _onPinConfirmedToRetrieveCards(
@@ -261,28 +231,8 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     );
   }
 
-  void _onCardsApproved(IssuanceApproveCards event, Emitter<IssuanceState> emit) {
-    if (event.cards.isEmpty) {
-      _handleApplicationError(
-        GenericError(
-          'trying to add zero cards',
-          sourceError: UnimplementedError('Card selection not yet implemented'),
-        ),
-        emit,
-      );
-    } else {
-      emit(IssuanceProvidePinForIssuance(cards: event.cards));
-    }
-  }
-
   Future<void> _onIssuanceStopRequested(IssuanceStopRequested event, Emitter<IssuanceState> emit) async =>
       _stopIssuance(emit);
-
-  FutureOr<void> _onIssuanceCardToggled(IssuanceCardToggled event, Emitter<IssuanceState> emit) {
-    final state = this.state;
-    if (state is! IssuanceReviewCards) throw UnsupportedError('Incorrect state to $state');
-    emit(state.toggleCard(event.card));
-  }
 
   Future<void> _stopIssuance(Emitter<IssuanceState> emit) async {
     final cancelResult = await _cancelSessionUseCase.invoke();
@@ -326,14 +276,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
   Future<void> _onSessionContinued(IssuanceSessionContinued event, Emitter<IssuanceState> emit) async {
     final result = await _continueIssuanceUseCase.invoke(event.authorizationUri);
     await result.process(
-      onSuccess: (result) {
-        switch (result) {
-          case ContinueIssuancePreviews(:final previews):
-            emit(IssuanceReviewCards.init(cards: previews));
-          case ContinueIssuanceNoPreviews(:final issuer):
-            _emitConfirmIssuer(issuer, emit);
-        }
-      },
+      onSuccess: (issuer) => _emitConfirmIssuer(issuer, emit),
       onError: (error) => _handleApplicationError(error, emit),
     );
   }
@@ -341,7 +284,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
   @override
   Future<void> close() async {
     _startIssuanceResult = null;
-    _issuerWithoutPreviews = null;
+    _issuer = null;
     _cardRequestsSelectionCache = null;
     // If state == IssuanceAuthenticateWithIssuer this is the old (about to be replaced) IssuanceBloc.
     if (state is! IssuanceAuthenticateWithIssuer) await _cancelSessionUseCase.invoke();

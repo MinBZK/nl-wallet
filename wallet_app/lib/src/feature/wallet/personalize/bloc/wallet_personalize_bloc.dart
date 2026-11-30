@@ -15,7 +15,6 @@ import '../../../../domain/usecase/pid/continue_pid_issuance_usecase.dart';
 import '../../../../domain/usecase/pid/get_pid_issuance_url_usecase.dart';
 import '../../../../domain/usecase/session/cancel_session_usecase.dart';
 import '../../../../domain/usecase/wallet/is_wallet_initialized_with_pid_usecase.dart';
-import '../../../../util/cast_util.dart';
 import '../../../../util/helper/onboarding_helper.dart';
 import '../../../../wallet_core/error/core_error.dart';
 
@@ -38,7 +37,6 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     bool continueFromDigiD = false,
   }) : super(continueFromDigiD ? const WalletPersonalizeAuthenticating() : const WalletPersonalizeInitial()) {
     on<WalletPersonalizeLoginWithDigidClicked>(_onLoginWithDigidClicked);
-    on<WalletPersonalizeLoginWithDigidSucceeded>(_onLoginWithDigidSucceeded);
     on<WalletPersonalizeLoginWithDigidFailed>(_onLoginWithDigidFailed);
     on<WalletPersonalizeAcceptPidFailed>(_onAcceptPidFailed);
     on<WalletPersonalizeOfferingAccepted>(_onOfferingVerified);
@@ -63,11 +61,8 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     emit(const WalletPersonalizeAuthenticating());
     final continueResult = await continuePidIssuanceUseCase.invoke(event.authUrl);
     await continueResult.process(
-      onSuccess: (result) => switch (result) {
-        ContinuePidIssuancePreviews(:final attributes) => add(WalletPersonalizeLoginWithDigidSucceeded(attributes)),
-        // Without previews there is nothing to check yet, the PID is retrieved after entering the PIN.
-        ContinuePidIssuanceNoPreviews() => emit(const WalletPersonalizeConfirmPinToRetrieve()),
-      },
+      // There is nothing to check yet, the PID is retrieved after entering the PIN.
+      onSuccess: (_) => emit(const WalletPersonalizeConfirmPinToRetrieve()),
       onError: (error) {
         switch (error) {
           case DeniedPidIssuanceError():
@@ -109,15 +104,8 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     );
   }
 
-  Future<void> _onLoginWithDigidSucceeded(
-    WalletPersonalizeLoginWithDigidSucceeded event,
-    Emitter<WalletPersonalizeState> emit,
-  ) async {
-    emit(WalletPersonalizeCheckData(availableAttributes: event.previewAttributes));
-  }
-
   Future<void> _onPidRetrieved(WalletPersonalizePidRetrieved event, Emitter<WalletPersonalizeState> emit) async {
-    emit(WalletPersonalizeCheckData(availableAttributes: event.attributes, issuedForReview: true));
+    emit(WalletPersonalizeCheckData(availableAttributes: event.attributes));
   }
 
   Future<void> _onLoginWithDigidFailed(
@@ -144,8 +132,7 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     WalletPersonalizeOfferingAccepted event,
     Emitter<WalletPersonalizeState> emit,
   ) async {
-    final issuedForReview = tryCast<WalletPersonalizeCheckData>(state)?.issuedForReview ?? false;
-    emit(WalletPersonalizeConfirmPin(event.previewAttributes, issuedForReview: issuedForReview));
+    emit(WalletPersonalizeConfirmPin(event.attributes));
   }
 
   Future<void> _onOfferingRejected(
@@ -167,13 +154,7 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     final state = this.state;
     if (state.canGoBack) {
       if (state is WalletPersonalizeConfirmPin) {
-        emit(
-          WalletPersonalizeCheckData(
-            didGoBack: true,
-            availableAttributes: state.attributes,
-            issuedForReview: state.issuedForReview,
-          ),
-        );
+        emit(WalletPersonalizeCheckData(didGoBack: true, availableAttributes: state.attributes));
       }
     }
   }

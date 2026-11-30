@@ -4,7 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
-import 'package:wallet/src/domain/usecase/pid/accept_offered_pid_usecase.dart';
+import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/feature/common/dialog/stop_digid_login_dialog.dart';
 import 'package:wallet/src/feature/renew_pid/bloc/renew_pid_bloc.dart';
 import 'package:wallet/src/feature/renew_pid/renew_pid_screen.dart';
@@ -101,7 +101,7 @@ void main() {
           RenewPidConfirmPin(sampleAttributes),
         ),
         providers: [
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (c) => MockAcceptOfferedPidUseCase()),
+          RepositoryProvider<CommitIssuedPidUseCase>(create: (c) => MockCommitIssuedPidUseCase()),
         ],
       );
       await screenMatchesGolden('confirm_pin.light');
@@ -114,7 +114,7 @@ void main() {
           const RenewPidUpdatingCards(),
         ),
         providers: [
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (c) => MockAcceptOfferedPidUseCase()),
+          RepositoryProvider<CommitIssuedPidUseCase>(create: (c) => MockCommitIssuedPidUseCase()),
         ],
       );
       await screenMatchesGolden('updating_cards.light');

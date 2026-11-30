@@ -64,7 +64,6 @@ import 'package:wallet/src/domain/usecase/event/get_wallet_events_pid_usecase.da
 import 'package:wallet/src/domain/usecase/event/observe_recent_wallet_events_usecase.dart';
 import 'package:wallet/src/domain/usecase/help/get_help_categories_usecase.dart';
 import 'package:wallet/src/domain/usecase/help/get_help_topic_blocks_usecase.dart';
-import 'package:wallet/src/domain/usecase/issuance/accept_issuance_usecase.dart';
 import 'package:wallet/src/domain/usecase/issuance/commit_issued_cards_usecase.dart';
 import 'package:wallet/src/domain/usecase/issuance/continue_issuance_usecase.dart';
 import 'package:wallet/src/domain/usecase/issuance/issue_cards_for_review_usecase.dart';
@@ -79,7 +78,6 @@ import 'package:wallet/src/domain/usecase/notification/set_direct_os_notificatio
 import 'package:wallet/src/domain/usecase/notification/set_push_notifications_setting_usecase.dart';
 import 'package:wallet/src/domain/usecase/permission/check_permission_usecase.dart';
 import 'package:wallet/src/domain/usecase/permission/request_permission_usecase.dart';
-import 'package:wallet/src/domain/usecase/pid/accept_offered_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/check_is_pid.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/continue_pid_issuance_usecase.dart';
@@ -194,8 +192,6 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<Workmanager>()])
 /// Mock use cases
 @GenerateNiceMocks([MockSpec<AcceptDisclosureUseCase>()])
-@GenerateNiceMocks([MockSpec<AcceptIssuanceUseCase>()])
-@GenerateNiceMocks([MockSpec<AcceptOfferedPidUseCase>()])
 @GenerateNiceMocks([MockSpec<AcceptSignAgreementUseCase>()])
 @GenerateNiceMocks([MockSpec<CancelSessionUseCase>()])
 @GenerateNiceMocks([MockSpec<CancelPinRecoveryUseCase>()])
@@ -356,8 +352,6 @@ class Mocks {
 
     // Use cases
     sl.registerFactory<AcceptDisclosureUseCase>(MockAcceptDisclosureUseCase.new);
-    sl.registerFactory<AcceptIssuanceUseCase>(MockAcceptIssuanceUseCase.new);
-    sl.registerFactory<AcceptOfferedPidUseCase>(MockAcceptOfferedPidUseCase.new);
     sl.registerFactory<AcceptSignAgreementUseCase>(MockAcceptSignAgreementUseCase.new);
     sl.registerFactory<CancelSessionUseCase>(MockCancelSessionUseCase.new);
     sl.registerFactory<CancelPinRecoveryUseCase>(MockCancelPinRecoveryUseCase.new);

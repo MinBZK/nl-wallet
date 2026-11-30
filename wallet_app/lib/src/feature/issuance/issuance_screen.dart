@@ -46,7 +46,6 @@ import 'issuance_request_details_screen.dart';
 import 'issuance_stop_sheet.dart';
 import 'page/issuance_confirm_issuer_page.dart';
 import 'page/issuance_confirm_pin_for_disclosure_page.dart';
-import 'page/issuance_confirm_pin_for_issuance_page.dart';
 import 'page/issuance_confirm_pin_to_retrieve_cards_page.dart';
 import 'page/issuance_review_cards_page.dart';
 import 'page/issuance_stopped_page.dart';
@@ -127,13 +126,11 @@ class IssuanceScreen extends StatelessWidget {
           IssuanceAuthenticateWithIssuer(:final authUrl) => _buildAuthenticateWithIssuer(context, authUrl),
           IssuanceCheckOrganization() => _buildCheckOrganizationPage(context, state),
           IssuanceMissingAttributes() => _buildMissingAttributes(context, state),
-          IssuanceReviewCards() => _buildReviewCardsPage(context, state),
           IssuanceConfirmIssuer() => _buildConfirmIssuerPage(context, state),
           IssuanceCompleted() => _buildIssuanceCompletedPage(context, state),
           IssuanceStopped() => _buildStoppedPage(context, state),
           IssuanceError(:final error, :final returnUrl) => _buildGenericErrorPage(context, error, returnUrl: returnUrl),
           IssuanceProvidePinForDisclosure() => _buildProvidePinForDisclosurePage(context, state),
-          IssuanceProvidePinForIssuance() => _buildProvidePinForIssuancePage(context, state),
           IssuanceProvidePinToRetrieveCards() => _buildProvidePinToRetrieveCardsPage(context),
           IssuanceReviewRetrievedCards() => _buildReviewRetrievedCardsPage(context, state),
           IssuanceNoCardsRetrieved() => _buildNoCardsReceived(context, state),
@@ -213,22 +210,12 @@ class IssuanceScreen extends StatelessWidget {
     return Provider<DiscloseForIssuanceUseCase>(
       create: (context) => DiscloseForIssuanceUseCaseImpl(context.read(), state.selectedIndices),
       child: IssuanceConfirmPinForDisclosurePage(
-        onPinValidated: (result) => context.bloc.add(IssuancePinForDisclosureConfirmed(result: result)),
+        onPinValidated: (cards) => context.bloc.add(IssuancePinForDisclosureConfirmed(cards: cards)),
         onConfirmWithPinFailed: (context, errorState) => context.bloc.add(
           IssuanceConfirmPinFailed(error: errorState.error),
         ),
         onForgotPinPressed: () => _onForgotPinPressed(context),
       ),
-    );
-  }
-
-  Widget _buildProvidePinForIssuancePage(BuildContext context, IssuanceProvidePinForIssuance state) {
-    return IssuanceConfirmPinForIssuancePage(
-      onPinValidated: (_) => context.bloc.add(const IssuancePinForIssuanceConfirmed()),
-      onConfirmWithPinFailed: (context, errorState) =>
-          context.bloc.add(IssuanceConfirmPinFailed(error: errorState.error)),
-      cards: state.cards,
-      onForgotPinPressed: () => _onForgotPinPressed(context),
     );
   }
 
@@ -243,24 +230,13 @@ class IssuanceScreen extends StatelessWidget {
 
   Future<void> _onForgotPinPressed(BuildContext context) async {
     final state = context.bloc.state;
-    final session = state is IssuanceProvidePinForIssuance || state is IssuanceProvidePinToRetrieveCards
-        ? StopCopyVariant.issuance
-        : StopCopyVariant.disclosure;
+    final session = state is IssuanceProvidePinToRetrieveCards ? StopCopyVariant.issuance : StopCopyVariant.disclosure;
     final organizationName = context.bloc.relyingParty?.displayName;
     final stopped = await StopToResetPinDialog.show(context, session, organizationName: organizationName);
     if (stopped && context.mounted) {
       context.bloc.add(const IssuanceStopRequested());
       await ForgotPinScreen.show(context, popToDashboard: true);
     }
-  }
-
-  Widget _buildReviewCardsPage(BuildContext context, IssuanceReviewCards state) {
-    return IssuanceReviewCardsPage(
-      offeredCards: state.offeredCards,
-      renewedCards: state.renewedCards,
-      onAccept: (acceptedCards) => context.bloc.add(IssuanceApproveCards(cards: acceptedCards)),
-      onDecline: () => _stopIssuance(context),
-    );
   }
 
   Widget _buildReviewRetrievedCardsPage(BuildContext context, IssuanceReviewRetrievedCards state) {
@@ -412,15 +388,9 @@ class IssuanceScreen extends StatelessWidget {
         state.organization,
       ),
       IssuanceMissingAttributes() => context.l10n.missingAttributesPageTitle,
-      IssuanceProvidePinForIssuance() => '',
       IssuanceProvidePinForDisclosure() => '',
       IssuanceProvidePinToRetrieveCards() => '',
       IssuanceReviewRetrievedCards() => IssuanceReviewCardsPage.resolveTitle(
-        context,
-        renewedCards: state.renewedCards,
-        offeredCards: state.offeredCards,
-      ),
-      IssuanceReviewCards() => IssuanceReviewCardsPage.resolveTitle(
         context,
         renewedCards: state.renewedCards,
         offeredCards: state.offeredCards,
@@ -446,7 +416,6 @@ class IssuanceScreen extends StatelessWidget {
         }
       case IssuanceProvidePinForDisclosure():
         return ReportingGroup.disclosureConfirmMultipleAttributes;
-      case IssuanceReviewCards():
       case IssuanceReviewRetrievedCards():
         return ReportingGroup.issuanceConfirmCards;
       case IssuanceMissingAttributes():
