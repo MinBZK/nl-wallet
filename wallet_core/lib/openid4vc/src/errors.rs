@@ -24,7 +24,6 @@ use crate::authorizing_issuer::AuthorizationRequestError;
 use crate::authorizing_issuer::AuthorizeError;
 use crate::authorizing_issuer::CompleteAuthorizationError;
 use crate::authorizing_issuer::ParError;
-use crate::issuer::CredentialPreviewError;
 use crate::issuer::CredentialRequestError;
 use crate::issuer::IssuanceError;
 use crate::issuer::TokenRequestError;
@@ -320,22 +319,6 @@ impl ErrorStatusCode for CredentialPreviewErrorCode {
             Self::InvalidToken => StatusCode::UNAUTHORIZED,
 
             Self::ServerError => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-}
-
-impl ErrorWithCode for CredentialPreviewError {
-    type ErrorCode = CredentialPreviewErrorCode;
-
-    fn error_code(&self) -> Self::ErrorCode {
-        match self {
-            Self::IssuanceError(IssuanceError::SessionStore(_)) => CredentialPreviewErrorCode::ServerError,
-
-            Self::IssuanceError(_) => CredentialPreviewErrorCode::InvalidRequest,
-
-            Self::MalformedToken | CredentialPreviewError::Unauthorized => CredentialPreviewErrorCode::InvalidToken,
-
-            Self::MissingCredentialConfiguration(_) => CredentialPreviewErrorCode::ServerError,
         }
     }
 }

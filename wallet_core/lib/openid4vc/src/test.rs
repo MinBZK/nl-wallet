@@ -358,7 +358,6 @@ where
         NonZeroU8::new(4).unwrap(),
         HashSet::from([MOCK_WALLET_CLIENT_ID.to_string()]),
         credential_configs,
-        false,
         wptl_trust_anchors,
         sessions,
         MemoryNonceStore::new(),

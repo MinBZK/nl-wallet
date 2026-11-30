@@ -938,10 +938,6 @@ pub fn pid_issuer_settings(db_url: Url, wptl_ca_override: Option<&Ca>) -> PidIss
         .server_settings
         .wallet_server
         .port = 0;
-    pid_settings
-        .authorizing_issuer_settings
-        .issuer_settings
-        .credential_preview_endpoint = false;
 
     if let Some(wptl_ca) = wptl_ca_override {
         pid_settings
@@ -973,7 +969,6 @@ pub fn issuance_server_settings(
 
     settings.issuer_settings.server_settings.wallet_server.ip = IpAddr::from_str("127.0.0.1").unwrap();
     settings.issuer_settings.server_settings.wallet_server.port = 0;
-    settings.issuer_settings.credential_preview_endpoint = false;
 
     let root_ca = read_file("di.ca.crt.der").try_into().unwrap();
     let tls_config = TlsServerConfig {
@@ -997,7 +992,6 @@ pub fn pacf_issuance_server_settings(db_url: Url) -> PacfIssuanceServerSettings 
 
     settings.0.server_settings.wallet_server.ip = IpAddr::from_str("127.0.0.1").unwrap();
     settings.0.server_settings.wallet_server.port = 0;
-    settings.0.credential_preview_endpoint = false;
 
     settings.0.server_settings.internal_server = ServerAuth::InternalEndpoint(Server {
         ip: IpAddr::from_str("127.0.0.1").unwrap(),
@@ -1217,10 +1211,6 @@ pub fn acf_demo_issuer_settings(db_url: Url, wptl_ca_override: Option<&Ca>) -> A
         ip: IpAddr::from_str("127.0.0.1").unwrap(),
         port: 0,
     });
-    settings
-        .authorizing_issuer_settings
-        .issuer_settings
-        .credential_preview_endpoint = false;
 
     if let Some(wptl_ca) = wptl_ca_override {
         settings.authorizing_issuer_settings.issuer_settings.wptl_trust_anchors = wptl_ca.to_trust_anchors();

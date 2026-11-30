@@ -1,7 +1,6 @@
 ${ISSUANCE_SERVER_URL}.well-known/openid-credential-issuer
 ${ISSUANCE_SERVER_URL}.well-known/oauth-authorization-server
 ${ISSUANCE_SERVER_URL}issuance/token
-${ISSUANCE_SERVER_URL}issuance/credential_preview
 ${ISSUANCE_SERVER_URL}issuance/nonce
 ${ISSUANCE_SERVER_URL}issuance/credential
 ${ISSUANCE_SERVER_URL}disclosure/${session_token}
