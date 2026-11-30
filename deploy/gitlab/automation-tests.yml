@@ -154,6 +154,8 @@ retrieve-performance-test-results-ont:
   before_script:
     - python3 -m venv venv
     - source venv/bin/activate
+    - printf "machine ${NEXUS_URL#https://}\nlogin ${NEXUS_ROBOT_NAME}\npassword ${NEXUS_ROBOT_SECRET}\n" > ~/.netrc
+    - pip3 config set global.index-url "${NEXUS_URL}/repository/pypi.python.org/simple"
     - pip3 install --no-cache-dir --upgrade pip
     - pip3 install --uploaded-prior-to P3D certifi==2026.10.19 # Exception to the standard 7D rule
     - pip3 install --no-cache-dir -r deploy/qa-util/requirements.txt
