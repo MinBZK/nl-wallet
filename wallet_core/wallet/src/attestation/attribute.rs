@@ -73,7 +73,7 @@ impl AttestationPresentation {
     }
 
     /// Creates an [`AttestationPresentation`] from the contents of a credential, taking its validity from those
-    /// contents. These are available both for a credential preview and for an issued credential.
+    /// contents.
     pub(crate) fn create_from_contents(
         identity: AttestationIdentity,
         format: Format,

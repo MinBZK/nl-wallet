@@ -1564,18 +1564,7 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
     IssuanceContinueResult apiObj,
     wire_cst_issuance_continue_result wireObj,
   ) {
-    if (apiObj is IssuanceContinueResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 0;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
-    if (apiObj is IssuanceContinueResult_NoPreviews) {
-      var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
-      wireObj.tag = 1;
-      wireObj.kind.NoPreviews.issuer = pre_issuer;
-      return;
-    }
+    cst_api_fill_to_wire_organization(apiObj.issuer, wireObj.issuer);
   }
 
   @protected
@@ -2487,44 +2476,6 @@ class WalletCoreWire implements BaseWire {
           ffi.Pointer<wire_cst_list_prim_u_8_strict>,
         )
       >();
-
-  void wire__crate__api__full__accept_issuance(
-    int port_,
-    ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
-  ) {
-    return _wire__crate__api__full__accept_issuance(port_, pin);
-  }
-
-  late final _wire__crate__api__full__accept_issuancePtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.Void Function(
-            ffi.Int64,
-            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
-          )
-        >
-      >('frbgen_wallet_core_wire__crate__api__full__accept_issuance');
-  late final _wire__crate__api__full__accept_issuance = _wire__crate__api__full__accept_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
-
-  void wire__crate__api__full__accept_pid_issuance(
-    int port_,
-    ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
-  ) {
-    return _wire__crate__api__full__accept_pid_issuance(port_, pin);
-  }
-
-  late final _wire__crate__api__full__accept_pid_issuancePtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.Void Function(
-            ffi.Int64,
-            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
-          )
-        >
-      >('frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance');
-  late final _wire__crate__api__full__accept_pid_issuance = _wire__crate__api__full__accept_pid_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
   void wire__crate__api__full__cancel_pin_recovery(int port_) {
     return _wire__crate__api__full__cancel_pin_recovery(port_);
@@ -4631,25 +4582,8 @@ final class wire_cst_flutter_version_state extends ffi.Struct {
   external FlutterVersionStateKind kind;
 }
 
-final class wire_cst_IssuanceContinueResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
-final class wire_cst_IssuanceContinueResult_NoPreviews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_organization> issuer;
-}
-
-final class IssuanceContinueResultKind extends ffi.Union {
-  external wire_cst_IssuanceContinueResult_Previews Previews;
-
-  external wire_cst_IssuanceContinueResult_NoPreviews NoPreviews;
-}
-
 final class wire_cst_issuance_continue_result extends ffi.Struct {
-  @ffi.Int32()
-  external int tag;
-
-  external IssuanceContinueResultKind kind;
+  external wire_cst_organization issuer;
 }
 
 final class wire_cst_IssuanceStartResult_AuthorizationUrl extends ffi.Struct {

@@ -82,7 +82,7 @@ class WalletCore extends BaseEntrypoint<WalletCoreApi, WalletCoreApiImpl, Wallet
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 1643222595;
+  int get rustContentHash => -765685813;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'wallet_core',
@@ -99,10 +99,6 @@ abstract class WalletCoreApi extends BaseApi {
     required List<int> selectedIndices,
     required String pin,
   });
-
-  Future<WalletInstructionResult> crateApiFullAcceptIssuance({required String pin});
-
-  Future<PidIssuanceResult> crateApiFullAcceptPidIssuance({required String pin});
 
   Future<void> crateApiFullCancelPinRecovery();
 
@@ -309,54 +305,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   TaskConstMeta get kCrateApiFullAcceptDisclosureConstMeta => const TaskConstMeta(
     debugName: "accept_disclosure",
     argNames: ["selectedIndices", "pin"],
-  );
-
-  @override
-  Future<WalletInstructionResult> crateApiFullAcceptIssuance({required String pin}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          var arg0 = cst_encode_String(pin);
-          return wire.wire__crate__api__full__accept_issuance(port_, arg0);
-        },
-        codec: DcoCodec(
-          decodeSuccessData: dco_decode_wallet_instruction_result,
-          decodeErrorData: dco_decode_AnyhowException,
-        ),
-        constMeta: kCrateApiFullAcceptIssuanceConstMeta,
-        argValues: [pin],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiFullAcceptIssuanceConstMeta => const TaskConstMeta(
-    debugName: "accept_issuance",
-    argNames: ["pin"],
-  );
-
-  @override
-  Future<PidIssuanceResult> crateApiFullAcceptPidIssuance({required String pin}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          var arg0 = cst_encode_String(pin);
-          return wire.wire__crate__api__full__accept_pid_issuance(port_, arg0);
-        },
-        codec: DcoCodec(
-          decodeSuccessData: dco_decode_pid_issuance_result,
-          decodeErrorData: dco_decode_AnyhowException,
-        ),
-        constMeta: kCrateApiFullAcceptPidIssuanceConstMeta,
-        argValues: [pin],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiFullAcceptPidIssuanceConstMeta => const TaskConstMeta(
-    debugName: "accept_pid_issuance",
-    argNames: ["pin"],
   );
 
   @override
@@ -2583,18 +2531,11 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   @protected
   IssuanceContinueResult dco_decode_issuance_continue_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    switch (raw[0]) {
-      case 0:
-        return IssuanceContinueResult_Previews(
-          dco_decode_list_attestation_presentation(raw[1]),
-        );
-      case 1:
-        return IssuanceContinueResult_NoPreviews(
-          issuer: dco_decode_box_autoadd_organization(raw[1]),
-        );
-      default:
-        throw Exception("unreachable");
-    }
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1) throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return IssuanceContinueResult(
+      issuer: dco_decode_organization(arr[0]),
+    );
   }
 
   @protected
@@ -3708,18 +3649,8 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   @protected
   IssuanceContinueResult sse_decode_issuance_continue_result(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var tag_ = sse_decode_i_32(deserializer);
-    switch (tag_) {
-      case 0:
-        var var_field0 = sse_decode_list_attestation_presentation(deserializer);
-        return IssuanceContinueResult_Previews(var_field0);
-      case 1:
-        var var_issuer = sse_decode_box_autoadd_organization(deserializer);
-        return IssuanceContinueResult_NoPreviews(issuer: var_issuer);
-      default:
-        throw UnimplementedError('');
-    }
+    var var_issuer = sse_decode_organization(deserializer);
+    return IssuanceContinueResult(issuer: var_issuer);
   }
 
   @protected
@@ -5170,14 +5101,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   @protected
   void sse_encode_issuance_continue_result(IssuanceContinueResult self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    switch (self) {
-      case IssuanceContinueResult_Previews(field0: final field0):
-        sse_encode_i_32(0, serializer);
-        sse_encode_list_attestation_presentation(field0, serializer);
-      case IssuanceContinueResult_NoPreviews(issuer: final issuer):
-        sse_encode_i_32(1, serializer);
-        sse_encode_box_autoadd_organization(issuer, serializer);
-    }
+    sse_encode_organization(self.issuer, serializer);
   }
 
   @protected

@@ -250,8 +250,7 @@ impl StoredAttestationCopy {
         }
     }
 
-    /// Convert the stored attestation into a [`PreivewableCredentialPayload`], to be able to compare it to a received
-    /// preview.
+    /// Convert the stored attestation into [`CredentialContents`], to be able to compare it to a received credential.
     pub fn into_credential_contents(self) -> CredentialContents {
         match self.attestation.data {
             StoredAttestation::MsoMdoc(mdoc) => CredentialContents::from_mdoc(mdoc)

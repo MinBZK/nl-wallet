@@ -540,22 +540,8 @@ typedef struct wire_cst_flutter_version_state {
   union FlutterVersionStateKind kind;
 } wire_cst_flutter_version_state;
 
-typedef struct wire_cst_IssuanceContinueResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_IssuanceContinueResult_Previews;
-
-typedef struct wire_cst_IssuanceContinueResult_NoPreviews {
-  struct wire_cst_organization *issuer;
-} wire_cst_IssuanceContinueResult_NoPreviews;
-
-typedef union IssuanceContinueResultKind {
-  struct wire_cst_IssuanceContinueResult_Previews Previews;
-  struct wire_cst_IssuanceContinueResult_NoPreviews NoPreviews;
-} IssuanceContinueResultKind;
-
 typedef struct wire_cst_issuance_continue_result {
-  int32_t tag;
-  union IssuanceContinueResultKind kind;
+  struct wire_cst_organization issuer;
 } wire_cst_issuance_continue_result;
 
 typedef struct wire_cst_IssuanceStartResult_AuthorizationUrl {
@@ -680,12 +666,6 @@ WireSyncRust2DartDco frbgen_wallet_core_wire__crate__models__image__SanitizedSvg
 void frbgen_wallet_core_wire__crate__api__full__accept_disclosure(int64_t port_,
                                                                   struct wire_cst_list_prim_u_16_loose *selected_indices,
                                                                   struct wire_cst_list_prim_u_8_strict *pin);
-
-void frbgen_wallet_core_wire__crate__api__full__accept_issuance(int64_t port_,
-                                                                struct wire_cst_list_prim_u_8_strict *pin);
-
-void frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance(int64_t port_,
-                                                                    struct wire_cst_list_prim_u_8_strict *pin);
 
 void frbgen_wallet_core_wire__crate__api__full__cancel_pin_recovery(int64_t port_);
 
@@ -952,8 +932,6 @@ static int64_t dummy_method_to_enforce_bundling(void) {
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSanitizedSvg);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSanitizedSvg);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_disclosure);
-    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_issuance);
-    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_pin_recovery);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_session);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_wallet_transfer);

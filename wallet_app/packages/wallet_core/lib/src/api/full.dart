@@ -118,12 +118,6 @@ Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri}) =
 Future<IssuanceContinueResult> continueIssuance({required String uri}) =>
     WalletCore.instance.api.crateApiFullContinueIssuance(uri: uri);
 
-Future<WalletInstructionResult> acceptIssuance({required String pin}) =>
-    WalletCore.instance.api.crateApiFullAcceptIssuance(pin: pin);
-
-Future<PidIssuanceResult> acceptPidIssuance({required String pin}) =>
-    WalletCore.instance.api.crateApiFullAcceptPidIssuance(pin: pin);
-
 Future<IssueCredentialsResult> issueCredentialsForReview({required String pin}) =>
     WalletCore.instance.api.crateApiFullIssueCredentialsForReview(pin: pin);
 

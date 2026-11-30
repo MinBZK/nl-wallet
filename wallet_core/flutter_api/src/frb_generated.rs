@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1643222595;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -765685813;
 
 // Section: executor
 
@@ -94,54 +94,6 @@ fn wire__crate__api__full__accept_disclosure_impl(
                 transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
                         let output_ok = crate::api::full::accept_disclosure(api_selected_indices, api_pin).await?;
-                        Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
-}
-fn wire__crate__api__full__accept_issuance_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    pin: impl CstDecode<String>,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "accept_issuance",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let api_pin = pin.cst_decode();
-            move |context| async move {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || async move {
-                        let output_ok = crate::api::full::accept_issuance(api_pin).await?;
-                        Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
-}
-fn wire__crate__api__full__accept_pid_issuance_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    pin: impl CstDecode<String>,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "accept_pid_issuance",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let api_pin = pin.cst_decode();
-            move |context| async move {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
-                    (move || async move {
-                        let output_ok = crate::api::full::accept_pid_issuance(api_pin).await?;
                         Ok(output_ok)
                     })()
                     .await,
@@ -2531,21 +2483,8 @@ impl SseDecode for isize {
 impl SseDecode for crate::models::issuance::IssuanceContinueResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut tag_ = <i32>::sse_decode(deserializer);
-        match tag_ {
-            0 => {
-                let mut var_field0 =
-                    <Vec<crate::models::attestation::AttestationPresentation>>::sse_decode(deserializer);
-                return crate::models::issuance::IssuanceContinueResult::Previews(var_field0);
-            }
-            1 => {
-                let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
-                return crate::models::issuance::IssuanceContinueResult::NoPreviews { issuer: var_issuer };
-            }
-            _ => {
-                unimplemented!("");
-            }
-        }
+        let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
+        return crate::models::issuance::IssuanceContinueResult { issuer: var_issuer };
     }
 }
 
@@ -4027,17 +3966,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::models::image::ImageWithMetadata>
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::models::issuance::IssuanceContinueResult {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            crate::models::issuance::IssuanceContinueResult::Previews(field0) => {
-                [0.into_dart(), field0.into_into_dart().into_dart()].into_dart()
-            }
-            crate::models::issuance::IssuanceContinueResult::NoPreviews { issuer } => {
-                [1.into_dart(), issuer.into_into_dart().into_dart()].into_dart()
-            }
-            _ => {
-                unimplemented!("");
-            }
-        }
+        [self.issuer.into_into_dart().into_dart()].into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::models::issuance::IssuanceContinueResult {}
@@ -5202,19 +5131,7 @@ impl SseEncode for isize {
 impl SseEncode for crate::models::issuance::IssuanceContinueResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        match self {
-            crate::models::issuance::IssuanceContinueResult::Previews(field0) => {
-                <i32>::sse_encode(0, serializer);
-                <Vec<crate::models::attestation::AttestationPresentation>>::sse_encode(field0, serializer);
-            }
-            crate::models::issuance::IssuanceContinueResult::NoPreviews { issuer } => {
-                <i32>::sse_encode(1, serializer);
-                <crate::models::organization::Organization>::sse_encode(issuer, serializer);
-            }
-            _ => {
-                unimplemented!("");
-            }
-        }
+        <crate::models::organization::Organization>::sse_encode(self.issuer, serializer);
     }
 }
 
@@ -6543,18 +6460,8 @@ mod io {
     impl CstDecode<crate::models::issuance::IssuanceContinueResult> for wire_cst_issuance_continue_result {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> crate::models::issuance::IssuanceContinueResult {
-            match self.tag {
-                0 => {
-                    let ans = unsafe { self.kind.Previews };
-                    crate::models::issuance::IssuanceContinueResult::Previews(ans.field0.cst_decode())
-                }
-                1 => {
-                    let ans = unsafe { self.kind.NoPreviews };
-                    crate::models::issuance::IssuanceContinueResult::NoPreviews {
-                        issuer: ans.issuer.cst_decode(),
-                    }
-                }
-                _ => unreachable!(),
+            crate::models::issuance::IssuanceContinueResult {
+                issuer: self.issuer.cst_decode(),
             }
         }
     }
@@ -7356,8 +7263,7 @@ mod io {
     impl NewWithNullPtr for wire_cst_issuance_continue_result {
         fn new_with_null_ptr() -> Self {
             Self {
-                tag: -1,
-                kind: IssuanceContinueResultKind { nil__: () },
+                issuer: Default::default(),
             }
         }
     }
@@ -7634,22 +7540,6 @@ mod io {
         pin: *mut wire_cst_list_prim_u_8_strict,
     ) {
         wire__crate__api__full__accept_disclosure_impl(port_, selected_indices, pin)
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__accept_issuance(
-        port_: i64,
-        pin: *mut wire_cst_list_prim_u_8_strict,
-    ) {
-        wire__crate__api__full__accept_issuance_impl(port_, pin)
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance(
-        port_: i64,
-        pin: *mut wire_cst_list_prim_u_8_strict,
-    ) {
-        wire__crate__api__full__accept_pid_issuance_impl(port_, pin)
     }
 
     #[unsafe(no_mangle)]
@@ -8704,25 +8594,7 @@ mod io {
     #[repr(C)]
     #[derive(Clone, Copy)]
     pub struct wire_cst_issuance_continue_result {
-        tag: i32,
-        kind: IssuanceContinueResultKind,
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub union IssuanceContinueResultKind {
-        Previews: wire_cst_IssuanceContinueResult_Previews,
-        NoPreviews: wire_cst_IssuanceContinueResult_NoPreviews,
-        nil__: (),
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct wire_cst_IssuanceContinueResult_Previews {
-        field0: *mut wire_cst_list_attestation_presentation,
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct wire_cst_IssuanceContinueResult_NoPreviews {
-        issuer: *mut wire_cst_organization,
+        issuer: wire_cst_organization,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

@@ -27,16 +27,20 @@ sealed class DisclosureBasedIssuanceResult with _$DisclosureBasedIssuanceResult 
   ) = DisclosureBasedIssuanceResult_IssuedForReview;
 }
 
-@freezed
-sealed class IssuanceContinueResult with _$IssuanceContinueResult {
-  const IssuanceContinueResult._();
+class IssuanceContinueResult {
+  final Organization issuer;
 
-  const factory IssuanceContinueResult.previews(
-    List<AttestationPresentation> field0,
-  ) = IssuanceContinueResult_Previews;
-  const factory IssuanceContinueResult.noPreviews({
-    required Organization issuer,
-  }) = IssuanceContinueResult_NoPreviews;
+  const IssuanceContinueResult({
+    required this.issuer,
+  });
+
+  @override
+  int get hashCode => issuer.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IssuanceContinueResult && runtimeType == other.runtimeType && issuer == other.issuer;
 }
 
 @freezed

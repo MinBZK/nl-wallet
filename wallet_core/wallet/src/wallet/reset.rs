@@ -137,7 +137,6 @@ mod tests {
     use std::assert_matches;
 
     use openid4vc::wallet_issuance::mock::MockIssuanceSession;
-    use utils::vec_nonempty;
 
     use super::super::issuance::SessionState;
     use super::super::issuance::WalletIssuanceSession;
@@ -146,7 +145,6 @@ mod tests {
     use super::super::test::WalletDeviceVendor;
     use super::*;
     use crate::PidIssuancePurpose;
-    use crate::attestation::AttestationPresentation;
     use crate::errors::InstructionError;
     use crate::storage::StorageState;
     use crate::wallet::Session;
@@ -202,7 +200,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: MockIssuanceSession::default(),
             },
         }));

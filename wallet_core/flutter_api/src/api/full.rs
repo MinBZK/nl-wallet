@@ -406,24 +406,6 @@ pub async fn continue_issuance(uri: String) -> anyhow::Result<IssuanceContinueRe
 }
 
 #[flutter_api_error]
-pub async fn accept_issuance(pin: String) -> anyhow::Result<WalletInstructionResult> {
-    let mut wallet = wallet().write().await;
-
-    let result = wallet.accept_issuance(pin.into()).await.try_into()?;
-
-    Ok(result)
-}
-
-#[flutter_api_error]
-pub async fn accept_pid_issuance(pin: String) -> anyhow::Result<PidIssuanceResult> {
-    let mut wallet = wallet().write().await;
-
-    let result = wallet.accept_issuance(pin.into()).await.try_into()?;
-
-    Ok(result)
-}
-
-#[flutter_api_error]
 pub async fn issue_credentials_for_review(pin: String) -> anyhow::Result<IssueCredentialsResult> {
     let mut wallet = wallet().write().await;
 
