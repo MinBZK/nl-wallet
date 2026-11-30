@@ -122,6 +122,7 @@ use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
 
+pub const CREDENTIAL_OFFER_ENDPOINT_PATH: &str = "credential_offer";
 pub const CREDENTIAL_ENDPOINT_PATH: &str = "credential";
 
 // Errors are structured as follows in this module: the handler for a token request on the one hand, and the handlers

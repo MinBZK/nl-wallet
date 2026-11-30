@@ -52,6 +52,7 @@ use openid4vc::errors::CredentialErrorCode;
 use openid4vc::errors::ParErrorCode;
 use openid4vc::errors::VciTokenErrorCode;
 use openid4vc::issuer::CREDENTIAL_ENDPOINT_PATH;
+use openid4vc::issuer::CREDENTIAL_OFFER_ENDPOINT_PATH;
 use openid4vc::issuer::CredentialRequestError;
 use openid4vc::issuer::IssuanceData;
 use openid4vc::issuer::Issuer;
@@ -122,8 +123,10 @@ where
     PAS: Store<String, VciAuthorizationRequest> + Send + Sync + 'static,
     AF: AuthorizationCodeFlow + Send + Sync + 'static,
 {
+    let credential_offer_path = format!("/issuance/{CREDENTIAL_OFFER_ENDPOINT_PATH}");
+
     Router::new()
-        .route("/issuance/credential_offer", get(credential_offer))
+        .route(&credential_offer_path, get(credential_offer))
         .route("/issuance/par", post(pushed_authorization_request))
         .route("/issuance/authorize", get(authorize))
         .with_state(AuthorizationState { authorizing_issuer })
