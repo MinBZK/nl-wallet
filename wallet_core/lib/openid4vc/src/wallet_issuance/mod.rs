@@ -16,7 +16,6 @@ use std::num::NonZeroU8;
 use std::num::NonZeroUsize;
 
 use attestation_data::attributes::AttributesError;
-use attestation_data::credential_payload::CredentialContents;
 use attestation_data::credential_payload::CredentialPayloadFromMdocError;
 use attestation_data::credential_payload::CredentialPayloadFromSdJwtError;
 use attestation_data::metadata::AttestationClaims;
@@ -55,7 +54,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
 use utils::generator::Generator;
-use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use wscd::issuance::IssuanceWscd;
 use wscd::payload::key_attestation::KeyAttestationVerificationError;
@@ -460,23 +458,6 @@ impl AttestationClaims for OfferedCredentialMetadata {
     }
 }
 
-/// The preview of a credential offered by the issuer, together with the metadata of its Credential Configuration. The
-/// `format` is that of the Credential Configuration and is checked against the format of the received credential
-/// preview.
-#[derive(Debug, Clone, Copy)]
-pub struct OfferedCredentialPreview<'a> {
-    pub format: Format,
-    pub credential_payload: &'a CredentialContents,
-    pub metadata: &'a OfferedCredentialMetadata,
-}
-
-impl OfferedCredentialPreview<'_> {
-    /// The combination of the format and the attestation type of the offered credential.
-    pub fn credential_kind(&self) -> CredentialKindRef<'_> {
-        CredentialKindRef::new(self.format, self.credential_payload.attestation_type.as_ref())
-    }
-}
-
 /// Allows selection of specific credential kinds (i.e. combinations of format and attestation type) at the start of
 /// issuance. If the `CredentialSelection::ByCredentialKind` variant is used, issuance will fail if the issuer offers
 /// none of the credential kinds. If some of them match, issuance will proceed with those matched credential
@@ -577,9 +558,6 @@ pub struct AcceptIssuanceTrustAnchors<'a> {
 pub trait IssuanceSession {
     /// Accept all of the credentials the issuer offered. Cap the amount of copies of each credential the issuer offers
     /// to `max_copy_count`.
-    ///
-    /// If the issuer provides previews, the credentials are returned in the same order as the previews returned by
-    /// [`Self::credential_previews`]. If not, the order of the credentials is not relevant.
     async fn accept_issuance<'a, W, G>(
         &mut self,
         max_copy_count: NonZeroU8,
@@ -590,9 +568,6 @@ pub trait IssuanceSession {
     where
         W: IssuanceWscd,
         G: Generator<DateTime<Utc>>;
-
-    /// Returns the credential previews with their metadata, or `None` if the issuer does not provide previews.
-    fn credential_previews(&self) -> Option<impl NonEmptyIterator<Item = OfferedCredentialPreview<'_>>>;
 
     fn issuer_registration(&self) -> &IssuerRegistration;
 }

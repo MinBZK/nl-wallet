@@ -73,7 +73,6 @@ use super::AcceptIssuanceTrustAnchors;
 use super::Attempt;
 use super::IssuanceSession;
 use super::OfferedCredentialMetadata;
-use super::OfferedCredentialPreview;
 use super::SUPPORTED_MDOC_ISSUER_ALGORITHMS;
 use super::WalletIssuanceError;
 use super::authorization::AttestedRequest;
@@ -1181,11 +1180,6 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
         .await?;
 
         Ok(credentials)
-    }
-
-    fn credential_previews(&self) -> Option<impl NonEmptyIterator<Item = OfferedCredentialPreview<'_>>> {
-        // TODO (PVW-6531): Remove this method from `IssuanceSession`, as issuers no longer provide previews.
-        None::<VecNonEmpty<OfferedCredentialPreview<'_>>>.map(IntoNonEmptyIterator::into_nonempty_iter)
     }
 
     fn issuer_registration(&self) -> &IssuerRegistration {
@@ -3249,8 +3243,7 @@ mod tests {
             let key = SigningKey::generate();
             let public_key = PublicKey::from(*key.verifying_key());
 
-            let public_keys =
-                utils::vec_at_least::repeat_n(public_key, self.key_count.into()).collect::<VecNonEmpty<_>>();
+            let public_keys = vec_at_least::repeat_n(public_key, self.key_count.into()).collect::<VecNonEmpty<_>>();
             let attestation = KeyAttestation::sign(
                 &public_keys,
                 MOCK_CERTIFICATION_URL.clone(),

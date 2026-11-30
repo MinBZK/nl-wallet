@@ -1633,7 +1633,7 @@ impl Credentials {
     async fn sign_batch<K, L>(
         batch_id: Uuid,
         format: Format,
-        preview_credential_payload: CredentialContents,
+        credential_contents: CredentialContents,
         issued_at: DateTime<Utc>,
         holder_public_keys: VecNonEmpty<&PublicKey>,
         type_metadata: Option<&CredentialConfigurationTypeMetadata>,
@@ -1654,7 +1654,7 @@ impl Credentials {
 
         // Obtain a status claim for each holder public key, i.e. for each credential copy.
         let status_claims = status_list
-            .obtain_status_claims(batch_id, preview_credential_payload.expires, copy_count)
+            .obtain_status_claims(batch_id, credential_contents.expires, copy_count)
             .await
             .map_err(|error| match error {
                 // Identify the claims batch_id already existing in the database as a separate error, as this is the
@@ -1676,15 +1676,15 @@ impl Credentials {
         let payloads = holder_public_keys
             .into_nonempty_iter()
             .zip(utils::vec_at_least::repeat_n(
-                (preview_credential_payload, metadata_integrity),
+                (credential_contents, metadata_integrity),
                 copy_count,
             ))
             .zip(status_claims)
             .map(
-                |((public_key, (preview_credential_payload, metadata_integrity)), status_claim)| {
+                |((public_key, (credential_contents, metadata_integrity)), status_claim)| {
                     let StatusClaim::StatusList(status_claim) = status_claim;
                     CredentialPayload::from_contents(
-                        preview_credential_payload,
+                        credential_contents,
                         issued_at,
                         public_key,
                         metadata_integrity,
@@ -1971,7 +1971,7 @@ mod tests {
     async fn test_validate_issuable_documents_sd_jwt_credential_metadata_missing_mandatory_claim() {
         let attestation_type = MOCK_ATTESTATION_TYPES[0];
 
-        let credential_metadata = serde_json::from_value(serde_json::json!({
+        let credential_metadata = serde_json::from_value(json!({
             "claims": [
                 { "path": ["first_name"] },
                 { "path": ["family_name"], "mandatory": true },
