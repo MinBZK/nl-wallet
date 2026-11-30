@@ -24,7 +24,6 @@ use axum_extra::headers;
 use axum_extra::headers::Authorization;
 use axum_extra::headers::CacheControl;
 use axum_extra::headers::Header;
-use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::authorization::Credentials;
 use crypto::keys::EcdsaKeySend;
 use http::header::ACCEPT;
@@ -49,7 +48,6 @@ use openid4vc::client_auth::AttestationChallenge;
 use openid4vc::credential::CredentialResponse;
 use openid4vc::credential_offer::CredentialOffer;
 use openid4vc::errors::CredentialErrorCode;
-use openid4vc::errors::CredentialPreviewErrorCode;
 use openid4vc::errors::ParErrorCode;
 use openid4vc::errors::VciTokenErrorCode;
 use openid4vc::issuer::CREDENTIAL_ENDPOINT_PATH;
@@ -60,7 +58,6 @@ use openid4vc::metadata::issuer_metadata::CredentialConfigurationId;
 use openid4vc::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
 use openid4vc::nonce::response::NonceResponse;
 use openid4vc::nonce::store::NonceStore;
-use openid4vc::preview::CredentialPreviewResponse;
 use openid4vc::server_state::SessionStore;
 use openid4vc::store::Store;
 use openid4vc::token::VciTokenRequest;
@@ -152,13 +149,6 @@ where
         .route("/issuance/type_metadata/{id}", get(type_metadata))
         .route("/issuance/nonce", post(nonce))
         .route(&credential_path, post(credential));
-
-    // Only serve the Credential Preview Endpoint when the Credential Issuer Metadata advertises it.
-    let router = if issuer.has_credential_preview_endpoint() {
-        router.route("/issuance/credential_preview", post(credential_preview))
-    } else {
-        router
-    };
 
     router.with_state(IssuanceState { issuer })
 }
@@ -291,23 +281,6 @@ async fn type_metadata<K, L, S, N>(
         .type_metadata(&id)
         .map(|metadata| Ok(Json(metadata)))
         .unwrap_or_else(|| Err(StatusCode::NOT_FOUND))
-}
-
-async fn credential_preview<K, L, S, N>(
-    State(state): State<IssuanceState<K, L, S, N>>,
-    TypedHeader(Authorization(authorization_header)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<CredentialPreviewResponse>, ErrorResponse<CredentialPreviewErrorCode>>
-where
-    S: SessionStore<IssuanceData>,
-{
-    let access_token = AccessToken::from(authorization_header.token().to_string());
-    let response = state
-        .issuer
-        .process_credential_preview(access_token)
-        .await
-        .inspect_err(|error| warn!("processing credential preview failed: {}", error))?;
-
-    Ok(Json(response))
 }
 
 async fn nonce<K, L, S, N>(State(state): State<IssuanceState<K, L, S, N>>) -> Result<impl IntoResponse, StatusCode>

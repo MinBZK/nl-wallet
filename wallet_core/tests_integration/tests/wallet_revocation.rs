@@ -231,12 +231,16 @@ async fn test_revoke_wallets_by_recovery_code() {
 
     let redirect_uri = fake_auth::fake_pid_auth(redirect_uri, MOCK_PERSON.bsn.clone()).await;
 
-    let _attestations = wallet
+    let _continue_result = wallet
         .continue_issuance(redirect_uri)
         .await
         .expect("Could not continue pid issuance");
+    let _attestations = wallet
+        .issue_credentials_for_review(pin.clone())
+        .await
+        .expect("Could not issue pid for review");
     let err = wallet
-        .accept_issuance(pin)
+        .commit_issued_pid(pin)
         .await
         .expect_err("PID issuance of a revoked wallet should not have succeeded");
 
