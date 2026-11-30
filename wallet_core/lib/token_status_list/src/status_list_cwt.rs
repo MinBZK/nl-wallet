@@ -40,14 +40,27 @@ pub struct StatusListCwt(
     TaggedCoseSign1<CborIntMap<StatusListCwtClaims>, HeaderWithX5chain<HeaderWithTyp<CborIntMap<StatusListCwtClaims>>>>,
 );
 
+#[derive(Debug, thiserror::Error)]
+pub enum StatusListCwtSigningError {
+    #[error("status list CWT requires the exp claim")]
+    MissingExpiration,
+
+    #[error("could not sign status list CWT: {0}")]
+    Cose(#[source] CoseError),
+}
+
 impl StatusListCwt {
-    pub async fn sign(claims: StatusListTokenClaims, keypair: &KeyPair<impl EcdsaKey>) -> Result<Self, CoseError> {
-        let claims = CborIntMap(StatusListCwtClaims::from(claims));
+    pub async fn sign(
+        claims: StatusListTokenClaims,
+        keypair: &KeyPair<impl EcdsaKey>,
+    ) -> Result<Self, StatusListCwtSigningError> {
+        let claims = CborIntMap(StatusListCwtClaims::try_from(claims)?);
         // This parses the headers that were just written, while the token is only serialized afterwards. A type for
         // an outgoing token that holds the `SignedCose` would not need this conversion.
         let cose = SignedCose::sign_with_typ_and_certificate(&claims, keypair)
-            .await?
-            .into_unverified()?;
+            .await
+            .and_then(SignedCose::into_unverified)
+            .map_err(StatusListCwtSigningError::Cose)?;
         Ok(Self(Required(cose)))
     }
 
@@ -71,10 +84,11 @@ pub struct StatusListCwtClaims {
     #[cbor_index = 2]
     sub: Url,
 
+    /// The status list spec only recommends this claim, but ISO 18013-5 (second edition draft), 12.3.6.3 requires it:
+    /// "The exp claim shall be present."
     #[cbor_index = 4]
-    #[serde(default)]
-    #[serde(with = "ts_seconds_option")]
-    exp: Option<DateTime<Utc>>,
+    #[serde(with = "ts_seconds")]
+    exp: DateTime<Utc>,
 
     #[cbor_index = 5]
     #[serde(default)]
@@ -101,7 +115,7 @@ impl CoseTyp for StatusListCwtClaims {
 
 impl Validity for StatusListCwtClaims {
     fn expiration(&self) -> Option<DateTime<Utc>> {
-        self.exp
+        Some(self.exp)
     }
 
     fn not_before(&self) -> Option<DateTime<Utc>> {
@@ -109,16 +123,18 @@ impl Validity for StatusListCwtClaims {
     }
 }
 
-impl From<StatusListTokenClaims> for StatusListCwtClaims {
-    fn from(claims: StatusListTokenClaims) -> Self {
-        Self {
+impl TryFrom<StatusListTokenClaims> for StatusListCwtClaims {
+    type Error = StatusListCwtSigningError;
+
+    fn try_from(claims: StatusListTokenClaims) -> Result<Self, Self::Error> {
+        Ok(Self {
             sub: claims.sub,
-            exp: claims.exp,
+            exp: claims.exp.ok_or(StatusListCwtSigningError::MissingExpiration)?,
             nbf: None,
             iat: claims.iat,
             status_list: claims.status_list,
             ttl: claims.ttl,
-        }
+        })
     }
 }
 
@@ -126,7 +142,7 @@ impl From<StatusListCwtClaims> for StatusListTokenClaims {
     fn from(claims: StatusListCwtClaims) -> Self {
         Self {
             iat: claims.iat,
-            exp: claims.exp,
+            exp: Some(claims.exp),
             sub: claims.sub,
             ttl: claims.ttl,
             status_list: claims.status_list,
@@ -210,7 +226,7 @@ pub mod mock {
 
     pub async fn mock_status_list_cwt<S>(
         keypair: &KeyPair<S>,
-        exp: Option<DateTime<Utc>>,
+        exp: DateTime<Utc>,
     ) -> (StatusListCwt, StatusListTokenClaims)
     where
         S: EcdsaKey,
@@ -219,7 +235,7 @@ pub mod mock {
             "https://example.com/statuslists/1".parse().unwrap(),
             PackedStatusList::new(10),
         )
-        .exp(exp)
+        .exp(Some(exp))
         .build(&TimeGenerator);
         let status_list_cwt = StatusListCwt::sign(claims.clone(), keypair).await.unwrap();
 
@@ -235,18 +251,23 @@ mod verification_test {
     use chrono::Days;
     use chrono::SubsecRound;
     use chrono::Utc;
+    use ciborium::Value;
     use ciborium::tag::Required;
     use cose::CborIntMap;
     use cose::CoseError;
+    use cose::CoseTyp;
     use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use cose::SignedCose;
+    use coset::TaggedCborSerializable;
     use coset::iana;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
+    use serde::Serialize;
     use utils::generator::mock::MockTimeGenerator;
 
     use crate::status_list_cwt::StatusListCwt;
     use crate::status_list_cwt::StatusListCwtClaims;
+    use crate::status_list_cwt::TOKEN_STATUS_LIST_CWT_TYP;
     use crate::status_list_cwt::mock::mock_status_list_cwt;
     use crate::status_list_cwt::verification::StatusListCwtVerificationError;
     use crate::status_list_token::StatusListTokenClaims;
@@ -256,7 +277,7 @@ mod verification_test {
         let ca = Ca::generate_mock();
         let keypair = ca.generate_issuer_status_list_mock().unwrap();
         let exp = Utc::now().add(Days::new(1)).trunc_subsecs(0);
-        let (signed, claims) = mock_status_list_cwt(&keypair, Some(exp)).await;
+        let (signed, claims) = mock_status_list_cwt(&keypair, exp).await;
 
         (signed, claims, ca)
     }
@@ -333,6 +354,48 @@ mod verification_test {
         assert_matches!(err, StatusListCwtVerificationError::CwtVerification(CoseError::Expired));
     }
 
+    /// The key of the `exp` claim in a CWT Claims Set, see RFC 8392, section 3.1.4.
+    const EXP_CLAIM_KEY: i64 = 4;
+
+    /// A payload with the type of a status list CWT, for claims that [`StatusListCwt::sign`] does not produce.
+    #[derive(Serialize)]
+    #[serde(transparent)]
+    struct RawClaims(Value);
+
+    impl CoseTyp for RawClaims {
+        const TYP: &'static str = TOKEN_STATUS_LIST_CWT_TYP;
+    }
+
+    /// ISO 18013-5 (second edition draft), 12.3.6.3: "The exp claim shall be present."
+    #[tokio::test]
+    async fn test_status_list_cwt_verification_rejects_missing_exp() {
+        let (_, claims, ca) = mock_signed_status_list_cwt().await;
+        let keypair = ca.generate_issuer_status_list_mock().unwrap();
+        let cwt_claims = CborIntMap(StatusListCwtClaims::try_from(claims.clone()).unwrap());
+        let Value::Map(mut cwt_claims) = Value::serialized(&cwt_claims).unwrap() else {
+            panic!("claims should serialize to a map");
+        };
+        cwt_claims.retain(|(key, _)| key != &Value::from(EXP_CLAIM_KEY));
+        let bytes = SignedCose::sign_with_typ_and_certificate(&RawClaims(Value::Map(cwt_claims)), &keypair)
+            .await
+            .unwrap()
+            .into_inner()
+            .to_tagged_vec()
+            .unwrap();
+
+        let err = StatusListCwt::from_slice(&bytes)
+            .unwrap()
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
+            .unwrap_err();
+
+        assert_matches!(err, StatusListCwtVerificationError::CwtVerification(CoseError::Cbor(_)));
+    }
+
     /// The status list spec does not define `nbf`, but it is a registered claim of any CWT, see RFC 8392,
     /// section 3.1.5.
     #[tokio::test]
@@ -341,7 +404,7 @@ mod verification_test {
         let keypair = ca.generate_issuer_status_list_mock().unwrap();
         let cwt_claims = StatusListCwtClaims {
             nbf: Some(Utc::now().add(Days::new(1)).trunc_subsecs(0)),
-            ..StatusListCwtClaims::from(claims.clone())
+            ..StatusListCwtClaims::try_from(claims.clone()).unwrap()
         };
         let cose = SignedCose::sign_with_typ_and_certificate(&CborIntMap(cwt_claims), &keypair)
             .await
@@ -387,6 +450,7 @@ mod verification_test {
 
 #[cfg(test)]
 mod test {
+    use std::assert_matches;
     use std::collections::HashMap;
 
     use ciborium::Value;
@@ -435,13 +499,16 @@ mod test {
     #[test]
     fn test_status_list_cwt_claims_use_registered_claim_keys() {
         let status_list = PackedStatusList::new(10);
-        let claims = CborIntMap(StatusListCwtClaims::from(StatusListTokenClaims {
-            iat: DateTime::from_timestamp(1_686_920_170, 0).unwrap(),
-            exp: Some(DateTime::from_timestamp(SLT_EXP, 0).unwrap()),
-            sub: "https://example.com/statuslists/1".parse().unwrap(),
-            ttl: Some(Duration::from_secs(SLT_TTL)),
-            status_list: status_list.clone(),
-        }));
+        let claims = CborIntMap(
+            StatusListCwtClaims::try_from(StatusListTokenClaims {
+                iat: DateTime::from_timestamp(1_686_920_170, 0).unwrap(),
+                exp: Some(DateTime::from_timestamp(SLT_EXP, 0).unwrap()),
+                sub: "https://example.com/statuslists/1".parse().unwrap(),
+                ttl: Some(Duration::from_secs(SLT_TTL)),
+                status_list: status_list.clone(),
+            })
+            .unwrap(),
+        );
 
         let value = cbor_value(&claims);
         let claims = claims_map(&value);
@@ -460,13 +527,16 @@ mod test {
 
     #[test]
     fn test_status_list_cwt_claims_ignore_unknown_claims() {
-        let claims = CborIntMap(StatusListCwtClaims::from(StatusListTokenClaims {
-            iat: DateTime::from_timestamp(1_686_920_170, 0).unwrap(),
-            exp: Some(DateTime::from_timestamp(SLT_EXP, 0).unwrap()),
-            sub: "https://example.com/statuslists/1".parse().unwrap(),
-            ttl: Some(Duration::from_secs(SLT_TTL)),
-            status_list: PackedStatusList::new(10),
-        }));
+        let claims = CborIntMap(
+            StatusListCwtClaims::try_from(StatusListTokenClaims {
+                iat: DateTime::from_timestamp(1_686_920_170, 0).unwrap(),
+                exp: Some(DateTime::from_timestamp(SLT_EXP, 0).unwrap()),
+                sub: "https://example.com/statuslists/1".parse().unwrap(),
+                ttl: Some(Duration::from_secs(SLT_TTL)),
+                status_list: PackedStatusList::new(10),
+            })
+            .unwrap(),
+        );
 
         let Value::Map(mut map) = cbor_value(&claims) else {
             panic!("claims should serialize to a map");
@@ -516,6 +586,21 @@ mod test {
         assert_eq!(claims[&65534], &Value::from(SLT_TTL));
     }
 
+    /// ISO 18013-5 (second edition draft), 12.3.6.3: "The exp claim shall be present."
+    #[tokio::test]
+    async fn test_status_list_cwt_is_not_signed_without_exp() {
+        let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
+        let claims = StatusListToken::builder(
+            "https://example.com/statuslists/1".parse().unwrap(),
+            PackedStatusList::new(10),
+        )
+        .build(&MockTimeGenerator::default());
+
+        let result = StatusListCwt::sign(claims, &keypair).await;
+
+        assert_matches!(result, Err(StatusListCwtSigningError::MissingExpiration));
+    }
+
     struct OtherTyp;
 
     impl CoseTyp for OtherTyp {
@@ -527,9 +612,10 @@ mod test {
             "https://example.com/statuslists/1".parse().unwrap(),
             PackedStatusList::new(10),
         )
+        .exp(Some(DateTime::from_timestamp(SLT_EXP, 0).unwrap()))
         .build(&MockTimeGenerator::default());
 
-        CborIntMap(StatusListCwtClaims::from(claims))
+        CborIntMap(StatusListCwtClaims::try_from(claims).unwrap())
     }
 
     async fn tagged_status_list_cwt_bytes<P, U>(

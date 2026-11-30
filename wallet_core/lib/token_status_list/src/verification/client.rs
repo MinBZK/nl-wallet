@@ -96,6 +96,7 @@ pub mod mock {
                 .expect("could not find keypair for url for signing status list token");
 
             let claims = StatusListToken::builder(url, StatusList::new(10).pack())
+                .exp(Some(Utc::now().add(Days::new(1))))
                 .ttl(Some(Duration::from_secs(3600)))
                 .build(&TimeGenerator);
             let status_list_token = match format {

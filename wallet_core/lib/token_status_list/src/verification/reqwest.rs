@@ -79,6 +79,8 @@ fn response_format(response: &Response) -> Result<Option<StatusListFormat>, Stat
 mod tests {
     use std::assert_matches;
 
+    use chrono::Days;
+    use chrono::Utc;
     use crypto::server_keys::generate::Ca;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use httpmock::Method::GET;
@@ -98,7 +100,7 @@ mod tests {
                 UnverifiedJwt::from(jwt).into_serialization().into_bytes()
             }
             StatusListFormat::Cwt => {
-                let (cwt, _) = mock_status_list_cwt(&keypair, None).await;
+                let (cwt, _) = mock_status_list_cwt(&keypair, Utc::now() + Days::new(1)).await;
                 cose::cbor_serialize(&cwt).unwrap()
             }
         }

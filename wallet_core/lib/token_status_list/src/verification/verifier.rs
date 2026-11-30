@@ -433,7 +433,9 @@ mod test {
         let ca = Ca::generate_mock();
         let keypair = ca.generate_issuer_status_list_mock().unwrap();
         let (_, _, jwt) = mock_status_list_jwt(&keypair, None, None).now_or_never().unwrap();
-        let (cwt, _) = mock_status_list_cwt(&keypair, None).now_or_never().unwrap();
+        let (cwt, _) = mock_status_list_cwt(&keypair, Utc::now() + Days::new(1))
+            .now_or_never()
+            .unwrap();
 
         let uri: Url = "https://example.com/statuslists/1".parse().unwrap();
         let mut client = MockStatusListClient::new();

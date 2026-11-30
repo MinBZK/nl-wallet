@@ -236,6 +236,8 @@ pub mod verification {
 
 #[cfg(all(test, feature = "verification"))]
 mod verification_test {
+    use chrono::Days;
+    use chrono::Utc;
     use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::server_keys::generate::Ca;
     use rstest::rstest;
@@ -259,7 +261,7 @@ mod verification_test {
                 (claims.sub, jwt.into())
             }
             StatusListFormat::Cwt => {
-                let (cwt, claims) = mock_status_list_cwt(&keypair, None).await;
+                let (cwt, claims) = mock_status_list_cwt(&keypair, Utc::now() + Days::new(1)).await;
                 (claims.sub, cwt.into())
             }
         };
