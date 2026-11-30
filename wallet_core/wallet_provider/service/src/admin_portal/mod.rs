@@ -30,6 +30,10 @@ use oauth::token::AuthorizationCodeGrantType;
 use oauth::token::TokenRequest;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use strum::AsRefStr;
+use strum::EnumString;
+use strum::IntoEnumIterator;
+use strum::IntoStaticStr;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
@@ -40,6 +44,7 @@ use uuid::Uuid;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
 use wallet_provider_domain::model::admin_portal_session::CsrfToken;
+use wallet_provider_domain::model::admin_task::TaskPayload;
 use wallet_provider_domain::model::admin_task::TaskType;
 use wallet_provider_domain::repository::AdminPortalRepository;
 use wallet_provider_domain::repository::PersistenceError;
@@ -63,60 +68,91 @@ static ADMIN_SCOPES: LazyLock<HashSet<Scope>> = LazyLock::new(|| {
     ])
 });
 
+#[derive(Debug, thiserror::Error)]
+#[error("unknown privilege: privilege_{0}")]
+pub struct UnknownPrivilege(String);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, IntoStaticStr, AsRefStr)]
+#[strum(serialize_all = "snake_case")]
+pub enum Privilege {
+    RevokeWallet,
+    BlockUser,
+    UnblockUser,
+    RevokeSolution,
+    ShowAllTasks,
+}
+
+impl From<&TaskType> for Privilege {
+    fn from(task_type: &TaskType) -> Self {
+        match &task_type {
+            TaskType::RevokeWallet => Self::RevokeWallet,
+            TaskType::BlockUser => Self::BlockUser,
+            TaskType::UnblockUser => Self::UnblockUser,
+            TaskType::RevokeSolution => Self::RevokeSolution,
+        }
+    }
+}
+
+impl From<&TaskPayload> for Privilege {
+    fn from(payload: &TaskPayload) -> Self {
+        match &payload {
+            TaskPayload::RevokeWallet(_) => Self::RevokeWallet,
+            TaskPayload::BlockUser(_) => Self::BlockUser,
+            TaskPayload::UnblockUser(_) => Self::UnblockUser,
+            TaskPayload::RevokeSolution(_) => Self::RevokeSolution,
+        }
+    }
+}
+
 /// The logged-in user, as reported to the Admin Portal frontend.
 #[derive(Debug)]
 pub struct LoggedInUser {
     pub user_id: String,
     pub display_name: String,
-    pub privileges: Vec<String>,
+    pub privileges: HashSet<Privilege>,
 }
 
-/// The user lacks the privilege for every one of the `required` task types, i.e. at least one of them was needed.
+/// The user lacks every privilege in the list, at least one of which was needed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("denied; user lacks any privilege in: {0:?}")]
-pub struct MissingPrivileges(Vec<TaskType>);
+pub struct MissingPrivileges(Vec<Privilege>);
 
 impl MissingPrivileges {
-    pub fn new(required: Vec<TaskType>) -> Self {
+    pub fn new(required: Vec<Privilege>) -> Self {
         Self(required)
     }
 
     #[cfg(test)]
-    /// The task types of which the user needed at least one.
-    pub fn required(&self) -> &[TaskType] {
+    pub fn required(&self) -> &[Privilege] {
         &self.0
     }
 }
 
 impl LoggedInUser {
-    /// Whether this user holds the privilege for `task_type`.
-    pub fn is_authorized_to(&self, task_type: TaskType) -> bool {
-        self.authorized_task_types().any(|privilege| privilege == task_type)
+    pub fn is_authorized_to(&self, privilege: &Privilege) -> bool {
+        self.privileges.contains(privilege)
     }
 
-    /// Returns [`MissingPrivileges`] unless this user holds the privilege for `task_type`.
-    pub fn verify_authorized_to(&self, task_type: TaskType) -> Result<(), MissingPrivileges> {
-        self.verify_authorized_to_any_of([task_type])
+    pub fn verify_authorized_to(&self, privilege: Privilege) -> Result<(), MissingPrivileges> {
+        self.verify_authorized_to_any_of([privilege])
     }
 
-    /// Returns [`MissingPrivileges`] unless this user holds the privilege for at least one of `task_types`.
-    /// An empty `task_types` always fails.
+    /// An empty collection always fails.
     pub fn verify_authorized_to_any_of(
         &self,
-        task_types: impl IntoIterator<Item = TaskType>,
+        privileges: impl IntoIterator<Item = Privilege>,
     ) -> Result<(), MissingPrivileges> {
-        let required: Vec<TaskType> = task_types.into_iter().collect();
-
-        if required.iter().any(|&task_type| self.is_authorized_to(task_type)) {
+        let required: Vec<Privilege> = privileges.into_iter().collect();
+        if required.iter().any(|privilege| self.privileges.contains(privilege)) {
             Ok(())
         } else {
             Err(MissingPrivileges::new(required))
         }
     }
 
-    /// The task types this user may create and review, i.e. the privileges that name a [`TaskType`].
-    pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> {
-        self.privileges.iter().filter_map(|privilege| privilege.parse().ok())
+    /// The task types this user may create and review.
+    pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> + '_ {
+        TaskType::iter().filter(|task_type| self.is_authorized_to(&task_type.into()))
     }
 }
 
@@ -568,11 +604,11 @@ fn random_token() -> String {
 }
 
 // Keycloak realm roles are named "privilege_<name>", remove this prefix.
-fn to_privileges(roles: &[String]) -> Vec<String> {
+fn to_privileges(roles: &[String]) -> HashSet<Privilege> {
     roles
         .iter()
         .filter_map(|role| role.strip_prefix(PRIVILEGE_ROLE_PREFIX))
-        .map(str::to_string)
+        .filter_map(|privilege| privilege.parse().ok())
         .collect()
 }
 
@@ -598,16 +634,15 @@ struct RealmAccess {
 /// Test helpers shared across the `admin_portal` service submodules.
 #[cfg(test)]
 pub(crate) mod test_support {
-    use wallet_provider_domain::model::admin_task::TaskType;
-
     use super::LoggedInUser;
+    use crate::admin_portal::Privilege;
 
     /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, authorized for `task_types`.
-    pub(crate) fn user(user_id: &str, task_types: &[TaskType]) -> LoggedInUser {
+    pub(crate) fn user(user_id: &str, privileges: Vec<Privilege>) -> LoggedInUser {
         LoggedInUser {
             user_id: user_id.to_string(),
             display_name: user_id.replace("user-", "User "),
-            privileges: task_types.iter().map(TaskType::to_string).collect(),
+            privileges: privileges.into_iter().collect(),
         }
     }
 }
@@ -641,7 +676,6 @@ mod tests {
     use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::PersistenceError;
     use wallet_provider_persistence::repositories::mock::MockAdminPortalRepository;
 
@@ -649,6 +683,7 @@ mod tests {
     use crate::admin_portal::AdminPortalService;
     use crate::admin_portal::CallbackError;
     use crate::admin_portal::LoginError;
+    use crate::admin_portal::Privilege;
     use crate::admin_portal::TokenVerificationError;
     use crate::admin_portal::UuidV7Generator;
     use crate::admin_portal::test_support::user;
@@ -881,14 +916,31 @@ yP3ST1F3e7Cha7l54e71Lg==
     }
 
     #[test]
-    fn to_privileges_strips_prefix_and_ignores_non_privilege_roles() {
+    fn to_privileges_recognizes_deployed_roles_and_ignores_unknown_roles() {
         let roles = vec![
-            "privilege_admin".to_string(),
-            "privilege_support".to_string(),
+            "privilege_revoke_wallet".to_string(),
+            "privilege_block_user".to_string(),
+            "privilege_unblock_user".to_string(),
+            "privilege_revoke_solution".to_string(),
+            "privilege_show_all_tasks".to_string(),
+            "privilege_show_all_tasks".to_string(),
+            "privilege_ShowAllTasks".to_string(),
+            "privilege_unknown".to_string(),
+            "show_all_tasks".to_string(),
             "offline_access".to_string(),
         ];
 
-        assert_eq!(to_privileges(&roles), vec!["admin".to_string(), "support".to_string()]);
+        let privileges = to_privileges(&roles);
+        assert_eq!(
+            privileges,
+            HashSet::from([
+                Privilege::RevokeWallet,
+                Privilege::BlockUser,
+                Privilege::UnblockUser,
+                Privilege::RevokeSolution,
+                Privilege::ShowAllTasks,
+            ])
+        );
     }
 
     #[test]
@@ -918,15 +970,15 @@ yP3ST1F3e7Cha7l54e71Lg==
 
     #[test]
     fn verify_authorized_to_any_of_accepts_any_of_task_types() {
-        let user = user("user-1", &[TaskType::UnblockUser]);
+        let user = user("user-1", vec![Privilege::UnblockUser]);
 
         assert!(
-            user.verify_authorized_to_any_of([TaskType::BlockUser, TaskType::UnblockUser])
+            user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::UnblockUser])
                 .is_ok()
         );
-        assert!(user.verify_authorized_to_any_of([TaskType::UnblockUser]).is_ok());
+        assert!(user.verify_authorized_to_any_of([Privilege::UnblockUser]).is_ok());
         assert!(
-            user.verify_authorized_to_any_of([TaskType::BlockUser, TaskType::RevokeWallet])
+            user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::RevokeWallet])
                 .is_err()
         );
         assert!(user.verify_authorized_to_any_of([]).is_err());
@@ -1352,8 +1404,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         expect_cleanup(&mut repository);
 
         let user_session = user_session([
-            "privilege_admin".to_string(),
-            "privilege_support".to_string(),
+            "privilege_revoke_wallet".to_string(),
+            "privilege_show_all_tasks".to_string(),
+            "privilege_unknown".to_string(),
             "offline_access".to_string(),
         ]);
         let display_name = user_session.display_name.clone();
@@ -1374,6 +1427,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         assert!(user.csrf_token.verify(csrf_token.as_ref()));
         assert_eq!(user.user.display_name, display_name);
-        assert_eq!(user.user.privileges, vec!["admin".to_string(), "support".to_string()]);
+        assert_eq!(
+            user.user.privileges,
+            HashSet::from([Privilege::RevokeWallet, Privilege::ShowAllTasks])
+        );
     }
 }

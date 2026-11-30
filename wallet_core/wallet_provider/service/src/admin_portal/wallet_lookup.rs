@@ -8,7 +8,6 @@ use serde::Deserialize;
 use serde::Serialize;
 use token_status_list::status_list_service::StatusListService;
 use wallet_provider_domain::model::QueryResult;
-use wallet_provider_domain::model::admin_task::TaskType;
 use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 use wallet_provider_domain::model::wallet_user::WalletUserState;
@@ -20,6 +19,7 @@ use wallet_provider_domain::repository::WalletUserRepository;
 use super::AdminPortalService;
 use super::LoggedInUser;
 use super::MissingPrivileges;
+use super::Privilege;
 use crate::account_server::UserState;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -113,7 +113,7 @@ impl<R, T, U> AdminPortalService<R, T, U> {
         TX: Committable,
         UR: TransactionStarter<TransactionType = TX> + WalletUserRepository<TransactionType = TX>,
     {
-        user.verify_authorized_to_any_of([TaskType::BlockUser, TaskType::UnblockUser])
+        user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::UnblockUser])
             .map_err(GetRecoveryCodeSummaryError::MissingPrivilege)?;
 
         let transaction = user_state
@@ -167,7 +167,7 @@ impl<R, T, U> AdminPortalService<R, T, U> {
         UR: TransactionStarter<TransactionType = TX> + WalletUserRepository<TransactionType = TX>,
     {
         // Only authorized users with `privilege_revoke_wallet` may check wallet IDs.
-        user.verify_authorized_to(TaskType::RevokeWallet)
+        user.verify_authorized_to(Privilege::RevokeWallet)
             .map_err(GetWalletRevocationStateError::MissingPrivilege)?;
 
         let transaction = user_state
@@ -207,7 +207,6 @@ mod tests {
     use rstest::fixture;
     use rstest::rstest;
     use token_status_list::status_list_service::mock::MockStatusListService;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::model::wallet_user::WalletUserState;
     use wallet_provider_domain::repository::MockTransaction;
     use wallet_provider_persistence::repositories::mock::MockAdminPortalRepository;
@@ -232,12 +231,12 @@ mod tests {
 
     #[fixture]
     fn revoke_wallet_user() -> LoggedInUser {
-        user("user-1", &[TaskType::RevokeWallet])
+        user("user-1", vec![Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn block_user() -> LoggedInUser {
-        user("user-1", &[TaskType::BlockUser])
+        user("user-1", vec![Privilege::BlockUser])
     }
 
     type TestUserState = UserState<
@@ -289,7 +288,7 @@ mod tests {
 
         assert_matches!(
             result,
-            Err(GetWalletRevocationStateError::MissingPrivilege(missing)) if missing.required() == [TaskType::RevokeWallet]
+            Err(GetWalletRevocationStateError::MissingPrivilege(missing)) if missing.required() == [Privilege::RevokeWallet]
         );
     }
 
@@ -346,7 +345,7 @@ mod tests {
         assert_matches!(
             result,
             Err(GetRecoveryCodeSummaryError::MissingPrivilege(missing))
-                if missing.required() == [TaskType::BlockUser, TaskType::UnblockUser]
+                if missing.required() == [Privilege::BlockUser, Privilege::UnblockUser]
         );
     }
 
@@ -365,12 +364,12 @@ mod tests {
     #[tokio::test]
     async fn recovery_code_summary_return_lookup_result(
         recovery_code: RecoveryCode,
-        #[values(TaskType::BlockUser, TaskType::UnblockUser)] task_type: TaskType,
+        #[values(Privilege::BlockUser, Privilege::UnblockUser)] privilege: Privilege,
         #[case] states: Vec<WalletUserState>,
         #[case] is_denied: bool,
         #[case] expected: RecoveryCodeSummary,
     ) {
-        let block_user = user("user-1", &[task_type]);
+        let block_user = user("user-1", vec![privilege]);
         let mut wallet_user_repo = MockTransactionalWalletUserRepository::new();
         wallet_user_repo
             .expect_begin_transaction()

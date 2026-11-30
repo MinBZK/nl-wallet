@@ -32,6 +32,7 @@ use wallet_provider_domain::repository::WalletUserRepository;
 use super::AdminPortalService;
 use super::LoggedInUser;
 use super::MissingPrivileges;
+use super::Privilege;
 use crate::account_server::UserState;
 use crate::admin_portal::execution::block_users;
 use crate::admin_portal::execution::revoke_solution;
@@ -179,7 +180,7 @@ where
                 .reviewed_by_user_id
                 .as_ref()
                 .is_some_and(|reviewer| *reviewer == user.user_id)
-            || user.is_authorized_to(task.payload.task_type())
+            || user.is_authorized_to(&Privilege::from(&task.payload))
         {
             Ok(task)
         } else {
@@ -200,7 +201,7 @@ where
         TX: Committable,
         UR: TransactionStarter<TransactionType = TX> + WalletUserRepository<TransactionType = TX>,
     {
-        user.verify_authorized_to(payload.task_type())
+        user.verify_authorized_to(Privilege::from(payload))
             .map_err(CreateTaskError::MissingPrivilege)?;
 
         // Verify payload
@@ -313,7 +314,7 @@ where
 
         // Enforce business rule: A reviewer may only review tasks of types it has the privilege for.
         reviewer
-            .verify_authorized_to(existing.payload.task_type())
+            .verify_authorized_to(Privilege::from(&existing.payload))
             .map_err(ReviewTaskError::MissingPrivilege)?;
 
         // Enforce business rule: A reviewer may NOT review its own tasks.
@@ -611,17 +612,17 @@ mod tests {
 
     #[fixture]
     fn creator() -> LoggedInUser {
-        user(CREATOR, &[TaskType::RevokeWallet])
+        user(CREATOR, vec![Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn reviewer() -> LoggedInUser {
-        user(REVIEWER, &[TaskType::RevokeWallet])
+        user(REVIEWER, vec![Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn unprivileged_reviewer() -> LoggedInUser {
-        user(REVIEWER, &[TaskType::BlockUser])
+        user(REVIEWER, vec![Privilege::BlockUser])
     }
 
     /// Creates the service under test, generating `now` as time and `id` as UUID.
@@ -891,7 +892,7 @@ mod tests {
             .expect_insert_task()
             .returning(|task| Ok(AdminTask::from(task)));
         let user_state = setup_user_state(wallet_user_repository(&[])).await;
-        let creator = user(CREATOR, &[TaskType::RevokeSolution]);
+        let creator = user(CREATOR, vec![Privilege::RevokeSolution]);
 
         let result = service(repository, now, task_id)
             .create_task(
@@ -919,7 +920,7 @@ mod tests {
             .create_task(&revoke_wallet_payload(), TASK_REASON, &user, &user_state, &MockAuditLog)
             .await;
 
-        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [TaskType::RevokeWallet]);
+        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [super::super::Privilege::RevokeWallet]);
     }
 
     #[rstest]
@@ -998,7 +999,7 @@ mod tests {
             .create_task(
                 &unblock_user_payload(&["recovery-code-1", "recovery-code-2"]),
                 TASK_REASON,
-                &user(CREATOR, &[TaskType::UnblockUser]),
+                &user(CREATOR, vec![Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1027,7 +1028,7 @@ mod tests {
             .create_task(
                 &payload,
                 TASK_REASON,
-                &user(CREATOR, &[TaskType::UnblockUser]),
+                &user(CREATOR, vec![Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1310,7 +1311,7 @@ mod tests {
             )
             .await;
 
-        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [TaskType::RevokeWallet]);
+        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [super::super::Privilege::RevokeWallet]);
     }
 
     #[rstest]
@@ -1336,16 +1337,16 @@ mod tests {
     }
 
     #[rstest]
-    #[case::open(TaskListViewKind::Open, &[], TaskListView::Open { user_id: CREATOR.to_string() })]
-    #[case::history(TaskListViewKind::History, &[], TaskListView::History { user_id: CREATOR.to_string() })]
+    #[case::open(TaskListViewKind::Open, vec![], TaskListView::Open { user_id: CREATOR.to_string() })]
+    #[case::history(TaskListViewKind::History, vec![], TaskListView::History { user_id: CREATOR.to_string() })]
     #[case::reviewable(
         TaskListViewKind::Reviewable,
-        &[TaskType::RevokeWallet],
+        vec![Privilege::RevokeWallet],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![TaskType::RevokeWallet] },
     )]
     #[case::reviewable_without_privileges(
         TaskListViewKind::Reviewable,
-        &[],
+        vec![],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
     #[tokio::test]
@@ -1353,7 +1354,7 @@ mod tests {
         now: DateTime<Utc>,
         task_id: Uuid,
         #[case] view_kind: TaskListViewKind,
-        #[case] privileges: &[TaskType],
+        #[case] privileges: Vec<Privilege>,
         #[case] expected_view: TaskListView,
     ) {
         let mut repository = MockAdminPortalRepository::new();
@@ -1491,7 +1492,7 @@ mod tests {
         let result = service(repository, now, task_id)
             .execute_task(
                 task_id,
-                &user(REVIEWER, &[TaskType::RevokeSolution]),
+                &user(REVIEWER, vec![Privilege::RevokeSolution]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1535,7 +1536,7 @@ mod tests {
             },
         );
         let audit_log = InMemoryAuditLog::default();
-        let approver = user(REVIEWER, &[TaskType::RevokeSolution]);
+        let approver = user(REVIEWER, vec![Privilege::RevokeSolution]);
         let mut service = service(repository, now, task_id);
         service.revoke_solution_enabled = true;
         let executed = service
@@ -1672,14 +1673,14 @@ mod tests {
     }
 
     #[rstest]
-    #[case::creator(CREATOR, &[], State::Created)]
-    #[case::reviewer(REVIEWER, &[], State::Approved)]
-    #[case::privileged_user("user-3", &[TaskType::RevokeWallet], State::Created)]
+    #[case::creator(CREATOR, vec![], State::Created)]
+    #[case::reviewer(REVIEWER, vec![], State::Approved)]
+    #[case::privileged_user("user-3", vec![Privilege::RevokeWallet], State::Created)]
     #[tokio::test]
-    async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] task_types: &[TaskType], #[case] state: State) {
+    async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] privileges: Vec<Privilege>, #[case] state: State) {
         let id = Uuid::new_v4();
         let task = task_in(state, id);
-        let result = retrieve_task_with_lookup_result(id, Some(task.clone()), &user(user_id, task_types))
+        let result = retrieve_task_with_lookup_result(id, Some(task.clone()), &user(user_id, privileges))
             .await
             .unwrap();
         assert_eq!(result, task);
@@ -1688,7 +1689,7 @@ mod tests {
     #[tokio::test]
     async fn retrieve_task_returns_not_found() {
         let id = Uuid::new_v4();
-        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", &[])).await;
+        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", vec![])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::NotFound(task_id)) if task_id == id);
     }
@@ -1697,7 +1698,8 @@ mod tests {
     async fn retrieve_task_rejects_unrelated_user_without_task_privilege() {
         let id = Uuid::new_v4();
         let task = task_in(State::Created, id);
-        let result = retrieve_task_with_lookup_result(id, Some(task), &user("user-3", &[TaskType::BlockUser])).await;
+        let result =
+            retrieve_task_with_lookup_result(id, Some(task), &user("user-3", vec![Privilege::BlockUser])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::UnAuthorized));
     }
