@@ -60,6 +60,11 @@
     ConfigMap named `nl-wallet-pid-issuer-person-attributes` with a
     `persons.json` that contains the loaded PID persons.
 
+- Issuers no longer offer the (non-standard) Credential Preview Endpoint, so the
+  wallet does not receive credential previews from them anymore. The
+  `credential_preview_endpoint` issuer setting is removed, as is the
+  `credentialPreviewEndpoint` Helm value of the acf-demo-issuer.
+
 ## Interoperability improvements
 
 - PID issuance and PIN recovery now also work with a PID issuer that does not

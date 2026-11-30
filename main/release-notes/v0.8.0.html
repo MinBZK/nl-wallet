@@ -258,6 +258,10 @@ PID mock login page is now the default page.</p>
 ConfigMap named <code class="docutils literal notranslate"><span class="pre">nl-wallet-pid-issuer-person-attributes</span></code> with a
 <code class="docutils literal notranslate"><span class="pre">persons.json</span></code> that contains the loaded PID persons.</p>
 </li>
+<li><p>Issuers no longer offer the (non-standard) Credential Preview Endpoint, so the
+wallet does not receive credential previews from them anymore. The
+<code class="docutils literal notranslate"><span class="pre">credential_preview_endpoint</span></code> issuer setting is removed, as is the
+<code class="docutils literal notranslate"><span class="pre">credentialPreviewEndpoint</span></code> Helm value of the acf-demo-issuer.</p></li>
 </ul>
 </section>
 <section id="interoperability-improvements">
