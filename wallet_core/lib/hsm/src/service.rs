@@ -191,23 +191,6 @@ impl HandleType {
     }
 }
 
-#[cfg(feature = "test")]
-#[derive(Debug, Clone, Copy)]
-pub enum AesKeyUsage {
-    Encrypt,
-    Cmac,
-}
-
-#[cfg(feature = "test")]
-impl AesKeyUsage {
-    fn attribute(self) -> Attribute {
-        match self {
-            AesKeyUsage::Encrypt => Attribute::Encrypt(true),
-            AesKeyUsage::Cmac => Attribute::Sign(true),
-        }
-    }
-}
-
 pub(crate) trait Pkcs11Client {
     async fn get_secret_key_handle(&self, identifier: &str) -> Result<SecretKeyHandle>;
     async fn get_private_key_handle(&self, identifier: &str) -> Result<PrivateKeyHandle>;
@@ -226,10 +209,35 @@ pub(crate) trait Pkcs11Client {
 }
 
 #[cfg(feature = "test")]
-pub(crate) trait TestPkcs11Client: Pkcs11Client {
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle>;
-    async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle>;
-    async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)>;
+pub mod test {
+    use cryptoki::object::Attribute;
+
+    use super::Pkcs11Client;
+    use super::PrivateKeyHandle;
+    use super::PublicKeyHandle;
+    use super::Result;
+    use super::SecretKeyHandle;
+
+    #[derive(Debug, Clone, Copy)]
+    pub enum AesKeyUsage {
+        Encrypt,
+        Cmac,
+    }
+
+    impl AesKeyUsage {
+        pub(super) fn attribute(self) -> Attribute {
+            match self {
+                AesKeyUsage::Encrypt => Attribute::Encrypt(true),
+                AesKeyUsage::Cmac => Attribute::Sign(true),
+            }
+        }
+    }
+
+    pub(crate) trait TestPkcs11Client: Pkcs11Client {
+        async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle>;
+        async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle>;
+        async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)>;
+    }
 }
 
 #[derive(Clone, AsRef)]
@@ -567,28 +575,32 @@ impl Hsm for Pkcs11Hsm {
 }
 
 #[cfg(feature = "test")]
-impl crate::model::TestHsm for Pkcs11Hsm {
+impl crate::model::test::TestHsm for Pkcs11Hsm {
     async fn generate_generic_secret_key(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_generic_secret_key(self, identifier)
+        crate::service::test::TestPkcs11Client::generate_generic_secret_key(self, identifier)
             .await
             .map(|_| ())
     }
 
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_aes_key(self, identifier, usage)
+    async fn generate_aes_key(
+        &self,
+        identifier: &str,
+        usage: crate::service::test::AesKeyUsage,
+    ) -> std::result::Result<(), Self::Error> {
+        crate::service::test::TestPkcs11Client::generate_aes_key(self, identifier, usage)
             .await
             .map(|_| ())
     }
 
     async fn generate_signing_key_pair(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_signing_key_pair(self, identifier)
+        crate::service::test::TestPkcs11Client::generate_signing_key_pair(self, identifier)
             .await
             .map(|_| ())
     }
 }
 
 #[cfg(feature = "test")]
-impl TestPkcs11Client for Pkcs11Hsm {
+impl crate::service::test::TestPkcs11Client for Pkcs11Hsm {
     async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle> {
         let pool = self.pool.clone();
         let identifier = String::from(identifier);
@@ -613,7 +625,11 @@ impl TestPkcs11Client for Pkcs11Hsm {
         .await
     }
 
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle> {
+    async fn generate_aes_key(
+        &self,
+        identifier: &str,
+        usage: crate::service::test::AesKeyUsage,
+    ) -> Result<SecretKeyHandle> {
         let pool = self.pool.clone();
         let identifier = String::from(identifier);
 
@@ -776,7 +792,12 @@ impl Pkcs11Hsm {
     ///
     /// Not all tokens allow this, and those that refuse do so by policy rather than because the
     /// call was wrong; see [`HsmError::is_key_import_unsupported()`].
-    pub async fn import_aes_key(&self, identifier: &str, usage: AesKeyUsage, key: [u8; 32]) -> Result<SecretKeyHandle> {
+    pub async fn import_aes_key(
+        &self,
+        identifier: &str,
+        usage: crate::service::test::AesKeyUsage,
+        key: [u8; 32],
+    ) -> Result<SecretKeyHandle> {
         let identifier = String::from(identifier);
 
         self.with_session(move |session| session.import_aes_key(&identifier, usage, key))
@@ -790,7 +811,7 @@ impl Pkcs11Session {
     pub(crate) fn import_aes_key(
         &self,
         identifier: &str,
-        usage: AesKeyUsage,
+        usage: crate::service::test::AesKeyUsage,
         key: [u8; 32],
     ) -> Result<SecretKeyHandle> {
         // The same template as `generate_aes_key()`, except that the key's value is supplied

@@ -13,7 +13,7 @@ doctest = false
 [[test]]
 name = "macro"
 path = "tests/macro.rs"
-required-features = ["mock"]
+required-features = ["test"]
 
 [features]
 test = []

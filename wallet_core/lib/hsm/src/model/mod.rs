@@ -60,14 +60,7 @@ pub trait Hsm {
 }
 
 #[cfg(feature = "test")]
-pub trait TestHsm: Hsm {
-    async fn generate_generic_secret_key(&self, identifier: &str) -> Result<(), Self::Error>;
-    async fn generate_aes_key(&self, identifier: &str, usage: crate::service::AesKeyUsage) -> Result<(), Self::Error>;
-    async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(), Self::Error>;
-}
-
-#[cfg(feature = "test")]
-pub mod mock {
+pub mod test {
     use std::error::Error;
     use std::marker::PhantomData;
     use std::num::NonZeroUsize;
@@ -99,9 +92,15 @@ pub mod mock {
     use crate::model::encrypter::Decrypter;
     use crate::model::encrypter::Encrypter;
     use crate::model::wrapped_key::WrappedKey;
-    use crate::service::AesKeyUsage;
+    use crate::service::test::AesKeyUsage;
 
     type HmacSha256 = Hmac<Sha256>;
+
+    pub trait TestHsm: Hsm {
+        async fn generate_generic_secret_key(&self, identifier: &str) -> Result<(), Self::Error>;
+        async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<(), Self::Error>;
+        async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(), Self::Error>;
+    }
 
     pub struct MockHsm<E>(DashMap<String, SigningKey>, DashMap<String, Vec<u8>>, PhantomData<E>);
 
@@ -153,7 +152,7 @@ pub mod mock {
         }
     }
 
-    impl<E: Error + Send + Sync + From<MacError>> crate::model::TestHsm for MockHsm<E> {
+    impl<E: Error + Send + Sync + From<MacError>> TestHsm for MockHsm<E> {
         async fn generate_generic_secret_key(&self, identifier: &str) -> Result<(), Self::Error> {
             self.1.insert(String::from(identifier), random_bytes(32));
             Ok(())

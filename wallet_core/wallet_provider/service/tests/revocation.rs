@@ -16,7 +16,7 @@ use db_test::DbName;
 use db_test::DbSetup;
 use futures::future::join_all;
 use futures::future::try_join_all;
-use hsm::model::mock::MockHsm;
+use hsm::model::test::MockHsm;
 use hsm::service::HsmError;
 use itertools::Either;
 use itertools::Itertools;

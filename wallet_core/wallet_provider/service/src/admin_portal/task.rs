@@ -549,7 +549,7 @@ mod tests {
     use chrono::Utc;
     use crypto::kid::Kid;
     use crypto::trust_anchor::TrustAnchors;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::service::HsmError;
     use p256::ecdsa::SigningKey;
     use rstest::fixture;

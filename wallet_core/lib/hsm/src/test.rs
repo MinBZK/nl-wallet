@@ -29,19 +29,19 @@ use utils::path::prefix_local_path;
 
 use crate::model::AesSivKeyIdentifiers;
 use crate::model::Hsm;
-use crate::model::TestHsm;
 use crate::model::encrypted::Encrypted;
 use crate::model::encrypted::SivEncrypted;
 use crate::model::encrypter::Decrypter;
 use crate::model::encrypter::Encrypter;
-use crate::model::mock::MockHsm;
+use crate::model::test::MockHsm;
+use crate::model::test::TestHsm;
 use crate::service::AES_BLOCK_SIZE;
-use crate::service::AesKeyUsage;
 use crate::service::HsmError;
 use crate::service::Pkcs11Hsm;
 use crate::service::Pkcs11Session;
 use crate::service::SecretKeyHandle;
-use crate::service::TestPkcs11Client;
+use crate::service::test::AesKeyUsage;
+use crate::service::test::TestPkcs11Client;
 use crate::settings;
 
 pub async fn execute_hsm_test<F>(description: String, test: F)

@@ -33,24 +33,28 @@ pub struct StatusListClaim {
 }
 
 #[cfg(feature = "test")]
-impl StatusClaim {
-    pub fn new_mock() -> Self {
-        StatusClaim::StatusList(StatusListClaim::new_mock())
-    }
-}
+mod test {
+    use super::StatusClaim;
+    use super::StatusListClaim;
 
-#[cfg(feature = "test")]
-impl StatusListClaim {
-    pub fn new_mock() -> Self {
-        StatusListClaim {
-            idx: 1,
-            uri: "https://example.com/statuslists/1".parse().unwrap(),
+    impl StatusClaim {
+        pub fn new_mock() -> Self {
+            StatusClaim::StatusList(StatusListClaim::new_mock())
+        }
+    }
+
+    impl StatusListClaim {
+        pub fn new_mock() -> Self {
+            StatusListClaim {
+                idx: 1,
+                uri: "https://example.com/statuslists/1".parse().unwrap(),
+            }
         }
     }
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use serde_json::json;
 
     use super::*;
