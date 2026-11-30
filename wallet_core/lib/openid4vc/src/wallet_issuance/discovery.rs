@@ -2502,8 +2502,8 @@ mod test {
 
     /// Start a mock issuer with an Authorization Server for each of the scenarios, which serves its OAuth metadata
     /// after the delay in milliseconds. These are named `as0`, `as1` and so on, and listed in that order in the Issuer
-    /// Metadata. Then start issuance with a Credential Offer that contains an Authorization Code grant, which names
-    /// the Authorization Server at index `offer_authorization_server`, if any.
+    /// Metadata. Then start issuance with a Credential Offer without grants, or, if `offer_authorization_server` is
+    /// given, with an Authorization Code grant that names the Authorization Server at that index.
     async fn start_with_authorization_servers(
         authorization_servers: &[(AuthorizationServerScenario, u64)],
         offer_authorization_server: Option<usize>,
@@ -2534,17 +2534,17 @@ mod test {
             )
             .await;
 
+        let grants = offer_authorization_server.map(|index| Grants {
+            authorization_code: Some(GrantAuthorizationCode {
+                issuer_state: None,
+                authorization_server: Some(authorization_server_identifiers.as_ref()[index].clone()),
+            }),
+            ..Grants::default()
+        });
         let credential_offer = CredentialOffer {
             credential_issuer,
             credential_configuration_ids: vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
-            grants: Some(Grants {
-                authorization_code: Some(GrantAuthorizationCode {
-                    issuer_state: None,
-                    authorization_server: offer_authorization_server
-                        .map(|index| authorization_server_identifiers.as_ref()[index].clone()),
-                }),
-                ..Grants::default()
-            }),
+            grants,
         };
         let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
@@ -2585,7 +2585,7 @@ mod test {
         &[(AuthorizationServerScenario::Usable, 5000), (AuthorizationServerScenario::Usable, 0)],
         1
     )]
-    #[case::slow_usable(
+    #[case::pre_authorized_code_only_responds_first(
         &[(AuthorizationServerScenario::Usable, 100), (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0)],
         0
     )]
@@ -2594,7 +2594,8 @@ mod test {
         #[case] authorization_servers: &[(AuthorizationServerScenario, u64)],
         #[case] expected_index: usize,
     ) {
-        // Start issuance with the Authorization Servers of this case, of which at least one can be used.
+        // Start issuance with a Credential Offer without grants and the Authorization Servers of this case, of which
+        // at least one can be used.
         let authorization_session = start_with_authorization_servers(authorization_servers, None)
             .await
             .expect("starting issuance should succeed");
@@ -2648,7 +2649,8 @@ mod test {
         #[case] authorization_servers: &[(AuthorizationServerScenario, u64)],
         #[case] is_expected_error: fn(&WalletIssuanceError) -> bool,
     ) {
-        // Start issuance with the Authorization Servers of this case, none of which can be used.
+        // Start issuance with a Credential Offer without grants and the Authorization Servers of this case, none of
+        // which can be used.
         let error = start_with_authorization_servers(authorization_servers, None)
             .await
             .expect_err("starting issuance should fail");
