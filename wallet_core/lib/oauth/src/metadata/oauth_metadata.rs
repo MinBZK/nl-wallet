@@ -41,6 +41,10 @@ pub struct AuthorizationServerMetadata {
     pub scopes_supported: Option<IndexSet<String>>,
     // There are only three valid response types, plus combinations of them, and none
     // If we want to make these user friendly we want a struct to represent all 7 types
+    // Empty when omitted: RFC 8414 requires this field, but an Authorization Server that only supports the
+    // Pre-Authorized Code grant may omit it, see
+    // <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-12.2.4-3>.
+    #[serde(default)]
     pub response_types_supported: IndexSet<String>,
     // There are only two possible values here, query and fragment. Default is both.
     #[serde(default)]
@@ -533,6 +537,19 @@ pub mod tests {
             metadata.supports_grant_type(GrantType::PreAuthorizedCode),
             expected_pre_authorized_code
         );
+    }
+
+    #[test]
+    fn test_pre_authorized_code_only_without_response_types_supported() {
+        let metadata: AuthorizationServerMetadata = serde_json::from_value(json!({
+            "issuer": "https://example.com",
+            "token_endpoint": "https://example.com/token",
+            "grant_types_supported": ["urn:ietf:params:oauth:grant-type:pre-authorized_code"],
+        }))
+        .expect("metadata without response_types_supported should deserialize");
+
+        assert!(metadata.response_types_supported.is_empty());
+        assert!(metadata.supports_grant_type(GrantType::PreAuthorizedCode));
     }
 
     #[rstest]
