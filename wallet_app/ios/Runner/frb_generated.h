@@ -540,10 +540,6 @@ typedef struct wire_cst_flutter_version_state {
   union FlutterVersionStateKind kind;
 } wire_cst_flutter_version_state;
 
-typedef struct wire_cst_issuance_continue_result {
-  struct wire_cst_organization issuer;
-} wire_cst_issuance_continue_result;
-
 typedef struct wire_cst_IssuanceStartResult_AuthorizationUrl {
   struct wire_cst_list_prim_u_8_strict *field0;
 } wire_cst_IssuanceStartResult_AuthorizationUrl;

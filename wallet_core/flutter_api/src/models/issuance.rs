@@ -19,18 +19,6 @@ impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
     }
 }
 
-pub struct IssuanceContinueResult {
-    pub issuer: Organization,
-}
-
-impl From<wallet::IssuanceContinueResult> for IssuanceContinueResult {
-    fn from(source: wallet::IssuanceContinueResult) -> IssuanceContinueResult {
-        IssuanceContinueResult {
-            issuer: source.issuer.into(),
-        }
-    }
-}
-
 pub enum DisclosureBasedIssuanceResult {
     NoIssuableAttestations,
     Previews(Vec<AttestationPresentation>),

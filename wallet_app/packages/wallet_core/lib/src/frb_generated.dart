@@ -145,7 +145,7 @@ abstract class WalletCoreApi extends BaseApi {
     required String pin,
   });
 
-  Future<IssuanceContinueResult> crateApiFullContinueIssuance({required String uri});
+  Future<Organization> crateApiFullContinueIssuance({required String uri});
 
   Future<void> crateApiFullContinuePinRecovery({required String uri});
 
@@ -803,7 +803,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   );
 
   @override
-  Future<IssuanceContinueResult> crateApiFullContinueIssuance({required String uri}) {
+  Future<Organization> crateApiFullContinueIssuance({required String uri}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -811,7 +811,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
           return wire.wire__crate__api__full__continue_issuance(port_, arg0);
         },
         codec: DcoCodec(
-          decodeSuccessData: dco_decode_issuance_continue_result,
+          decodeSuccessData: dco_decode_organization,
           decodeErrorData: dco_decode_AnyhowException,
         ),
         constMeta: kCrateApiFullContinueIssuanceConstMeta,
@@ -2529,16 +2529,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
-  IssuanceContinueResult dco_decode_issuance_continue_result(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 1) throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
-    return IssuanceContinueResult(
-      issuer: dco_decode_organization(arr[0]),
-    );
-  }
-
-  @protected
   IssuanceStartResult dco_decode_issuance_start_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
@@ -3644,13 +3634,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
-  }
-
-  @protected
-  IssuanceContinueResult sse_decode_issuance_continue_result(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_issuer = sse_decode_organization(deserializer);
-    return IssuanceContinueResult(issuer: var_issuer);
   }
 
   @protected
@@ -5096,12 +5079,6 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
-  }
-
-  @protected
-  void sse_encode_issuance_continue_result(IssuanceContinueResult self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_organization(self.issuer, serializer);
   }
 
   @protected

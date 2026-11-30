@@ -35,6 +35,8 @@ use crate::repository::UpdateableRepository;
 use crate::storage::Storage;
 use crate::wallet::CheckPreconditionsError;
 use crate::wallet::Session;
+use crate::wallet::issuance::SessionState;
+use crate::wallet::issuance::WalletIssuanceSession;
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
 #[category(defer)]
@@ -155,12 +157,12 @@ where
             .await
             .map_err(|e| convert_and_enrich_error(e, &organization))?;
 
-        self.prepare_issuance_acceptance(
-            issuance_session,
-            None, // we're not doing PID issuance
-        )
-        .await
-        .map_err(DisclosureBasedIssuanceError::Issuance)?;
+        self.session.replace(Session::Issuance(WalletIssuanceSession::new(
+            None,
+            SessionState::IssuanceAuthorized {
+                protocol_state: issuance_session,
+            },
+        )));
 
         let attestations = self
             .issue_credentials_for_review(pin)

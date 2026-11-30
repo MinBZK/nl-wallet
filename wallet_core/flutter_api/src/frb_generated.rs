@@ -2480,14 +2480,6 @@ impl SseDecode for isize {
     }
 }
 
-impl SseDecode for crate::models::issuance::IssuanceContinueResult {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
-        return crate::models::issuance::IssuanceContinueResult { issuer: var_issuer };
-    }
-}
-
 impl SseDecode for crate::models::issuance::IssuanceStartResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3964,20 +3956,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::models::image::ImageWithMetadata>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::models::issuance::IssuanceContinueResult {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [self.issuer.into_into_dart().into_dart()].into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::models::issuance::IssuanceContinueResult {}
-impl flutter_rust_bridge::IntoIntoDart<crate::models::issuance::IssuanceContinueResult>
-    for crate::models::issuance::IssuanceContinueResult
-{
-    fn into_into_dart(self) -> crate::models::issuance::IssuanceContinueResult {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::models::issuance::IssuanceStartResult {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -5125,13 +5103,6 @@ impl SseEncode for isize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i64::<NativeEndian>(self as _).unwrap();
-    }
-}
-
-impl SseEncode for crate::models::issuance::IssuanceContinueResult {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <crate::models::organization::Organization>::sse_encode(self.issuer, serializer);
     }
 }
 
@@ -6457,14 +6428,6 @@ mod io {
             }
         }
     }
-    impl CstDecode<crate::models::issuance::IssuanceContinueResult> for wire_cst_issuance_continue_result {
-        // Codec=Cst (C-struct based), see doc to use other codecs
-        fn cst_decode(self) -> crate::models::issuance::IssuanceContinueResult {
-            crate::models::issuance::IssuanceContinueResult {
-                issuer: self.issuer.cst_decode(),
-            }
-        }
-    }
     impl CstDecode<crate::models::issuance::IssuanceStartResult> for wire_cst_issuance_start_result {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> crate::models::issuance::IssuanceStartResult {
@@ -7256,18 +7219,6 @@ mod io {
         }
     }
     impl Default for wire_cst_image_with_metadata {
-        fn default() -> Self {
-            Self::new_with_null_ptr()
-        }
-    }
-    impl NewWithNullPtr for wire_cst_issuance_continue_result {
-        fn new_with_null_ptr() -> Self {
-            Self {
-                issuer: Default::default(),
-            }
-        }
-    }
-    impl Default for wire_cst_issuance_continue_result {
         fn default() -> Self {
             Self::new_with_null_ptr()
         }
@@ -8590,11 +8541,6 @@ mod io {
     pub struct wire_cst_image_with_metadata {
         image: wire_cst_image,
         alt_text: *mut wire_cst_list_prim_u_8_strict,
-    }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    pub struct wire_cst_issuance_continue_result {
-        issuer: wire_cst_organization,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

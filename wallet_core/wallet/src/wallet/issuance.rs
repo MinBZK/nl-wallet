@@ -255,19 +255,6 @@ pub enum IssuanceStartResult {
     Authorized { issuer: Box<Organization> },
 }
 
-#[derive(Debug)]
-pub struct IssuanceContinueResult {
-    pub issuer: Organization,
-}
-
-impl From<IssuanceContinueResult> for IssuanceStartResult {
-    fn from(value: IssuanceContinueResult) -> Self {
-        Self::Authorized {
-            issuer: Box::new(value.issuer),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PidIssuancePurpose {
     Enrollment,
@@ -477,15 +464,23 @@ where
                 Ok(authorization_url)
             }
             IssuanceFlow::PreAuthorizedCode { issuance_session } => {
-                let result = self.prepare_issuance_acceptance(issuance_session, None).await?;
-                Ok(result.into())
+                let issuer = Box::new(issuance_session.issuer_registration().organization().clone());
+
+                self.session.replace(Session::Issuance(WalletIssuanceSession::new(
+                    None,
+                    SessionState::IssuanceAuthorized {
+                        protocol_state: issuance_session,
+                    },
+                )));
+
+                Ok(IssuanceStartResult::Authorized { issuer })
             }
         }
     }
 
     #[instrument(skip_all)]
     #[sentry_capture_error]
-    pub async fn continue_issuance(&mut self, redirect_uri: Url) -> Result<IssuanceContinueResult, IssuanceError>
+    pub async fn continue_issuance(&mut self, redirect_uri: Url) -> Result<Organization, IssuanceError>
     where
         UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
     {
@@ -536,27 +531,15 @@ where
                 e => IssuanceError::IssuanceSession(e),
             })?;
 
-        self.prepare_issuance_acceptance(issuance_session, purpose).await
-    }
-
-    #[instrument(skip_all)]
-    pub(super) async fn prepare_issuance_acceptance(
-        &mut self,
-        issuance_session: CID::Issuance,
-        pid_purpose: Option<PidIssuancePurpose>,
-    ) -> Result<IssuanceContinueResult, IssuanceError> {
-        let result = IssuanceContinueResult {
-            issuer: issuance_session.issuer_registration().organization().clone(),
-        };
-
+        let issuer = issuance_session.issuer_registration().organization().clone();
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
-            pid_purpose,
+            purpose,
             SessionState::IssuanceAuthorized {
                 protocol_state: issuance_session,
             },
         )));
 
-        Ok(result)
+        Ok(issuer)
     }
 
     /// Accepts an issuance session using the PIN and returns the issued credentials as attestations, for the user to
@@ -1440,12 +1423,12 @@ mod tests {
         let (mut wallet, redirect_uri) = setup_mock_wallet_in_authorization_state(pid_purpose).await;
 
         // Continuing issuance should result in the issuer, without contacting the storage (no expectations).
-        let result = wallet
+        let issuer = wallet
             .continue_issuance(redirect_uri)
             .await
             .expect("Could not continue PID issuance");
 
-        assert_eq!(&result.issuer, IssuerRegistration::new_mock().organization());
+        assert_eq!(&issuer, IssuerRegistration::new_mock().organization());
 
         // The session should now be authorized for issuance, for the same PID purpose.
         let Some(Session::Issuance(issuance_session)) = &wallet.session else {
@@ -1865,35 +1848,6 @@ mod tests {
         );
     }
 
-    #[rstest]
-    #[tokio::test]
-    async fn test_prepare_issuance_acceptance(
-        #[values(None, Some(PidIssuancePurpose::Enrollment), Some(PidIssuancePurpose::Renewal))] purpose: Option<
-            PidIssuancePurpose,
-        >,
-    ) {
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-
-        let mut issuance_session = MockIssuanceSession::new();
-        issuance_session
-            .expect_issuer()
-            .return_const(IssuerRegistration::new_mock());
-
-        let result = wallet
-            .prepare_issuance_acceptance(issuance_session, purpose)
-            .await
-            .expect("Could not prepare issuance acceptance");
-
-        assert_eq!(&result.issuer, IssuerRegistration::new_mock().organization());
-        assert_eq!(
-            wallet.session.as_ref().and_then(|session| match session {
-                Session::Issuance(session) => session.pid_purpose(),
-                _ => None,
-            }),
-            purpose
-        );
-    }
-
     const OFFER_URI: &str =
         "openid-credential-offer://credential_offer?credential_offer_uri=https%3A%2F%2Fexample.com%2Foffer";
 
@@ -1957,7 +1911,16 @@ mod tests {
             result,
             IssuanceStartResult::Authorized { issuer } if &*issuer == IssuerRegistration::new_mock().organization()
         );
-        assert!(wallet.session.is_some());
+
+        // The session should now be authorized for issuance, without a PID purpose.
+        let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+            panic!("wallet should have an issuance session");
+        };
+        assert_matches!(
+            issuance_session.session_state(),
+            Some(SessionState::IssuanceAuthorized { .. })
+        );
+        assert_eq!(issuance_session.pid_purpose(), None);
     }
 
     #[tokio::test]

@@ -27,10 +27,10 @@ use crate::models::instruction::IssueCredentialsResult;
 use crate::models::instruction::PidIssuanceResult;
 use crate::models::instruction::RevocationCodeResult;
 use crate::models::instruction::WalletInstructionResult;
-use crate::models::issuance::IssuanceContinueResult;
 use crate::models::issuance::IssuanceStartResult;
 use crate::models::notification::AppNotification;
 use crate::models::notification::NotificationType;
+use crate::models::organization::Organization;
 use crate::models::pin::PinValidationResult;
 use crate::models::transfer::TransferSessionState;
 use crate::models::uri::IdentifyUriResult;
@@ -395,7 +395,7 @@ pub async fn start_issuance_from_offer(offer_uri: String) -> anyhow::Result<Issu
 }
 
 #[flutter_api_error]
-pub async fn continue_issuance(uri: String) -> anyhow::Result<IssuanceContinueResult> {
+pub async fn continue_issuance(uri: String) -> anyhow::Result<Organization> {
     let url = Url::parse(&uri)?;
 
     let mut wallet = wallet().write().await;

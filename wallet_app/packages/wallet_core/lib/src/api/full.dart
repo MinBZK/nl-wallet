@@ -115,7 +115,7 @@ Future<void> cancelPinRecovery() => WalletCore.instance.api.crateApiFullCancelPi
 Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri}) =>
     WalletCore.instance.api.crateApiFullStartIssuanceFromOffer(offerUri: offerUri);
 
-Future<IssuanceContinueResult> continueIssuance({required String uri}) =>
+Future<Organization> continueIssuance({required String uri}) =>
     WalletCore.instance.api.crateApiFullContinueIssuance(uri: uri);
 
 Future<IssueCredentialsResult> issueCredentialsForReview({required String pin}) =>

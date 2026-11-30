@@ -27,22 +27,6 @@ sealed class DisclosureBasedIssuanceResult with _$DisclosureBasedIssuanceResult 
   ) = DisclosureBasedIssuanceResult_IssuedForReview;
 }
 
-class IssuanceContinueResult {
-  final Organization issuer;
-
-  const IssuanceContinueResult({
-    required this.issuer,
-  });
-
-  @override
-  int get hashCode => issuer.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is IssuanceContinueResult && runtimeType == other.runtimeType && issuer == other.issuer;
-}
-
 @freezed
 sealed class IssuanceStartResult with _$IssuanceStartResult {
   const IssuanceStartResult._();

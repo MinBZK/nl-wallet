@@ -31,7 +31,6 @@ use url::Url;
 use utils::generator::TimeGenerator;
 use utils::vec_at_least::VecNonEmptyUnique;
 use utils::vec_nonempty;
-use wallet::IssuanceContinueResult;
 use wallet::IssuanceStartResult;
 use wallet::Pin;
 use wscd::mock::MOCK_WALLET_CLIENT_ID;
@@ -178,7 +177,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
     };
 
     let redirect_uri = fake_consent_auth(authorization_url).await;
-    let IssuanceContinueResult { issuer } = wallet
+    let issuer = wallet
         .continue_issuance(redirect_uri)
         .await
         .expect("should continue issuance after consent");

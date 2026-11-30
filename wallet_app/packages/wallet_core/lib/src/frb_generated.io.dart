@@ -209,9 +209,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   PlatformInt64 dco_decode_isize(dynamic raw);
 
   @protected
-  IssuanceContinueResult dco_decode_issuance_continue_result(dynamic raw);
-
-  @protected
   IssuanceStartResult dco_decode_issuance_start_result(dynamic raw);
 
   @protected
@@ -546,9 +543,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
-
-  @protected
-  IssuanceContinueResult sse_decode_issuance_continue_result(SseDeserializer deserializer);
 
   @protected
   IssuanceStartResult sse_decode_issuance_start_result(SseDeserializer deserializer);
@@ -1560,14 +1554,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   }
 
   @protected
-  void cst_api_fill_to_wire_issuance_continue_result(
-    IssuanceContinueResult apiObj,
-    wire_cst_issuance_continue_result wireObj,
-  ) {
-    cst_api_fill_to_wire_organization(apiObj.issuer, wireObj.issuer);
-  }
-
-  @protected
   void cst_api_fill_to_wire_issuance_start_result(IssuanceStartResult apiObj, wire_cst_issuance_start_result wireObj) {
     if (apiObj is IssuanceStartResult_AuthorizationUrl) {
       var pre_field0 = cst_encode_String(apiObj.field0);
@@ -2230,9 +2216,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_issuance_continue_result(IssuanceContinueResult self, SseSerializer serializer);
 
   @protected
   void sse_encode_issuance_start_result(IssuanceStartResult self, SseSerializer serializer);
@@ -4580,10 +4563,6 @@ final class wire_cst_flutter_version_state extends ffi.Struct {
   external int tag;
 
   external FlutterVersionStateKind kind;
-}
-
-final class wire_cst_issuance_continue_result extends ffi.Struct {
-  external wire_cst_organization issuer;
 }
 
 final class wire_cst_IssuanceStartResult_AuthorizationUrl extends ffi.Struct {
