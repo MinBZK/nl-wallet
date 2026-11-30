@@ -4120,13 +4120,24 @@ mod tests {
     }
 
     #[rstest]
-    #[case::object(json!({"city": "Utrecht", "street": "Dorpstraat"}), Some("street"), None)]
-    #[case::array(json!(["first", "second"]), Some("0"), Some("1"))]
-    #[case::equal_arrays(json!(["first", "second"]), Some("0"), Some("0"))]
+    #[case::object(json!({"city": "Utrecht", "street": "Dorpstraat"}), &["street"], &[])]
+    #[case::array(json!(["first", "second"]), &["0"], &["1"])]
+    #[case::equal_arrays(json!(["first", "second"]), &["0"], &["0"])]
+    #[case::optional_field(json!([{"city": "Utrecht", "street": "Dorpstraat"}, {"city": "Delft"}]), &[], &[])]
+    #[case::same_concealed_city(
+        json!([{"city": "Utrecht"}, {"city": "Delft"}]),
+        &["0", "city"],
+        &["0", "city"],
+    )]
+    #[case::different_concealed_city(
+        json!([{"city": "Utrecht"}, {"city": "Delft"}]),
+        &["0", "city"],
+        &["1", "city"],
+    )]
     fn test_verify_nested_selective_disclosability_consistency(
         #[case] address: serde_json::Value,
-        #[case] first_child: Option<&str>,
-        #[case] second_child: Option<&str>,
+        #[case] first_child: &[&str],
+        #[case] second_child: &[&str],
     ) {
         let ca = Ca::generate_issuer_mock_ca().unwrap();
         let issuer_key = ca.generate_pid_issuer_mock().unwrap();
@@ -4135,17 +4146,15 @@ mod tests {
             json!({"address": address}),
             &MockTimeGenerator::default(),
         );
-        let copy = |child: Option<&str>| {
+        let copy = |child: &[&str]| {
             let parent = ClaimPath::select_by_keys(&["address"]);
-            let concealed = child
-                .into_iter()
-                .map(|child| {
-                    let mut path = parent.clone();
-                    path.push(child.parse().unwrap());
-                    path
-                })
-                .chain([parent.clone()])
-                .collect();
+            let mut concealed = Vec::new();
+            if !child.is_empty() {
+                let mut path = parent.clone();
+                path.extend(child.iter().map(|element| element.parse().unwrap()));
+                concealed.push(path);
+            }
+            concealed.push(parent);
             let signed = conceal_and_sign(&issuer_key, claims.clone(), concealed);
             SdJwtCopy {
                 key_identifier: String::from("key_identifier"),

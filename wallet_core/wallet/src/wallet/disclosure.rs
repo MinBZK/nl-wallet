@@ -3080,7 +3080,7 @@ mod tests {
                 "contact": {"location": {"city": "Utrecht", "street": "Dorpstraat"}},
                 "countries": ["NL", "BE"],
                 "residence": {"city": "Utrecht", "countries": ["NL", "BE"]},
-                "jobs": [{"title": "engineer"}],
+                "jobs": [{"title": "teacher", "end_year": 2024}, {"title": "nurse"}],
             }),
             &MockTimeGenerator::default(),
         );

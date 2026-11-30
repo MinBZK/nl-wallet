@@ -16,8 +16,6 @@ use serde_json::Value;
 use serde_with::serde_as;
 use serde_with::skip_serializing_none;
 use thiserror::Error;
-use utils::single_unique::MultipleItemsFound;
-use utils::single_unique::SingleUnique;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_at_least::VecNonEmptyUnique;
 use utils::vec_nonempty;
@@ -262,8 +260,6 @@ impl ObjectClaims {
 
 #[derive(Debug, Error, PartialEq)]
 pub enum NonSelectivelyDisclosableClaimsError {
-    #[error("invalid array structure")]
-    ArrayStructure(#[source] MultipleItemsFound),
     #[error("invalid disclosure")]
     Disclosure(#[source] ClaimError),
 }
@@ -316,7 +312,6 @@ impl ClaimDisclosability {
                 }
             }
             ClaimValue::Array(array) => {
-                let mut element_shapes = Vec::new();
                 let mut index = 0;
                 for element in array {
                     let Some(child) = element
@@ -331,18 +326,10 @@ impl ClaimDisclosability {
                         ArrayClaim::Hash { .. } => {
                             self.0.entry(path.clone()).or_default().extend(children);
                         }
-                        ArrayClaim::Value(_) => element_shapes.push(children),
+                        ArrayClaim::Value(_) => plain.extend(prefix_all(children, ClaimPath::SelectAll)),
                     }
                     path.pop();
                     index += 1;
-                }
-                // A single wildcard must describe the structure of every plain element in this array.
-                if let Some(shape) = element_shapes
-                    .into_iter()
-                    .single_unique()
-                    .map_err(NonSelectivelyDisclosableClaimsError::ArrayStructure)?
-                {
-                    plain = prefix_all(shape, ClaimPath::SelectAll);
                 }
             }
             ClaimValue::Null | ClaimValue::Bool(_) | ClaimValue::Number(_) | ClaimValue::String(_) => {}
@@ -995,8 +982,19 @@ mod tests {
     #[case(json!([["a"], [2]]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectAll], vec_nonempty![ClaimPath::SelectAll]])))]
     #[case(json!([{"a": 1}, {"a": 2}]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())], vec_nonempty![ClaimPath::SelectAll]])))]
     #[case(json!({"a": [1, 2]}), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectByKey("a".to_string()), ClaimPath::SelectAll], vec_nonempty![ClaimPath::SelectByKey("a".to_string())]])))]
-    #[case(json!([1, { "a": 2 }]), Err(NonSelectivelyDisclosableClaimsError::ArrayStructure(MultipleItemsFound)))]
-    #[case(json!([1, [2]]), Err(NonSelectivelyDisclosableClaimsError::ArrayStructure(MultipleItemsFound)))]
+    #[case(json!([1, { "a": 2 }]), Ok(IndexSet::from_iter([
+        vec_nonempty![ClaimPath::SelectAll],
+        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())],
+    ])))]
+    #[case(json!([1, [2]]), Ok(IndexSet::from_iter([
+        vec_nonempty![ClaimPath::SelectAll],
+        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectAll],
+    ])))]
+    #[case(json!([{"a": 1}, {"b": 2}]), Ok(IndexSet::from_iter([
+        vec_nonempty![ClaimPath::SelectAll],
+        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())],
+        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("b".to_string())],
+    ])))]
     #[case(json!([1, 2, 3, { "...": "some_digest" }]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll]])))]
     #[case(json!([{ "...": "some_digest" }]), Ok(IndexSet::new()))]
     fn non_selectively_disclosable_claims(
