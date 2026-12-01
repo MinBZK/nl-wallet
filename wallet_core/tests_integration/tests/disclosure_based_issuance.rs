@@ -46,7 +46,7 @@ async fn ltc5_test_disclosure_based_issuance_and_disclosure(
     wallet = do_pid_issuance(wallet, pin.clone()).await;
 
     // Perform issuance of university degrees based on this PID.
-    let attestation_previews = do_degree_issuance(
+    let reviewed_attestations = do_degree_issuance(
         &mut wallet,
         pin.clone(),
         &issuance_data.issuance_server.public,
@@ -57,13 +57,13 @@ async fn ltc5_test_disclosure_based_issuance_and_disclosure(
 
     let attestations = wallet_attestations(&mut wallet).await;
 
-    // Check that every preview attestation is present in the wallet database after issuance.
-    for preview in &attestation_previews {
+    // Check that every reviewed attestation is present in the wallet database after issuance.
+    for reviewed in &reviewed_attestations {
         assert!(
             attestations
                 .iter()
-                .any(|attestation| attestation.attestation_type == preview.attestation_type
-                    && attestation.attributes == preview.attributes)
+                .any(|attestation| attestation.attestation_type == reviewed.attestation_type
+                    && attestation.attributes == reviewed.attributes)
         );
     }
 
@@ -252,22 +252,21 @@ async fn ltc10_test_disclosure_based_issuance_error_no_attributes(
     assert_matches!(result, DisclosureBasedIssuanceResult::NoIssuableAttestations);
 }
 
-/// Disclosure based issuance against an issuance server configured without the Credential Preview Endpoint.
+/// Disclosure based issuance of the degrees.
 ///
 /// As the wallet receives no previews, the degrees are issued right after the disclosure, using the same PIN. They are
 /// presented for review, and stored once committed.
 #[rstest]
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 #[serial(hsm)]
-async fn test_disclosure_based_issuance_without_previews(#[values(Format::MsoMdoc, Format::SdJwt)] format: Format) {
+async fn test_disclosure_based_issuance_review(#[values(Format::MsoMdoc, Format::SdJwt)] format: Format) {
     let db_setup = DbSetup::create_clean().await;
     let hsm_setup = HsmSetup::new();
     let tempdir = tempfile::tempdir().unwrap();
     let pin: Pin = "112233".into();
 
-    let (mut issuance_server_settings, issuable_documents, di_trust_anchor, di_tls_config) =
+    let (issuance_server_settings, issuable_documents, di_trust_anchor, di_tls_config) =
         issuance_server_settings(db_setup.issuance_server_url());
-    issuance_server_settings.issuer_settings.credential_preview_endpoint = false;
 
     let (mut wallet, _, issuance_urls) = setup_wallet_and_env(
         &db_setup,
@@ -328,20 +327,18 @@ async fn test_disclosure_based_issuance_without_previews(#[values(Format::MsoMdo
     assert!(degrees.iter().all(|degree| degree.issuer == issuer));
 }
 
-/// Disclosure based issuance of the same degrees twice, against an issuance server with or without the Credential
-/// Preview Endpoint. As the degrees are issued with the same contents, the second issuance renews the stored degrees.
-#[rstest]
+/// Disclosure based issuance of the same degrees twice. As the degrees are issued with the same contents, the second
+/// issuance renews the stored degrees.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 #[serial(hsm)]
-async fn test_disclosure_based_issuance_renewal(#[values(true, false)] credential_preview_endpoint: bool) {
+async fn test_disclosure_based_issuance_renewal() {
     let db_setup = DbSetup::create_clean().await;
     let hsm_setup = HsmSetup::new();
     let tempdir = tempfile::tempdir().unwrap();
     let pin: Pin = "112233".into();
 
-    let (mut issuance_server_settings, issuable_documents, di_trust_anchor, di_tls_config) =
+    let (issuance_server_settings, issuable_documents, di_trust_anchor, di_tls_config) =
         issuance_server_settings(db_setup.issuance_server_url());
-    issuance_server_settings.issuer_settings.credential_preview_endpoint = credential_preview_endpoint;
 
     let (mut wallet, _, issuance_urls) = setup_wallet_and_env(
         &db_setup,
@@ -363,21 +360,21 @@ async fn test_disclosure_based_issuance_renewal(#[values(true, false)] credentia
     wallet = do_wallet_registration(wallet, pin.clone()).await;
     wallet = do_pid_issuance(wallet, pin.clone()).await;
 
-    issue_degrees(&mut wallet, &pin, &issuance_urls, credential_preview_endpoint).await;
+    issue_degrees(&mut wallet, &pin, &issuance_urls).await;
 
     let identities = degree_identities(&mut wallet).await;
     assert_eq!(identities.len(), 2);
 
     // Issuing the same degrees again should update the stored degrees, instead of adding new ones.
-    issue_degrees(&mut wallet, &pin, &issuance_urls, credential_preview_endpoint).await;
+    issue_degrees(&mut wallet, &pin, &issuance_urls).await;
 
     let renewed_identities = degree_identities(&mut wallet).await;
     assert_eq!(renewed_identities.len(), identities.len());
     assert!(renewed_identities.iter().all(|identity| identities.contains(identity)));
 }
 
-/// Perform disclosure based issuance of the degrees, which should be offered with previews if `expect_previews` is set.
-async fn issue_degrees(wallet: &mut WalletWithStorage, pin: &Pin, issuance_urls: &IssuerData, expect_previews: bool) {
+/// Perform disclosure based issuance of the degrees, committing them after review.
+async fn issue_degrees(wallet: &mut WalletWithStorage, pin: &Pin, issuance_urls: &IssuerData) {
     let _proposal = wallet
         .start_disclosure(
             &universal_link(
@@ -390,23 +387,15 @@ async fn issue_degrees(wallet: &mut WalletWithStorage, pin: &Pin, issuance_urls:
         .await
         .unwrap();
 
-    match wallet
+    let DisclosureBasedIssuanceResult::IssuedForReview(_) = wallet
         .continue_disclosure_based_issuance(&[0], pin.clone())
         .await
         .unwrap()
-    {
-        DisclosureBasedIssuanceResult::Previews(_) => {
-            assert!(expect_previews, "expected no previews");
+    else {
+        panic!("expected attestations issued for review");
+    };
 
-            wallet.accept_issuance(pin.clone()).await.unwrap();
-        }
-        DisclosureBasedIssuanceResult::IssuedForReview(_) => {
-            assert!(!expect_previews, "expected previews");
-
-            wallet.commit_issued_credentials().await.unwrap();
-        }
-        DisclosureBasedIssuanceResult::NoIssuableAttestations => panic!("expected issuable degrees"),
-    }
+    wallet.commit_issued_credentials().await.unwrap();
 }
 
 /// The identities of the degrees stored in the wallet.

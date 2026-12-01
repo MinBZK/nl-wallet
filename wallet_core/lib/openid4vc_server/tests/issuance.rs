@@ -11,8 +11,6 @@ use std::time::Duration;
 use attestation_data::credential_payload::CredentialPayload;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
 use attestation_types::credential_format::Format;
-use axum::body::Body;
-use axum::http::Request;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::crl::mock::MockCertificateCrlVerifier;
@@ -54,14 +52,12 @@ use openid4vc::credential::CredentialRequestIdentifier;
 use openid4vc::credential::CredentialResponse;
 use openid4vc::credential::CredentialResponseEncryption;
 use openid4vc::credential::Credentials;
-use openid4vc::credential_configurations::CredentialConfigurationFormat;
 use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::errors::CredentialErrorCode;
 use openid4vc::errors::VciTokenErrorCode;
 use openid4vc::issuable_document::IssuableDocument;
 use openid4vc::issuer::AuthRequestValues;
 use openid4vc::issuer::CREDENTIAL_ENDPOINT_PATH;
-use openid4vc::metadata::issuer_metadata::CredentialMetadata;
 use openid4vc::metadata::issuer_metadata::IssuerInfo;
 use openid4vc::metadata::issuer_metadata::SignedIssuerMetadataPayload;
 use openid4vc::mock::MOCK_WALLET_CLIENT_ID;
@@ -78,7 +74,6 @@ use openid4vc::test::mock_type_metadata;
 use openid4vc::test::mock_type_metadata_with_required_attr;
 use openid4vc::test::setup_mock_authorizing_issuer_from_sd_jwt_metadata;
 use openid4vc::test::setup_mock_issuer;
-use openid4vc::test::setup_mock_issuer_with_metadata;
 use openid4vc::token::TokenRequestGrantType;
 use openid4vc::token::VciTokenRequest;
 use openid4vc::token::VciTokenResponse;
@@ -89,7 +84,6 @@ use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
-use openid4vc::wallet_issuance::OfferedCredentialPreview;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
 use openid4vc::wallet_issuance::credential::IssuedCredentialCopies;
@@ -107,14 +101,13 @@ use reqwest::redirect::Policy;
 use rstest::rstest;
 use sd_jwt_vc_metadata::TypeMetadata;
 use tokio::net::TcpListener;
-use tower::ServiceExt;
 use tracing::Level;
 use tracing_subscriber::filter::Targets;
 use tracing_subscriber::layer::SubscriberExt;
 use url::Url;
+use utils::generator::Generator;
 use utils::generator::TimeGenerator;
 use utils::generator::mock::MockTimeGenerator;
-use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 use wscd::mock_remote::IssuanceMockRemoteWscd;
@@ -252,13 +245,14 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
     }
 }
 
-fn verify_issued_credentials<'a>(
+/// Verifies that exactly one credential is issued for every document, containing its attributes. The issued
+/// credentials are matched to the documents by attestation type, which should therefore be unique.
+fn verify_issued_credentials(
     issued_creds: VecNonEmpty<CredentialWithMetadata>,
-    credential_previews: impl NonEmptyIterator<Item = OfferedCredentialPreview<'a>>,
-    expected_attestations: usize,
+    documents: VecNonEmpty<IssuableDocument>,
     expected_copies: usize,
 ) {
-    assert_eq!(issued_creds.len().get(), expected_attestations);
+    assert_eq!(issued_creds.len(), documents.len());
     assert_eq!(
         match &issued_creds.first().copies {
             IssuedCredentialCopies::Mdoc(mdocs) => mdocs.len().get(),
@@ -267,24 +261,41 @@ fn verify_issued_credentials<'a>(
         expected_copies
     );
 
-    issued_creds
+    let now = MockTimeGenerator::default().generate();
+    let mut expected_attributes: HashMap<_, _> = documents
         .into_iter()
-        .zip(credential_previews)
-        .for_each(|(credential, preview)| match credential.copies {
-            IssuedCredentialCopies::Mdoc(_) => {
-                panic!("mdoc should not be issued");
-            }
-            IssuedCredentialCopies::SdJwt(sd_jwts) => {
-                sd_jwts.into_iter().for_each(|sd_jwt_copy| {
-                    let payload = CredentialPayload::from_sd_jwt(sd_jwt_copy.sd_jwt).unwrap();
-                    assert_eq!(&payload.contents, preview.credential_payload);
-                });
-            }
-        });
+        .map(|document| {
+            let (_, contents) = document.into_id_and_credential_contents(now, now);
+            (contents.attestation_type, contents.attributes)
+        })
+        .collect();
+    // The credentials are matched to the documents by attestation type, so these should be unique.
+    assert_eq!(expected_attributes.len(), issued_creds.len().get());
+
+    issued_creds.into_iter().for_each(|credential| match credential.copies {
+        IssuedCredentialCopies::Mdoc(_) => {
+            panic!("mdoc should not be issued");
+        }
+        IssuedCredentialCopies::SdJwt(sd_jwts) => {
+            let copies_contents = sd_jwts
+                .into_iter()
+                .map(|sd_jwt_copy| CredentialPayload::from_sd_jwt(sd_jwt_copy.sd_jwt).unwrap().contents)
+                .collect_vec();
+
+            // Remove the matched document, so that every document is matched by exactly one credential.
+            let expected = expected_attributes
+                .remove(&copies_contents[0].attestation_type)
+                .expect("issued credential should match a remaining document");
+
+            copies_contents
+                .iter()
+                .for_each(|contents| assert_eq!(contents.attributes, expected));
+        }
+    });
 }
 
 /// Simulate wallet issuance, by going through discovery, the `/authorize` redirect (playing the user-agent)
-/// and the wallet redirect, returning the issuance session holding the credential previews.
+/// and the wallet redirect, returning the issuance session.
 async fn start_issuance_session(server: &AuthCodeFlowServer) -> HttpIssuanceSession {
     let credential_offer = server.authorizing_issuer.authorization_code_credential_offer();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
@@ -379,8 +390,6 @@ async fn authorization_code_flow(
     let server = start_auth_code_flow_server(attestation_count).await;
     let mut session = start_issuance_session(&server).await;
 
-    assert_eq!(session.credential_previews().unwrap().count(), attestation_count);
-
     let wscd = IssuanceMockRemoteWscd::new(&server.wptl_ca);
     let issued_creds = session
         .accept_issuance(
@@ -393,12 +402,7 @@ async fn authorization_code_flow(
         .unwrap();
 
     let copy_count = 4;
-    verify_issued_credentials(
-        issued_creds,
-        session.credential_previews().unwrap(),
-        attestation_count.get(),
-        copy_count,
-    );
+    verify_issued_credentials(issued_creds, mock_issuable_documents(attestation_count), copy_count);
 }
 
 /// The issuer accepts documents omitting attributes the type-metadata schema does not require.
@@ -414,17 +418,9 @@ async fn ltc1_issuance_allows_missing_optional_attribute() {
         MOCK_ATTESTATION_TYPES[0],
         &[MOCK_ATTRS[1]]
     )];
-    let server = start_auth_code_flow_server_with(vec![type_metadata], Ok(documents)).await;
+    let server = start_auth_code_flow_server_with(vec![type_metadata], Ok(documents.clone())).await;
 
     let mut session = start_issuance_session(&server).await;
-
-    let Ok(preview) = session.credential_previews().unwrap().into_iter().exactly_one() else {
-        panic!("issuance session should contain exactly one preview");
-    };
-
-    let attributes = preview.credential_payload.attributes.as_ref();
-    assert!(attributes.get(required_attr).is_some());
-    assert!(attributes.get(optional_attr).is_none());
 
     let wscd = IssuanceMockRemoteWscd::new(&server.wptl_ca);
     let issued_creds = session
@@ -437,7 +433,17 @@ async fn ltc1_issuance_allows_missing_optional_attribute() {
         .await
         .expect("issuance of a document missing only an optional attribute should succeed");
 
-    verify_issued_credentials(issued_creds, session.credential_previews().unwrap(), 1, 4);
+    let IssuedCredentialCopies::SdJwt(sd_jwts) = &issued_creds.first().copies else {
+        panic!("an SD-JWT should be issued");
+    };
+    let contents = CredentialPayload::from_sd_jwt(sd_jwts.first().sd_jwt.clone())
+        .unwrap()
+        .contents;
+    let attributes = contents.attributes.as_ref();
+    assert!(attributes.get(required_attr).is_some());
+    assert!(attributes.get(optional_attr).is_none());
+
+    verify_issued_credentials(issued_creds, documents, 4);
 }
 
 #[rstest]
@@ -456,7 +462,7 @@ async fn pre_authorized_code_flow(
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = issuer.new_preauthorized_session(documents.clone()).await.unwrap();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
     let discovery = HttpIssuanceDiscovery::new(
@@ -499,12 +505,7 @@ async fn pre_authorized_code_flow(
         .await
         .unwrap();
 
-    verify_issued_credentials(
-        issued_creds,
-        session.credential_previews().unwrap(),
-        attestation_count.get(),
-        copy_count,
-    );
+    verify_issued_credentials(issued_creds, documents, copy_count);
 }
 
 #[tokio::test]
@@ -2140,31 +2141,4 @@ async fn openid_metadata_error(#[case] accept_header: &str, #[case] status_code:
 
     let response = request.header(ACCEPT, accept_header).send().await.unwrap();
     assert_eq!(response.status(), status_code);
-}
-
-#[rstest]
-#[tokio::test]
-async fn test_credential_preview_endpoint_only_served_when_enabled(
-    #[values(true, false)] credential_preview_endpoint: bool,
-) {
-    let (issuer, _, _, _, _) = setup_mock_issuer_with_metadata(
-        "https://example.com/".parse().unwrap(),
-        vec![CredentialConfigurationFormat::new_sd_jwt_credential_metadata(
-            MOCK_ATTESTATION_TYPES[0].to_string(),
-            CredentialMetadata::new_example(&["first_name"]),
-        )],
-        credential_preview_endpoint,
-        Arc::new(MemorySessionStore::default()),
-    );
-
-    let response = create_issuance_router(Arc::new(issuer))
-        .oneshot(
-            Request::post("/issuance/credential_preview")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(response.status() == StatusCode::NOT_FOUND, !credential_preview_endpoint);
 }

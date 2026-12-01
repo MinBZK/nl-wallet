@@ -2,28 +2,22 @@ use std::assert_matches;
 
 use db_test::DbSetup;
 use hsm::test::HsmSetup;
-use rstest::rstest;
 use serial_test::serial;
 use tests_integration::common::*;
 use wallet::Pin;
 use wallet::errors::InstructionError;
 use wallet::errors::WalletUnlockError;
 
-/// PIN recovery, against a PID issuer with or without the Credential Preview Endpoint.
-#[rstest]
+/// PIN recovery.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 #[serial(hsm)]
-async fn ltc41_test_pin_recovery(#[values(true, false)] credential_preview_endpoint: bool) {
+async fn ltc41_test_pin_recovery() {
     let db_setup = DbSetup::create_clean().await;
     let hsm_setup = HsmSetup::new();
     let tempdir = tempfile::tempdir().unwrap();
     let pin: Pin = "112233".into();
 
-    let mut pid_issuer_settings = pid_issuer_settings(db_setup.pid_issuer_url(), None);
-    pid_issuer_settings
-        .authorizing_issuer_settings
-        .issuer_settings
-        .credential_preview_endpoint = credential_preview_endpoint;
+    let pid_issuer_settings = pid_issuer_settings(db_setup.pid_issuer_url(), None);
 
     let (mut wallet, _, _) = setup_wallet_and_env(
         &db_setup,

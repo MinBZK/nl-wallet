@@ -2,6 +2,8 @@ import { expect } from "@playwright/test"
 import { USERS } from "../../data/users.js"
 import {
   aTask,
+  BLOCKED_RECOVERY_CODE,
+  mockBlockedUser,
   openAndGoToReasonStep,
   mockTaskLists,
   openTaskToReview,
@@ -34,7 +36,7 @@ test.describe("Admin portal tasks", () => {
       const createUrl = "**/admin-portal/tasks"
       await page.route(createUrl, (route) => route.fulfill({ status: 201, json: aTask() }))
       await page.route(createUrl, (route) => route.fulfill({ status: 500, json: {} }), { times: 1 })
-      await openAndGoToReasonStep(adminPortal)
+      await openAndGoToReasonStep(page, adminPortal)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
       await adminPortal.submitTask()
       await expect(adminPortal.retryButton).toBeVisible()
@@ -59,18 +61,18 @@ test.describe("Admin portal tasks", () => {
 
     test("The wizard returns to the list without creating a task, from every step", async ({ page, adminPortal }) => {
       const writes = recordWrites(page)
+      await mockBlockedUser(page)
 
       await adminPortal.openAs(USERS.operator)
-      await adminPortal.openCreateTaskDialog()
-      await adminPortal.selectTaskAction("Gebruiker deblokkeren")
-      await adminPortal.wizardCancelButton.click()
-      await expect(page).toHaveURL(/\/tasks$/)
-
       await adminPortal.startCreateTask("Gebruiker deblokkeren")
       await adminPortal.wizardCancelButton.click()
       await expect(page).toHaveURL(/\/tasks$/)
 
-      await adminPortal.startCreateTask("Gebruiker deblokkeren")
+      await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
+      await adminPortal.wizardCancelButton.click()
+      await expect(page).toHaveURL(/\/tasks$/)
+
+      await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
       await adminPortal.wizardCancelButton.click()
       await expect(page).toHaveURL(/\/tasks$/)
@@ -78,8 +80,8 @@ test.describe("Admin portal tasks", () => {
       expect(writes).toEqual([])
     })
 
-    test("Going back in the wizard keeps the reason", async ({ adminPortal }) => {
-      await openAndGoToReasonStep(adminPortal)
+    test("Going back in the wizard keeps the reason", async ({ page, adminPortal }) => {
+      await openAndGoToReasonStep(page, adminPortal)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
 
       await adminPortal.previousStepButton.click()
