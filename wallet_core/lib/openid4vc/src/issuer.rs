@@ -1811,7 +1811,7 @@ mod tests {
     use crate::cleanup::CLEANUP_INTERVAL;
     use crate::cleanup::start_cleanup_task;
     use crate::client_auth::ClientAttestationChallengeMechanism;
-    use crate::credential::CredentialResponseContents;
+    use crate::credential::CredentialResponseBody;
     use crate::credential_configurations::CredentialConfigurationFormat;
     use crate::errors::CredentialErrorCode;
     use crate::errors::VciTokenErrorCode;
@@ -2140,7 +2140,7 @@ mod tests {
             credential_request: CredentialRequestBody<'a>,
             dpop_header: &Dpop,
             access_token: &AccessToken,
-        ) -> Result<Attempt<CredentialResponseContents, DpopNonce>, WalletIssuanceError> {
+        ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError> {
             let CredentialRequestBody::Encrypted(credential_request_jwe) = credential_request else {
                 panic!("credential request should be encrypted");
             };
@@ -2160,7 +2160,7 @@ mod tests {
                     WalletIssuanceError::CredentialRequest(Box::new(error_response.into()))
                 })?;
 
-            Ok(Attempt::Success(CredentialResponseContents::Encrypted(jwe)))
+            Ok(Attempt::Success(CredentialResponseBody::Encrypted(jwe)))
         }
     }
 

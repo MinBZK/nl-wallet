@@ -144,7 +144,7 @@ impl CredentialResponseEncryption {
 /// Wraps the contents of the Credential Response, either un-encrypted as [`CredentialResponse`] or already serialized
 /// and encrypted as a JWE.
 #[derive(Debug, Clone)]
-pub enum CredentialResponseContents {
+pub enum CredentialResponseBody {
     Plain(CredentialResponse),
     Encrypted(String),
 }

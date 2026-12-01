@@ -101,7 +101,7 @@ use crate::client_auth::fetch_client_auth_challenge;
 use crate::credential::CredentialRequest;
 use crate::credential::CredentialRequestIdentifier;
 use crate::credential::CredentialResponse;
-use crate::credential::CredentialResponseContents;
+use crate::credential::CredentialResponseBody;
 use crate::credential::CredentialResponseEncryption;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
@@ -170,7 +170,7 @@ pub trait VcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<Attempt<CredentialResponseContents, DpopNonce>, WalletIssuanceError>;
+    ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError>;
 }
 
 #[derive(Debug)]
@@ -305,7 +305,7 @@ impl VcMessageClient for HttpVcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<Attempt<CredentialResponseContents, DpopNonce>, WalletIssuanceError> {
+    ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError> {
         self.http_client
             .post(url, |builder| {
                 let builder = builder
@@ -342,14 +342,14 @@ impl VcMessageClient for HttpVcMessageClient {
                         .await
                         .map_err(WalletIssuanceError::CredentialRequestHttp)?;
 
-                    CredentialResponseContents::Encrypted(jwe)
+                    CredentialResponseBody::Encrypted(jwe)
                 } else {
                     let response = response
                         .json()
                         .await
                         .map_err(WalletIssuanceError::CredentialRequestHttp)?;
 
-                    CredentialResponseContents::Plain(response)
+                    CredentialResponseBody::Plain(response)
                 };
 
                 Ok(Attempt::Success(body))
@@ -1152,7 +1152,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             None => CredentialRequestBody::Plain(&credential_request),
         };
 
-        let (credential_response_contents, _) = request_with_dpop_retry(
+        let (credential_response_body, _) = request_with_dpop_retry(
             &self.session_state.dpop_signing_key,
             &url,
             Some(&self.session_state.access_token),
@@ -1170,21 +1170,21 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         )
         .await?;
 
-        let credential_response = match (credential_response_contents, response_decrypter) {
-            (CredentialResponseContents::Plain(response), None) => response,
-            (CredentialResponseContents::Encrypted(jwe), Some(decrypter)) => {
+        let credential_response = match (credential_response_body, response_decrypter) {
+            (CredentialResponseBody::Plain(response), None) => response,
+            (CredentialResponseBody::Encrypted(jwe), Some(decrypter)) => {
                 // Decrypt the JWE of the Credential Response, returning an error if the encryption algorithm used is
                 // not exactly the one we specified in the `credential_response_encryption` of the Credential Request.
                 decrypter
                     .decrypt(&jwe)
                     .map_err(WalletIssuanceError::CredentialResponseDecryption)?
             }
-            (CredentialResponseContents::Plain(_), Some(_)) => {
+            (CredentialResponseBody::Plain(_), Some(_)) => {
                 // According to OpenID4VCI, the Issuer MUST encrypt the Credential Response if the
                 // `credential_response_encryption` field was included in the Credential Request.
                 return Err(WalletIssuanceError::CredentialResponseNotEncrypted);
             }
-            (CredentialResponseContents::Encrypted(_), None) => {
+            (CredentialResponseBody::Encrypted(_), None) => {
                 return Err(WalletIssuanceError::UnexpectedEncryptedCredentialResponse);
             }
         };
@@ -2938,9 +2938,9 @@ mod tests {
         mock.assert_calls_async(1).await;
 
         if response_is_encrypted {
-            assert_matches!(response, Attempt::Success(CredentialResponseContents::Encrypted(jwe)) if jwe == "jwe")
+            assert_matches!(response, Attempt::Success(CredentialResponseBody::Encrypted(jwe)) if jwe == "jwe")
         } else {
-            assert_matches!(response, Attempt::Success(CredentialResponseContents::Plain(_)))
+            assert_matches!(response, Attempt::Success(CredentialResponseBody::Plain(_)))
         }
     }
 
@@ -3231,7 +3231,7 @@ mod tests {
             &self,
             request: &CredentialRequestBody<'a>,
             response_encryption_and_compression_algs: Option<(EncryptionAlgorithm, Option<CompressionAlgorithm>)>,
-        ) -> CredentialResponseContents {
+        ) -> CredentialResponseBody {
             let credential_request = match (request, &self.credential_message_decrypter_and_options) {
                 (CredentialRequestBody::Plain(request), None) => {
                     // Credential Response encryption is never allowed when Credential Request encryption is not used
@@ -3356,7 +3356,7 @@ mod tests {
                 EncryptionAlgorithm,
                 Option<CompressionAlgorithm>,
             )>,
-        ) -> CredentialResponseContents {
+        ) -> CredentialResponseBody {
             let format = *self
                 .formats_by_credential_id
                 .get(credential_id)
@@ -3462,9 +3462,9 @@ mod tests {
                         .encrypt_json(&response, encryption_alg, None, None, compression_alg)
                         .unwrap();
 
-                    CredentialResponseContents::Encrypted(jwe)
+                    CredentialResponseBody::Encrypted(jwe)
                 }
-                None => CredentialResponseContents::Plain(response),
+                None => CredentialResponseBody::Plain(response),
             }
         }
     }
@@ -3682,8 +3682,7 @@ mod tests {
             move |_url, credential_request, _dpop_header, _access_token_header| {
                 // Build a normal response first, to reuse its holder-key and attribute handling, then replace its
                 // status with an identifier list and re-sign it.
-                let CredentialResponseContents::Plain(response) =
-                    signer.response_from_request(&credential_request, None)
+                let CredentialResponseBody::Plain(response) = signer.response_from_request(&credential_request, None)
                 else {
                     panic!("response should be unencrypted")
                 };
@@ -3710,7 +3709,7 @@ mod tests {
                 };
                 let credentials = Credentials::MsoMdoc(vec_nonempty![MdocCredential::new(issuer_signed)]);
 
-                Ok(Attempt::Success(CredentialResponseContents::Plain(
+                Ok(Attempt::Success(CredentialResponseBody::Plain(
                     CredentialResponse::new_immediate(credentials),
                 )))
             },
@@ -4617,7 +4616,7 @@ mod tests {
                     interval: Duration::from_hours(24),
                 };
 
-                Ok(Attempt::Success(CredentialResponseContents::Plain(credential_response)))
+                Ok(Attempt::Success(CredentialResponseBody::Plain(credential_response)))
             },
         );
 
@@ -4765,7 +4764,7 @@ mod tests {
 
         let holder_pubkey = PublicKey::from(*SigningKey::generate().verifying_key());
 
-        let CredentialResponseContents::Plain(response) =
+        let CredentialResponseBody::Plain(response) =
             signer.response_from_holder_pubkeys(&credential_id, vec_nonempty![&holder_pubkey], None)
         else {
             panic!("response should be unencrypted")
