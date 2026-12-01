@@ -140,6 +140,7 @@ pub enum TaskListViewKind {
     History,
     Reviewable,
     AllReviewable,
+    AllCompleted,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -375,6 +376,13 @@ where
                     return Ok(vec![]);
                 }
                 TaskListView::AllReviewable
+            }
+            TaskListViewKind::AllCompleted => {
+                if !user.is_authorized_to(&Privilege::ShowAllTasks) {
+                    tracing::debug!("unauthorized to list all completed tasks, return empty list");
+                    return Ok(vec![]);
+                }
+                TaskListView::AllCompleted
             }
         };
 
@@ -1358,6 +1366,7 @@ mod tests {
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
     #[case::open(TaskListViewKind::AllReviewable, vec![Privilege::ShowAllTasks], TaskListView::AllReviewable)]
+    #[case::open(TaskListViewKind::AllCompleted, vec![Privilege::ShowAllTasks], TaskListView::AllCompleted)]
     #[tokio::test]
     async fn list_tasks_queries_view_for_the_caller(
         now: DateTime<Utc>,

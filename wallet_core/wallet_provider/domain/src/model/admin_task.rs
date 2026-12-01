@@ -188,6 +188,7 @@ pub enum TaskListView {
         authorized_task_types: Vec<TaskType>,
     },
     AllReviewable,
+    AllCompleted,
 }
 
 #[cfg(test)]
