@@ -262,7 +262,10 @@ impl Pkcs11Hsm {
     /// same session, such as looking up a key and then using it, belongs in a single call.
     ///
     /// The session is handed over by value, so that `operation` can keep it for cleanup that outlives the call.
-    pub(crate) async fn with_session<T, F>(&self, operation: F) -> Result<T>
+    ///
+    /// Note: This passes on the future of the blocking task instead of awaiting it, which saves a state machine per
+    /// caller.
+    pub(crate) fn with_session<T, F>(&self, operation: F) -> impl Future<Output = Result<T>> + use<T, F>
     where
         T: Send + 'static,
         F: FnOnce(Pkcs11Session) -> Result<T> + Send + 'static,
@@ -273,7 +276,6 @@ impl Pkcs11Hsm {
             let session = Pkcs11Session(pool.get()?);
             operation(session)
         })
-        .await
     }
 
     async fn get_key_handle(&self, identifier: &str, handle_type: HandleType) -> Result<ObjectHandle> {
