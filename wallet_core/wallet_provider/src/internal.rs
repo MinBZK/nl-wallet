@@ -23,6 +23,7 @@ use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 #[cfg(feature = "test_internal_ui")]
 use wallet_provider_domain::model::wallet_user::WalletUserIsRevoked;
+use wallet_provider_service::revocation::RevocationError as RevocationServiceError;
 
 use crate::router_state::RouterState;
 
@@ -33,7 +34,7 @@ struct ApiDoc;
 #[derive(Debug, thiserror::Error)]
 pub enum RevocationError {
     #[error("revocation service error: {0}")]
-    RevocationService(#[from] wallet_provider_service::revocation::RevocationError),
+    RevocationService(#[from] RevocationServiceError),
 
     #[error("error parsing revocation code: {0}")]
     RevocationCodeParsing(#[from] ReadableIdentifierParseError),
@@ -48,14 +49,25 @@ impl IntoResponse for RevocationError {
     fn into_response(self) -> Response {
         warn!("error result: {:?}", self);
         match self {
-            Self::RevocationService(wallet_provider_service::revocation::RevocationError::RevocationCodeNotFound(
-                _,
-            )) => StatusCode::NOT_FOUND.into_response(),
-            Self::RevocationService(wallet_provider_service::revocation::RevocationError::WalletIdsNotFound(
-                missing_wallet_ids,
-            )) => (StatusCode::NOT_FOUND, Json(NotFoundResponse { missing_wallet_ids })).into_response(),
-            Self::RevocationService(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-            Self::RevocationCodeParsing(_) => StatusCode::BAD_REQUEST.into_response(),
+            Self::RevocationService(RevocationServiceError::RevocationCodeNotFound(_))
+            | Self::RevocationService(RevocationServiceError::RecoveryCodeNotFound(_)) => {
+                StatusCode::NOT_FOUND.into_response()
+            }
+            Self::RevocationService(RevocationServiceError::WalletIdsNotFound(missing_wallet_ids)) => {
+                (StatusCode::NOT_FOUND, Json(NotFoundResponse { missing_wallet_ids })).into_response()
+            }
+            Self::RevocationService(
+                RevocationServiceError::Storage(_)
+                | RevocationServiceError::Flag(_)
+                | RevocationServiceError::WiaRevocation(_)
+                | RevocationServiceError::RevocationCodeHmac(_)
+                | RevocationServiceError::AuditLog(_),
+            ) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            Self::RevocationCodeParsing(
+                ReadableIdentifierParseError::InsufficientCharacters
+                | ReadableIdentifierParseError::ExcessCharacters
+                | ReadableIdentifierParseError::InvalidCharacter(_),
+            ) => StatusCode::BAD_REQUEST.into_response(),
         }
     }
 }
@@ -324,4 +336,105 @@ where
     let router = router.with_state(state);
 
     router.split_for_parts()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use axum::body::to_bytes;
+    use axum::response::IntoResponse;
+    use hsm::service::HsmError;
+    use http::StatusCode;
+    use http::header;
+    use readable_identifier::ReadableIdentifierParseError;
+    use rstest::rstest;
+    use serde_json::Value;
+    use serde_json::json;
+    use wallet_provider_domain::repository::PersistenceError;
+
+    use super::RevocationError;
+    use super::RevocationServiceError;
+
+    #[rstest]
+    #[case::unknown_revocation_code(
+        RevocationServiceError::RevocationCodeNotFound("0123456789ABCDEFGH".to_string()).into(),
+        StatusCode::NOT_FOUND,
+        None
+    )]
+    #[case::unknown_recovery_code(
+        RevocationServiceError::RecoveryCodeNotFound("recovery-code".to_string().into()).into(),
+        StatusCode::NOT_FOUND,
+        None
+    )]
+    #[case::unknown_wallet_ids(
+        RevocationServiceError::WalletIdsNotFound(["missing-wallet".to_string().into()].into()).into(),
+        StatusCode::NOT_FOUND,
+        Some(json!({ "missing_wallet_ids": ["missing-wallet"] }))
+    )]
+    #[case::storage(
+        RevocationServiceError::Storage(PersistenceError::NoRowsUpdated).into(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        None
+    )]
+    #[case::flag(
+        RevocationServiceError::Flag(io::Error::other("flag update failed").into()).into(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        None
+    )]
+    #[case::wia_revocation(
+        RevocationServiceError::WiaRevocation(io::Error::other("WIA revocation failed").into()).into(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        None
+    )]
+    #[case::revocation_code_hmac(
+        RevocationServiceError::RevocationCodeHmac(HsmError::KeyNotFound("hmac-key".to_string())).into(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        None
+    )]
+    #[case::audit_log(
+        RevocationServiceError::AuditLog(io::Error::other("audit write failed").into()).into(),
+        StatusCode::INTERNAL_SERVER_ERROR,
+        None
+    )]
+    #[case::insufficient_characters(
+        ReadableIdentifierParseError::InsufficientCharacters.into(),
+        StatusCode::BAD_REQUEST,
+        None
+    )]
+    #[case::excess_characters(
+        ReadableIdentifierParseError::ExcessCharacters.into(),
+        StatusCode::BAD_REQUEST,
+        None
+    )]
+    #[case::invalid_character(
+        ReadableIdentifierParseError::InvalidCharacter('!').into(),
+        StatusCode::BAD_REQUEST,
+        None
+    )]
+    #[tokio::test]
+    async fn revocation_error_into_response(
+        #[case] error: RevocationError,
+        #[case] expected_status: StatusCode,
+        #[case] expected_body: Option<Value>,
+    ) {
+        let response = error.into_response();
+
+        // Verify status code
+        assert_eq!(response.status(), expected_status);
+
+        // Verify body is json if there is a body
+        if expected_body.is_some() {
+            assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        }
+
+        // Verify body matches expected_body
+        let body = to_bytes(response.into_body(), 1024).await.unwrap();
+        match expected_body {
+            Some(expected) => {
+                assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), expected);
+            }
+            None => assert!(body.is_empty()),
+        }
+    }
 }
