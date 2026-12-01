@@ -90,7 +90,6 @@ use crate::credential::CredentialRequest;
 use crate::credential::CredentialRequestIdentifier;
 use crate::credential::CredentialRequestProofs;
 use crate::credential::CredentialResponse;
-use crate::credential::CredentialResponseContents;
 use crate::credential::CredentialResponseEncryption;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
@@ -942,7 +941,7 @@ where
         dpop: Dpop,
         credential_request_jwe: &str,
         time: &G,
-    ) -> Result<CredentialResponseContents, CredentialRequestError>
+    ) -> Result<String, CredentialRequestError>
     where
         G: Generator<DateTime<Utc>>,
     {
@@ -1392,7 +1391,7 @@ impl Session<AccessTokenIssued> {
         issuer_data: &IssuerData<K, L>,
         nonce_store: &N,
         time: &G,
-    ) -> Result<CredentialResponseContents, CredentialRequestError>
+    ) -> Result<String, CredentialRequestError>
     where
         K: EcdsaKey,
         L: StatusListService,
@@ -1500,7 +1499,7 @@ impl Session<AccessTokenIssued> {
             .encrypt(&encrypter, encryption_algorithm)
             .map_err(CredentialRequestError::ResponseEncryption)?;
 
-        Ok(CredentialResponseContents::Encrypted(response_jwe))
+        Ok(response_jwe)
     }
 }
 
@@ -1810,6 +1809,7 @@ mod tests {
     use crate::cleanup::CLEANUP_INTERVAL;
     use crate::cleanup::start_cleanup_task;
     use crate::client_auth::ClientAttestationChallengeMechanism;
+    use crate::credential::CredentialResponseContents;
     use crate::credential_configurations::CredentialConfigurationFormat;
     use crate::errors::CredentialErrorCode;
     use crate::errors::VciTokenErrorCode;
@@ -2143,7 +2143,8 @@ mod tests {
                 panic!("credential request should be encrypted");
             };
 
-            self.issuer
+            let jwe = self
+                .issuer
                 .process_credential_request(
                     &self.access_token(access_token),
                     self.dpop_header(dpop_header),
@@ -2151,12 +2152,13 @@ mod tests {
                     &MockTimeGenerator::default(),
                 )
                 .await
-                .map(Attempt::Success)
                 .map_err(|error| {
                     let error_response = ErrorResponse::<CredentialErrorCode>::from(error);
 
                     WalletIssuanceError::CredentialRequest(Box::new(error_response.into()))
-                })
+                })?;
+
+            Ok(Attempt::Success(CredentialResponseContents::Encrypted(jwe)))
         }
     }
 
@@ -2779,32 +2781,30 @@ mod tests {
                 response_encryption_algorithm,
             );
 
-        let response_contents = issuer
+        let response_jwe = issuer
             .process_credential_request(&access_token, dpop, &credential_request, &MockTimeGenerator::default())
             .await
             .expect("processing CredentialRequest should succeed");
 
-        let response = match response_contents {
-            CredentialResponseContents::Plain(_) => panic!("expected encrypted Credential Response"),
-            CredentialResponseContents::Encrypted(jwe) => {
-                // Check that the `kid` in the protected header of the Credential Response JWE matches the one that was
-                // sent in the Credential Request.
-                let protected_header = serde_json::from_slice::<serde_json::Value>(
-                    &BASE64_URL_SAFE_NO_PAD.decode(jwe.split_once('.').unwrap().0).unwrap(),
-                )
-                .unwrap();
-                let kid = protected_header
-                    .as_object()
-                    .unwrap()
-                    .get("kid")
-                    .unwrap()
-                    .as_str()
-                    .unwrap();
-                assert_eq!(kid, "kid123");
+        // Check that the `kid` in the protected header of the Credential Response JWE matches the one that was
+        // sent in the Credential Request.
+        let protected_header = serde_json::from_slice::<serde_json::Value>(
+            &BASE64_URL_SAFE_NO_PAD
+                .decode(response_jwe.split_once('.').unwrap().0)
+                .unwrap(),
+        )
+        .unwrap();
+        let kid = protected_header
+            .as_object()
+            .unwrap()
+            .get("kid")
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert_eq!(kid, "kid123");
 
-                CredentialResponse::decrypt(&jwe, &response_decrypter, response_encryption_algorithm).unwrap()
-            }
-        };
+        let response =
+            CredentialResponse::decrypt(&response_jwe, &response_decrypter, response_encryption_algorithm).unwrap();
 
         let time = MockTimeGenerator::default();
 
