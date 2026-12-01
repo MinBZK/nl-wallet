@@ -1,5 +1,6 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use crypto::aes_siv::AesSivBackend;
@@ -167,6 +168,12 @@ pub const AES_BLOCK_SIZE: usize = 16;
 const AES_CTR_COUNTER_BITS: u64 = (AES_BLOCK_SIZE * 8) as u64;
 const AES_GCM_IV_BYTES_SIZE: usize = 12;
 
+static P256_EC_PARAMS: LazyLock<Vec<u8>> = LazyLock::new(|| {
+    EcParameters::NamedCurve(NistP256::OID)
+        .to_der()
+        .expect("P-256 named curve OID should encode to DER")
+});
+
 #[derive(Clone, Copy)]
 enum HandleType {
     Secret,
@@ -245,6 +252,8 @@ impl Pkcs11Hsm {
                 // a future performance test.
                 .test_on_check_out(true)
         })?;
+
+        LazyLock::force(&P256_EC_PARAMS);
 
         Ok(Self { pool })
     }
@@ -346,13 +355,8 @@ impl Pkcs11Session {
     /// Generates an ephemeral P-256 key pair as session objects, for wrapping. The private key is extractable, so
     /// that it can be wrapped, but cannot be used for signing directly.
     fn generate_session_signing_key_pair(&self) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
-        let mut ec_params = vec![];
-        EcParameters::NamedCurve(NistP256::OID)
-            .encode_to_vec(&mut ec_params)
-            .map_err(|error| HsmError::Sec1(Box::new(error)))?;
-
         let pub_key_template = &[
-            Attribute::EcParams(ec_params),
+            Attribute::EcParams(P256_EC_PARAMS.to_owned()),
             Attribute::Token(false),
             Attribute::Private(true),
         ];
@@ -641,13 +645,8 @@ impl TestPkcs11Client for Pkcs11Hsm {
         spawn::blocking(move || {
             let session = pool.get()?;
 
-            let mut ec_params = vec![];
-            EcParameters::NamedCurve(NistP256::OID)
-                .encode_to_vec(&mut ec_params)
-                .map_err(|error| HsmError::Sec1(Box::new(error)))?;
-
             let pub_key_template = &[
-                Attribute::EcParams(ec_params),
+                Attribute::EcParams(P256_EC_PARAMS.to_owned()),
                 Attribute::Token(false),
                 Attribute::Private(true),
                 Attribute::Label(identifier.clone().into()),
