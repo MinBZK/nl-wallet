@@ -14,7 +14,6 @@ use ring::hmac;
 use serde::de::DeserializeOwned;
 
 use crate::error::CoseError;
-use crate::header::CoseHeaderError;
 use crate::header::HeaderWithAlg;
 use crate::header::NoHeader;
 use crate::header::validate_headers;
@@ -211,18 +210,18 @@ impl<C, T, P, U> UnverifiedCose<C, T, P, U> {
     }
 }
 
-impl<C, T, P, U, PE, UE> UnverifiedCose<C, T, P, U>
+impl<C, T, P, U> UnverifiedCose<C, T, P, U>
 where
     C: Cose,
-    P: TryFrom<Header, Error = PE>,
-    U: TryFrom<Header, Error = UE>,
+    P: TryFrom<Header, Error = CoseError>,
+    U: TryFrom<Header, Error = CoseError>,
 {
     /// Couple a COSE message to its payload type, converting its headers to the header types of its profile.
-    pub fn try_new(cose: C) -> Result<Self, CoseHeaderError<PE, UE>> {
-        validate_headers(&cose.protected().header, cose.unprotected()).map_err(CoseHeaderError::Headers)?;
+    pub fn try_new(cose: C) -> Result<Self, CoseError> {
+        validate_headers(&cose.protected().header, cose.unprotected())?;
 
-        let protected = P::try_from(cose.protected().header.clone()).map_err(CoseHeaderError::Protected)?;
-        let unprotected = U::try_from(cose.unprotected().to_owned()).map_err(CoseHeaderError::Unprotected)?;
+        let protected = P::try_from(cose.protected().header.clone())?;
+        let unprotected = U::try_from(cose.unprotected().to_owned())?;
 
         Ok(Self {
             cose,
@@ -394,7 +393,7 @@ where
 {
     /// Parse the headers of the signed message as the header types of its profile.
     pub fn into_unverified(self) -> Result<UnverifiedCose<C, T, P, U>, CoseError> {
-        Ok(UnverifiedCose::try_new(self.cose)?)
+        UnverifiedCose::try_new(self.cose)
     }
 }
 

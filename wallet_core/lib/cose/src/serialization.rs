@@ -1,5 +1,3 @@
-use std::fmt::Display;
-
 use ciborium::value::Value;
 use coset::AsCborValue;
 use coset::Header;
@@ -13,6 +11,7 @@ use serde::ser;
 use serde::ser::Serializer;
 
 use crate::Cose;
+use crate::CoseError;
 use crate::SignedCose;
 use crate::UnverifiedCose;
 
@@ -70,13 +69,11 @@ where
     }
 }
 
-impl<'de, C, T, P, U, PE, UE> Deserialize<'de> for UnverifiedCose<C, T, P, U>
+impl<'de, C, T, P, U> Deserialize<'de> for UnverifiedCose<C, T, P, U>
 where
     C: AsCborValue + Cose,
-    P: TryFrom<Header, Error = PE>,
-    U: TryFrom<Header, Error = UE>,
-    PE: Display,
-    UE: Display,
+    P: TryFrom<Header, Error = CoseError>,
+    U: TryFrom<Header, Error = CoseError>,
 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::try_new(deserialize_as_cbor_value::<C, _>(deserializer)?).map_err(de::Error::custom)

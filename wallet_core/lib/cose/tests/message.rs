@@ -9,7 +9,6 @@ use cose::COSE_X5CHAIN_HEADER_LABEL;
 use cose::ClonePayload;
 use cose::Cose;
 use cose::CoseError;
-use cose::CoseHeaderError;
 use cose::CoseTyp;
 use cose::HeaderWithAlg;
 use cose::HeaderWithX5chain;
@@ -206,7 +205,7 @@ fn missing_algorithm_is_rejected_when_parsing() {
 
     assert_matches!(
         UnverifiedCose::<_, ToyMessage>::try_new(cose),
-        Err(CoseHeaderError::Protected(CoseError::MissingAlgorithm))
+        Err(CoseError::MissingAlgorithm)
     );
 }
 

@@ -392,7 +392,6 @@ mod tests {
     use utils::generator::mock::MockTimeGenerator;
 
     use super::*;
-    use crate::header::CoseHeaderError;
     use crate::serialization::cbor_deserialize;
 
     const TOY_TYP: &str = "application/toy+cwt";
@@ -594,7 +593,7 @@ mod tests {
 
         assert_matches!(
             error,
-            CoseHeaderError::Protected(CoseError::UnexpectedTyp(TOY_TYP, Some(typ)))
+            CoseError::UnexpectedTyp(TOY_TYP, Some(typ))
                 if *typ == Value::Text("application/other+cwt".to_owned())
         );
     }
@@ -617,10 +616,7 @@ mod tests {
 
         let error = ToyCwt::try_new(cose).unwrap_err();
 
-        assert_matches!(
-            error,
-            CoseHeaderError::Protected(CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)))
-        );
+        assert_matches!(error, CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)));
     }
 
     /// A message that would be rejected when parsing it is not signed: RFC 9052, section 3 for a label in both headers.

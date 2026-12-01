@@ -31,7 +31,6 @@ use crate::HeaderWithTyp;
 use crate::HeaderWithX5chain;
 use crate::SignedCose;
 use crate::UnverifiedCose;
-use crate::header::CoseHeaderError;
 use crate::header::NoHeader;
 use crate::header::remove_critical;
 
@@ -205,13 +204,7 @@ impl<T: CoseTyp> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
         // Check algorithm here (is checked again when verifying)
         value.validate_algorithm().map_err(WrprcCwtError::Cose)?;
 
-        let cose = UnverifiedCose::try_new(value).map_err(|error| match error {
-            CoseHeaderError::Headers(error)
-            | CoseHeaderError::Protected(error)
-            | CoseHeaderError::Unprotected(error) => WrprcCwtError::Cose(error),
-        })?;
-
-        Ok(cose)
+        UnverifiedCose::try_new(value).map_err(WrprcCwtError::Cose)
     }
 }
 

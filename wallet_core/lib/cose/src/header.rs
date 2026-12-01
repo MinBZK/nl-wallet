@@ -15,30 +15,6 @@ use crate::sign1::COSE_TYP_HEADER_LABEL;
 use crate::sign1::COSE_X5CHAIN_HEADER_LABEL;
 use crate::sign1::CoseTyp;
 
-/// The error of converting the protected or the unprotected header of a COSE message to the header type of its profile,
-/// or of the two headers not being allowed together.
-#[derive(Debug, thiserror::Error)]
-pub enum CoseHeaderError<P, U> {
-    #[error("invalid headers: {0}")]
-    Headers(#[source] CoseError),
-
-    #[error("invalid protected header: {0}")]
-    Protected(#[source] P),
-
-    #[error("invalid unprotected header: {0}")]
-    Unprotected(#[source] U),
-}
-
-impl From<CoseHeaderError<CoseError, CoseError>> for CoseError {
-    fn from(error: CoseHeaderError<CoseError, CoseError>) -> Self {
-        match error {
-            CoseHeaderError::Headers(error)
-            | CoseHeaderError::Protected(error)
-            | CoseHeaderError::Unprotected(error) => error,
-        }
-    }
-}
-
 /// Label 16 is the `typ` header parameter of RFC 9596, which `coset` knows under an older name.
 const COSE_TYP_HEADER_PARAMETER: iana::HeaderParameter = iana::HeaderParameter::ObjectContentType;
 
@@ -349,12 +325,8 @@ mod tests {
         toy: String,
     }
 
-    #[derive(Debug, thiserror::Error)]
-    #[error("missing toy header parameter")]
-    struct MissingToyError;
-
     impl TryFrom<Header> for ToyHeader {
-        type Error = MissingToyError;
+        type Error = CoseError;
 
         fn try_from(header: Header) -> Result<Self, Self::Error> {
             header
@@ -363,7 +335,7 @@ mod tests {
                 .find(|(label, _)| label == &Label::Int(TOY_HEADER_LABEL))
                 .and_then(|(_, value)| value.as_text())
                 .map(|toy| Self { toy: toy.to_owned() })
-                .ok_or(MissingToyError)
+                .ok_or(CoseError::MissingLabel(Label::Int(TOY_HEADER_LABEL)))
         }
     }
 
@@ -408,14 +380,14 @@ mod tests {
         let only_unprotected = cose_with_headers(Header::default(), toy_header("toy"));
         assert_matches!(
             UnverifiedCose::<_, (), ToyHeader>::try_new(only_unprotected.clone()),
-            Err(CoseHeaderError::Protected(MissingToyError))
+            Err(CoseError::MissingLabel(_))
         );
         UnverifiedCose::<_, (), NoHeader, ToyHeader>::try_new(only_unprotected).unwrap();
 
         let only_protected = cose_with_headers(toy_header("toy"), Header::default());
         assert_matches!(
             UnverifiedCose::<_, (), NoHeader, ToyHeader>::try_new(only_protected.clone()),
-            Err(CoseHeaderError::Unprotected(MissingToyError))
+            Err(CoseError::MissingLabel(_))
         );
         UnverifiedCose::<_, (), ToyHeader>::try_new(only_protected).unwrap();
     }
@@ -445,7 +417,7 @@ mod tests {
 
         assert_matches!(
             UnverifiedCose::<_, (), HeaderWithAlg, ToyHeader>::try_new(cose),
-            Err(CoseHeaderError::Headers(CoseError::UnprotectedHeaderParameter(rejected))) if rejected == Label::Int(label)
+            Err(CoseError::UnprotectedHeaderParameter(rejected)) if rejected == Label::Int(label)
         );
     }
 
@@ -478,7 +450,7 @@ mod tests {
 
         assert_matches!(
             UnverifiedCose::<_, (), HeaderWithAlg, ToyHeader>::try_new(cose),
-            Err(CoseHeaderError::Headers(CoseError::DuplicateHeaderParameter(rejected))) if rejected == label
+            Err(CoseError::DuplicateHeaderParameter(rejected)) if rejected == label
         );
     }
 
@@ -491,7 +463,9 @@ mod tests {
         let error =
             ciborium::de::from_reader::<UnverifiedCose<CoseSign1, (), ToyHeader>, _>(encoded.as_slice()).unwrap_err();
         assert!(
-            error.to_string().contains("missing toy header parameter"),
+            error
+                .to_string()
+                .contains(&CoseError::MissingLabel(Label::Int(TOY_HEADER_LABEL)).to_string()),
             "deserialization should fail on the header, but failed with: {error}"
         );
     }
