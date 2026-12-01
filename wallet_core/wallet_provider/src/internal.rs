@@ -23,6 +23,7 @@ use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 #[cfg(feature = "test_internal_ui")]
 use wallet_provider_domain::model::wallet_user::WalletUserIsRevoked;
+use wallet_provider_service::revocation::RevocationError as RevocationServiceError;
 
 use crate::router_state::RouterState;
 
@@ -33,7 +34,7 @@ struct ApiDoc;
 #[derive(Debug, thiserror::Error)]
 pub enum RevocationError {
     #[error("revocation service error: {0}")]
-    RevocationService(#[from] wallet_provider_service::revocation::RevocationError),
+    RevocationService(#[from] RevocationServiceError),
 
     #[error("error parsing revocation code: {0}")]
     RevocationCodeParsing(#[from] ReadableIdentifierParseError),
@@ -48,12 +49,13 @@ impl IntoResponse for RevocationError {
     fn into_response(self) -> Response {
         warn!("error result: {:?}", self);
         match self {
-            Self::RevocationService(wallet_provider_service::revocation::RevocationError::RevocationCodeNotFound(
-                _,
-            )) => StatusCode::NOT_FOUND.into_response(),
-            Self::RevocationService(wallet_provider_service::revocation::RevocationError::WalletIdsNotFound(
-                missing_wallet_ids,
-            )) => (StatusCode::NOT_FOUND, Json(NotFoundResponse { missing_wallet_ids })).into_response(),
+            Self::RevocationService(RevocationServiceError::RevocationCodeNotFound(_))
+            | Self::RevocationService(RevocationServiceError::RecoveryCodeNotFound(_)) => {
+                StatusCode::NOT_FOUND.into_response()
+            }
+            Self::RevocationService(RevocationServiceError::WalletIdsNotFound(missing_wallet_ids)) => {
+                (StatusCode::NOT_FOUND, Json(NotFoundResponse { missing_wallet_ids })).into_response()
+            }
             Self::RevocationService(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             Self::RevocationCodeParsing(_) => StatusCode::BAD_REQUEST.into_response(),
         }
