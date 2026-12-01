@@ -1,7 +1,6 @@
 ${PID_ISSUER_URL}.well-known/openid-credential-issuer
 ${PID_ISSUER_URL}.well-known/oauth-authorization-server
 ${PID_ISSUER_URL}issuance/token
-${PID_ISSUER_URL}issuance/credential_preview
 ${PID_ISSUER_URL}issuance/nonce
 ${PID_ISSUER_URL}issuance/credential
 ${INTERNAL_PID_ISSUER_URL}revoke/

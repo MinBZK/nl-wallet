@@ -103,7 +103,6 @@ use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
 use crate::nonce::store::NonceStatus;
 use crate::nonce::store::NonceStore;
 use crate::nonce::store::NonceStoreError;
-use crate::preview::CredentialPreviewResponse;
 use crate::server_state::Expirable;
 use crate::server_state::HasProgress;
 use crate::server_state::Progress;
@@ -112,7 +111,6 @@ use crate::server_state::SessionState;
 use crate::server_state::SessionStore;
 use crate::server_state::SessionStoreError;
 use crate::server_state::SessionToken;
-use crate::token::CredentialPreview;
 use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
@@ -309,22 +307,6 @@ pub enum CredentialRequestError {
 
     #[error("error converting CredentialPayload to SD-JWT: {0}")]
     SdJwtConversion(#[source] CredentialPayloadIntoSignedSdJwtError),
-}
-
-/// Errors that can occur during handling of the credential preview request.
-#[derive(Debug, thiserror::Error)]
-pub enum CredentialPreviewError {
-    #[error("issuance error: {0}")]
-    IssuanceError(#[from] IssuanceError),
-
-    #[error("malformed access token")]
-    MalformedToken,
-
-    #[error("unauthorized: incorrect access token")]
-    Unauthorized,
-
-    #[error("missing credential configuration with identifier: {0}")]
-    MissingCredentialConfiguration(CredentialConfigurationId),
 }
 
 /// Session keyed by a code that the wallet will exchange at `/token`. Covers both grant types:
@@ -586,14 +568,6 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
         &self.issuer_data.metadata
     }
 
-    pub fn has_credential_preview_endpoint(&self) -> bool {
-        self.issuer_data
-            .metadata
-            .endpoints
-            .credential_preview_endpoint
-            .is_some()
-    }
-
     pub fn type_metadata(&self, id: &CredentialConfigurationId) -> Option<TypeMetadataDocuments> {
         self.issuer_data
             .credential_configs
@@ -659,7 +633,6 @@ where
         batch_size: NonZeroU8,
         accepted_wallet_client_ids: HashSet<String>,
         credential_configs: CredentialConfigurations<K, L>,
-        credential_preview_endpoint: bool,
         wp_trusted_list_anchors: TrustAnchors,
         sessions: Arc<S>,
         nonce_store: N,
@@ -667,8 +640,6 @@ where
         let server_url = issuer_identifier.as_issuer_url().join_issuer_url("/issuance");
         let credential_endpoint = server_url.join_issuer_url(&format!("/{CREDENTIAL_ENDPOINT_PATH}"));
         let nonce_endpoint = server_url.join_issuer_url("/nonce");
-        let credential_preview_endpoint =
-            credential_preview_endpoint.then(|| server_url.join_issuer_url("/credential_preview"));
         let type_metadata_base_url = server_url.join_issuer_url("/type_metadata");
 
         let (credential_request_decrypter, credential_request_public_key) =
@@ -676,7 +647,7 @@ where
 
         let metadata = IssuerMetadata::new(
             issuer_identifier,
-            IssuerEndpoints::new(credential_endpoint, nonce_endpoint, credential_preview_endpoint),
+            IssuerEndpoints::new(credential_endpoint, nonce_endpoint, None),
             credential_request_public_key,
             AtLeastTwoU64::try_new(batch_size.into()).ok(),
             registration_certificate,
@@ -879,61 +850,6 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
                 client_attestation_pop_signing_alg_values_supported: Some(IndexSet::from([JwsAlgorithm::ES256])),
             },
         }
-    }
-}
-
-impl<K, L, S, N> Issuer<K, L, S, N>
-where
-    S: SessionStore<IssuanceData>,
-{
-    pub async fn process_credential_preview(
-        &self,
-        access_token: AccessToken,
-    ) -> Result<CredentialPreviewResponse, CredentialPreviewError> {
-        let code = access_token.code().ok_or(CredentialPreviewError::MalformedToken)?;
-
-        let session: Session<AccessTokenIssued> = self
-            .sessions
-            .get(&code.clone().into())
-            .await
-            .map_err(IssuanceError::SessionStore)?
-            .ok_or(IssuanceError::UnknownSession(code))?
-            .try_into()
-            .map_err(CredentialPreviewError::IssuanceError)?;
-
-        let session_data = session.session_data();
-
-        if session_data.access_token != access_token {
-            return Err(CredentialPreviewError::Unauthorized);
-        }
-
-        let credential_previews = session_data
-            .prepared_credentials
-            .nonempty_iter()
-            .map(|state| self.credential_preview_for_credential(state))
-            .collect::<Result<_, _>>()?;
-
-        Ok(CredentialPreviewResponse { credential_previews })
-    }
-
-    fn credential_preview_for_credential(
-        &self,
-        credential: &PreparedCredential,
-    ) -> Result<CredentialPreview, CredentialPreviewError> {
-        self.issuer_data
-            .get_credential_config_for_prepared_credential(credential)
-            .ok_or_else(|| {
-                CredentialPreviewError::MissingCredentialConfiguration(credential.credential_configuration_id.clone())
-            })?;
-
-        let preview = CredentialPreview {
-            credential_id: credential.id.to_string().into(),
-            config_id: credential.credential_configuration_id.clone(),
-            format: credential.format,
-            credential_payload: credential.credential_payload.clone(),
-        };
-
-        Ok(preview)
     }
 }
 
@@ -1818,7 +1734,6 @@ mod tests {
     use crate::credential::CredentialResponse;
     use crate::credential_configurations::CredentialConfigurationFormat;
     use crate::errors::CredentialErrorCode;
-    use crate::errors::CredentialPreviewErrorCode;
     use crate::errors::VciTokenErrorCode;
     use crate::issuable_document::IssuableDocument;
     use crate::metadata::issuer_metadata::CredentialMetadata;
@@ -1861,7 +1776,6 @@ mod tests {
                 attestation_type.to_string(),
                 CredentialMetadata::new_example(&claim_names),
             )],
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -1884,7 +1798,6 @@ mod tests {
                 attestation_type.to_string(),
                 CredentialMetadata::new_example(&["first_name"]),
             )],
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -1919,7 +1832,6 @@ mod tests {
                 attestation_type.to_string(),
                 credential_metadata,
             )],
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -1944,7 +1856,6 @@ mod tests {
             vec![CredentialConfigurationFormat::new_sd_jwt_type_metadata(
                 CredentialConfigurationTypeMetadata::try_new("com.example.degree", metadata).unwrap(),
             )],
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -1988,7 +1899,6 @@ mod tests {
             vec![CredentialConfigurationFormat::new_sd_jwt_type_metadata(
                 CredentialConfigurationTypeMetadata::try_new("com.example.degree", metadata).unwrap(),
             )],
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -2047,7 +1957,6 @@ mod tests {
         let (issuer, trust_anchor, wptl_ca, _, _) = setup_mock_issuer_with_metadata(
             issuer_identifier.clone(),
             attestations,
-            true,
             Arc::new(MemorySessionStore::default()),
         );
 
@@ -2129,16 +2038,9 @@ mod tests {
         async fn request_credential_preview(
             &self,
             _url: Url,
-            access_token: &AccessToken,
+            _access_token: &AccessToken,
         ) -> Result<CredentialPreviewResponse, WalletIssuanceError> {
-            self.issuer
-                .process_credential_preview(access_token.clone())
-                .await
-                .map_err(|error| {
-                    let error_response = ErrorResponse::<CredentialPreviewErrorCode>::from(error);
-
-                    WalletIssuanceError::CredentialPreview(Box::new(error_response.into()))
-                })
+            unreachable!("the issuer does not offer credential previews")
         }
 
         async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
@@ -3236,21 +3138,5 @@ mod tests {
         let _cleanup_task = start_cleanup_task(CLEANUP_INTERVAL, Arc::new(issuer));
 
         test_memory_store_with_cleanup_task(sessions, code.into(), &mock_time, CLEANUP_INTERVAL).await;
-    }
-
-    #[rstest]
-    #[tokio::test]
-    async fn test_metadata_credential_preview_endpoint(#[values(true, false)] credential_preview_endpoint: bool) {
-        let (issuer, _, _, _, _) = setup_mock_issuer_with_metadata(
-            "https://example.com/".parse().unwrap(),
-            vec![CredentialConfigurationFormat::new_sd_jwt_credential_metadata(
-                MOCK_ATTESTATION_TYPES[0].to_string(),
-                CredentialMetadata::new_example(&["first_name"]),
-            )],
-            credential_preview_endpoint,
-            Arc::new(MemorySessionStore::default()),
-        );
-
-        assert_eq!(issuer.has_credential_preview_endpoint(), credential_preview_endpoint);
     }
 }

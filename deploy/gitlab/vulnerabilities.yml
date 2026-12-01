@@ -31,6 +31,8 @@ dependency-check:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
     GRADLE_BUILDS: "wallet_app/android wallet_core/wallet/platform_support/android uiautomation"
   before_script:
+    - printf "machine ${NEXUS_URL#https://}\nlogin ${NEXUS_ROBOT_NAME}\npassword ${NEXUS_ROBOT_SECRET}\n" > ~/.netrc
+    - pip3 config set global.index-url "${NEXUS_URL}/repository/pypi.python.org/simple"
     - mkdir -p dependency_check_data dependency_check_cli
     - for requirements in $(git ls-files '*requirements.txt'); do
         python3 -m pip install --quiet --no-deps --no-compile --target

@@ -44,17 +44,20 @@ use wallet_provider_domain::model::admin_portal_session::CsrfToken;
 use wallet_provider_domain::model::admin_task::BlockUserParameters;
 use wallet_provider_domain::model::admin_task::CreateAdminTask;
 use wallet_provider_domain::model::admin_task::ReviewVerdict;
+use wallet_provider_domain::model::admin_task::RevokeSolutionParameters;
 use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
 use wallet_provider_domain::model::admin_task::TaskPayload;
 use wallet_provider_domain::model::admin_task::TaskStatus;
 use wallet_provider_domain::model::admin_task::TaskType;
 use wallet_provider_domain::model::admin_task::UnblockUserParameters;
 use wallet_provider_domain::model::admin_task::WithdrawAdminTask;
+use wallet_provider_domain::model::wallet_flag::WalletFlag;
 use wallet_provider_domain::model::wallet_user::RecoveryCode;
 use wallet_provider_domain::model::wallet_user::WalletId;
 use wallet_provider_domain::repository::AdminPortalRepository;
 use wallet_provider_domain::repository::Committable;
 use wallet_provider_domain::repository::TransactionStarter;
+use wallet_provider_domain::repository::WalletFlagRepository;
 use wallet_provider_domain::repository::WalletUserRepository;
 use wallet_provider_persistence::repositories::Repositories;
 use wallet_provider_persistence::test::WalletDeviceVendor;
@@ -531,6 +534,60 @@ async fn test_unblock_user_task_approval_allows_recovery_code() {
         .unwrap();
     transaction.commit().await.unwrap();
     assert!(!is_denied);
+}
+
+#[serial_test::serial(hsm)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_revoke_solution_task_creation_and_approval() {
+    let (app, repositories, _state) = test_admin_portal_app().await;
+    let alice = TestUser::new("alice");
+    let bob = TestUser::new("bob");
+    let creator_cookie = seed_session(&repositories, &alice, &[TaskType::RevokeSolution]).await;
+    let reviewer_cookie = seed_session(&repositories, &bob, &[TaskType::RevokeSolution]).await;
+
+    let creator_token = csrf_token(&app, &creator_cookie).await;
+    let request = post_json_request_with_csrf(
+        "/tasks",
+        &creator_cookie,
+        &creator_token,
+        &json!({"taskType": "revoke_solution", "taskParameters": {}, "taskReason": "integration test"}),
+    );
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let created: TaskResponse = json_body(response).await;
+    assert_eq!(
+        created.payload,
+        TaskPayload::RevokeSolution(RevokeSolutionParameters {})
+    );
+    assert_eq!(created.status, TaskStatus::Created);
+    assert!(!repositories.get_flag(WalletFlag::SolutionRevoked).await.unwrap());
+
+    let reviewer_token = csrf_token(&app, &reviewer_cookie).await;
+    let response = app
+        .oneshot(review_request(
+            created.task_id,
+            &reviewer_cookie,
+            &reviewer_token,
+            ReviewVerdict::Approve,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let approved: TaskResponse = json_body(response).await;
+    assert_eq!(
+        approved.payload,
+        TaskPayload::RevokeSolution(RevokeSolutionParameters {})
+    );
+    assert_eq!(approved.status, TaskStatus::Approved);
+    assert!(approved.executed_at.is_some());
+    assert_eq!(approved.execution_successful, Some(true));
+    assert_eq!(approved.execution_details.as_deref(), Some("revoked solution"));
+    assert!(repositories.get_flag(WalletFlag::SolutionRevoked).await.unwrap());
+
+    let stored = repositories.find_task_by_id(created.task_id).await.unwrap().unwrap();
+    assert_eq!(stored.executed_at, approved.executed_at);
+    assert_eq!(stored.execution_successful, approved.execution_successful);
+    assert_eq!(stored.execution_details, approved.execution_details);
 }
 
 #[serial_test::serial(hsm)]

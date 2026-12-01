@@ -46,30 +46,38 @@ async fn test_pre_authorized_code_issuance() {
         .await
         .unwrap();
 
-    // The wallet should resolve the offer and return credential previews immediately.
-    let IssuanceStartResult::Previews(previews) = wallet
+    // The wallet should resolve the offer without an authorization redirect.
+    let IssuanceStartResult::NoPreviews { .. } = wallet
         .start_issuance_from_offer(offer_response.credential_offer_url, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {
-        panic!("expected Previews, got authorization redirect");
+        panic!("expected no previews");
     };
 
-    assert_eq!(previews.len().get(), 1);
+    // Issue the attestations with the wallet PIN, then commit them after review.
+    let reviewed_attestations = wallet
+        .issue_credentials_for_review(pin)
+        .await
+        .expect("should issue credentials for review");
 
-    // Accept the issuance with the wallet PIN.
-    wallet.accept_issuance(pin).await.expect("should accept issuance");
+    assert_eq!(reviewed_attestations.len().get(), 1);
 
-    // Check that every preview attestation is present in the wallet database after issuance.
+    wallet
+        .commit_issued_credentials()
+        .await
+        .expect("should commit issued credentials");
+
+    // Check that every reviewed attestation is present in the wallet database after issuance.
     let attestations = wallet_attestations(&mut wallet).await;
 
-    for preview in &previews {
+    for reviewed in &reviewed_attestations {
         assert!(
             attestations
                 .iter()
-                .any(|a| a.attestation_type == preview.attestation_type && a.attributes == preview.attributes),
+                .any(|a| a.attestation_type == reviewed.attestation_type && a.attributes == reviewed.attributes),
             "attestation for '{}' not found in wallet",
-            preview.attestation_type,
+            reviewed.attestation_type,
         );
     }
 

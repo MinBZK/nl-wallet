@@ -145,8 +145,9 @@ async fn test_acf_demo_issuer_authorize_redirects_to_consent() {
 /// Registers a wallet, then issues the `com.example.insurance` attestation end-to-end from the static
 /// auth-code credential offer: the wallet pushes the PAR and yields the authorize URL,
 /// [`fake_consent_auth`] drives the consent page, and the wallet exchanges the resulting code for
-/// previews and accepts issuance. The PKCE round-trip (challenge at PAR, verifier at `/token`) and the
-/// `issuer_state` -> usecase selection are exercised for real.
+/// the issuer organization to show to the user. The issued insurance attestation is presented for
+/// review, and stored as a new attestation once committed. The PKCE round-trip (challenge at PAR,
+/// verifier at `/token`) and the `issuer_state` -> usecase selection are exercised for real.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 #[serial(hsm)]
 async fn test_acf_demo_issuer_wallet_issuance() {
@@ -163,66 +164,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
         TimeGenerator,
     )
     .await;
-    let acf = setup_auth_code_env_with_previews(&db_setup).await;
-    let mut wallet = do_wallet_registration(wallet, pin.clone()).await;
 
-    // The demo issuer's QR: a static auth-code offer selecting the insurance usecase via issuer_state.
-    let offer_uri = create_auth_code_credential_offer(&acf.public, ISSUER_STATE, "com.example.insurance");
-
-    // Starting issuance pushes the PAR and returns the authorize URL for the user-agent to open.
-    let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
-        .await
-        .expect("should start issuance from offer")
-    else {
-        panic!("expected an authorization URL for the auth-code flow");
-    };
-
-    // Drive the consent page, then hand the wallet the resulting redirect to exchange for previews.
-    let redirect_uri = fake_consent_auth(authorization_url).await;
-    let IssuanceContinueResult::Previews(previews) = wallet
-        .continue_issuance(redirect_uri)
-        .await
-        .expect("should continue issuance after consent")
-    else {
-        panic!("expected previews");
-    };
-
-    assert_eq!(previews.len().get(), 1);
-    assert_eq!(previews.first().attestation_type, "com.example.insurance");
-
-    wallet.accept_issuance(pin).await.expect("should accept issuance");
-
-    let attestations = wallet_attestations(&mut wallet).await;
-    assert!(
-        attestations
-            .iter()
-            .any(|attestation| attestation.attestation_type == "com.example.insurance"),
-        "the issued insurance attestation should be present in the wallet",
-    );
-}
-
-/// Full wallet driven issuance for the authorization-code flow demo issuer, configured without the Credential Preview
-/// Endpoint.
-///
-/// The wallet receives no previews, only the issuer organization to show to the user. The issued insurance attestation
-/// is presented for review, and stored as a new attestation once committed.
-#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-#[serial(hsm)]
-async fn test_acf_demo_issuer_wallet_issuance_without_previews() {
-    let db_setup = DbSetup::create_clean().await;
-    let hsm_setup = HsmSetup::new();
-    let tempdir = tempfile::tempdir().unwrap();
-    let pin: Pin = "112233".into();
-
-    let wallet = setup_wallet_env(
-        &db_setup,
-        &hsm_setup,
-        &tempdir,
-        WalletDeviceVendor::Apple,
-        TimeGenerator,
-    )
-    .await;
     let acf = setup_auth_code_env(&db_setup, None).await;
     let mut wallet = do_wallet_registration(wallet, pin.clone()).await;
 
@@ -291,7 +233,7 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
         TimeGenerator,
     )
     .await;
-    let acf = setup_auth_code_env_with_previews(&db_setup).await;
+    let acf = setup_auth_code_env(&db_setup, None).await;
     let mut wallet = do_wallet_registration(wallet, pin.clone()).await;
 
     let offer_uri = create_auth_code_credential_offer(&acf.public, "loyalty", "com.example.jum.bonuskaart");
@@ -306,18 +248,27 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
 
     // For Immediate usecases, /authorize skips the consent page and redirects straight to the wallet.
     let redirect_uri = fake_direct_auth(authorization_url).await;
-    let IssuanceContinueResult::Previews(previews) = wallet
+    let IssuanceContinueResult::NoPreviews { .. } = wallet
         .continue_issuance(redirect_uri)
         .await
         .expect("should continue issuance after immediate authorization")
     else {
-        panic!("expected previews");
+        panic!("expected no previews");
     };
 
-    assert_eq!(previews.len().get(), 1);
-    assert_eq!(previews.first().attestation_type, "com.example.jum.bonuskaart");
+    let reviewed_attestations = wallet
+        .issue_credentials_for_review(pin)
+        .await
+        .expect("should issue credentials for review");
+    let Ok(reviewed_attestation) = reviewed_attestations.iter().exactly_one() else {
+        panic!("exactly one attestation should be presented for review");
+    };
+    assert_eq!(reviewed_attestation.attestation_type, "com.example.jum.bonuskaart");
 
-    wallet.accept_issuance(pin).await.expect("should accept issuance");
+    wallet
+        .commit_issued_credentials()
+        .await
+        .expect("should commit issued credentials");
 
     let attestations = wallet_attestations(&mut wallet).await;
     assert!(
@@ -326,17 +277,6 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
             .any(|attestation| attestation.attestation_type == "com.example.jum.bonuskaart"),
         "the issued loyalty attestation should be present in the wallet",
     );
-}
-
-/// Start the authorization-code flow demo issuer with the Credential Preview Endpoint enabled.
-async fn setup_auth_code_env_with_previews(db_setup: &DbSetup) -> IssuerUrl {
-    let mut settings = acf_demo_issuer_settings(db_setup.acf_demo_issuer_url(), None);
-    settings
-        .authorizing_issuer_settings
-        .issuer_settings
-        .credential_preview_endpoint = true;
-
-    start_acf_demo_issuer_server(settings).await
 }
 
 /// Build the static authorization-code credential offer the demo issuer's QR encodes: a by-value
