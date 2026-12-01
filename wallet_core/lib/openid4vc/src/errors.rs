@@ -398,6 +398,11 @@ impl ErrorWithCode for CredentialRequestError {
 
             Self::TooManyCopiesRequested(_) => CredentialErrorCode::InvalidCredentialRequest,
 
+            Self::ResponseEncryptionNotRequested
+            | Self::ResponseJwkPublicKey(_)
+            | Self::ResponseEncryptionAlgorithmUnsupported(_)
+            | Self::ResponseEncryptionCompressionUnsupported(_) => CredentialErrorCode::InvalidEncryptionParameters,
+
             Self::InvalidAttestationProof(_) => CredentialErrorCode::InvalidProof,
 
             Self::MissingProofNonce => CredentialErrorCode::InvalidNonce,
@@ -416,9 +421,10 @@ impl ErrorWithCode for CredentialRequestError {
 
             Self::ObtainStatusClaim(_) | Self::IncorrectNumberOfStatusClaims { .. } => CredentialErrorCode::ServerError,
 
-            Self::JwkConversion(_) | Self::MdocConversion(_) | Self::SdJwtConversion(_) => {
-                CredentialErrorCode::ServerError
-            }
+            Self::JwkConversion(_)
+            | Self::MdocConversion(_)
+            | Self::SdJwtConversion(_)
+            | Self::ResponseEncryption(_) => CredentialErrorCode::ServerError,
         }
     }
 }

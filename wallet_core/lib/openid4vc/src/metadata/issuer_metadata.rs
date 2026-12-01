@@ -20,6 +20,7 @@ use derive_more::From;
 use derive_more::Into;
 use http_utils::urls::BaseUrl;
 use itertools::Itertools;
+use jwe::algorithm::EcdhAlgorithm;
 use jwe::algorithm::EncryptionAlgorithm;
 use jwe::encryption::JwePublicKey;
 use jwk_simple::Algorithm;
@@ -150,7 +151,7 @@ impl IssuerMetadata {
             authorization_servers: None,
             endpoints,
             credential_request_encryption: Some(CredentialRequestEncryption::new(credential_request_public_key)),
-            credential_response_encryption: None,
+            credential_response_encryption: Some(CredentialResponseEncryption::new_required()),
             batch_credential_issuance: batch_size.map(BatchCredentialIssuance::new),
             display: None,
             issuer_info: Some(vec_nonempty![IssuerInfo::RegistrationCertificate {
@@ -264,6 +265,17 @@ impl IssuerEndpoints {
     }
 }
 
+fn supported_encryption_algorithms() -> NESet<JweEncryptionAlgorithm> {
+    NESet::try_from_set(
+        EncryptionAlgorithm::VARIANTS
+            .iter()
+            .copied()
+            .map(|algorithm| algorithm.into())
+            .collect::<HashSet<_>>(),
+    )
+    .expect("the EncryptionAlgorithm type has at least one variant")
+}
+
 /// Information about whether the Credential Issuer supports encryption of the Credential Request on top of TLS.
 #[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -296,18 +308,9 @@ pub struct CredentialRequestEncryption {
 
 impl CredentialRequestEncryption {
     pub fn new(public_key: JwePublicKey) -> Self {
-        let enc_values_supported = NESet::try_from_set(
-            EncryptionAlgorithm::VARIANTS
-                .iter()
-                .copied()
-                .map(|algorithm| algorithm.into())
-                .collect::<HashSet<_>>(),
-        )
-        .expect("the EncryptionAlgorithm type has at least one variant");
-
         Self {
             jwks: Jwks::new(vec_nonempty![public_key.into()]),
-            enc_values_supported,
+            enc_values_supported: supported_encryption_algorithms(),
             zip_values_supported: HashSet::new(),
             encryption_required: true,
         }
@@ -343,6 +346,28 @@ pub struct CredentialResponseEncryption {
     /// Credential Response and therefore the Wallet MUST provide encryption keys in the Credential Request. If the
     /// value is false, the Wallet MAY choose whether it provides encryption keys or not.
     pub encryption_required: bool,
+}
+
+impl CredentialResponseEncryption {
+    /// Create a [`CredentialResponseEncryption`] that requires Credential Response encryption, supports all key and
+    /// encryption algorithms the `jwe` crate supports, but supports no compression algorithms.
+    pub fn new_required() -> Self {
+        let alg_values_supported = NESet::try_from_set(
+            EcdhAlgorithm::VARIANTS
+                .iter()
+                .copied()
+                .map(|algorithm| algorithm.into())
+                .collect::<HashSet<_>>(),
+        )
+        .expect("the EcdhAlgorithm type has at least one variant");
+
+        Self {
+            alg_values_supported,
+            enc_values_supported: supported_encryption_algorithms(),
+            zip_values_supported: HashSet::new(),
+            encryption_required: true,
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

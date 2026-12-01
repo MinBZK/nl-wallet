@@ -34,8 +34,8 @@ use super::IssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
 use super::dpop::DpopState;
+use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -621,7 +621,7 @@ where
             IssuerEndpoints,
             IssuerRegistration,
             NonZeroU8,
-            Option<CredentialRequestEncryptionParameters>,
+            Option<CredentialMessageEncryptionParameters>,
             CredentialOfferFlow,
         ),
         WalletIssuanceError,
@@ -643,16 +643,11 @@ where
             .try_into()
             .expect("IssuerMetadata batch size is capped to BATCH_SIZE_MAX, which is u8");
 
-        let IssuerMetadata {
-            credential_issuer,
-            endpoints: issuer_endpoints,
-            credential_request_encryption,
-            mut credential_configurations_supported,
-            ..
-        } = issuer_metadata;
-
-        // Select the public key and other Credential Request encryption parameters based on the contents of the Issuer
-        // Metadata. There are three cases in which request encryption is not used:
+        // Select parameters for both Credential Request and Credential Response encryption, based on the contents of
+        // the Issuer Metadata. This consists of choosing a public key amongst those offered for the Credential Request
+        // and selecting a set of algorithms for either message.
+        //
+        // Note that there are three cases in which request encryption is not used:
         //
         // 1. When the `credential_request_encryption` field is not present in the Issuer Metadata.
         // 2. When all of the JWKs contained in the `credential_request_encryption` field are unsupported or lack a
@@ -661,11 +656,22 @@ where
         // 3. The `credential_request_encryption` field does not contain a `enc_values_supported` value that the Wallet
         //    supports and request encryption is optional.
         //
-        // Note that the Wallet chooses to always apply request encryption when there is a valid JWK.
-        let encryption_parameters = credential_request_encryption
-            .and_then(|encryption| encryption.select_encryption_parameters().transpose())
-            .transpose()
-            .map_err(WalletIssuanceError::CredentialRequestEncryptionMetadata)?;
+        // In all other cases, the Wallet will choose to apply request encryption, even if the Issuer Metadata indicates
+        // that this is optional.
+        //
+        // Similarly, the Wallet will request Credential Response encryption from the Issuer in the Credential Request,
+        // unless the `credential_response_encryption` field is not present in the Issuer Metadata, or if it supports
+        // none of the advertised algorithms.
+        let encryption_parameters = issuer_metadata
+            .select_encryption_parameters()
+            .map_err(WalletIssuanceError::CredentialEncryptionMetadata)?;
+
+        let IssuerMetadata {
+            credential_issuer,
+            endpoints: issuer_endpoints,
+            mut credential_configurations_supported,
+            ..
+        } = issuer_metadata;
 
         // Collect the indices of all Credential Configuration IDs that appear in the Credential Offer, but not in the
         // Issuer Metadata. If any are missing we can use these indices to collect the owned values for returning the
@@ -772,7 +778,7 @@ where
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         token_endpoint: Url,
         challenge_endpoint: Option<Url>,
         wia_client: &impl WiaClient,

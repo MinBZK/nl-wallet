@@ -6,7 +6,7 @@ use strum::VariantArray;
 /// A type representing possible values of the "alg" header parameter value for JWE, when using an elliptic curve
 /// secret and public key. It contains only those algorithms supported by this crate.
 /// See: <https://www.rfc-editor.org/rfc/rfc7518.html#section-4>
-#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, EnumString)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, EnumString, VariantArray)]
 #[strum(serialize_all = "SCREAMING-KEBAB-CASE")]
 pub enum EcdhAlgorithm {
     EcdhEs,

@@ -17,6 +17,7 @@ use crypto::trust_anchor::TrustAnchors;
 use derive_more::Debug;
 use futures::TryFutureExt;
 use futures::try_join;
+use http::HeaderMap;
 use http::HeaderValue;
 use http::header;
 use http_utils::reqwest::APPLICATION_JWT;
@@ -25,11 +26,15 @@ use itertools::Either;
 use itertools::Itertools;
 use jwe::algorithm::CompressionAlgorithm;
 use jwe::algorithm::EncryptionAlgorithm;
+use jwe::decryption::JweDecrypter;
+use jwe::decryption::JweEcdhSecretKey;
 use jwe::encryption::JweEncrypter;
+use jwe::error::JweJsonDecryptionError;
 use jwt::nonce::Nonce;
 use mdoc::MIN_ATTR_RANDOM_LENGTH;
 use mdoc::holder::Mdoc;
 use mdoc::utils::serialization::TaggedBytes;
+use mime::Mime;
 use nonempty_collections::NEEither;
 use nonempty_collections::NEMap;
 use nonempty_collections::NESet;
@@ -83,11 +88,11 @@ use super::credential::IssuedCredentialCopies;
 use super::credential::IssuedCredentialMetadata;
 use super::credential::MdocCopy;
 use super::credential::SdJwtCopy;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
 use super::dpop::DpopState;
 use super::dpop::nonce_from_headers;
 use super::dpop::request_with_dpop_retry;
 use super::dpop::resource_nonce_challenge;
+use super::encryption::CredentialRequestEncryptionParameters;
 use super::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::authorization_details::IssuerAuthorizationDetails;
@@ -96,6 +101,8 @@ use crate::client_auth::fetch_client_auth_challenge;
 use crate::credential::CredentialRequest;
 use crate::credential::CredentialRequestIdentifier;
 use crate::credential::CredentialResponse;
+use crate::credential::CredentialResponseBody;
+use crate::credential::CredentialResponseEncryption;
 use crate::credential::Credentials;
 use crate::credential::MdocCredential;
 use crate::credential::SdJwtCredential;
@@ -113,6 +120,8 @@ use crate::token::CredentialPreview;
 use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
+use crate::wallet_issuance::encryption::CredentialMessageEncryptionParameters;
+use crate::wallet_issuance::encryption::CredentialResponseEncryptionParameters;
 
 #[derive(Debug)]
 pub struct HttpIssuanceSession<H = HttpVcMessageClient> {
@@ -161,7 +170,7 @@ pub trait VcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<Attempt<CredentialResponse, DpopNonce>, WalletIssuanceError>;
+    ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError>;
 }
 
 #[derive(Debug)]
@@ -176,6 +185,14 @@ impl HttpVcMessageClient {
 
     fn dpop_auth_header(access_token: &AccessToken) -> String {
         format!("DPoP {}", access_token.as_ref())
+    }
+
+    fn has_jwt_content_type(headers: &HeaderMap) -> bool {
+        headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|content_type| content_type.to_str().ok())
+            .and_then(|content_type| content_type.parse::<Mime>().ok())
+            .is_some_and(|content_type| content_type.essence_str() == APPLICATION_JWT)
     }
 }
 
@@ -288,7 +305,7 @@ impl VcMessageClient for HttpVcMessageClient {
         credential_request: CredentialRequestBody<'a>,
         dpop_header: &Dpop,
         access_token: &AccessToken,
-    ) -> Result<Attempt<CredentialResponse, DpopNonce>, WalletIssuanceError> {
+    ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError> {
         self.http_client
             .post(url, |builder| {
                 let builder = builder
@@ -303,7 +320,7 @@ impl VcMessageClient for HttpVcMessageClient {
                 }
             })
             .map_err(WalletIssuanceError::CredentialRequestHttp)
-            .and_then(|response| async {
+            .and_then(async |response| {
                 // If the HTTP response code is 4xx or 5xx, parse the JSON as an error
                 let status = response.status();
 
@@ -316,14 +333,26 @@ impl VcMessageClient for HttpVcMessageClient {
                         .await
                         .map_err(WalletIssuanceError::CredentialRequestHttp)?;
 
-                    Err(WalletIssuanceError::CredentialRequest(Box::new(error)))
+                    return Err(WalletIssuanceError::CredentialRequest(Box::new(error)));
+                }
+
+                let body = if Self::has_jwt_content_type(response.headers()) {
+                    let jwe = response
+                        .text()
+                        .await
+                        .map_err(WalletIssuanceError::CredentialRequestHttp)?;
+
+                    CredentialResponseBody::Encrypted(jwe)
                 } else {
-                    response
+                    let response = response
                         .json()
                         .await
-                        .map(Attempt::Success)
-                        .map_err(WalletIssuanceError::CredentialRequestHttp)
-                }
+                        .map_err(WalletIssuanceError::CredentialRequestHttp)?;
+
+                    CredentialResponseBody::Plain(response)
+                };
+
+                Ok(Attempt::Success(body))
             })
             .await
     }
@@ -654,7 +683,7 @@ struct IssuanceState {
     access_token: AccessToken,
     issuer_endpoints: IssuerEndpoints,
     batch_size: NonZeroU8,
-    credential_request_encrypter: Option<CredentialRequestEncrypter>,
+    credential_message_encryption: Option<CredentialMessageEncryption>,
     // Keep metadata separate from offered credentials to prevent duplication. Metadata is per credential
     // configuration, not per credential. `HttpIssuanceSession::create` enforces that every credential configuration
     // has metadata.
@@ -663,6 +692,21 @@ struct IssuanceState {
     issuer_registration: IssuerRegistration,
     #[debug(skip)]
     dpop_signing_key: SigningKey,
+}
+
+#[derive(Debug)]
+struct CredentialMessageEncryption {
+    request_encrypter: CredentialRequestEncrypter,
+    response_parameters: Option<CredentialResponseEncryptionParameters>,
+}
+
+impl From<CredentialMessageEncryptionParameters> for CredentialMessageEncryption {
+    fn from(value: CredentialMessageEncryptionParameters) -> Self {
+        Self {
+            request_encrypter: value.request_parameters.into(),
+            response_parameters: value.response_parameters,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -679,6 +723,26 @@ impl From<CredentialRequestEncryptionParameters> for CredentialRequestEncrypter 
             encryption_algorithm: value.encryption_algorithm,
             compression: value.compression,
         }
+    }
+}
+
+/// An ephemeral decrypter that is created for each individual Credential Response.
+#[derive(Debug)]
+struct CredentialResponseDecrypter {
+    decrypter: JweDecrypter,
+    encryption_algorithm: EncryptionAlgorithm,
+}
+
+impl CredentialResponseDecrypter {
+    fn new(secret_key: &JweEcdhSecretKey, encryption_algorithm: EncryptionAlgorithm) -> Self {
+        Self {
+            decrypter: JweDecrypter::from_ecdh_secret_key(secret_key),
+            encryption_algorithm,
+        }
+    }
+
+    fn decrypt(&self, jwe: &str) -> Result<CredentialResponse, JweJsonDecryptionError> {
+        CredentialResponse::decrypt(jwe, &self.decrypter, self.encryption_algorithm)
     }
 }
 
@@ -797,7 +861,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         token_endpoint: Url,
         client_auth_challenge: ClientAttestationChallengeMechanism,
         token_request: VciTokenRequest,
@@ -867,11 +931,13 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             }
         };
 
+        let credential_message_encryption = encryption_parameters.map(CredentialMessageEncryption::from);
+
         let session_state = IssuanceState {
             access_token: token_response.oauth_response.access_token,
             issuer_endpoints,
             batch_size,
-            credential_request_encrypter: encryption_parameters.map(CredentialRequestEncrypter::from),
+            credential_message_encryption,
             offered_credentials,
             metadata,
             issuer_registration,
@@ -1045,18 +1111,39 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             .clone()
             .into_url();
 
+        // If the Issuer offers or mandates Credential Response encryption, generate a secret key per individual
+        // response and include a JWK of its public key in the Credential Request.
+        let (response_decrypter, credential_response_encryption) = self
+            .session_state
+            .credential_message_encryption
+            .as_ref()
+            .and_then(|encryption| encryption.response_parameters.as_ref())
+            .map(|parameters| {
+                let secret_key = JweEcdhSecretKey::new_random(None, parameters.key_algorithm);
+                let decrypter = CredentialResponseDecrypter::new(&secret_key, parameters.encryption_algorithm);
+                let encryption =
+                    CredentialResponseEncryption::new(secret_key.to_jwe_public_key(), parameters.encryption_algorithm);
+
+                (decrypter, encryption)
+            })
+            .unzip();
+
         // Encrypt the Credential Request if the Issuer Metadata allows or mandates it.
-        let credential_request = CredentialRequest::new(offered_credential.to_request_identifier(), key_attestation);
-        let credential_request_body = match &self.session_state.credential_request_encrypter {
+        let credential_request = CredentialRequest::new(
+            offered_credential.to_request_identifier(),
+            key_attestation,
+            credential_response_encryption,
+        );
+        let credential_request_body = match &self.session_state.credential_message_encryption {
             Some(encryption) => {
                 let jwe = credential_request
                     .encrypt(
-                        &encryption.encrypter,
-                        encryption.encryption_algorithm,
+                        &encryption.request_encrypter.encrypter,
+                        encryption.request_encrypter.encryption_algorithm,
                         // Even though our Issuer implementation does not accept Deflate compression in the encrypted
                         // Credential Request, use it if a third party implementation announces support for it in its
                         // Issuer Metadata.
-                        encryption.compression,
+                        encryption.request_encrypter.compression,
                     )
                     .map_err(WalletIssuanceError::CredentialRequestEncryption)?;
 
@@ -1065,7 +1152,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             None => CredentialRequestBody::Plain(&credential_request),
         };
 
-        let (credential_response, _) = request_with_dpop_retry(
+        let (credential_response_body, _) = request_with_dpop_retry(
             &self.session_state.dpop_signing_key,
             &url,
             Some(&self.session_state.access_token),
@@ -1082,6 +1169,25 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             },
         )
         .await?;
+
+        let credential_response = match (credential_response_body, response_decrypter) {
+            (CredentialResponseBody::Plain(response), None) => response,
+            (CredentialResponseBody::Encrypted(jwe), Some(decrypter)) => {
+                // Decrypt the JWE of the Credential Response, returning an error if the encryption algorithm used is
+                // not exactly the one we specified in the `credential_response_encryption` of the Credential Request.
+                decrypter
+                    .decrypt(&jwe)
+                    .map_err(WalletIssuanceError::CredentialResponseDecryption)?
+            }
+            (CredentialResponseBody::Plain(_), Some(_)) => {
+                // According to OpenID4VCI, the Issuer MUST encrypt the Credential Response if the
+                // `credential_response_encryption` field was included in the Credential Request.
+                return Err(WalletIssuanceError::CredentialResponseNotEncrypted);
+            }
+            (CredentialResponseBody::Encrypted(_), None) => {
+                return Err(WalletIssuanceError::UnexpectedEncryptedCredentialResponse);
+            }
+        };
 
         // Extract the credentials from the request and verify each of the copies.
         let credentials = credential_response
@@ -1608,19 +1714,26 @@ mod tests {
     use cose::TypedCose;
     use crypto::server_keys::KeyPair;
     use crypto::server_keys::generate::Ca;
+    use derive_more::Constructor;
     use derive_more::Debug;
     use futures::FutureExt;
+    use http::header::CONTENT_TYPE;
+    use http_utils::httpmock::httpmock_reqwest_client_builder;
+    use httpmock::MockServer;
     use jwe::algorithm::EcdhAlgorithm;
     use jwe::algorithm::EncryptionAlgorithm;
     use jwe::decryption::AllowedDecompression;
     use jwe::decryption::JweDecrypter;
     use jwe::decryption::JweEcdhSecretKey;
+    use jwe::encryption::JwePublicKey;
+    use jwe::error::JweDecryptionError;
     use jwt::jwk::jwk_to_public_key;
     use jwt::nonce::Nonce;
     use mdoc::IdentifierListInfo;
     use mdoc::IssuerSigned;
     use mdoc::MdocStatus;
     use mdoc::utils::serialization::TaggedBytes;
+    use mime::APPLICATION_JSON;
     use mockall::predicate::eq;
     use oauth::errors::ErrorResponse;
     use oauth::errors::RemoteErrorCode;
@@ -1653,6 +1766,8 @@ mod tests {
     use super::*;
     use crate::authorization_details::AuthorizationDetails;
     use crate::credential::CredentialRequestProofs;
+    use crate::credential::CredentialResponse;
+    use crate::jwe::JweEncryptionAlgorithm;
     use crate::metadata::issuer_metadata::CredentialFormat;
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
@@ -2775,7 +2890,69 @@ mod tests {
         *type_metadata_uri = uri;
     }
 
-    /// Given the fact that Credential Request encryption is used, this type describes two possible scenarios:
+    #[rstest]
+    #[tokio::test]
+    async fn test_http_vc_message_client_request_credential(
+        #[values(
+            /// unencrypted_response
+            false,
+            /// encrypted_response
+            true,
+        )]
+        response_is_encrypted: bool,
+    ) {
+        let server = MockServer::start_async().await;
+        let mock = server
+            .mock_async(|when, then| {
+                when.method(httpmock::Method::POST)
+                    .path("/credential")
+                    .header(AUTHORIZATION.as_str(), "DPoP token")
+                    .header(DPOP_HEADER_NAME, "foo.bar")
+                    .body("encrypted request");
+
+                if response_is_encrypted {
+                    then.header(CONTENT_TYPE.as_str(), APPLICATION_JWT).body("jwe");
+                } else {
+                    then.header(CONTENT_TYPE.as_str(), APPLICATION_JSON.essence_str()).body(
+                        json!({
+                            "transaction_id": "8xLOxBtZp8",
+                            "interval" : 3600
+                        })
+                        .to_string(),
+                    );
+                }
+            })
+            .await;
+
+        let client = HttpVcMessageClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap());
+        let response = client
+            .request_credential(
+                server.url("/credential").parse().unwrap(),
+                CredentialRequestBody::Encrypted("encrypted request".to_string()),
+                &"foo.bar".parse().unwrap(),
+                &"token".to_string().into(),
+            )
+            .await
+            .expect("sending Credential Request should succeed");
+
+        mock.assert_calls_async(1).await;
+
+        if response_is_encrypted {
+            assert_matches!(response, Attempt::Success(CredentialResponseBody::Encrypted(jwe)) if jwe == "jwe")
+        } else {
+            assert_matches!(response, Attempt::Success(CredentialResponseBody::Plain(_)))
+        }
+    }
+
+    /// Given the fact that Credential Request encryption is used, this type contains different options concerning both
+    /// Credential Request encryption and Credential Response encryption.
+    #[derive(Debug, Clone, Copy, Constructor)]
+    struct CredentialMessageEncryptionOptions {
+        request_compression: RequestEncryptionCompression,
+        response_payload: ResponsePayload,
+    }
+
+    /// This describes two possible Credential Request encryption scenarios:
     ///
     /// - Avoiding use of a compression algorithm.
     /// - Using the Deflate compression algorithm.
@@ -2785,13 +2962,23 @@ mod tests {
         WithDeflateCompression,
     }
 
+    /// This describes two possible scenarios for the Credential Response payload:
+    ///
+    /// - The payload is not encrypted.
+    /// - The payload is encrypted using the provided key and encryption algorithms.
+    #[derive(Debug, Clone, Copy)]
+    enum ResponsePayload {
+        Plain,
+        Encrypted(EcdhAlgorithm, EncryptionAlgorithm),
+    }
+
     /// Return a new session ready for `accept_issuance()`. If `has_previews` is `false`, the previews are only used to
     /// determine the offered credentials and then discarded, as if the issuer had no Credential Preview endpoint.
     fn new_session_state(
         credential_previews: Vec<CredentialPreview>,
         metadata: HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         batch_size: NonZeroU8,
-        credential_request_encrypter: Option<(JweEncrypter, RequestEncryptionCompression)>,
+        credential_message_encrypter_and_options: Option<(JweEncrypter, CredentialMessageEncryptionOptions)>,
         has_nonce_endpoint: bool,
         has_previews: bool,
     ) -> IssuanceState {
@@ -2805,13 +2992,29 @@ mod tests {
             issuer_endpoints.credential_preview_endpoint = None;
         }
 
-        let credential_request_encrypter =
-            credential_request_encrypter.map(|(encrypter, compression)| CredentialRequestEncrypter {
+        let credential_message_encryption = credential_message_encrypter_and_options.map(|(encrypter, parameters)| {
+            let request_encrypter = CredentialRequestEncrypter {
                 encrypter,
                 encryption_algorithm: EncryptionAlgorithm::A128Gcm,
-                compression: matches!(compression, RequestEncryptionCompression::WithDeflateCompression)
-                    .then_some(CompressionAlgorithm::Deflate),
-            });
+                compression: matches!(
+                    parameters.request_compression,
+                    RequestEncryptionCompression::WithDeflateCompression
+                )
+                .then_some(CompressionAlgorithm::Deflate),
+            };
+
+            let response_parameters = match parameters.response_payload {
+                ResponsePayload::Plain => None,
+                ResponsePayload::Encrypted(key_alg, encryption_alg) => {
+                    Some(CredentialResponseEncryptionParameters::new(key_alg, encryption_alg))
+                }
+            };
+
+            CredentialMessageEncryption {
+                request_encrypter,
+                response_parameters,
+            }
+        });
 
         let offered_credentials_and_previews = credential_previews.into_iter().map(|preview| {
             let offered_credential = OfferedCredential::new_by_credential_id(
@@ -2840,7 +3043,7 @@ mod tests {
             access_token: "access_token".to_string().into(),
             issuer_endpoints,
             batch_size,
-            credential_request_encrypter,
+            credential_message_encryption,
             offered_credentials,
             metadata,
             issuer_registration: IssuerRegistration::new_mock(),
@@ -2874,7 +3077,7 @@ mod tests {
         issuer_key: KeyPair,
         #[debug(skip)]
         issuer_ca: Arc<Ca>,
-        credential_request_decrypter: Option<(JweDecrypter, RequestEncryptionCompression)>,
+        credential_message_decrypter_and_options: Option<(JweDecrypter, CredentialMessageEncryptionOptions)>,
         metadata_integrity: Integrity,
         /// mdoc attributes, namespaced (namespace, element).
         mdoc_contents: CredentialContents,
@@ -2903,14 +3106,13 @@ mod tests {
             format.to_string().into()
         }
 
-        #[expect(clippy::type_complexity, reason = "test code")]
         pub fn new(
             formats_by_credential_id: HashMap<CredentialId, Format>,
             sd_jwt_uses_credential_metadata: SdJwtMetadataUsage,
-            use_credential_request_encryption: Option<RequestEncryptionCompression>,
+            credential_message_encryption_options: Option<CredentialMessageEncryptionOptions>,
         ) -> (
             Self,
-            Option<(JweEncrypter, RequestEncryptionCompression)>,
+            Option<JweEncrypter>,
             Vec<CredentialPreview>,
             HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         ) {
@@ -2925,21 +3127,20 @@ mod tests {
                 mdoc_preview_payload,
                 sd_jwt_preview_payload,
                 sd_jwt_uses_credential_metadata,
-                use_credential_request_encryption,
+                credential_message_encryption_options,
             )
         }
 
-        #[expect(clippy::type_complexity, reason = "test code")]
         fn from_metadata_and_preview(
             formats_by_credential_id: HashMap<CredentialId, Format>,
             type_metadata: TypeMetadata,
             mdoc_contents: CredentialContents,
             sd_jwt_contents: CredentialContents,
             sd_jwt_metadata_usage: SdJwtMetadataUsage,
-            use_credential_request_encryption: Option<RequestEncryptionCompression>,
+            credential_message_encryption_options: Option<CredentialMessageEncryptionOptions>,
         ) -> (
             Self,
-            Option<(JweEncrypter, RequestEncryptionCompression)>,
+            Option<JweEncrypter>,
             Vec<CredentialPreview>,
             HashMap<CredentialConfigurationId, OfferedCredentialMetadata>,
         ) {
@@ -2948,15 +3149,17 @@ mod tests {
 
             let issuer_key = ca.generate_pid_issuer_mock().unwrap();
 
-            let (credential_request_encrypter, credential_request_decrypter) = use_credential_request_encryption
-                .map(|compression| {
-                    let secret_key = JweEcdhSecretKey::new_random(Some("key".to_string()), EcdhAlgorithm::EcdhEsA128kw);
-                    let encrypter = secret_key.to_jwe_public_key().into();
-                    let decrypter = JweDecrypter::from_ecdh_secret_key(&secret_key);
+            let (credential_request_encrypter, credential_message_decrypter_and_options) =
+                credential_message_encryption_options
+                    .map(|encryption_options| {
+                        let secret_key =
+                            JweEcdhSecretKey::new_random(Some("key".to_string()), EcdhAlgorithm::EcdhEsA128kw);
+                        let encrypter = secret_key.to_jwe_public_key().into();
+                        let decrypter = JweDecrypter::from_ecdh_secret_key(&secret_key);
 
-                    ((encrypter, compression), (decrypter, compression))
-                })
-                .unzip();
+                        (encrypter, (decrypter, encryption_options))
+                    })
+                    .unzip();
 
             let (attestation_type, metadata_integrity, metadata_documents) =
                 TypeMetadataDocuments::from_single_example(type_metadata);
@@ -3004,7 +3207,7 @@ mod tests {
                 issuer_trust_anchors,
                 issuer_key,
                 issuer_ca: Arc::new(ca),
-                credential_request_decrypter,
+                credential_message_decrypter_and_options,
                 metadata_integrity,
                 random_metadata_integrity_index: None,
                 first_copy_expires_later: false,
@@ -3024,10 +3227,20 @@ mod tests {
             self.other_issuer_key = Some((index, self.issuer_ca.generate_pid_issuer_mock().unwrap()));
         }
 
-        pub fn response_from_request<'a>(&self, request: &CredentialRequestBody<'a>) -> CredentialResponse {
-            let credential_request = match (request, &self.credential_request_decrypter) {
-                (CredentialRequestBody::Plain(request), None) => Cow::Borrowed(*request),
-                (CredentialRequestBody::Encrypted(jwe), Some((decrypter, compression))) => {
+        pub fn response_from_request<'a>(
+            &self,
+            request: &CredentialRequestBody<'a>,
+            response_encryption_and_compression_algs: Option<(EncryptionAlgorithm, Option<CompressionAlgorithm>)>,
+        ) -> CredentialResponseBody {
+            let credential_request = match (request, &self.credential_message_decrypter_and_options) {
+                (CredentialRequestBody::Plain(request), None) => {
+                    // Credential Response encryption is never allowed when Credential Request encryption is not used
+                    // and the Wallet should not request it.
+                    assert!(request.credential_response_encryption.is_none());
+
+                    Cow::Borrowed(*request)
+                }
+                (CredentialRequestBody::Encrypted(jwe), Some((decrypter, encryption_options))) => {
                     // Glean that the Credential Request JWE is either compressed or uncompressed from the presence or
                     // absence of its `zip` header, then compare that against the encryption configured compression.
                     let has_compression = serde_json::from_slice::<serde_json::Value>(
@@ -3038,7 +3251,7 @@ mod tests {
                     .unwrap()
                     .contains_key("zip");
 
-                    let allowed_decompression = match compression {
+                    let allowed_decompression = match encryption_options.request_compression {
                         RequestEncryptionCompression::WithoutCompression => {
                             assert!(!has_compression);
 
@@ -3050,7 +3263,34 @@ mod tests {
                             AllowedDecompression::Deflate
                         }
                     };
-                    Cow::Owned(CredentialRequest::decrypt(jwe, decrypter, allowed_decompression).unwrap())
+
+                    let request = CredentialRequest::decrypt(jwe, decrypter, allowed_decompression).unwrap();
+
+                    match encryption_options.response_payload {
+                        ResponsePayload::Encrypted(key_alg, encryption_alg) => {
+                            // If the Issuance Session holds parameters from Credential Response encryption, expect it
+                            // to produce a Credential Request that includes those parameters.
+                            let credential_response_encryption = request
+                                .credential_response_encryption
+                                .as_ref()
+                                .expect("credential request should contain \"credential_response_encryption\"");
+                            assert_eq!(credential_response_encryption.jwk.alg(), Some(&key_alg.into()));
+                            assert_eq!(
+                                credential_response_encryption.enc,
+                                JweEncryptionAlgorithm::Known(encryption_alg)
+                            );
+                            // The Wallet should never request use of a compression algorithm in order to prevent zip
+                            // bombs.
+                            assert!(credential_response_encryption.zip.is_none());
+                        }
+                        ResponsePayload::Plain => {
+                            // If the Issuance Session does not hold Credential Response encryption parameters, the
+                            // `credential_response_encryption` field should be empty.
+                            assert!(request.credential_response_encryption.is_none());
+                        }
+                    }
+
+                    Cow::Owned(request)
                 }
                 (CredentialRequestBody::Plain(_), Some(_)) => panic!("expected encrypted credential request"),
                 (CredentialRequestBody::Encrypted(_), None) => panic!("expected unencrypted credential request"),
@@ -3084,14 +3324,39 @@ mod tests {
                 }
             };
 
-            self.response_from_holder_pubkeys(credential_id, holder_pubkeys.nonempty_iter())
+            // Instead of reading the Credential Response encryption algorithm and compression algorithm from the
+            // Credential Request, let the individual tests override this value. This allows for test scenarios where
+            // the fake Issuer responds with a Credential Response whose encryption (or lack thereof) does not match the
+            // Wallet's expectation.
+            let response_public_key_and_encryption_algs =
+                response_encryption_and_compression_algs.map(|(encryption_alg, compression_alg)| {
+                    let public_key = match credential_request.credential_response_encryption.as_ref() {
+                        Some(CredentialResponseEncryption { jwk, .. }) => JwePublicKey::try_from_jwk(jwk).unwrap(),
+                        // If the Wallet did not send a public key in the Credential Request in the form of a JWK, but
+                        // the test requires encryption, just make up a secret key.
+                        None => JweEcdhSecretKey::new_random(None, EcdhAlgorithm::EcdhEs).to_jwe_public_key(),
+                    };
+
+                    (public_key, encryption_alg, compression_alg)
+                });
+
+            self.response_from_holder_pubkeys(
+                credential_id,
+                holder_pubkeys.nonempty_iter(),
+                response_public_key_and_encryption_algs,
+            )
         }
 
         pub fn response_from_holder_pubkeys<'a>(
             &self,
             credential_id: &CredentialId,
             holder_pubkeys: impl IntoNonEmptyIterator<Item = &'a PublicKey>,
-        ) -> CredentialResponse {
+            response_public_key_and_encryption_algs: Option<(
+                JwePublicKey,
+                EncryptionAlgorithm,
+                Option<CompressionAlgorithm>,
+            )>,
+        ) -> CredentialResponseBody {
             let format = *self
                 .formats_by_credential_id
                 .get(credential_id)
@@ -3189,7 +3454,18 @@ mod tests {
                 }
             };
 
-            CredentialResponse::new_immediate(credentials)
+            let response = CredentialResponse::new_immediate(credentials);
+
+            match response_public_key_and_encryption_algs {
+                Some((public_key, encryption_alg, compression_alg)) => {
+                    let jwe = JweEncrypter::from(public_key)
+                        .encrypt_json(&response, encryption_alg, None, None, compression_alg)
+                        .unwrap();
+
+                    CredentialResponseBody::Encrypted(jwe)
+                }
+                None => CredentialResponseBody::Plain(response),
+            }
         }
     }
 
@@ -3252,12 +3528,33 @@ mod tests {
         #[values(
             /// no_encryption
             None,
-            /// encryption_without_compression
-            Some(RequestEncryptionCompression::WithoutCompression),
-            /// encryption_with_deflate_compression
-            Some(RequestEncryptionCompression::WithDeflateCompression)
+            /// request_encryption_without_compression_no_response_encryption
+            Some(CredentialMessageEncryptionOptions::new(
+                RequestEncryptionCompression::WithoutCompression,
+                ResponsePayload::Plain
+            )),
+            /// request_encryption_with_deflate_compression_no_response_encryption
+            Some(CredentialMessageEncryptionOptions::new(
+                RequestEncryptionCompression::WithDeflateCompression,
+                ResponsePayload::Plain
+            )),
+            /// request_encryption_without_compression_with_response_encryption_ecdh_es_a256gcm
+            Some(CredentialMessageEncryptionOptions::new(
+                RequestEncryptionCompression::WithoutCompression,
+                ResponsePayload::Encrypted(EcdhAlgorithm::EcdhEs, EncryptionAlgorithm::A256Gcm)
+            )),
+            /// request_encryption_without_compression_with_response_encryption_ecdh_es_a256kw_a256gcm
+            Some(CredentialMessageEncryptionOptions::new(
+                RequestEncryptionCompression::WithoutCompression,
+                ResponsePayload::Encrypted(EcdhAlgorithm::EcdhEsA256kw, EncryptionAlgorithm::A256Gcm)
+            )),
+            /// request_encryption_without_compression_with_response_encryption_ecdh_es_a128cbc_hs256
+            Some(CredentialMessageEncryptionOptions::new(
+                RequestEncryptionCompression::WithoutCompression,
+                ResponsePayload::Encrypted(EcdhAlgorithm::EcdhEs, EncryptionAlgorithm::A128CbcHs256)
+            )),
         )]
-        use_credential_request_encryption: Option<RequestEncryptionCompression>,
+        credential_message_encryption_options: Option<CredentialMessageEncryptionOptions>,
         #[values(
             TestNonceEndpoint::Absent,
             TestNonceEndpoint::Present,
@@ -3281,7 +3578,7 @@ mod tests {
         let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
             formats_by_credential_id,
             SdJwtMetadataUsage::TypeMetadata,
-            use_credential_request_encryption,
+            credential_message_encryption_options,
         );
         let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
 
@@ -3295,11 +3592,20 @@ mod tests {
             ),
         };
 
+        // Make sure MockCredentialSigner encrypts the Credential Response (or not) exactly as we expect.
+        let response_encryption_and_compression_algs = match credential_message_encryption_options {
+            Some(CredentialMessageEncryptionOptions {
+                response_payload: ResponsePayload::Encrypted(_, encryption_alg),
+                ..
+            }) => Some((encryption_alg, None)),
+            _ => None,
+        };
+
         let session_state = new_session_state(
             previews,
             metadata,
             batch_size,
-            encrypter,
+            encrypter.zip(credential_message_encryption_options),
             has_nonce_endpoint,
             has_previews,
         );
@@ -3318,7 +3624,10 @@ mod tests {
                     access_token,
                 );
 
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(signer.response_from_request(
+                    &credential_request,
+                    response_encryption_and_compression_algs,
+                )))
             });
 
         let (wscd, wptl_trust_anchors) = create_mock_wscd();
@@ -3358,22 +3667,12 @@ mod tests {
         }
     }
 
-    #[rstest]
-    fn test_accept_issuance_with_identifier_list_status(
-        #[values(
-            /// no_encryption
-            None,
-            /// encryption_without_compression
-            Some(RequestEncryptionCompression::WithoutCompression),
-            /// encryption_with_deflate_compression
-            Some(RequestEncryptionCompression::WithDeflateCompression)
-        )]
-        use_credential_request_encryption: Option<RequestEncryptionCompression>,
-    ) {
-        let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
+    #[test]
+    fn test_accept_issuance_with_identifier_list_status() {
+        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_owned().into(), Format::MsoMdoc)]),
             SdJwtMetadataUsage::CredentialMetadata,
-            use_credential_request_encryption,
+            None,
         );
         let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
 
@@ -3383,7 +3682,10 @@ mod tests {
             move |_url, credential_request, _dpop_header, _access_token_header| {
                 // Build a normal response first, to reuse its holder-key and attribute handling, then replace its
                 // status with an identifier list and re-sign it.
-                let response = signer.response_from_request(&credential_request);
+                let CredentialResponseBody::Plain(response) = signer.response_from_request(&credential_request, None)
+                else {
+                    panic!("response should be unencrypted")
+                };
                 let Credentials::MsoMdoc(mdoc_credentials) = response.into_immediate_credentials().unwrap() else {
                     panic!("response should contain mdoc credentials");
                 };
@@ -3407,7 +3709,9 @@ mod tests {
                 };
                 let credentials = Credentials::MsoMdoc(vec_nonempty![MdocCredential::new(issuer_signed)]);
 
-                Ok(Attempt::Success(CredentialResponse::new_immediate(credentials)))
+                Ok(Attempt::Success(CredentialResponseBody::Plain(
+                    CredentialResponse::new_immediate(credentials),
+                )))
             },
         );
 
@@ -3415,7 +3719,7 @@ mod tests {
 
         let credentials = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, encrypter, true, true),
+            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
         }
         .accept_issuance(
             NonZeroU8::MIN,
@@ -3434,22 +3738,12 @@ mod tests {
         assert_eq!(mdoc_copies.len().get(), 1);
     }
 
-    #[rstest]
-    fn test_accept_issuance_sd_jwt_credential_metadata_fallback(
-        #[values(
-            /// no_encryption
-            None,
-            /// encryption_without_compression
-            Some(RequestEncryptionCompression::WithoutCompression),
-            /// encryption_with_deflate_compression
-            Some(RequestEncryptionCompression::WithDeflateCompression)
-        )]
-        use_credential_request_encryption: Option<RequestEncryptionCompression>,
-    ) {
-        let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
+    #[test]
+    fn test_accept_issuance_sd_jwt_credential_metadata_fallback() {
+        let (signer, _encrypter, previews, metadata) = MockCredentialSigner::new(
             HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
             SdJwtMetadataUsage::CredentialMetadata,
-            use_credential_request_encryption,
+            None,
         );
         let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
 
@@ -3457,7 +3751,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -3465,7 +3761,7 @@ mod tests {
 
         let credential_copies = HttpIssuanceSession {
             message_client: mock_msg_client,
-            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, encrypter, true, true),
+            session_state: new_session_state(previews, metadata, NonZeroU8::MIN, None, true, true),
         }
         .accept_issuance(
             NonZeroU8::MAX,
@@ -3643,7 +3939,9 @@ mod tests {
         // The credential response is only rejected once it has been received, so it is still requested.
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -3682,7 +3980,7 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                let response = signer.response_from_request(&credential_request);
+                let response = signer.response_from_request(&credential_request, None);
 
                 Ok(Attempt::Success(response))
             },
@@ -3723,7 +4021,7 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                let response = signer.response_from_request(&credential_request);
+                let response = signer.response_from_request(&credential_request, None);
 
                 Ok(Attempt::Success(response))
             },
@@ -3766,7 +4064,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -3809,7 +4109,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -3852,7 +4154,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -3911,7 +4215,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -4265,7 +4571,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
@@ -4308,7 +4616,7 @@ mod tests {
                     interval: Duration::from_hours(24),
                 };
 
-                Ok(Attempt::Success(credential_response))
+                Ok(Attempt::Success(CredentialResponseBody::Plain(credential_response)))
             },
         );
 
@@ -4331,6 +4639,118 @@ mod tests {
         assert_matches!(error, WalletIssuanceError::DeferredIssuanceUnsupported);
     }
 
+    /// Test errors resulting from Credential Response mismatch scenarios. Takes as parameters:
+    ///
+    /// - The Credential Response encryption algorithm within the [`HttpIssuanceSession`], which in a real-world
+    ///   scenario is derived from the Issuer Metadata. If this is `None` the session expects to receive an unencrypted
+    ///   Credential Response.
+    /// - The Credential Response encryption and compression algorithm that the fake `Issuer` in the form of the
+    ///   [`MockCredentialSigner`] will actually use. If this is `None` then the response will not be encrypted.
+    fn accept_issuance_response_encryption_error(
+        session_response_encryption_alg: Option<EncryptionAlgorithm>,
+        issuer_response_encryption_and_compression_algs: Option<(EncryptionAlgorithm, Option<CompressionAlgorithm>)>,
+    ) -> WalletIssuanceError {
+        let response_payload = match session_response_encryption_alg {
+            None => ResponsePayload::Plain,
+            Some(encryption_alg) => ResponsePayload::Encrypted(EcdhAlgorithm::EcdhEs, encryption_alg),
+        };
+        let credential_message_encryption_options =
+            CredentialMessageEncryptionOptions::new(RequestEncryptionCompression::WithoutCompression, response_payload);
+
+        let (signer, encrypter, previews, metadata) = MockCredentialSigner::new(
+            HashMap::from([("credential_id".to_string().into(), Format::SdJwt)]),
+            SdJwtMetadataUsage::TypeMetadata,
+            Some(credential_message_encryption_options),
+        );
+        let issuer_trust_anchors = signer.issuer_trust_anchors.clone();
+
+        let mut mock_msg_client = mock_openid_message_client_nonce(None, 1);
+
+        mock_msg_client.expect_request_credential().times(1).return_once(
+            move |_url, credential_request, _dpop_header, _access_token_header| {
+                Ok(Attempt::Success(signer.response_from_request(
+                    &credential_request,
+                    issuer_response_encryption_and_compression_algs,
+                )))
+            },
+        );
+
+        let (wscd, wptl_trust_anchors) = create_mock_wscd();
+
+        HttpIssuanceSession {
+            message_client: mock_msg_client,
+            session_state: new_session_state(
+                previews,
+                metadata,
+                NonZeroU8::MIN,
+                Some((encrypter.unwrap(), credential_message_encryption_options)),
+                true,
+                true,
+            ),
+        }
+        .accept_issuance(
+            NonZeroU8::MAX,
+            AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            &wscd,
+            &MockTimeGenerator::default(),
+        )
+        .now_or_never()
+        .unwrap()
+        .expect_err("accepting issuance should not succeed")
+    }
+
+    #[test]
+    fn test_accept_issuance_error_credential_response_decryption_unexpected_encryption_algorithm() {
+        // If the Issuer encrypts the Credential Response with an encryption algorithm the Wallet did not request, this
+        // should result in an error.
+        let error = accept_issuance_response_encryption_error(
+            Some(EncryptionAlgorithm::A256Gcm),
+            Some((EncryptionAlgorithm::A128Gcm, None)),
+        );
+
+        assert_matches!(
+            error,
+            WalletIssuanceError::CredentialResponseDecryption(JweJsonDecryptionError::JweDecryption(
+                JweDecryptionError::UnexpectedEncryptionAlgorithm { received, expected }
+            )) if received == EncryptionAlgorithm::A128Gcm.to_string() && expected == vec![EncryptionAlgorithm::A256Gcm]
+        );
+    }
+
+    #[test]
+    fn test_accept_issuance_error_credential_response_decryption_deflate_compression() {
+        // If the Issuer encrypts the Credential Response and uses Deflate compression, this should always result in an
+        // error.
+        let error = accept_issuance_response_encryption_error(
+            Some(EncryptionAlgorithm::A128Gcm),
+            Some((EncryptionAlgorithm::A128Gcm, Some(CompressionAlgorithm::Deflate))),
+        );
+
+        assert_matches!(
+            error,
+            WalletIssuanceError::CredentialResponseDecryption(JweJsonDecryptionError::JweDecryption(
+                JweDecryptionError::Decryption(_)
+            ))
+        );
+    }
+
+    #[test]
+    fn test_accept_issuance_error_credential_response_not_encrypted() {
+        // If the Issuer fails to encrypt the Credential Response, even though the Wallet requested it in the Credential
+        // Request, this should result in an error.
+        let error = accept_issuance_response_encryption_error(Some(EncryptionAlgorithm::A256Gcm), None);
+
+        assert_matches!(error, WalletIssuanceError::CredentialResponseNotEncrypted);
+    }
+
+    #[test]
+    fn test_accept_issuance_error_unexpected_encrypted_credential_response() {
+        // If the Issuer for some reason encrypts the Credential Response when the Wallet did not request so, this
+        // should result in an error, as the Wallet will not know how to decrypt this response.
+        let error = accept_issuance_response_encryption_error(None, Some((EncryptionAlgorithm::A128Gcm, None)));
+
+        assert_matches!(error, WalletIssuanceError::UnexpectedEncryptedCredentialResponse);
+    }
+
     fn mock_credential_response_credential(
         format: Format,
         sd_jwt_uses_credential_metadata: SdJwtMetadataUsage,
@@ -4343,10 +4763,13 @@ mod tests {
         );
 
         let holder_pubkey = PublicKey::from(*SigningKey::generate().verifying_key());
-        let credentials = signer
-            .response_from_holder_pubkeys(&credential_id, vec_nonempty![&holder_pubkey])
-            .into_immediate_credentials()
-            .unwrap();
+
+        let CredentialResponseBody::Plain(response) =
+            signer.response_from_holder_pubkeys(&credential_id, vec_nonempty![&holder_pubkey], None)
+        else {
+            panic!("response should be unencrypted")
+        };
+        let credentials = response.into_immediate_credentials().unwrap();
 
         let metadata = metadata
             .into_iter()
@@ -4547,7 +4970,9 @@ mod tests {
 
         mock_msg_client.expect_request_credential().times(1).return_once(
             move |_url, credential_request, _dpop_header, _access_token_header| {
-                Ok(Attempt::Success(signer.response_from_request(&credential_request)))
+                Ok(Attempt::Success(
+                    signer.response_from_request(&credential_request, None),
+                ))
             },
         );
 
