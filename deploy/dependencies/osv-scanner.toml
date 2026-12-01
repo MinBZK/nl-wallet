@@ -25,7 +25,7 @@ reason = "The unmaintained `paste` crate is only used by two transitive dependen
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0374"
-ignoreUntil = 2026-12-01
+ignoreUntil = 2027-06-01
 reason = "`basic-toml` is only used by `askama`'s `config` feature, which we disable. `uniffi_bindgen` still enables it, and `askama` has not yet released a version without this dependency."
 
 [[IgnoredVulns]]
