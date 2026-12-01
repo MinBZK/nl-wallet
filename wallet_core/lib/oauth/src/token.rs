@@ -22,7 +22,7 @@ use crate::errors::RemoteErrorResponse;
 use crate::metadata::oauth_metadata::OidcProviderMetadata;
 use crate::scope::Scope;
 
-#[derive(Serialize, Deserialize, Debug, Clone, From, Display)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, From, Display)]
 pub struct AuthorizationCode(String);
 
 impl AsRef<str> for AuthorizationCode {

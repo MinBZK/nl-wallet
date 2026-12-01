@@ -777,7 +777,7 @@ where
         Ok(token)
     }
 
-    async fn get_session<T>(&self, code: AuthorizationCode) -> Result<Session<T>, IssuanceError>
+    pub(crate) async fn get_session<T>(&self, code: AuthorizationCode) -> Result<Session<T>, IssuanceError>
     where
         T: IssuanceState,
         SessionState<IssuanceData>: TryInto<Session<T>, Error = IssuanceError>,
