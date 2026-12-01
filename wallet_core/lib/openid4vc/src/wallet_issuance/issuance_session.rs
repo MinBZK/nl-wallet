@@ -2894,11 +2894,11 @@ mod tests {
     #[tokio::test]
     async fn test_http_vc_message_client_request_credential(
         #[values(
-        /// unencrypted_response
-        false,
-        /// encrypted_response
-        true,
-    )]
+            /// unencrypted_response
+            false,
+            /// encrypted_response
+            true,
+        )]
         response_is_encrypted: bool,
     ) {
         let server = MockServer::start_async().await;
