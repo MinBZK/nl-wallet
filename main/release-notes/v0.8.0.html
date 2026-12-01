@@ -267,6 +267,11 @@ wallet does not receive credential previews from them anymore. The
 <section id="interoperability-improvements">
 <h2>Interoperability improvements<a class="headerlink" href="#interoperability-improvements" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p>When an issuer has several Authorization Servers, the wallet now uses one that
+supports the grant of the Credential Offer, Attestation-Based Client
+Authentication and the endpoints that the flow needs, instead of choosing one
+at random. A Credential Offer without grants is handled as an Authorization
+Code grant.</p></li>
 <li><p>PID issuance and PIN recovery now also work with a PID issuer that does not
 offer credential previews.</p></li>
 <li><p>When renewing the PID or recovering the PIN, the wallet now only detects that
