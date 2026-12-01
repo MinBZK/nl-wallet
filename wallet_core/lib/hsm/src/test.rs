@@ -15,8 +15,6 @@ use crypto::aes_siv::aes_siv_encrypt;
 use crypto::aes_siv::test::AES_SIV_TEST_CASES;
 use crypto::aes_siv::test::test_aes_cmac;
 use crypto::aes_siv::test::test_aes_ctr;
-use crypto::aes_siv::test::test_aes_siv_decrypt;
-use crypto::aes_siv::test::test_aes_siv_encrypt;
 use crypto::utils::random_bytes;
 use crypto::utils::sha256;
 use p256::ecdsa::SigningKey;
@@ -453,9 +451,11 @@ impl TestCase<Pkcs11Hsm> {
         }
     }
 
-    /// Runs the pinned AES-SIV vectors from the `crypto` crate through the HSM, checking that the
-    /// PKCS#11 primitives produce RFC 5297 output rather than merely output they agree with
-    /// themselves on.
+    /// Runs the pinned AES-SIV vectors from the `crypto` crate through [`Hsm::encrypt_siv()`] and
+    /// [`Hsm::decrypt_siv()`], checking that these produce RFC 5297 output rather than merely output
+    /// they agree with themselves on. This includes that the two halves of the key end up at the right
+    /// primitive: with K1 and K2 swapped, a round trip would still succeed, but the output would not
+    /// match.
     ///
     /// This also tests the `CK_AES_CTR_PARAMS` marshalling in `Pkcs11Session::encrypt_ctr()`, and
     /// with it the `cryptoki-sys` patch in the workspace manifest that keeps that struct's layout
@@ -464,35 +464,6 @@ impl TestCase<Pkcs11Hsm> {
     /// Known answers need keys with known values, so this imports its keys instead of generating
     /// them. SoftHSM supports this, but a production HSM will not. If these tests would be run
     /// against an actual HSM, these tests will fail and will have to be disabled.
-    pub async fn aes_siv_encrypt_test_vectors(self: TestCase<Pkcs11Hsm>) {
-        self.ensure_keys_can_be_imported(&self.hsm).await;
-
-        let identifier_prefix = self.identifier_prefix.clone();
-        self.hsm
-            .with_session(move |session| {
-                test_aes_siv_encrypt(&session, siv_key_importer(&session, &identifier_prefix));
-                Ok(())
-            })
-            .await
-            .unwrap();
-    }
-
-    pub async fn aes_siv_decrypt_test_vectors(self: TestCase<Pkcs11Hsm>) {
-        self.ensure_keys_can_be_imported(&self.hsm).await;
-
-        let identifier_prefix = self.identifier_prefix.clone();
-        self.hsm
-            .with_session(move |session| {
-                test_aes_siv_decrypt(&session, siv_key_importer(&session, &identifier_prefix));
-                Ok(())
-            })
-            .await
-            .unwrap();
-    }
-
-    /// Runs the pinned AES-SIV vectors through [`Hsm::encrypt_siv()`] and [`Hsm::decrypt_siv()`]. Next
-    /// to the vectors above, this checks that the two halves of the key end up at the right primitive:
-    /// with K1 and K2 swapped, a round trip would still succeed, but the output would not match.
     pub async fn encrypt_decrypt_siv_test_vectors(self: TestCase<Pkcs11Hsm>) {
         self.ensure_keys_can_be_imported(&self.hsm).await;
 
@@ -586,16 +557,4 @@ fn key_importer(
             .import_aes_key(&new_identifier(identifier_prefix), usage, key)
             .expect("failed to import AES key")
     }
-}
-
-/// The two-key counterpart of [`key_importer()`], for the AES-SIV vectors, which need a CMAC and a CTR key per
-/// case.
-fn siv_key_importer(
-    session: &Pkcs11Session,
-    identifier_prefix: &str,
-) -> impl Fn(([u8; 32], [u8; 32])) -> (SecretKeyHandle, SecretKeyHandle) {
-    let cmac_key_importer = key_importer(session, identifier_prefix, AesKeyUsage::Cmac);
-    let ctr_key_importer = key_importer(session, identifier_prefix, AesKeyUsage::Encrypt);
-
-    move |(mac_key, encryption_key)| (cmac_key_importer(mac_key), ctr_key_importer(encryption_key))
 }
