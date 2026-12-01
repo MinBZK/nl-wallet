@@ -397,29 +397,42 @@ impl TestCase<Pkcs11Hsm> {
         .unwrap();
     }
 
+    // The properties of AES-SIV itself are covered by the `aes_siv` tests and the test vectors. The three tests
+    // below cover what the identifier-based methods add: resolving keys by identifier.
     pub async fn encrypt_decrypt_siv(self: TestCase<Pkcs11Hsm>) {
-        // The properties of AES-SIV itself are covered by the `aes_siv` tests and the test vectors. This
-        // covers what the identifier-based methods add: resolving keys by identifier.
         let key = self.generate_siv_key().await;
-        let other_key = self.generate_siv_key().await;
-
         let plaintext = random_bytes(32);
 
         let ciphertext: SivEncrypted<Vec<u8>> = self.hsm.encrypt_siv(&key, plaintext.clone()).await.unwrap();
-        let decrypted = self.hsm.decrypt_siv(&key, ciphertext.clone()).await.unwrap();
+        let decrypted = self.hsm.decrypt_siv(&key, ciphertext).await.unwrap();
+
         assert_eq!(decrypted.as_slice(), plaintext.as_slice());
+    }
 
-        let other_ciphertext = self.hsm.encrypt_siv(&other_key, plaintext.clone()).await.unwrap();
+    pub async fn encrypt_siv_different_keys(self: TestCase<Pkcs11Hsm>) {
+        let key = self.generate_siv_key().await;
+        let other_key = self.generate_siv_key().await;
+        let plaintext = random_bytes(32);
+
+        let ciphertext: SivEncrypted<Vec<u8>> = self.hsm.encrypt_siv(&key, plaintext.clone()).await.unwrap();
+        let other_ciphertext = self.hsm.encrypt_siv(&other_key, plaintext).await.unwrap();
+
         assert_ne!(ciphertext, other_ciphertext);
+    }
 
+    pub async fn encrypt_siv_missing_key(self: TestCase<Pkcs11Hsm>) {
         let missing_key = AesSivKeyIdentifiers {
             mac_key: self.new_identifier(),
             encryption_key: self.new_identifier(),
         };
-        self.hsm
-            .encrypt_siv::<Vec<u8>>(&missing_key, plaintext)
+
+        let error = self
+            .hsm
+            .encrypt_siv::<Vec<u8>>(&missing_key, random_bytes(32))
             .await
             .unwrap_err();
+
+        assert!(matches!(error, HsmError::KeyNotFound(_)));
     }
 
     /// Generates the two halves of an AES-SIV key, with the key usage each of them needs.
