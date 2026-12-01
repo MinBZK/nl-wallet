@@ -645,7 +645,7 @@ where
 
         // Select parameters for both Credential Request and Credential Response encryption, based on the contents of
         // the Issuer Metadata. This consists of choosing a public key amongst those offered for the Credential Request
-        // and a selecting a set of algorithms for either message.
+        // and selecting a set of algorithms for either message.
         //
         // Note that there are three cases in which request encryption is not used:
         //

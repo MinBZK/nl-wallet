@@ -1405,10 +1405,12 @@ impl Session<AccessTokenIssued> {
         // included as a header in the HTTP response of any subsequent errors from this point onward, in case a Wallet
         // will start a new issuance attempt.
         //
-        // However, since our Wallet always retrieves a fresh proof nonce from the Nonce Endpoint just before sending a
-        // Credential Requests (see below), this will always be accompanied by a fresh DPoP nonce as well. As this
-        // Issuer need not be fully spec compliant, we choose not to implement including a `DPoP-Nonce` header in HTTP
-        // error responses caused by any subsequent errors.
+        // However, since our Wallet always retrieves a fresh proof nonce from the Nonce Endpoint just before sending
+        // Credential Requests, this will always be accompanied by a fresh DPoP nonce as well. The comment about the
+        // proof nonce below explains the reason for the Wallet's behaviour.
+        //
+        // As this Issuer need not be fully spec compliant, we choose not to implement including a `DPoP-Nonce` header
+        // in HTTP error responses caused by any subsequent errors.
         self.check_credential_endpoint_access(
             access_token,
             dpop,

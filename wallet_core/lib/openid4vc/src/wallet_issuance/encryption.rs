@@ -92,7 +92,7 @@ pub(crate) struct CredentialRequestEncryptionParameters {
     pub compression: Option<CompressionAlgorithm>,
 }
 
-/// Data type that is the result of selecting a Credential Response encryption parameters amongst those offered in the
+/// Data type that is the result of selecting Credential Response encryption parameters amongst those offered in the
 /// Issuer Metadata. This consists of the selected candidate for the `alg` value and the candidate for the `enc` value.
 #[serde_as]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Constructor)]
