@@ -52,3 +52,8 @@ reason = "`activesupport` is only used by fastlane, cocoapods and slather during
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-01-01
 reason = "`chrono` is unmaintained, but has no known vulnerability. We use it directly in many crates, and `sea-orm`, `sqlx`, `rasn` and `serde_with` depend on it. The move to `jiff` is planned in PVW-6537."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-01-01
+reason = "Only the AVX-512 backend of `curve25519-dalek` is affected, which we never build: 4.1.3 only selects it on nightly, and 5.0.0 only with an explicit cfg or `avx512ifma`/`avx512vl` target features. Version 4.1.3 is a transitive dependency of `gcloud-auth` via `jsonwebtoken` 10 and has no fixed 4.x release."
