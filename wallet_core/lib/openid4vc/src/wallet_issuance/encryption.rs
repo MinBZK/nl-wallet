@@ -364,7 +364,7 @@ mod tests {
         )
     }
 
-    fn credential_response_encryption_with_algs(
+    fn credential_response_encryption_with_both_algs(
         alg_values_supported: NESet<Algorithm>,
         enc_values_supported: NESet<JweEncryptionAlgorithm>,
         encryption_required: bool,
@@ -377,10 +377,20 @@ mod tests {
         }
     }
 
-    fn credential_response_encryption(encryption_required: bool) -> CredentialResponseEncryption {
-        credential_response_encryption_with_algs(
-            nes![Algorithm::EcdhEsA128kw, Algorithm::EcdhEsA256kw],
+    fn credential_response_encryption_with_key_algs(
+        alg_values_supported: NESet<Algorithm>,
+        encryption_required: bool,
+    ) -> CredentialResponseEncryption {
+        credential_response_encryption_with_both_algs(
+            alg_values_supported,
             nes![EncryptionAlgorithm::A192Gcm.into(), EncryptionAlgorithm::A128Gcm.into()],
+            encryption_required,
+        )
+    }
+
+    fn credential_response_encryption(encryption_required: bool) -> CredentialResponseEncryption {
+        credential_response_encryption_with_key_algs(
+            nes![Algorithm::EcdhEsA128kw, Algorithm::EcdhEsA256kw],
             encryption_required,
         )
     }
@@ -408,14 +418,32 @@ mod tests {
 
     #[rstest]
     #[case::request_encryption_unsupported_response_encryption_unsupported(None, None)]
-    #[case::request_encryption_unsupported_response_encryption_optional(None, Some(false))]
+    #[case::request_encryption_unsupported_response_encryption_optional(
+        None,
+        Some((nes![Algorithm::EcdhEsA192kw, Algorithm::EcdhEs], false, EcdhAlgorithm::EcdhEs)),
+    )]
     #[case::request_encryption_optional_response_encryption_unsupported(Some(false), None)]
     #[case::request_encryption_required_response_encryption_unsupported(Some(true), None)]
-    #[case::request_encryption_optional_response_encryption_optional(Some(false), Some(false))]
-    #[case::request_encryption_required_response_encryption_optional(Some(true), Some(false))]
-    #[case::request_encryption_optional_response_encryption_required(Some(false), Some(true))]
-    #[case::request_encryption_required_response_encryption_required(Some(true), Some(true))]
-    fn test_ok(#[case] request_encryption_required: Option<bool>, #[case] response_encryption_required: Option<bool>) {
+    #[case::request_encryption_optional_response_encryption_optional(
+        Some(false),
+        Some((nes![Algorithm::EcdhEsA192kw, Algorithm::EcdhEsA256kw], false, EcdhAlgorithm::EcdhEsA256kw)),
+    )]
+    #[case::request_encryption_required_response_encryption_optional(
+        Some(true),
+        Some((nes![Algorithm::EcdhEsA128kw, Algorithm::EcdhEsA192kw], false, EcdhAlgorithm::EcdhEsA192kw)),
+    )]
+    #[case::request_encryption_optional_response_encryption_required(
+        Some(false),
+        Some((nes![Algorithm::EcdhEsA256kw, Algorithm::EcdhEs], true, EcdhAlgorithm::EcdhEs)),
+    )]
+    #[case::request_encryption_required_response_encryption_required(
+        Some(true),
+        Some((nes![Algorithm::EcdhEsA128kw, Algorithm::EcdhEs], true, EcdhAlgorithm::EcdhEs)),
+    )]
+    fn test_ok(
+        #[case] request_encryption_required: Option<bool>,
+        #[case] response_encryption_options: Option<(NESet<Algorithm>, bool, EcdhAlgorithm)>,
+    ) {
         // Given a list of JWKs, the selection procedure should choose the first one that is supported and validates
         // correctly. Additionally, it should select algorithms to be used for Credential Response encryption.
         let credential_request_encryption = request_encryption_required.map(|request_encryption_required| {
@@ -424,7 +452,14 @@ mod tests {
                 request_encryption_required,
             )
         });
-        let credential_response_encryption = response_encryption_required.map(credential_response_encryption);
+        let (credential_response_encryption, expected_response_key_alg) = response_encryption_options
+            .map(|(alg_values_supported, encryption_required, expected_key_alg)| {
+                let response_encryption =
+                    credential_response_encryption_with_key_algs(alg_values_supported, encryption_required);
+
+                (response_encryption, expected_key_alg)
+            })
+            .unzip();
 
         let parameters = issuer_metadata(credential_request_encryption, credential_response_encryption)
             .select_encryption_parameters()
@@ -440,12 +475,13 @@ mod tests {
             );
             assert_eq!(parameters.request_parameters.compression, None);
 
-            if response_encryption_required.is_some() {
+            if let Some(expected_key_alg) = expected_response_key_alg {
                 let response_parameters = parameters
                     .response_parameters
                     .expect("credential response encryption parameters should be selected");
 
-                assert_eq!(response_parameters.key_algorithm, EcdhAlgorithm::EcdhEsA256kw);
+                // Check that the preferred response key algorithm is selected.
+                assert_eq!(response_parameters.key_algorithm, expected_key_alg);
                 assert_eq!(response_parameters.encryption_algorithm, EncryptionAlgorithm::A192Gcm);
             } else {
                 assert!(parameters.response_parameters.is_none());
@@ -585,7 +621,7 @@ mod tests {
             vec_nonempty![invalid_ec_key(0), rsa_key(1), valid_ec_key(2), valid_ec_key(3)],
             false,
         );
-        let credential_response_encryption = credential_response_encryption_with_algs(
+        let credential_response_encryption = credential_response_encryption_with_both_algs(
             alg_values_supported.clone(),
             nes![EncryptionAlgorithm::A192Gcm.into(), EncryptionAlgorithm::A128Gcm.into()],
             response_encryption_required,
@@ -634,7 +670,7 @@ mod tests {
             vec_nonempty![invalid_ec_key(0), rsa_key(1), valid_ec_key(2), valid_ec_key(3)],
             false,
         );
-        let credential_response_encryption = credential_response_encryption_with_algs(
+        let credential_response_encryption = credential_response_encryption_with_both_algs(
             nes![Algorithm::EcdhEsA128kw, Algorithm::EcdhEsA256kw],
             enc_values_supported.clone(),
             response_encryption_required,
