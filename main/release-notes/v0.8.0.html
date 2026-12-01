@@ -277,6 +277,9 @@ the PID issuer offers credential previews.</p></li>
 requests.</p></li>
 <li><p>The Wallet and all services will now set a proper Accept header when making
 requests for CRLs.</p></li>
+<li><p>Both the Issuer and Wallet support Credential Response encryption. For the
+Issuer, encryption of Credential Responses is mandatory, while the Wallet will
+use encryption whenever an issuer either offers or mandates it.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">

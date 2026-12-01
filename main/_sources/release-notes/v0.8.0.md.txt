@@ -77,6 +77,9 @@
   requests.
 - The Wallet and all services will now set a proper Accept header when making
   requests for CRLs.
+- Both the Issuer and Wallet support Credential Response encryption. For the
+  Issuer, encryption of Credential Responses is mandatory, while the Wallet will
+  use encryption whenever an issuer either offers or mandates it.
 
 ## Bug fixes
 
