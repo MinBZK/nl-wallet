@@ -357,9 +357,6 @@ pub mod test {
     use crate::aes_siv::AES_BLOCK_SIZE;
     use crate::aes_siv::AES_CMAC_SIZE;
     use crate::aes_siv::AesSivBackend;
-    use crate::aes_siv::AesSivKey;
-    use crate::aes_siv::aes_siv_decrypt;
-    use crate::aes_siv::aes_siv_encrypt;
 
     /// A 512-bit AES-SIV key `K = K1 || K2`, to be taken apart with [`split_key()`].
     pub const KEY_A: [u8; 64] = hex!(
@@ -548,52 +545,6 @@ pub mod test {
             ),
         },
     ];
-
-    /// Runs [`AES_SIV_TEST_CASES`] against `backend`, so that any [`AesSivBackend`] implementation
-    /// can be held to the same known answers.
-    ///
-    /// `key_generator` turns the raw (K1, K2) bytes of a case into whatever the backend uses to refer to keys.
-    pub fn test_aes_siv_encrypt<K, B>(backend: &B, key_generator: impl Fn(([u8; 32], [u8; 32])) -> (K, K))
-    where
-        K: Eq,
-        B: AesSivBackend<MacKey = K, EncryptionKey = K>,
-    {
-        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
-            let (cmac_key, ctr_key) = key_generator(case.keys());
-
-            let z = aes_siv_encrypt(
-                backend,
-                &AesSivKey::try_new(cmac_key, ctr_key).unwrap(),
-                case.plaintext.to_vec(),
-            )
-            .unwrap();
-
-            assert_eq!(z, case.expected, "case {index}");
-            assert_eq!(z.len(), AES_CMAC_SIZE + case.plaintext.len(), "case {index}");
-        }
-    }
-
-    /// The same pinned vectors as [`test_aes_siv_encrypt`], read in the other direction. Testing decrypt
-    /// against a round trip alone would pass even if both directions shared a compensating error, so
-    /// the ciphertexts here are the externally generated ones rather than whatever encrypt produced.
-    pub fn test_aes_siv_decrypt<K, B>(backend: &B, key_generator: impl Fn(([u8; 32], [u8; 32])) -> (K, K))
-    where
-        K: Eq,
-        B: AesSivBackend<MacKey = K, EncryptionKey = K>,
-    {
-        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
-            let (cmac_key, ctr_key) = key_generator(case.keys());
-
-            let plaintext = aes_siv_decrypt(
-                backend,
-                &AesSivKey::try_new(cmac_key, ctr_key).unwrap(),
-                case.expected.to_vec(),
-            )
-            .unwrap();
-
-            assert_eq!(plaintext.as_slice(), case.plaintext, "case {index}");
-        }
-    }
 }
 
 #[cfg(test)]
@@ -620,6 +571,7 @@ mod tests {
     use super::aes_siv_encrypt;
     use super::ctr_iv;
     use super::s2v;
+    use super::test::AES_SIV_TEST_CASES;
     use super::test::KEY_A;
     use super::test::KEY_B;
     use super::test::split_key;
@@ -768,11 +720,30 @@ mod tests {
     }
     #[test]
     fn test_aes_siv_encrypt() {
-        super::test::test_aes_siv_encrypt(&MemoryAesSivBackend, convert::identity)
+        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
+            let (cmac_key, ctr_key) = case.keys();
+            let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
+
+            let z = aes_siv_encrypt(&MemoryAesSivBackend, &key, case.plaintext.to_vec()).unwrap();
+
+            assert_eq!(z, case.expected, "case {index}");
+            assert_eq!(z.len(), AES_CMAC_SIZE + case.plaintext.len(), "case {index}");
+        }
     }
+
+    /// The same pinned vectors as [`test_aes_siv_encrypt`], read in the other direction. Testing decrypt
+    /// against a round trip alone would pass even if both directions shared a compensating error, so
+    /// the ciphertexts here are the externally generated ones rather than whatever encrypt produced.
     #[test]
     fn test_aes_siv_decrypt() {
-        super::test::test_aes_siv_decrypt(&MemoryAesSivBackend, convert::identity)
+        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
+            let (cmac_key, ctr_key) = case.keys();
+            let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
+
+            let plaintext = aes_siv_decrypt(&MemoryAesSivBackend, &key, case.expected.to_vec()).unwrap();
+
+            assert_eq!(plaintext.as_slice(), case.plaintext, "case {index}");
+        }
     }
 
     #[rstest]
