@@ -547,3 +547,49 @@ async fn test_reviewable_with_no_authorized_task_types_returns_empty(#[future(aw
 
     assert!(reviewable.is_empty());
 }
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_all_reviewable_returns_created_tasks_across_users_and_types_oldest_first(
+    #[future(awt)]
+    #[from(clean_db)]
+    db: TestDatabase,
+) {
+    let newer = db.created_of_type(&BOB, minutes(2), TaskType::BlockUser).await;
+    let older = db.created(&ALICE, minutes(1)).await;
+    db.task_in(State::Approved).await;
+    db.task_in(State::Rejected).await;
+    db.task_in(State::Withdrawn).await;
+
+    let reviewable = db
+        .list(TaskListView::AllReviewable)
+        .await
+        .expect("should list all reviewable tasks");
+
+    assert_eq!(reviewable, vec![older, newer]);
+}
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_all_completed_returns_approved_rejected_and_withdrawn_tasks_oldest_first(
+    #[future(awt)]
+    #[from(clean_db)]
+    db: TestDatabase,
+) {
+    let rejected = db.created(&CAROL, minutes(3)).await;
+    let rejected = db.reviewed(rejected.id, &BOB, ReviewVerdict::Reject, minutes(4)).await;
+    let withdrawn = db.created(&BOB, minutes(2)).await;
+    let withdrawn = db.withdrawn(withdrawn.id, minutes(5)).await;
+    let approved = db.created_of_type(&ALICE, minutes(1), TaskType::BlockUser).await;
+    let approved = db
+        .reviewed(approved.id, &CAROL, ReviewVerdict::Approve, minutes(6))
+        .await;
+    let _still_open = db.created(&ALICE, minutes(0)).await;
+
+    let completed = db
+        .list(TaskListView::AllCompleted)
+        .await
+        .expect("should list all completed tasks");
+
+    assert_eq!(completed, vec![approved, withdrawn, rejected]);
+}
