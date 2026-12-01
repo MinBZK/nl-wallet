@@ -42,6 +42,7 @@ use jwt::error::JwkConversionError;
 use jwt::error::JwtSignError;
 use jwt::headers::HeaderWithX5c;
 use jwt::nonce::Nonce;
+use oauth::authorization::ResponseType;
 use oauth::dpop::Dpop;
 use oauth::dpop::DpopError;
 use oauth::dpop::DpopNonce;
@@ -856,6 +857,10 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
         IssuerAuthorizationServerMetadata {
             oauth_metadata: AuthorizationServerMetadata {
                 authorization_endpoint: authorization_code_grant.then(|| issuer_url.join("/issuance/authorize")),
+                response_types_supported: authorization_code_grant
+                    .then(|| ResponseType::Code.to_string())
+                    .into_iter()
+                    .collect(),
                 grant_types_supported,
                 token_endpoint_auth_methods_supported: Some(IndexSet::from([WIA_CLIENT_AUTH_METHOD.to_string()])),
                 ..AuthorizationServerMetadata::new(
@@ -1894,9 +1899,17 @@ mod tests {
             issuer.enable_pre_authorized_code_grant();
         }
 
-        // The PAR and authorize endpoints should only be announced when the Authorization Code grant is enabled.
+        // The PAR and authorize endpoints and the `code` response type should only be announced when the
+        // Authorization Code grant is enabled.
         let metadata = issuer.oauth_metadata();
 
+        assert_eq!(
+            metadata.oauth_metadata.response_types_supported,
+            authorization_code_grant
+                .then(|| "code".to_string())
+                .into_iter()
+                .collect::<IndexSet<_>>()
+        );
         assert_eq!(
             metadata.oauth_metadata.authorization_endpoint,
             authorization_code_grant.then(|| "https://example.com/issuance/authorize".parse().unwrap())
