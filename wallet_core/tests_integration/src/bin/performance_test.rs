@@ -95,15 +95,19 @@ async fn main() {
 
     let redirect_url = fake_pid_auth(authorization_url, "999991772".into()).await;
 
-    let _attestations = wallet
+    let _continue_result = wallet
         .continue_issuance(redirect_url)
         .await
         .expect("Could not continue pid issuance");
 
-    wallet
-        .accept_issuance(pin.clone())
+    let _attestations = wallet
+        .issue_credentials_for_review(pin.clone())
         .await
-        .expect("Could not accept pid issuance");
+        .expect("Could not issue pid for review");
+    wallet
+        .commit_issued_pid(pin.clone())
+        .await
+        .expect("Could not commit issued pid");
 
     let client = reqwest::Client::new();
 

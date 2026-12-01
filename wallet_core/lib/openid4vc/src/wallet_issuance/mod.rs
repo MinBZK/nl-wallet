@@ -1,9 +1,9 @@
 pub mod authorization;
 mod authorization_endpoints;
 pub mod credential;
-mod credential_request_encryption;
 pub mod discovery;
 pub(crate) mod dpop;
+mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
 
@@ -32,6 +32,7 @@ use derive_more::Constructor;
 use error_category::ErrorCategory;
 use itertools::Either;
 use itertools::Itertools;
+use jwe::error::JweJsonDecryptionError;
 use jwe::error::JweJsonEncryptionError;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
@@ -63,7 +64,7 @@ use wscd::wia::WiaClient;
 use self::authorization::OAuthError;
 use self::authorization_endpoints::AuthorizationEndpointsError;
 use self::credential::CredentialWithMetadata;
-pub use self::credential_request_encryption::CredentialRequestEncryptionMetadataError;
+pub use self::encryption::EncryptionMetadataError;
 use self::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::client_auth::ClientAttestationChallengeError;
@@ -213,6 +214,24 @@ pub enum WalletIssuanceError {
     #[error("public key contained in mdoc not equal to expected value")]
     #[category(critical)]
     PublicKeyMismatch,
+
+    #[error("could not decrypt Credential Response received from issuer: {0}")]
+    #[category(pd)]
+    CredentialResponseDecryption(#[source] JweJsonDecryptionError),
+
+    #[error(
+        "the issuer did not encrypt the Credential Response, while credential_response_encryption was included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    CredentialResponseNotEncrypted,
+
+    #[error(
+        "the issuer encrypted the Credential Response, while credential_response_encryption was not included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    UnexpectedEncryptedCredentialResponse,
 
     #[error("deferred issuance is not supported")]
     #[category(expected)]
@@ -446,8 +465,8 @@ pub enum WalletIssuanceError {
     #[error("could not verify Authorization Server support for Attestation-Based Client Authentication: {0}")]
     ClientAttestationMetadata(#[source] ClientAttestationMetadataError),
 
-    #[error("could not determine credential request encryption parameters from issuer metadata: {0}")]
-    CredentialRequestEncryptionMetadata(#[source] CredentialRequestEncryptionMetadataError),
+    #[error("could not determine credential request / response encryption parameters from issuer metadata: {0}")]
+    CredentialEncryptionMetadata(#[source] EncryptionMetadataError),
 
     #[error("could not determine Attestation-Based Client Authentication challenge mechanism: {0}")]
     ClientAttestationChallengeMechanism(#[source] ClientAttestationChallengeMechanismError),

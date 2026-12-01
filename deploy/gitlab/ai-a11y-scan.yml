@@ -86,6 +86,8 @@ ai-a11y-scan:
     # Lets the review subagents sample exact pixels for contrast; without it they
     # fall back to reading the screenshot visually and more contrast checks come
     # back `incomplete`.
+    - printf "machine ${NEXUS_URL#https://}\nlogin ${NEXUS_ROBOT_NAME}\npassword ${NEXUS_ROBOT_SECRET}\n" > ~/.netrc
+    - pip3 config set global.index-url "${NEXUS_URL}/repository/pypi.python.org/simple"
     - pip3 install --quiet --break-system-packages Pillow || true
     - |
       python3 -c 'import PIL; print("Pillow", PIL.__version__)' \

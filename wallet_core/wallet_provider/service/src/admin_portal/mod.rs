@@ -228,6 +228,7 @@ pub struct AdminPortalService<R, T = TimeGenerator, U = UuidV7Generator> {
     redirect_uri: Url,
     session_ttl: Duration,
     login_attempt_ttl: Duration,
+    revoke_solution_enabled: bool,
     oidc_client: OidcHttpClient,
     repository: R,
     time: T,
@@ -242,6 +243,7 @@ pub struct AdminPortalConfig {
     pub public_url: BaseUrl,
     pub session_ttl: Duration,
     pub login_attempt_ttl: Duration,
+    pub revoke_solution_enabled: bool,
 }
 
 impl<R, T, U> AdminPortalService<R, T, U> {
@@ -256,6 +258,7 @@ impl<R, T, U> AdminPortalService<R, T, U> {
             redirect_uri: config.public_url.join("/admin-portal/auth/callback"),
             session_ttl: config.session_ttl,
             login_attempt_ttl: config.login_attempt_ttl,
+            revoke_solution_enabled: config.revoke_solution_enabled,
             oidc_client: OidcHttpClient::new(HttpClient::new(client), issuer),
             repository,
             time,
@@ -742,6 +745,7 @@ yP3ST1F3e7Cha7l54e71Lg==
                 public_url: public_url(),
                 session_ttl: Duration::from_mins(60),
                 login_attempt_ttl: Duration::from_mins(10),
+                revoke_solution_enabled: true,
             },
             client,
             repository,

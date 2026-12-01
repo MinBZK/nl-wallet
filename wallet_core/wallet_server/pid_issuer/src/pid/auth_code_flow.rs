@@ -523,7 +523,6 @@ mod tests {
                 ),
                 CredentialConfigurationFormat::new_mdoc(PID_MDOC_DOCTYPE.to_owned(), PID_MDOC_METADATA.clone()),
             ],
-            true,
             Arc::clone(&sessions),
         );
         let authorizing_issuer = AuthorizingIssuer::new(

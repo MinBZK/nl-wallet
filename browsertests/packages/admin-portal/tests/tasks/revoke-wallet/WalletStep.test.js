@@ -45,7 +45,7 @@ test.describe("Admin portal tasks", () => {
         await expect(adminPortal.foundWallet).toContainText("Status: Actief")
         await accessibilityCheck()
 
-        await adminPortal.addWalletButton(ACTIVE_WALLET).click()
+        await adminPortal.addToListButton(ACTIVE_WALLET).click()
         // Adding clears the search, so the next wallet can be searched right away.
         await expect(adminPortal.walletSearchInput).toBeEmpty()
         await expect(adminPortal.foundWallet).toBeHidden()
@@ -54,11 +54,11 @@ test.describe("Admin portal tasks", () => {
         await expect(adminPortal.walletListHeading).toHaveText("2 wallets in de lijst")
         await accessibilityCheck()
 
-        await adminPortal.removeWalletButton(ACTIVE_WALLET).click()
+        await adminPortal.removeFromListButton(ACTIVE_WALLET).click()
         await expect(adminPortal.walletListHeading).toHaveText("1 wallet in de lijst")
-        await expect(adminPortal.removeWalletButton(OTHER_ACTIVE_WALLET)).toBeVisible()
+        await expect(adminPortal.removeFromListButton(OTHER_ACTIVE_WALLET)).toBeVisible()
 
-        await adminPortal.removeWalletButton(OTHER_ACTIVE_WALLET).click()
+        await adminPortal.removeFromListButton(OTHER_ACTIVE_WALLET).click()
         await expect(adminPortal.walletListHeading).toHaveText("Er staat nog geen wallet in de lijst")
       })
 
@@ -78,7 +78,7 @@ test.describe("Admin portal tasks", () => {
 
         await adminPortal.searchWallet(REVOKED_WALLET)
         await expect(adminPortal.foundWallet).toContainText("Status: Ingetrokken")
-        await adminPortal.addWalletButton(REVOKED_WALLET).click()
+        await adminPortal.addToListButton(REVOKED_WALLET).click()
         await expect(adminPortal.walletNotActiveDialog).toBeVisible()
         await accessibilityCheck()
 
@@ -111,7 +111,7 @@ test.describe("Admin portal tasks", () => {
         await expect(adminPortal.walletStepError).toHaveText("Zoeken is mislukt. Probeer het opnieuw.")
         await expect(adminPortal.foundWallet).toBeHidden()
 
-        await adminPortal.walletSearchButton.click()
+        await adminPortal.searchButton.click()
         await expect(adminPortal.walletStepError).toBeHidden()
         await expect(adminPortal.foundWallet).toContainText(ACTIVE_WALLET)
       })
@@ -153,7 +153,7 @@ test.describe("Admin portal tasks", () => {
         await adminPortal.previousStepButton.click()
 
         await expect(adminPortal.walletListHeading).toHaveText("1 wallet in de lijst")
-        await expect(adminPortal.removeWalletButton(ACTIVE_WALLET)).toBeVisible()
+        await expect(adminPortal.removeFromListButton(ACTIVE_WALLET)).toBeVisible()
       })
     })
   })

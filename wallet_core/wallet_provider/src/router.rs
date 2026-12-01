@@ -114,6 +114,7 @@ where
         state.user_state.repositories.clone(),
         state.audit_log.clone(),
         Arc::clone(&state.user_state),
+        revoke_solution_enabled,
     )?);
     let wallet_transfer_permits = Arc::new(Semaphore::new(state.wallet_transfer_concurrency_limit));
     let router = Router::new()

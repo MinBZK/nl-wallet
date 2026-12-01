@@ -5,6 +5,7 @@ check-test-reporting:
   needs: []
   script:
     - cd testreporting
+    - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
     - pnpm run format-check
     - pnpm run lint
@@ -50,6 +51,7 @@ publish-test-report:
       optional: true
   script:
     - cd testreporting
+    - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
     - pnpm run fetch-history || true
     - pnpm run fetch-results
