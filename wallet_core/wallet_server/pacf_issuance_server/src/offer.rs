@@ -5,10 +5,10 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
-use issuer_common::IssuanceServerIssuer;
+use issuer_common::IssuanceServerPreAuthorizingIssuer;
 use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::issuable_document::IssuableDocument;
-use openid4vc::issuer::PreAuthorizedSessionError;
+use openid4vc::pre_authorizing_issuer::PreAuthorizedSessionError;
 use serde::Deserialize;
 use serde::Serialize;
 use url::Url;
@@ -33,13 +33,13 @@ impl axum::response::IntoResponse for OfferError {
 }
 
 struct ApplicationState {
-    issuer: Arc<IssuanceServerIssuer>,
+    pre_authorizing_issuer: Arc<IssuanceServerPreAuthorizingIssuer>,
 }
 
-pub fn create_offer_router(issuer: Arc<IssuanceServerIssuer>) -> Router {
+pub fn create_offer_router(pre_authorizing_issuer: Arc<IssuanceServerPreAuthorizingIssuer>) -> Router {
     Router::new()
         .route("/offer", post(offer))
-        .with_state(Arc::new(ApplicationState { issuer }))
+        .with_state(Arc::new(ApplicationState { pre_authorizing_issuer }))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -59,7 +59,7 @@ async fn offer(
     Json(request): Json<OfferRequest>,
 ) -> Result<Json<OfferResponse>, OfferError> {
     let credential_offer = state
-        .issuer
+        .pre_authorizing_issuer
         .new_preauthorized_session(request.documents)
         .await
         .map_err(OfferError::PreAuthorizedSession)?;

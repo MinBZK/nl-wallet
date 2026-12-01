@@ -19,7 +19,6 @@ futures.workspace = true
 itertools.workspace = true
 nonempty-collections.workspace = true
 nutype = { workspace = true, features = ["serde"] }
-rand.workspace = true
 semver.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_with = { workspace = true, features = ["chrono"] }

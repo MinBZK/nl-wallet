@@ -1221,6 +1221,7 @@ mod tests {
     use futures::FutureExt;
     use itertools::Either;
     use mockall::predicate::*;
+    use oauth::metadata::oauth_metadata::GrantType;
     use openid4vc::token::CredentialPreview;
     use openid4vc::wallet_issuance::IssuanceFlow;
     use openid4vc::wallet_issuance::OfferedCredentialMetadata;
@@ -1805,7 +1806,7 @@ mod tests {
         let mut authorization_session = MockAuthorizationSession::new();
         authorization_session
             .expect_start_issuance_sync()
-            .return_once(|| Err(WalletIssuanceError::AuthorizationCodeNotSupported));
+            .return_once(|| Err(WalletIssuanceError::GrantTypeNotSupported(GrantType::AuthorizationCode)));
 
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,

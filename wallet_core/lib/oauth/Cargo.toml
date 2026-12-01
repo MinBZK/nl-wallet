@@ -24,7 +24,7 @@ p256 = { workspace = true, features = ["serde"] }
 reqwest.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-serde_with = { workspace = true, features = ["json", "chrono"] }
+serde_with = { workspace = true, features = ["json", "chrono", "macros"] }
 strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 tracing.workspace = true

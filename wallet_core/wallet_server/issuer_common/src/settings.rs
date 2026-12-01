@@ -119,7 +119,7 @@ impl AuthorizingIssuerSettings {
         let flow =
             flow(store_connection.clone()).map_err(|e| IssuerSettingsError::AuthorizationCodeFlow(Box::new(e)))?;
 
-        let authorizing_issuer = AuthorizingIssuer::new(Arc::new(issuer), par_store, flow, wallet_redirect_uris);
+        let authorizing_issuer = AuthorizingIssuer::new(issuer, par_store, flow, wallet_redirect_uris);
 
         Ok((authorizing_issuer, database_checkers, store_connection, server_settings))
     }

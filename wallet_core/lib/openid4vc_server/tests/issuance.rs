@@ -62,11 +62,13 @@ use openid4vc::metadata::issuer_metadata::IssuerInfo;
 use openid4vc::metadata::issuer_metadata::SignedIssuerMetadataPayload;
 use openid4vc::mock::MOCK_WALLET_CLIENT_ID;
 use openid4vc::nonce::response::NonceResponse;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use openid4vc::server_state::MemorySessionStore;
 use openid4vc::test::MOCK_ATTESTATION_TYPES;
 use openid4vc::test::MOCK_ATTRS;
 use openid4vc::test::MockAuthorizingIssuer;
 use openid4vc::test::MockIssuer;
+use openid4vc::test::MockPreAuthorizingIssuer;
 use openid4vc::test::StaticAuthorizingFlow;
 use openid4vc::test::mock_issuable_document_with_attrs;
 use openid4vc::test::mock_issuable_documents;
@@ -143,8 +145,10 @@ struct AuthCodeFlowServer {
     registration_certificate: MockRegistrationCertificate,
 }
 
-/// Bundle returned by `start_pre_authorized_code_flow_server`.
+/// Bundle returned by `start_pre_authorized_code_flow_server`. The `pre_authorizing_issuer` is exposed so tests can
+/// create Pre-Authorized sessions via [`MockPreAuthorizingIssuer::new_preauthorized_session`].
 struct PreAuthCodeFlowServer {
+    pre_authorizing_issuer: MockPreAuthorizingIssuer<TimeGenerator>,
     issuer: Arc<MockIssuer<TimeGenerator>>,
     issuer_trust_anchors: TrustAnchors,
     wptl_ca: Ca,
@@ -222,7 +226,8 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
 
     let (issuer, issuer_trust_anchors, wptl_ca, crl_verifier, registration_certificate) =
         setup_mock_issuer(issuer_identifier, attestation_count, sessions);
-    let issuer = Arc::new(issuer);
+    let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+    let issuer = Arc::clone(pre_authorizing_issuer.issuer());
 
     // Pre-authorized-code flow mounts the issuance endpoints standalone.
     let router = create_issuance_router(Arc::clone(&issuer));
@@ -236,6 +241,7 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
     });
 
     PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         issuer_trust_anchors,
         wptl_ca,
@@ -452,7 +458,7 @@ async fn pre_authorized_code_flow(
     #[values(NonZeroUsize::MIN, NonZeroUsize::new(2).unwrap())] attestation_count: NonZeroUsize,
 ) {
     let PreAuthCodeFlowServer {
-        issuer,
+        pre_authorizing_issuer,
         issuer_trust_anchors,
         wptl_ca,
         tls_trust_anchor,
@@ -462,7 +468,10 @@ async fn pre_authorized_code_flow(
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents.clone()).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents.clone())
+        .await
+        .unwrap();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
     let discovery = HttpIssuanceDiscovery::new(
@@ -512,7 +521,7 @@ async fn pre_authorized_code_flow(
 async fn pre_authorized_code_flow_rejects_unknown_client_id() {
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
-        issuer,
+        pre_authorizing_issuer,
         issuer_trust_anchors,
         tls_trust_anchor,
         wptl_ca,
@@ -522,7 +531,10 @@ async fn pre_authorized_code_flow_rejects_unknown_client_id() {
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
     let discovery = HttpIssuanceDiscovery::new(
@@ -1384,6 +1396,7 @@ async fn token_rejects_scope_mismatch() {
 async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         tls_trust_anchor,
         wptl_ca,
@@ -1398,7 +1411,10 @@ async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let token_url: Url = format!("{base}issuance/token",).parse().unwrap();
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
     let pre_authorized_code = credential_offer
         .grants
         .unwrap()
@@ -1660,6 +1676,7 @@ async fn pre_authorized_code_flow_credential_request() {
     // Prepare an issuer with a new Pre-Authorized Code flow.
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         tls_trust_anchor,
         wptl_ca,
@@ -1667,7 +1684,10 @@ async fn pre_authorized_code_flow_credential_request() {
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
 
     // Retrieve the client authorization challenge from the issuer.
     let http_client = tls_reqwest_client_builder([tls_trust_anchor.into_certificate()])

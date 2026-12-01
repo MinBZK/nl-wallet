@@ -42,6 +42,7 @@ use oauth::dpop::DpopNonceInvalid;
 use oauth::errors::RemoteErrorResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::well_known::WellKnownError;
 use oauth::scope::Scope;
 use reqwest::header::ToStrError;
@@ -445,12 +446,9 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     CredentialOfferUnknownGrants(HashSet<String>),
 
-    #[error(
-        "the Credential Offer did not contain any grants and the Authorization Server does not support the \
-         Authorization Code grant"
-    )]
+    #[error("the Authorization Server does not support the grant type of the Credential Offer: {0}")]
     #[category(expected)]
-    AuthorizationCodeNotSupported,
+    GrantTypeNotSupported(GrantType),
 
     #[error("a Credential Offer containing a Pre-Authorized code with a Transaction Code is unsupported")]
     #[category(expected)]

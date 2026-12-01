@@ -10405,7 +10405,6 @@ dependencies = [
  "nonempty-collections",
  "nutype",
  "parking_lot",
- "rand 0.10.3",
  "rstest",
  "semver",
  "serde",

@@ -46,6 +46,7 @@ use jwt::error::JwkConversionError;
 use jwt::error::JwtSignError;
 use jwt::headers::HeaderWithX5c;
 use jwt::nonce::Nonce;
+use oauth::authorization::ResponseType;
 use oauth::dpop::Dpop;
 use oauth::dpop::DpopError;
 use oauth::dpop::DpopNonce;
@@ -53,6 +54,7 @@ use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::jose::JwsAlgorithm;
 use oauth::metadata::oauth_metadata::AuthorizationServerMetadata;
 use oauth::metadata::oauth_metadata::ClientAttestationMetadataExtension;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::oauth_metadata::ParMetadataExtension;
 use oauth::pkce::S256PkcePair;
 use oauth::scope::Scope;
@@ -97,7 +99,6 @@ use crate::credential::SdJwtCredential;
 use crate::credential_configurations::CredentialConfiguration;
 use crate::credential_configurations::CredentialConfigurationTypeMetadata;
 use crate::credential_configurations::CredentialConfigurations;
-use crate::credential_offer::CredentialOffer;
 use crate::issuable_document::IssuableDocument;
 use crate::jwe::JweEncryptionAlgorithm;
 use crate::metadata::issuer_metadata::AtLeastTwoU64;
@@ -153,15 +154,6 @@ pub enum IssuableDocumentError {
 
     #[error("attributes do not match metadata: {0}")]
     AttributesError(#[source] AttributesError),
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum PreAuthorizedSessionError {
-    #[error("issuable document is not valid: {0}")]
-    IssuableDocument(#[source] IssuableDocumentError),
-
-    #[error("failed to store new session: {0}")]
-    SessionStore(#[source] SessionStoreError),
 }
 
 /// Errors that can occur during processing of the token request.
@@ -447,6 +439,16 @@ pub struct IssuerData<K, L> {
     credential_request_decrypter: JweDecrypter,
     batch_size: NonZeroU8,
 
+    /// Whether the Authorization Code grant is supported, which is the case when this [`Issuer`] is wrapped by an
+    /// [`AuthorizingIssuer`](crate::authorizing_issuer::AuthorizingIssuer) that handles the Authorization Phase. Only
+    /// then are the endpoints of that phase (PAR and authorize) announced in the OAuth metadata.
+    authorization_code_grant: bool,
+
+    /// Whether the Pre-Authorized Code grant is supported, which is the case when this [`Issuer`] is wrapped by a
+    /// [`PreAuthorizingIssuer`](crate::pre_authorizing_issuer::PreAuthorizingIssuer) that creates Pre-Authorized
+    /// sessions.
+    pre_authorized_code_grant: bool,
+
     /// Wallet IDs accepted by this server, MUST be used by the wallet as `iss` in its PoP JWTs.
     accepted_wallet_client_ids: HashSet<String>,
 
@@ -679,6 +681,8 @@ where
             credential_configs,
             credential_request_decrypter,
             batch_size,
+            authorization_code_grant: false,
+            pre_authorized_code_grant: false,
             accepted_wallet_client_ids,
             server_url: server_url.into_inner(),
             metadata,
@@ -731,7 +735,7 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
     /// Process each [`IssuableDocument`] in a collection by finding the corresponding [`CredentialConfiguration`],
     /// validating it against that configuration's metadata and returning it along with the
     /// [`CredentialConfigurationId`]. This is called both for Pre-Authorized sessions (by
-    /// `Isser::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) fn validate_issuable_documents(
         &self,
@@ -760,41 +764,8 @@ impl<K, L, S, N> Issuer<K, L, S, N>
 where
     S: SessionStore<IssuanceData>,
 {
-    /// Create and store a new Pre-Authorized session, based on a collection of [`IssuableDocument`]s and return a
-    /// [`CredentialConfiguration`] that can be presented to the wallet.
-    pub async fn new_preauthorized_session(
-        &self,
-        issuable_documents: VecNonEmpty<IssuableDocument>,
-    ) -> Result<CredentialOffer, PreAuthorizedSessionError> {
-        let credential_ids_and_documents = self
-            .validate_issuable_documents(issuable_documents)
-            .map_err(PreAuthorizedSessionError::IssuableDocument)?;
-
-        let config_ids = credential_ids_and_documents
-            .nonempty_iter()
-            .map(|(config_id, _document)| config_id)
-            .cloned()
-            .collect();
-
-        let token = self
-            .write_auth_code_issued_session(AuthCodeIssued {
-                grant: Grant::PreAuthorizedCode,
-                credential_ids_and_documents,
-            })
-            .await
-            .map_err(PreAuthorizedSessionError::SessionStore)?;
-
-        let credential_offer = CredentialOffer::new_pre_authorized(
-            self.issuer_data.metadata.credential_issuer.clone(),
-            config_ids,
-            token.into(),
-        );
-
-        Ok(credential_offer)
-    }
-
     /// Persist a new session that is in the initial [`AuthCodeIssued`] state. This is called both for Pre-Authorized
-    /// sessions (by `Isser::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// sessions (by `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) async fn write_auth_code_issued_session(
         &self,
@@ -849,12 +820,40 @@ fn dpop_nonce_storage_key(nonce: &DpopNonce) -> Nonce {
 }
 
 impl<K, L, S, N> Issuer<K, L, S, N> {
+    /// Announce support for the Authorization Code grant in the OAuth metadata, along with the endpoints of the
+    /// Authorization Phase. This is called by
+    /// [`AuthorizingIssuer::new`](crate::authorizing_issuer::AuthorizingIssuer::new), which handles that grant.
+    pub(crate) fn enable_authorization_code_grant(&mut self) {
+        self.issuer_data.authorization_code_grant = true;
+    }
+
+    /// Announce support for the Pre-Authorized Code grant in the OAuth metadata. This is called by
+    /// [`PreAuthorizingIssuer::new`](crate::pre_authorizing_issuer::PreAuthorizingIssuer::new), which handles that
+    /// grant.
+    pub(crate) fn enable_pre_authorized_code_grant(&mut self) {
+        self.issuer_data.pre_authorized_code_grant = true;
+    }
+
     pub fn oauth_metadata(&self) -> IssuerAuthorizationServerMetadata {
         let issuer_url = self.issuer_data.metadata.credential_issuer.as_base_url();
+        let authorization_code_grant = self.issuer_data.authorization_code_grant;
+
+        let grant_types_supported = [
+            (authorization_code_grant, GrantType::AuthorizationCode),
+            (self.issuer_data.pre_authorized_code_grant, GrantType::PreAuthorizedCode),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, grant_type)| enabled.then_some(grant_type))
+        .collect();
 
         IssuerAuthorizationServerMetadata {
             oauth_metadata: AuthorizationServerMetadata {
-                authorization_endpoint: Some(issuer_url.join("/issuance/authorize")),
+                authorization_endpoint: authorization_code_grant.then(|| issuer_url.join("/issuance/authorize")),
+                response_types_supported: authorization_code_grant
+                    .then(|| ResponseType::Code.to_string())
+                    .into_iter()
+                    .collect(),
+                grant_types_supported,
                 token_endpoint_auth_methods_supported: Some(IndexSet::from([WIA_CLIENT_AUTH_METHOD.to_string()])),
                 ..AuthorizationServerMetadata::new(
                     self.issuer_data.metadata.credential_issuer.clone(),
@@ -862,8 +861,9 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
                 )
             },
             par_metadata_extension: ParMetadataExtension {
-                pushed_authorization_request_endpoint: Some(issuer_url.join("/issuance/par")),
-                require_pushed_authorization_requests: true,
+                pushed_authorization_request_endpoint: authorization_code_grant
+                    .then(|| issuer_url.join("/issuance/par")),
+                require_pushed_authorization_requests: authorization_code_grant,
             },
             client_attestation_metadata_extension: ClientAttestationMetadataExtension {
                 challenge_endpoint: Some(issuer_url.join("/issuance/client_auth_challenge")),
@@ -881,7 +881,7 @@ where
     N: NonceStore,
 {
     /// Process a token request. The session must already exist, populated by a flow-specific
-    /// provisioner: either via [`Issuer::new_preauthorized_session`] for the pre-authorized-code
+    /// provisioner: either via `PreAuthorizingIssuer::new_preauthorized_session()` for the pre-authorized-code
     /// flow, or via [`AuthorizingIssuer::complete_authorization`] for the authorization-code
     /// flow (wallet PKCE is then verified by the `openid4vc` layer at `/token`).
     pub async fn process_token_request(
@@ -1791,6 +1791,7 @@ mod tests {
     use oauth::errors::ErrorWithCode;
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
+    use oauth::metadata::oauth_metadata::GrantType;
     use oauth::token::AccessToken;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::VerifyingKey;
@@ -1820,6 +1821,7 @@ mod tests {
     use crate::metadata::issuer_metadata::IssuerInfo;
     use crate::nonce::memory_store::MemoryNonceStore;
     use crate::nonce::response::NonceResponse;
+    use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
     use crate::preview::CredentialPreviewResponse;
     use crate::server_state::MemorySessionStore;
     use crate::server_state::test::memory_session_store_with_mock_time;
@@ -1827,6 +1829,7 @@ mod tests {
     use crate::test::MOCK_ATTESTATION_TYPES;
     use crate::test::MOCK_ATTRS;
     use crate::test::MockIssuer;
+    use crate::test::MockPreAuthorizingIssuer;
     use crate::test::mock_issuable_document_with_attrs;
     use crate::test::mock_issuable_documents;
     use crate::test::mock_type_metadata;
@@ -1844,6 +1847,77 @@ mod tests {
     use crate::wallet_issuance::issuance_session::HttpIssuanceSession;
     use crate::wallet_issuance::issuance_session::VcMessageClient;
     use crate::wallet_issuance::issuer_registration::IssuerRegistration;
+
+    #[rstest]
+    #[case::none(false, false, vec![])]
+    #[case::authorization_code(true, false, vec![GrantType::AuthorizationCode])]
+    #[case::pre_authorized_code(false, true, vec![GrantType::PreAuthorizedCode])]
+    #[case::both(true, true, vec![GrantType::AuthorizationCode, GrantType::PreAuthorizedCode])]
+    #[tokio::test]
+    async fn test_oauth_metadata_grant_types_supported(
+        #[case] authorization_code_grant: bool,
+        #[case] pre_authorized_code_grant: bool,
+        #[case] expected_grant_types: Vec<GrantType>,
+    ) {
+        let (mut issuer, _, _, _, _) = setup_mock_issuer(
+            "https://example.com/".parse().unwrap(),
+            MOCK_ATTESTATION_TYPES.len().try_into().unwrap(),
+            Arc::new(MemorySessionStore::default()),
+        );
+
+        if authorization_code_grant {
+            issuer.enable_authorization_code_grant();
+        }
+        if pre_authorized_code_grant {
+            issuer.enable_pre_authorized_code_grant();
+        }
+
+        assert_eq!(
+            issuer.oauth_metadata().oauth_metadata.grant_types_supported,
+            expected_grant_types
+        );
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_oauth_metadata_authorization_phase_endpoints(#[values(true, false)] authorization_code_grant: bool) {
+        let (mut issuer, _, _, _, _) = setup_mock_issuer(
+            "https://example.com/".parse().unwrap(),
+            NonZeroUsize::MIN,
+            Arc::new(MemorySessionStore::default()),
+        );
+
+        // Enable either the Authorization Code grant or only the Pre-Authorized Code grant.
+        if authorization_code_grant {
+            issuer.enable_authorization_code_grant();
+        } else {
+            issuer.enable_pre_authorized_code_grant();
+        }
+
+        // The PAR and authorize endpoints and the `code` response type should only be announced when the
+        // Authorization Code grant is enabled.
+        let metadata = issuer.oauth_metadata();
+
+        assert_eq!(
+            metadata.oauth_metadata.response_types_supported,
+            authorization_code_grant
+                .then(|| "code".to_string())
+                .into_iter()
+                .collect::<IndexSet<_>>()
+        );
+        assert_eq!(
+            metadata.oauth_metadata.authorization_endpoint,
+            authorization_code_grant.then(|| "https://example.com/issuance/authorize".parse().unwrap())
+        );
+        assert_eq!(
+            metadata.par_metadata_extension.pushed_authorization_request_endpoint,
+            authorization_code_grant.then(|| "https://example.com/issuance/par".parse().unwrap())
+        );
+        assert_eq!(
+            metadata.par_metadata_extension.require_pushed_authorization_requests,
+            authorization_code_grant
+        );
+    }
 
     #[tokio::test]
     async fn test_validate_issuable_documents_sd_jwt_described_by_credential_metadata() {
@@ -2050,7 +2124,7 @@ mod tests {
     /// NOTE: This bypasses HTTP transport, so the transport part of the OpenID4VCI implementation is
     /// not tested here. See `openid4vc_server/tests/issuance.rs` for full-stack integration tests.
     struct VcMessageClientStub {
-        issuer: MockIssuer,
+        pre_authorizing_issuer: MockPreAuthorizingIssuer,
 
         wrong_access_token: bool,
         invalidate_dpop: bool,
@@ -2060,11 +2134,15 @@ mod tests {
     impl VcMessageClientStub {
         fn new(issuer: MockIssuer) -> Self {
             Self {
-                issuer,
+                pre_authorizing_issuer: PreAuthorizingIssuer::new(issuer),
                 wrong_access_token: false,
                 invalidate_dpop: false,
                 wia_override: None,
             }
+        }
+
+        fn issuer(&self) -> &MockIssuer {
+            self.pre_authorizing_issuer.issuer()
         }
 
         fn access_token(&self, access_token: &AccessToken) -> AccessToken {
@@ -2100,7 +2178,7 @@ mod tests {
         ) -> Result<AuthorizationServerResponse<(VciTokenResponse, Option<DpopNonce>)>, WalletIssuanceError> {
             let wia = self.wia_override.as_ref().unwrap_or(wia);
             let token_response = self
-                .issuer
+                .issuer()
                 .process_token_request(token_request.clone(), dpop_header.clone(), wia.clone())
                 .await
                 .map_err(|error| {
@@ -2112,7 +2190,7 @@ mod tests {
         }
 
         async fn request_challenge(&self, _url: Url) -> Result<Nonce, WalletIssuanceError> {
-            Ok(self.issuer.generate_nonce().await.unwrap())
+            Ok(self.issuer().generate_nonce().await.unwrap())
         }
 
         async fn request_credential_preview(
@@ -2125,12 +2203,12 @@ mod tests {
 
         async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
             let id = url.path_segments().unwrap().next_back().unwrap().to_string().into();
-            Ok(self.issuer.type_metadata(&id).unwrap())
+            Ok(self.issuer().type_metadata(&id).unwrap())
         }
 
         async fn request_nonce(&self, _url: Url) -> Result<(NonceResponse, Option<DpopNonce>), WalletIssuanceError> {
-            let c_nonce = self.issuer.generate_nonce().await.unwrap();
-            let dpop_nonce = self.issuer.generate_dpop_nonce().await.unwrap();
+            let c_nonce = self.issuer().generate_nonce().await.unwrap();
+            let dpop_nonce = self.issuer().generate_dpop_nonce().await.unwrap();
             Ok((NonceResponse { c_nonce }, Some(dpop_nonce)))
         }
 
@@ -2146,7 +2224,7 @@ mod tests {
             };
 
             let jwe = self
-                .issuer
+                .issuer()
                 .process_credential_request(
                     &self.access_token(access_token),
                     self.dpop_header(dpop_header),
@@ -2171,12 +2249,12 @@ mod tests {
         wptl_ca: &Ca,
     ) -> WalletIssuanceError {
         let credential_offer = message_client
-            .issuer
+            .pre_authorizing_issuer
             .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
             .await
             .unwrap();
 
-        let issuer_metadata = message_client.issuer.metadata().clone();
+        let issuer_metadata = message_client.issuer().metadata().clone();
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_identifier);
 
         let credential_configs = credential_offer
@@ -2247,7 +2325,7 @@ mod tests {
         wia_client: &impl WiaClient,
     ) -> WalletIssuanceError {
         let session_token = message_client
-            .issuer
+            .pre_authorizing_issuer
             .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
             .await
             .unwrap()
@@ -2257,11 +2335,11 @@ mod tests {
             .unwrap()
             .pre_authorized_code;
 
-        let issuer_metadata = message_client.issuer.metadata().clone();
+        let issuer_metadata = message_client.issuer().metadata().clone();
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_identifier);
 
         let credential_configs = message_client
-            .issuer
+            .issuer()
             .credential_configs()
             .all_configuration_ids()
             .into_nonempty_iter()
@@ -2371,8 +2449,8 @@ mod tests {
 
     /// Builds a `VciTokenRequest` for a fresh pre-authorized session on `issuer`, along with a `Dpop`
     /// proof that verifies against the issuer's token endpoint
-    async fn mock_token_request_and_dpop(issuer: &MockIssuer) -> (VciTokenRequest, Dpop) {
-        let code = issuer
+    async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
+        let code = pre_authorizing_issuer
             .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
             .await
             .unwrap()
@@ -2385,7 +2463,7 @@ mod tests {
         let token_request = VciTokenRequest::new_mock_with_pre_authorized_code(code);
         let dpop = Dpop::new(
             &SigningKey::generate(),
-            issuer.issuer_data.server_url.join("token"),
+            pre_authorizing_issuer.issuer().issuer_data.server_url.join("token"),
             &Method::POST,
             None,
             None,
@@ -2398,7 +2476,9 @@ mod tests {
     #[tokio::test]
     async fn token_request_accepts_valid_wia_nonce() {
         let (issuer, _trust_anchor, issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
-        let (token_request, dpop) = mock_token_request_and_dpop(&issuer).await;
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+        let issuer = pre_authorizing_issuer.issuer();
+        let (token_request, dpop) = mock_token_request_and_dpop(&pre_authorizing_issuer).await;
 
         let nonce = issuer.generate_nonce().await.unwrap();
         let wia = MockWiaClient::from_ca(&wptl_ca)
@@ -2412,7 +2492,9 @@ mod tests {
     #[tokio::test]
     async fn token_request_rejects_missing_wia_nonce() {
         let (issuer, _trust_anchor, issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
-        let (token_request, dpop) = mock_token_request_and_dpop(&issuer).await;
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+        let issuer = pre_authorizing_issuer.issuer();
+        let (token_request, dpop) = mock_token_request_and_dpop(&pre_authorizing_issuer).await;
 
         let wia = MockWiaClient::from_ca(&wptl_ca)
             .issue_wia(issuer_identifier.to_string(), None)
@@ -2429,8 +2511,10 @@ mod tests {
     #[tokio::test]
     async fn token_request_rejects_unknown_wia_nonce() {
         let (issuer, _trust_anchor, issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+        let issuer = pre_authorizing_issuer.issuer();
 
-        let (token_request, dpop) = mock_token_request_and_dpop(&issuer).await;
+        let (token_request, dpop) = mock_token_request_and_dpop(&pre_authorizing_issuer).await;
 
         // This nonce was never issued by (and thus never stored in) the issuer.
         let wia = MockWiaClient::from_ca(&wptl_ca)
@@ -2448,6 +2532,8 @@ mod tests {
     #[tokio::test]
     async fn token_request_rejects_replayed_wia_nonce() {
         let (issuer, _trust_anchor, issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+        let issuer = pre_authorizing_issuer.issuer();
 
         let nonce = issuer.generate_nonce().await.unwrap();
         let wia = MockWiaClient::from_ca(&wptl_ca)
@@ -2456,14 +2542,14 @@ mod tests {
             .unwrap();
 
         // The first request consumes the nonce.
-        let (token_request, dpop) = mock_token_request_and_dpop(&issuer).await;
+        let (token_request, dpop) = mock_token_request_and_dpop(&pre_authorizing_issuer).await;
         issuer
             .process_token_request(token_request, dpop, wia.clone())
             .await
             .unwrap();
 
         // A second session replaying the same WIA (and therefore the same nonce) must be rejected.
-        let (token_request, dpop) = mock_token_request_and_dpop(&issuer).await;
+        let (token_request, dpop) = mock_token_request_and_dpop(&pre_authorizing_issuer).await;
         let error = issuer
             .process_token_request(token_request, dpop, wia)
             .await
@@ -3409,7 +3495,11 @@ mod tests {
             sessions.clone(),
         );
 
-        let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+        let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+        let credential_offer = pre_authorizing_issuer
+            .new_preauthorized_session(documents)
+            .await
+            .unwrap();
         let code = credential_offer
             .grants
             .unwrap()
@@ -3418,7 +3508,7 @@ mod tests {
             .pre_authorized_code;
 
         // The Issuer doesn't schedules its own cleanup; start one explicitly so the expired session gets purged.
-        let _cleanup_task = start_cleanup_task(CLEANUP_INTERVAL, Arc::new(issuer));
+        let _cleanup_task = start_cleanup_task(CLEANUP_INTERVAL, Arc::clone(pre_authorizing_issuer.issuer()));
 
         test_memory_store_with_cleanup_task(sessions, code.into(), &mock_time, CLEANUP_INTERVAL).await;
     }

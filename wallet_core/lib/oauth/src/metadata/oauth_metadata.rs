@@ -5,6 +5,10 @@ use http_utils::reqwest::HttpClient;
 use indexmap::IndexSet;
 use serde::Deserialize;
 use serde::Serialize;
+use serde_with::DeserializeFromStr;
+use serde_with::FromInto;
+use serde_with::SerializeDisplay;
+use serde_with::serde_as;
 use serde_with::skip_serializing_none;
 use url::Url;
 
@@ -21,6 +25,7 @@ use crate::metadata::well_known::WellKnownError;
 /// (see [`OidcProviderMetadata`]), since OIDC Discovery is a superset of RFC 8414. Key differences: OIDC requires
 /// `jwks_uri`, `subject_types_supported`, and `id_token_signing_alg_values_supported` to be non-empty; RFC 8414 does
 /// not define those fields. This struct accepts both by treating them as optional/defaulting to empty.
+#[serde_as]
 #[skip_serializing_none]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AuthorizationServerMetadata {
@@ -36,13 +41,20 @@ pub struct AuthorizationServerMetadata {
     pub scopes_supported: Option<IndexSet<String>>,
     // There are only three valid response types, plus combinations of them, and none
     // If we want to make these user friendly we want a struct to represent all 7 types
+    // Empty when omitted: RFC 8414 requires this field, but an Authorization Server that only supports the
+    // Pre-Authorized Code grant may omit it, see
+    // <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-12.2.4-3>.
+    #[serde(default)]
     pub response_types_supported: IndexSet<String>,
     // There are only two possible values here, query and fragment. Default is both.
     #[serde(default)]
     pub response_modes_supported: Option<IndexSet<String>>,
-    // Must support at least authorization_code and implicit.
-    #[serde(default)]
-    pub grant_types_supported: Option<IndexSet<String>>,
+    // The grant types supported by this Authorization Server, limited to those modelled by [`GrantType`]: unknown
+    // grant types are skipped when deserializing, but values that are not strings are rejected. When omitted, RFC 8414
+    // specifies `["authorization_code", "implicit"]` as the default, of which only `authorization_code` is modelled.
+    #[serde(default = "GrantType::rfc8414_default")]
+    #[serde_as(deserialize_as = "FromInto<GrantTypesWireFormat>")]
+    pub grant_types_supported: Vec<GrantType>,
     // Spec options are client_secret_post, client_secret_basic, client_secret_jwt, private_key_jwt
     // If omitted, client_secret_basic is used
     #[serde(default)]
@@ -142,6 +154,42 @@ impl Default for OpenIdMetadataExtension {
     }
 }
 
+/// OAuth 2.0 grant types, as announced in the `grant_types_supported` field of [`AuthorizationServerMetadata`]. Only
+/// the grant types used by this workspace are modelled.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, strum::Display, strum::EnumString, SerializeDisplay, DeserializeFromStr,
+)]
+pub enum GrantType {
+    #[strum(serialize = "authorization_code")]
+    AuthorizationCode,
+
+    #[strum(serialize = "urn:ietf:params:oauth:grant-type:pre-authorized_code")]
+    PreAuthorizedCode,
+}
+
+impl GrantType {
+    /// The value of `grant_types_supported` when it is omitted, as specified by
+    /// [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414#section-2), limited to the grant types modelled here.
+    fn rfc8414_default() -> Vec<GrantType> {
+        vec![GrantType::AuthorizationCode]
+    }
+}
+
+/// The `grant_types_supported` field as it appears in JSON: an array of strings, which may include grant types that
+/// are not modelled by [`GrantType`].
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct GrantTypesWireFormat(Vec<String>);
+
+impl From<GrantTypesWireFormat> for Vec<GrantType> {
+    fn from(GrantTypesWireFormat(grant_types): GrantTypesWireFormat) -> Self {
+        grant_types
+            .iter()
+            .filter_map(|grant_type| grant_type.parse().ok())
+            .collect()
+    }
+}
+
 /// Pushed Authorization Requests metadata fields, as defined by
 /// [RFC 9126](https://www.rfc-editor.org/rfc/rfc9126.html#section-5).
 #[skip_serializing_none]
@@ -181,7 +229,8 @@ pub struct ClientAttestationMetadataExtension {
 }
 
 impl AuthorizationServerMetadata {
-    /// Returns a new instance with the specified URLs, and all other parameters set to none/empty/false.
+    /// Returns a new instance with the specified URLs, `grant_types_supported` set to its RFC 8414 default and all
+    /// other parameters set to none/empty/false.
     pub fn new(issuer: IssuerIdentifier, token_endpoint: Url) -> Self {
         Self {
             issuer,
@@ -192,7 +241,7 @@ impl AuthorizationServerMetadata {
             scopes_supported: None,
             response_types_supported: IndexSet::new(),
             response_modes_supported: None,
-            grant_types_supported: None,
+            grant_types_supported: GrantType::rfc8414_default(),
             token_endpoint_auth_methods_supported: None,
             token_endpoint_auth_signing_alg_values_supported: None,
             service_documentation: None,
@@ -201,6 +250,11 @@ impl AuthorizationServerMetadata {
             op_tos_uri: None,
             code_challenge_methods_supported: None,
         }
+    }
+
+    /// Returns whether this Authorization Server supports the given grant type.
+    pub fn supports_grant_type(&self, grant_type: GrantType) -> bool {
+        self.grant_types_supported.contains(&grant_type)
     }
 }
 
@@ -291,6 +345,7 @@ pub mod tests {
     use url::Url;
 
     use super::AuthorizationServerMetadata;
+    use super::GrantType;
     use crate::issuer_identifier::IssuerIdentifier;
     use crate::metadata::oauth_metadata::OidcProviderMetadata;
     use crate::metadata::oauth_metadata::WellKnownOpenIdConfiguration;
@@ -420,5 +475,90 @@ pub mod tests {
         assert_eq!(metadata.issuer_identifier(), &issuer_identifier);
         mock_standard.assert_async().await;
         mock_legacy.assert_async().await;
+    }
+
+    #[rstest]
+    #[case::authorization_code(GrantType::AuthorizationCode, "authorization_code")]
+    #[case::pre_authorized_code(GrantType::PreAuthorizedCode, "urn:ietf:params:oauth:grant-type:pre-authorized_code")]
+    fn test_grant_type_serialization(#[case] grant_type: GrantType, #[case] expected: &str) {
+        assert_eq!(serde_json::to_value(grant_type).unwrap(), json!(expected));
+        assert_eq!(
+            serde_json::from_value::<GrantType>(json!(expected)).unwrap(),
+            grant_type
+        );
+        assert_eq!(grant_type.to_string(), expected);
+    }
+
+    /// Deserialize minimal Authorization Server metadata, with `grant_types_supported` set to the given JSON value or
+    /// omitted when `None`.
+    fn metadata_with_grant_types(
+        grant_types_supported: Option<serde_json::Value>,
+    ) -> Result<AuthorizationServerMetadata, serde_json::Error> {
+        let mut metadata_json = json!({
+            "issuer": "https://example.com",
+            "token_endpoint": "https://example.com/token",
+            "response_types_supported": ["code"],
+        });
+        if let Some(grant_types_supported) = grant_types_supported {
+            metadata_json["grant_types_supported"] = grant_types_supported;
+        }
+
+        serde_json::from_value(metadata_json)
+    }
+
+    #[rstest]
+    #[case::omitted(None, true, false)]
+    #[case::empty(Some(json!([])), false, false)]
+    #[case::authorization_code(Some(json!(["authorization_code"])), true, false)]
+    #[case::pre_authorized_code(
+        Some(json!(["urn:ietf:params:oauth:grant-type:pre-authorized_code"])),
+        false,
+        true
+    )]
+    #[case::both(
+        Some(json!(["authorization_code", "urn:ietf:params:oauth:grant-type:pre-authorized_code"])),
+        true,
+        true
+    )]
+    #[case::known_and_unknown(Some(json!(["implicit", "refresh_token", "authorization_code"])), true, false)]
+    #[case::only_unknown(Some(json!(["implicit", "refresh_token"])), false, false)]
+    fn test_supports_grant_type(
+        #[case] grant_types_supported: Option<serde_json::Value>,
+        #[case] expected_authorization_code: bool,
+        #[case] expected_pre_authorized_code: bool,
+    ) {
+        let metadata = metadata_with_grant_types(grant_types_supported).expect("metadata should deserialize");
+
+        assert_eq!(
+            metadata.supports_grant_type(GrantType::AuthorizationCode),
+            expected_authorization_code
+        );
+        assert_eq!(
+            metadata.supports_grant_type(GrantType::PreAuthorizedCode),
+            expected_pre_authorized_code
+        );
+    }
+
+    #[test]
+    fn test_pre_authorized_code_only_without_response_types_supported() {
+        let metadata: AuthorizationServerMetadata = serde_json::from_value(json!({
+            "issuer": "https://example.com",
+            "token_endpoint": "https://example.com/token",
+            "grant_types_supported": ["urn:ietf:params:oauth:grant-type:pre-authorized_code"],
+        }))
+        .expect("metadata without response_types_supported should deserialize");
+
+        assert!(metadata.response_types_supported.is_empty());
+        assert!(metadata.supports_grant_type(GrantType::PreAuthorizedCode));
+    }
+
+    #[rstest]
+    #[case::null(json!(null))]
+    #[case::string(json!("authorization_code"))]
+    #[case::number_entry(json!(["authorization_code", 7]))]
+    #[case::null_entry(json!(["authorization_code", null]))]
+    fn test_grant_types_supported_invalid_error(#[case] grant_types_supported: serde_json::Value) {
+        let _error = metadata_with_grant_types(Some(grant_types_supported))
+            .expect_err("metadata with invalid grant_types_supported should not deserialize");
     }
 }
