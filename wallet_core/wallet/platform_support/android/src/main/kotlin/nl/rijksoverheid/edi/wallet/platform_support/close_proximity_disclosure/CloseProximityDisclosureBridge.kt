@@ -6,12 +6,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.Simple
@@ -735,9 +737,14 @@ class CloseProximityDisclosureBridge(
         // waitForMessage() and lets replaced sessions die without reattaching to the new one.
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/commonMain/kotlin/org/multipaz/mdoc/transport/BleTransportPeripheralMdoc.kt#L206-L214
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/androidMain/kotlin/org/multipaz/mdoc/transport/BlePeripheralManagerAndroid.kt#L567-L579
-        session.transports.forEach { runCatching { it.close() } }
-        // Only after the transports are closed, so a message encrypted concurrently can no longer be sent.
-        session.closeKeys()
+        try {
+            session.transports.forEach { runCatching { it.close() } }
+        } finally {
+            // Only after the transports are closed, so a message encrypted concurrently can no longer be
+            // sent. NonCancellable, because closeKeys() suspends on the session mutex and must still wipe
+            // the keys when this coroutine was cancelled during teardown.
+            withContext(NonCancellable) { session.closeKeys() }
+        }
     }
 
     private fun ByteArray.toUByteList(): List<UByte> = asUByteArray().toList()
