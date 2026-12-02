@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -88,18 +90,56 @@ void main() {
       ],
     );
 
+    test(
+      'ltc66 cancels the session before emitting RenewPidInitial when RenewPidAttributesRejected is added',
+      () async {
+        final cancelCompleter = Completer<Result<String?>>();
+        when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) => cancelCompleter.future);
+        final bloc = RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+        addTearDown(bloc.close);
+
+        final checkData = RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute]);
+        bloc.add(RenewPidPidRetrieved([WalletMockData.textDataAttribute]));
+        await pumpEventQueue();
+        expect(bloc.state, checkData);
+
+        // While the session is being cancelled the user should not be able to leave the flow
+        bloc.add(const RenewPidAttributesRejected());
+        await pumpEventQueue();
+        verify(cancelActiveSessionUseCase.invoke()).called(1);
+        expect(bloc.state, checkData);
+
+        cancelCompleter.complete(const Result.success(null));
+        await pumpEventQueue();
+        expect(bloc.state, const RenewPidInitial(didGoBack: true));
+      },
+    );
+
     blocTest<RenewPidBloc, RenewPidState>(
-      'ltc66 emits RenewPidInitial when RenewPidAttributesRejected is added',
-      build: () => RenewPidBloc(
-        getPidRenewalUrlUseCase,
-        continuePidIssuanceUseCase,
-        cancelActiveSessionUseCase,
-        getPidCardsUseCase,
-        continueFromDigiD: false,
-      ),
+      'ltc66 emits RenewPidError when RenewPidAttributesRejected is added and cancelling the session fails',
+      build: () {
+        when(
+          cancelActiveSessionUseCase.invoke(),
+        ).thenAnswer((_) async => const Result.error(GenericError('cancel failed', sourceError: 'test')));
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
       seed: () => RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute]),
       act: (bloc) => bloc.add(const RenewPidAttributesRejected()),
-      expect: () => [const RenewPidInitial(didGoBack: true)],
+      expect: () => [
+        isA<RenewPidError>().having((it) => it.error.sourceError, 'Source error should match', 'test'),
+      ],
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
@@ -222,6 +262,66 @@ void main() {
         ),
       ),
       expect: () => [isA<RenewPidDigidLoginCancelled>()],
+    );
+
+    test('ltc66 cancels the session before emitting RenewPidDigidLoginCancelled when the user cancels', () async {
+      final cancelCompleter = Completer<Result<String?>>();
+      when(getPidRenewalUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('mock_auth_url'));
+      when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
+      final bloc = RenewPidBloc(
+        getPidRenewalUrlUseCase,
+        continuePidIssuanceUseCase,
+        cancelActiveSessionUseCase,
+        getPidCardsUseCase,
+        continueFromDigiD: false,
+      );
+      addTearDown(bloc.close);
+
+      const awaitingDigid = RenewPidAwaitingDigidAuthentication('mock_auth_url');
+      bloc.add(const RenewPidLoginWithDigidClicked());
+      await pumpEventQueue();
+      expect(bloc.state, awaitingDigid);
+      clearInteractions(cancelActiveSessionUseCase); // Ignore the cancellation of any stale session
+
+      when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) => cancelCompleter.future);
+      bloc.add(
+        const RenewPidLoginWithDigidFailed(
+          cancelledByUser: true,
+          error: GenericError('cancelled', sourceError: 'test'),
+        ),
+      );
+      await pumpEventQueue();
+      verify(cancelActiveSessionUseCase.invoke()).called(1);
+      expect(bloc.state, awaitingDigid);
+
+      cancelCompleter.complete(const Result.success(null));
+      await pumpEventQueue();
+      expect(bloc.state, const RenewPidDigidLoginCancelled());
+    });
+
+    blocTest<RenewPidBloc, RenewPidState>(
+      'ltc66 emits RenewPidError when the user cancels the DigiD login and cancelling the session fails',
+      build: () {
+        when(
+          cancelActiveSessionUseCase.invoke(),
+        ).thenAnswer((_) async => const Result.error(GenericError('cancel failed', sourceError: 'cancel_error')));
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
+      act: (bloc) => bloc.add(
+        const RenewPidLoginWithDigidFailed(
+          cancelledByUser: true,
+          error: GenericError('cancelled', sourceError: 'test'),
+        ),
+      ),
+      expect: () => [
+        isA<RenewPidError>().having((it) => it.error.sourceError, 'Source error should match', 'cancel_error'),
+      ],
     );
 
     blocTest<RenewPidBloc, RenewPidState>(

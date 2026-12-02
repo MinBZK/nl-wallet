@@ -89,8 +89,12 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     emit(RenewPidConfirmPin(event.attributes));
   }
 
-  FutureOr<void> _onAttributesRejected(RenewPidAttributesRejected event, Emitter<RenewPidState> emit) {
-    emit(const RenewPidInitial(didGoBack: true));
+  FutureOr<void> _onAttributesRejected(RenewPidAttributesRejected event, Emitter<RenewPidState> emit) async {
+    final cancelResult = await _cancelSessionUseCase.invoke();
+    await cancelResult.process(
+      onSuccess: (_) => emit(const RenewPidInitial(didGoBack: true)),
+      onError: (error) => _handleApplicationError(error, emit),
+    );
   }
 
   FutureOr<void> _onPinConfirmed(RenewPidPinConfirmed event, Emitter<RenewPidState> emit) async {
@@ -116,7 +120,11 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
 
   FutureOr<void> _onDigidLoginFailed(RenewPidLoginWithDigidFailed event, Emitter<RenewPidState> emit) async {
     if (event.cancelledByUser) {
-      emit(const RenewPidDigidLoginCancelled());
+      final cancelResult = await _cancelSessionUseCase.invoke();
+      await cancelResult.process(
+        onSuccess: (_) => emit(const RenewPidDigidLoginCancelled()),
+        onError: (error) => _handleApplicationError(error, emit),
+      );
     } else {
       await _handleApplicationError(event.error, emit);
     }
