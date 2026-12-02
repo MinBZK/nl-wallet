@@ -16,8 +16,8 @@ pub enum ClaimPath {
     /// Select all elements within an array.
     SelectAll,
 
-    /// Select an element in an array.
-    SelectByIndex(usize),
+    /// Select an array element by index (non-negative only) or, in mdoc, a CBOR map entry by integer key.
+    SelectByInteger(i64),
 }
 
 impl ClaimPath {
@@ -57,7 +57,7 @@ impl Display for ClaimPath {
         match self {
             ClaimPath::SelectByKey(key) => write!(f, "{key}"),
             ClaimPath::SelectAll => f.write_str("null"),
-            ClaimPath::SelectByIndex(index) => write!(f, "{index}"),
+            ClaimPath::SelectByInteger(index) => write!(f, "{index}"),
         }
     }
 }
@@ -72,14 +72,17 @@ mod mock {
     use super::ClaimPath;
 
     /// Parse a `ClaimPath` entry from a string, for use in tests. Note that this makes it impossible to create a
-    /// `SelectByKey` entry that contains either the string of `null` or one that contains solely of digits.
+    /// `SelectByKey` entry that contains either the string of `null` or one that consists solely of digits, optionally
+    /// preceded by a minus sign.
     impl FromStr for ClaimPath {
         type Err = ParseIntError;
 
         fn from_str(s: &str) -> Result<Self, Self::Err> {
             match s {
                 "null" => Ok(ClaimPath::SelectAll),
-                s if s.chars().all(|c| c.is_ascii_digit()) => s.parse().map(ClaimPath::SelectByIndex),
+                s if s.strip_prefix('-').unwrap_or(s).chars().all(|c| c.is_ascii_digit()) => {
+                    s.parse().map(ClaimPath::SelectByInteger)
+                }
                 s => Ok(ClaimPath::SelectByKey(String::from(s))),
             }
         }
@@ -93,5 +96,39 @@ mod mock {
                 .try_into()
                 .unwrap()
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use rstest::rstest;
+    use serde_json::Value;
+    use serde_json::json;
+
+    use super::ClaimPath;
+
+    #[rstest]
+    #[case(json!("key"), ClaimPath::SelectByKey(String::from("key")))]
+    #[case(json!("-1"), ClaimPath::SelectByKey(String::from("-1")))]
+    #[case(json!(null), ClaimPath::SelectAll)]
+    #[case(json!(0), ClaimPath::SelectByInteger(0))]
+    #[case(json!(2), ClaimPath::SelectByInteger(2))]
+    #[case(json!(-1), ClaimPath::SelectByInteger(-1))]
+    #[case(json!(i64::MIN), ClaimPath::SelectByInteger(i64::MIN))]
+    fn test_claim_path_serde(#[case] json: Value, #[case] expected: ClaimPath) {
+        let claim_path: ClaimPath = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(claim_path, expected);
+
+        assert_eq!(serde_json::to_value(&claim_path).unwrap(), json);
+    }
+
+    #[rstest]
+    #[case(json!(1.5))]
+    #[case(json!(u64::MAX))]
+    #[case(json!(true))]
+    #[case(json!([]))]
+    #[case(json!({}))]
+    fn test_claim_path_deserialize_error(#[case] json: Value) {
+        let _ = serde_json::from_value::<ClaimPath>(json).unwrap_err();
     }
 }

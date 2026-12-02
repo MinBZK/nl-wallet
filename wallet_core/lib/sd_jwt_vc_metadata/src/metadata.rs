@@ -542,7 +542,7 @@ mod test {
     fn test_path_to_string() {
         let result = ClaimMetadata::path_to_string(&[
             ClaimPath::SelectByKey("key".to_string()),
-            ClaimPath::SelectByIndex(3),
+            ClaimPath::SelectByInteger(3),
             ClaimPath::SelectAll,
         ]);
         assert_eq!(result, String::from("[key, 3, null]"));

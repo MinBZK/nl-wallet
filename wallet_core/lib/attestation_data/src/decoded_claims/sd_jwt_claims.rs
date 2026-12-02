@@ -114,7 +114,7 @@ mod test {
     fn concealable_paths() -> Vec<VecNonEmpty<ClaimPath>> {
         vec![
             path(&[key("birth_date")]),
-            path(&[key("nationalities"), ClaimPath::SelectByIndex(1)]),
+            path(&[key("nationalities"), ClaimPath::SelectByInteger(1)]),
             path(&[key("address"), key("locality")]),
             path(&[key("address")]),
         ]
@@ -161,6 +161,8 @@ mod test {
     #[case::empty_array_value(json!(["rows", 1]), json!([[["rows", 1], []]]))]
     #[case::empty_array_wildcard(json!(["rows", 1, null]), json!([]))]
     #[case::missing_index(json!(["rows", 3]), json!([]))]
+    #[case::negative_index(json!(["rows", -1]), json!([]))]
+    #[case::negative_index_discards_matches(json!(["rows", null, -1]), json!([]))]
     #[case::missing_key(json!(["missing"]), json!([]))]
     #[case::missing_nested_key(json!(["rows", null, null, "missing"]), json!([]))]
     #[case::null_value(json!(["nullable"]), json!([[["nullable"], null]]))]

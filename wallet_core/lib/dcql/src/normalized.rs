@@ -875,7 +875,7 @@ mod test {
         Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
     )]
     #[case(
-        vec_nonempty![key("nationalities"), ClaimPath::SelectByIndex(0)],
+        vec_nonempty![key("nationalities"), ClaimPath::SelectByInteger(0)],
         Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
     )]
     fn test_sd_jwt_trailing_select_all(
@@ -954,7 +954,7 @@ mod test {
     fn mdoc_query_with_invalid_claim_path_variant_by_index() -> Query {
         let claims_query = {
             let mut claims_query = mdoc_claims_query();
-            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectByIndex(1)];
+            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectByInteger(1)];
             claims_query
         };
         mdoc_example_query_mutate_first_credential_query(move |mut c| {

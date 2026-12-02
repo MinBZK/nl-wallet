@@ -79,6 +79,9 @@ pub enum ClaimError {
 
     #[error("expected selective disclosability for claim `{0:?}` is `{1:?}`, but it was {2}")]
     SelectiveDisclosabilityMismatch(Vec<ClaimPath>, ClaimSelectiveDisclosureMetadata, bool),
+
+    #[error("negative array index: {0}")]
+    NegativeArrayIndex(i64),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -139,6 +142,9 @@ pub enum EncoderError {
 
     #[error("signing error: {0}")]
     Signing(#[from] JwtSignError),
+
+    #[error("negative array index: {0}")]
+    NegativeArrayIndex(i64),
 }
 
 #[derive(Debug, thiserror::Error)]
