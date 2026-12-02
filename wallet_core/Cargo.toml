@@ -153,7 +153,7 @@ ecdsa = "0.17.0"
 etag = "4.0.0"
 flate2 = "1.1.5"
 futures = { version = "0.3.31", default-features = false, features = ["std"] }
-gcloud-auth = { version = "1.2.0", default-features = false, features = ["jwt-rust-crypto", "rustls-tls"] }
+gcloud-auth = { version = "1.5.0", default-features = false, features = ["jwt-rust-crypto", "rustls-no-provider"] }
 hayro-jpeg2000 = "0.4.1"
 hex = "0.4.3"
 hex-literal = "1.1.0"

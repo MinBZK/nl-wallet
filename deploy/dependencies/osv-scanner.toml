@@ -6,7 +6,7 @@ reason = "False positive due to our own crate named `jwt`"
 [[IgnoredVulns]]
 id = "RUSTSEC-2023-0071"
 effectiveUntil = 2027-01-01
-reason = "`rsa` version 0.9 is a transitive dependency of `gcloud-auth`. Waiting for `gcloud-auth` to upgrade `jsonwebtoken`."
+reason = "`rsa` version 0.9 is only listed in `Cargo.lock` as a dependency of `sqlx-mysql`, which we never build because the `mysql` feature of `sqlx` is not enabled."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2025-0141"
@@ -27,11 +27,6 @@ reason = "The unmaintained `paste` crate is only used by two transitive dependen
 id = "RUSTSEC-2026-0374"
 effectiveUntil = 2027-06-01
 reason = "`basic-toml` is only used by `askama`'s `config` feature, which we disable. `uniffi_bindgen` still enables it, and `askama` has not yet released a version without this dependency."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0387"
-effectiveUntil = 2027-01-01
-reason = "`crypto-bigint` version 0.5.5 are transitive dependencies of `gcloud-auth`. Waiting for `gcloud-auth` to upgrade `jsonwebtoken`."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0440"
@@ -56,4 +51,4 @@ reason = "`chrono` is unmaintained, but has no known vulnerability. We use it di
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0620"
 effectiveUntil = 2027-01-01
-reason = "Only the AVX-512 backend of `curve25519-dalek` is affected, which we never build: 4.1.3 only selects it on nightly, and 5.0.0 only with an explicit cfg or `avx512ifma`/`avx512vl` target features. Version 4.1.3 is a transitive dependency of `gcloud-auth` via `jsonwebtoken` 10 and has no fixed 4.x release."
+reason = "Only the AVX-512 backend of `curve25519-dalek` is affected, which we never build: version 5.0.0 only selects it with an explicit cfg or `avx512ifma`/`avx512vl` target features. The fixed version 5.1.0 is younger than our 7-day minimum publish age until 2026-12-06."
