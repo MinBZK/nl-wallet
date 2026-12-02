@@ -50,6 +50,34 @@ void main() {
       expect(retrieved, attributes);
     });
 
+    testWidgets('reports that the pid is being retrieved until the pin has to be entered again', (tester) async {
+      final bloc = MockPinBloc();
+      whenListen(
+        bloc,
+        Stream.fromIterable([
+          const PinEntryInProgress(5),
+          const PinValidateInProgress(),
+          const PinEntryInProgress(1),
+          const PinValidateInProgress(),
+          const PinValidateSuccess(result: <Attribute>[]),
+        ]),
+        initialState: const PinEntryInProgress(0),
+      );
+
+      final statuses = <bool>[];
+      await tester.pumpWidgetWithAppWrapper(
+        RenewPidConfirmPinToRetrievePage(
+          bloc: bloc,
+          onPidRetrieved: (_) {},
+          onRetrievePidFailed: (_, _) {},
+          onRetrievalStatusChanged: statuses.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(statuses, [false, true, false, true, true]);
+    });
+
     testWidgets('invokes onRetrievePidFailed when the bloc emits an error state', (tester) async {
       final bloc = MockPinBloc();
       const error = PinValidateError(error: GenericError('error', sourceError: 'test'));

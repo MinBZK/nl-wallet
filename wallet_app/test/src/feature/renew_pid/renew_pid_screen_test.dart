@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
+import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/feature/common/dialog/stop_digid_login_dialog.dart';
 import 'package:wallet/src/feature/renew_pid/bloc/renew_pid_bloc.dart';
 import 'package:wallet/src/feature/renew_pid/renew_pid_screen.dart';
@@ -82,6 +83,41 @@ void main() {
         ),
       );
       await screenMatchesGolden('verifying_digid_authentication.light');
+    });
+
+    testGoldens('RenewPidConfirmPinToRetrieve', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidConfirmPinToRetrieve(),
+        ),
+        providers: [
+          RepositoryProvider<IssuePidForReviewUseCase>(create: (c) => MockIssuePidForReviewUseCase()),
+        ],
+      );
+      await screenMatchesGolden('confirm_pin_to_retrieve.light');
+    });
+
+    testGoldens('RenewPidDigidVerified', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidDigidVerified(),
+        ),
+      );
+      await screenMatchesGolden('digid_verified.light');
+    });
+
+    testGoldens('RenewPidDigidVerified - dark & landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidDigidVerified(),
+        ),
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+      );
+      await screenMatchesGolden('digid_verified.landscape.dark');
     });
 
     testGoldens('ltc66 RenewPidCheckData', (tester) async {

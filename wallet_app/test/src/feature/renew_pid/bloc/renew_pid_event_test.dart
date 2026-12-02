@@ -26,6 +26,27 @@ void main() {
       );
     });
 
+    test('enewPidContinueToPinPressed equality', () {
+      expect(
+        const RenewPidContinueToPinPressed(),
+        equals(const RenewPidContinueToPinPressed()),
+        reason: 'Instances with no fields should be equal',
+      );
+    });
+
+    test('RenewPidRetrievalStatusChanged equality', () {
+      expect(
+        const RenewPidRetrievalStatusChanged(isRetrieving: true),
+        equals(const RenewPidRetrievalStatusChanged(isRetrieving: true)),
+        reason: 'Instances with same status should be equal',
+      );
+      expect(
+        const RenewPidRetrievalStatusChanged(isRetrieving: true),
+        isNot(equals(const RenewPidRetrievalStatusChanged(isRetrieving: false))),
+        reason: 'Instances with different status should not be equal',
+      );
+    });
+
     test('ltc66 RenewPidAttributesRejected equality', () {
       expect(
         const RenewPidAttributesRejected(),

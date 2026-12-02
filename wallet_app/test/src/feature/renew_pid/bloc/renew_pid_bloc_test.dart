@@ -51,7 +51,7 @@ void main() {
     });
 
     blocTest<RenewPidBloc, RenewPidState>(
-      'ltc66 happy path: login with DigiD, pin to retrieve, review, pin to commit, succeed',
+      'ltc66 happy path: login with DigiD, DigiD verified, pin to retrieve, review, pin to commit, succeed',
       build: () {
         when(getPidRenewalUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('mock_auth_url'));
         when(
@@ -72,6 +72,8 @@ void main() {
         await Future.delayed(const Duration(milliseconds: 10));
         bloc.add(const RenewPidContinuePidRenewal('mock_auth_url'));
         await Future.delayed(const Duration(milliseconds: 10));
+        bloc.add(const RenewPidContinueToPinPressed());
+        await Future.delayed(const Duration(milliseconds: 10));
         bloc.add(RenewPidPidRetrieved([WalletMockData.textDataAttribute]));
         await Future.delayed(const Duration(milliseconds: 10));
         bloc.add(RenewPidAttributesConfirmed([WalletMockData.textDataAttribute]));
@@ -82,6 +84,7 @@ void main() {
         const RenewPidLoadingDigidUrl(),
         const RenewPidAwaitingDigidAuthentication('mock_auth_url'),
         const RenewPidVerifyingDigidAuthentication(),
+        const RenewPidDigidVerified(),
         const RenewPidConfirmPinToRetrieve(),
         RenewPidCheckData(availableAttributes: [WalletMockData.textDataAttribute]),
         RenewPidConfirmPin([WalletMockData.textDataAttribute]),
@@ -206,7 +209,7 @@ void main() {
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
-      'ltc66 handles RenewPidPinConfirmationFailed by exposing the contained error',
+      'ltc66 handles RenewPidPinConfirmationFailed by exposing the contained error and cancelling the session',
       build: () {
         when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
         return RenewPidBloc(
@@ -221,6 +224,7 @@ void main() {
       expect: () => [
         isA<RenewPidError>().having((it) => it.error.sourceError, 'Source error should match', 'fail'),
       ],
+      verify: (_) => verify(cancelActiveSessionUseCase.invoke()).called(1),
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
@@ -369,7 +373,24 @@ void main() {
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
-      'ltc66 emits RenewPidStopped on stop',
+      'navigates back from RenewPidConfirmPinToRetrieve to RenewPidDigidVerified, keeping the session',
+      build: () {
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
+      seed: () => const RenewPidConfirmPinToRetrieve(),
+      act: (bloc) => bloc.add(const RenewPidBackPressed()),
+      expect: () => [const RenewPidDigidVerified(didGoBack: true)],
+      verify: (_) => verifyNever(cancelActiveSessionUseCase.invoke()),
+    );
+
+    blocTest<RenewPidBloc, RenewPidState>(
+      'ltc66 ignores RenewPidContinueToPinPressed when RenewPidDigidVerified is not shown',
       build: () => RenewPidBloc(
         getPidRenewalUrlUseCase,
         continuePidIssuanceUseCase,
@@ -377,8 +398,67 @@ void main() {
         getPidCardsUseCase,
         continueFromDigiD: false,
       ),
+      seed: () => const RenewPidStopped(),
+      act: (bloc) => bloc.add(const RenewPidContinueToPinPressed()),
+      expect: () => [],
+    );
+
+    blocTest<RenewPidBloc, RenewPidState>(
+      'does not navigate back while the PID is being retrieved',
+      build: () {
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
+      seed: () => const RenewPidConfirmPinToRetrieve(isRetrieving: true),
+      act: (bloc) => bloc.add(const RenewPidBackPressed()),
+      expect: () => [],
+    );
+
+    blocTest<RenewPidBloc, RenewPidState>(
+      'allows navigating back again when retrieving the PID did not complete',
+      build: () {
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
+      seed: () => const RenewPidConfirmPinToRetrieve(),
+      act: (bloc) {
+        bloc.add(const RenewPidRetrievalStatusChanged(isRetrieving: true));
+        bloc.add(const RenewPidRetrievalStatusChanged(isRetrieving: false));
+        bloc.add(const RenewPidBackPressed());
+      },
+      expect: () => [
+        const RenewPidConfirmPinToRetrieve(isRetrieving: true),
+        const RenewPidConfirmPinToRetrieve(),
+        const RenewPidDigidVerified(didGoBack: true),
+      ],
+    );
+
+    blocTest<RenewPidBloc, RenewPidState>(
+      'emits RenewPidStopped and cancels the session on stop',
+      build: () {
+        when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
+        return RenewPidBloc(
+          getPidRenewalUrlUseCase,
+          continuePidIssuanceUseCase,
+          cancelActiveSessionUseCase,
+          getPidCardsUseCase,
+          continueFromDigiD: false,
+        );
+      },
+      seed: () => const RenewPidDigidVerified(),
       act: (bloc) => bloc.add(const RenewPidStopPressed()),
       expect: () => [const RenewPidStopped()],
+      verify: (_) => verify(cancelActiveSessionUseCase.invoke()).called(1),
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
