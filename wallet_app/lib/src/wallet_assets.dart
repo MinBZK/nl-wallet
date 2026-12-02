@@ -64,6 +64,7 @@ class WalletAssets {
   static const svg_move_source_success = 'assets/non-free/svg/NL_WALLET_move_source_success.svg';
   static const svg_no_cards = 'assets/non-free/svg/NL_WALLET_no_card.svg';
   static const svg_phone = 'assets/non-free/svg/NL_WALLET_phone.svg';
+  static const svg_pilot_version = 'assets/non-free/svg/NL_WALLET_pilot_version.svg';
   static const svg_pin_forgot = 'assets/non-free/svg/NL_WALLET_PIN_forgot.svg';
   static const svg_pin_set = 'assets/non-free/svg/NL_WALLET_PIN_set.svg';
   static const svg_placeholder = 'assets/non-free/svg/NL_WALLET_placeholder.svg';

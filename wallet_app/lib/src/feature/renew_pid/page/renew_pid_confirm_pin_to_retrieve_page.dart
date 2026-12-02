@@ -12,6 +12,9 @@ import '../../pin/pin_page.dart';
 class RenewPidConfirmPinToRetrievePage extends StatelessWidget {
   final OnPinValidatedCallback<List<Attribute>> onPidRetrieved;
 
+  /// Called with true while the pid is being retrieved, i.e. after the pin has been entered.
+  final ValueChanged<bool>? onRetrievalStatusChanged;
+
   /// Callback for when retrieving the pid fails with an unrecoverable error.
   final OnPinErrorCallback onRetrievePidFailed;
 
@@ -21,6 +24,7 @@ class RenewPidConfirmPinToRetrievePage extends StatelessWidget {
   const RenewPidConfirmPinToRetrievePage({
     required this.onPidRetrieved,
     required this.onRetrievePidFailed,
+    this.onRetrievalStatusChanged,
     this.bloc,
     super.key,
   });
@@ -31,6 +35,11 @@ class RenewPidConfirmPinToRetrievePage extends StatelessWidget {
       create: (BuildContext context) => bloc ?? PinBloc(context.read<IssuePidForReviewUseCase>()),
       child: PinPage(
         headerBuilder: (context, attempts, isFinalRound) => PinHeader(title: context.l10n.renewPidConfirmPinPageTitle),
+        onStateChanged: (context, state) {
+          // On success the pid has been retrieved but not been processed yet, so it's still considered to be retrieving.
+          onRetrievalStatusChanged?.call(state is PinValidateInProgress || state is PinValidateSuccess);
+          return false;
+        },
         onPinValidated: (result) => onPidRetrieved(result as List<Attribute>),
         onPinError: onRetrievePidFailed,
       ),

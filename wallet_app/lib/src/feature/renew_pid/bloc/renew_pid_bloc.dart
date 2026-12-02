@@ -33,6 +33,8 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     on<RenewPidLoginWithDigidClicked>(_onDigidLoginClicked);
     on<RenewPidLoginWithDigidFailed>(_onDigidLoginFailed);
     on<RenewPidContinuePidRenewal>(_onContinuePidRenewal);
+    on<RenewPidContinueToPinPressed>(_onContinueToPinPressed);
+    on<RenewPidRetrievalStatusChanged>(_onRetrievalStatusChanged);
     on<RenewPidPidRetrieved>(_onPidRetrieved);
     on<RenewPidAttributesConfirmed>(_onAttributesConfirmed);
     on<RenewPidAttributesRejected>(_onAttributesRejected);
@@ -58,7 +60,7 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     final result = await _continuePidIssuanceUseCase.invoke(event.authUrl);
     await result.process(
       // There is nothing to check yet, the PID is retrieved after entering the PIN.
-      onSuccess: (_) => emit(const RenewPidConfirmPinToRetrieve()),
+      onSuccess: (_) => emit(const RenewPidDigidVerified()),
       onError: (error) => _handleApplicationError(error, emit),
     );
   }
@@ -79,6 +81,16 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
       default:
         emit(RenewPidError(error: error));
     }
+  }
+
+  void _onContinueToPinPressed(RenewPidContinueToPinPressed event, Emitter<RenewPidState> emit) {
+    if (state is! RenewPidDigidVerified) return;
+    emit(const RenewPidConfirmPinToRetrieve());
+  }
+
+  void _onRetrievalStatusChanged(RenewPidRetrievalStatusChanged event, Emitter<RenewPidState> emit) {
+    if (state is! RenewPidConfirmPinToRetrieve) return;
+    emit(RenewPidConfirmPinToRetrieve(isRetrieving: event.isRetrieving));
   }
 
   FutureOr<void> _onPidRetrieved(RenewPidPidRetrieved event, Emitter<RenewPidState> emit) {
@@ -113,9 +125,8 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
   FutureOr<void> _onBackPressed(RenewPidBackPressed event, Emitter<RenewPidState> emit) async {
     final state = this.state;
     if (!state.canGoBack) return;
-    if (state is RenewPidConfirmPin) {
-      emit(RenewPidCheckData(availableAttributes: state.attributes, didGoBack: true));
-    }
+    if (state is RenewPidConfirmPinToRetrieve) emit(const RenewPidDigidVerified(didGoBack: true));
+    if (state is RenewPidConfirmPin) emit(RenewPidCheckData(availableAttributes: state.attributes, didGoBack: true));
   }
 
   FutureOr<void> _onDigidLoginFailed(RenewPidLoginWithDigidFailed event, Emitter<RenewPidState> emit) async {
