@@ -6,13 +6,12 @@ settings:
 
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: 7.1.0
-  dompurify@<=3.4.16: 3.4.17
   dompurify@>=3.4.4 <=3.4.16: 3.4.17
+  fast-xml-parser@<5.12.1: ^5.12.1
   follow-redirects@>=1.16.0 <=1.16.1: ^1.16.2
   glob@>=13.0.5 <=14.0.5: 14.0.6
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   handlebars@>=4.0.0 <=4.7.9: ^4.7.10
-  markdown-it@<14.3.3: 14.3.3
   markdown-it@>=14.1.0 <14.3.3: 14.3.3
   minimatch@<11.0.1: ^11.0.1
 
@@ -1066,15 +1065,15 @@ snapshots:
       '@allurereport/plugin-classic': 3.19.1(preact@11.0.0)
       '@allurereport/plugin-csv': 3.19.1
       '@allurereport/plugin-dashboard': 3.19.1(preact@11.0.0)
-      '@allurereport/plugin-jira': 3.19.1
+      '@allurereport/plugin-jira': 3.19.1(debug@4.4.3)
       '@allurereport/plugin-log': 3.19.1
       '@allurereport/plugin-progress': 3.19.1
       '@allurereport/plugin-slack': 3.19.1
-      '@allurereport/plugin-testops': 3.19.1
+      '@allurereport/plugin-testops': 3.19.1(debug@4.4.3)
       '@allurereport/plugin-testplan': 3.19.1
       '@allurereport/reader': 3.19.1
       '@allurereport/reader-api': 3.19.1
-      '@allurereport/service': 3.19.1
+      '@allurereport/service': 3.19.1(debug@4.4.3)
       '@allurereport/summary': 3.19.1
       glob: 14.0.6
       handlebars: 4.7.10
@@ -1170,7 +1169,7 @@ snapshots:
       - preact
       - react-native-b4a
 
-  '@allurereport/plugin-jira@3.19.1':
+  '@allurereport/plugin-jira@3.19.1(debug@4.4.3)':
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
@@ -1207,7 +1206,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-testops@3.19.1':
+  '@allurereport/plugin-testops@3.19.1(debug@4.4.3)':
     dependencies:
       '@allurereport/ci': 3.19.1(debug@4.4.3)
       '@allurereport/cli-commons': 3.19.1
@@ -1215,7 +1214,7 @@ snapshots:
       '@allurereport/git': 3.19.1
       '@allurereport/plugin-api': 3.19.1
       '@allurereport/reader-api': 3.19.1
-      '@allurereport/service': 3.19.1
+      '@allurereport/service': 3.19.1(debug@4.4.3)
       axios: 1.20.0(debug@4.4.3)
       form-data: 4.0.6
       lodash-es: 4.18.1
@@ -1254,7 +1253,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/service@3.19.1':
+  '@allurereport/service@3.19.1(debug@4.4.3)':
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
