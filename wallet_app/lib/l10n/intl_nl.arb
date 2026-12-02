@@ -1,7 +1,7 @@
 {
     "@@locale": "nl",
-    "@@last_modified": "2026-11-24T15:44:37+01:00",
-    "aboutScreenDescription": "De NL Wallet wordt gemaakt door de Nederlandse overheid, zodat iedereen digitale diensten veilig en gemakkelijk kan gebruiken.\n\nJe kunt de ontwikkelingen volgen op {url}.",
+    "@@last_modified": "2026-12-01T13:33:07+01:00",
+    "aboutScreenDescription": "Met de NL Wallet kun je makkelijk en veilig verschillende digitale diensten gebruiken. De NL Wallet wordt gemaakt door de Nederlandse overheid.\n\nLees meer informatie over de wallet en waar je die voor kunt gebruiken op {url}.",
     "aboutScreenPrivacyCta": "Privacyverklaring",
     "aboutScreenTitle": "Over de NL Wallet",
     "activeIssuanceSessionDialogDescription": "Je bent al begonnen met het toevoegen van kaart(en). Maak het af of stop deze actie. Open daarna de link opnieuw.",
@@ -12,8 +12,8 @@
     "activitySummaryCardsDeleted": "{activitySummaryCardsDeleted, plural, one {{count} kaart verwijderd} other {{count} kaarten verwijderd}}",
     "activitySummaryCardsRenewed": "{activitySummaryCardsRenewed, plural, one {{count} kaart vervangen} other {{count} kaarten vervangen}}",
     "activitySummaryEmpty": "Geen activiteiten",
-    "activitySummaryLastMonth": "Activiteiten vorige maand",
-    "activitySummaryLastWeek": "Activiteiten vorige week",
+    "activitySummaryLastMonth": "Mijn activiteiten van vorige maand",
+    "activitySummaryLastWeek": "Mijn activiteiten van vorige week",
     "activitySummaryLoggedInMultiple": "ingelogd bij {organizations} en {organization}",
     "activitySummaryLoggedInWith": "ingelogd bij {organization}",
     "activitySummaryLoggedInWithOthers": "nog {nrOrganizations} organisaties",
@@ -22,7 +22,7 @@
     "activitySummarySharedWith": "gedeeld met {organization}",
     "activitySummarySharedWithMultiple": "gedeeld met {organizations} en {organization}",
     "activitySummarySharedWithOthers": "nog {nrOrganizations} organisaties",
-    "activitySummaryToday": "Activiteiten vandaag",
+    "activitySummaryToday": "Mijn activiteiten vandaag",
     "appBlockedByUpdateScreenDescription": "Je kunt deze versie van de app niet langer gebruiken. Ga naar de Play Store om de app bij te werken.",
     "appBlockedByUpdateScreenDescriptioniOSVariant": "Je kunt deze versie van de app niet langer gebruiken. Ga naar de App Store om de app bij te werken.",
     "appBlockedByUpdateScreenTitle": "Een nieuwe app versie is vereist",
@@ -67,7 +67,7 @@
             }
         }
     },
-    "biometricSettingsScreenSuccessDescription": "Vergeet je nieuwe pincode niet. Je hebt die nodig om gegevens te delen. Met {supportedBiometrics} kun je alleen de app openen.",
+    "biometricSettingsScreenSuccessDescription": "Met {supportedBiometrics} open je de app. Om gegevens te delen gebruik je je pincode. Vergeet je pincode daarom niet.",
     "@biometricSettingsScreenSuccessDescription": {
         "placeholders": {
             "supportedBiometrics": {
@@ -111,17 +111,17 @@
             }
         }
     },
-    "cardDataIncorrectScreenDescription": "Verkeerde gegevens kunnen voor problemen zorgen. Neem contact op met de uitgever om je gegevens te laten aanpassen.\n\nWacht je nog op een aanpassing? Het kan even duren voordat die beschikbaar is in de app.",
-    "cardDataIncorrectScreenSubhead": "Kloppen de gegevens niet?",
-    "cardDataScreenIncorrectCta": "Kloppen de gegevens niet?",
+    "cardDataIncorrectScreenDescription": "Neem contact op met de uitgever van je kaart om de gegevens te laten aanpassen.\nHeb je je gegevens al aangepast? Het kan even duren voordat de wijzigingen zichtbaar zijn.",
+    "cardDataIncorrectScreenSubhead": "Kloppen je gegevens niet?",
+    "cardDataScreenIncorrectCta": "Kloppen je gegevens niet?",
     "cardDataScreenTitle": "Gegevens uit {title}",
     "cardDetailScreenCardDataCta": "Gegevens in deze kaart",
     "cardDetailScreenCardDataPrivacyWarning": "Houd je gegevens privé",
     "cardDetailScreenCardDeleteCta": "Verwijder kaart",
     "cardDetailScreenCardDeleteWarning": "Deze kaart wordt verwijderd",
-    "cardDetailScreenCardHistoryCta": "Kaartactiviteiten",
+    "cardDetailScreenCardHistoryCta": "Activiteiten met deze kaart",
     "cardDetailScreenFallbackTitle": "Kaart gegevens",
-    "cardDetailScreenIssuerCta": "Over de uitgever",
+    "cardDetailScreenIssuerCta": "Over de uitgever van deze kaart",
     "cardDetailScreenLatestSuccessInteraction": "{timeAgo} {shareStatus} met {organization}",
     "@cardDetailScreenLatestSuccessInteraction": {
         "placeholders": {
@@ -139,7 +139,7 @@
             }
         }
     },
-    "cardDetailScreenLatestSuccessInteractionUnknown": "Nog nooit gedeeld",
+    "cardDetailScreenLatestSuccessInteractionUnknown": "Gegevens nog niet eerder gedeeld",
     "cardDetailScreenRenewPidCta": "Vervang kaart via DigiD",
     "cardExpiredNotificationDescription": "{card} verlopen. Vervang deze kaart als je hem nog nodig hebt.",
     "@cardExpiredNotificationDescription": {
@@ -198,7 +198,7 @@
     "cardHistoryLoginError": "Inloggen mogelijk mislukt",
     "cardHistoryLoginErrorNoDataShared": "Inloggen mislukt",
     "cardHistoryLoginSuccess": "Ingelogd",
-    "cardHistoryScreenTitle": "Kaartactiviteiten",
+    "cardHistoryScreenTitle": "Activiteiten met deze kaart",
     "cardHistorySigningCancelled": "Ondertekenen gestopt",
     "cardHistorySigningError": "Ondertekenen mislukt",
     "cardHistorySigningSuccess": "Ondertekend",
@@ -240,7 +240,7 @@
     "cardRevokedNotificationTitle": "NL Wallet",
     "cardStatusMetadataCardDataScreenCorrupted": "Deze gegevens kunnen niet meer worden gebruikt omdat de kaart niet werkt.",
     "cardStatusMetadataCardDataScreenExpired": "Deze gegevens kunnen niet meer worden gebruikt omdat de kaart niet meer geldig is.",
-    "cardStatusMetadataCardDataScreenRevoked": "Deze gegevens kunnen niet meer worden gebruikt omdat de kaart door de uitgever teruggenomen is.",
+    "cardStatusMetadataCardDataScreenRevoked": "Je kunt deze gegevens niet meer gebruiken, omdat de organisatie die de kaart heeft gegeven deze heeft teruggenomen.",
     "cardStatusMetadataCardDataScreenUndetermined": "Sommige organisaties accepteren geen kaart zonder geldigheid.",
     "cardStatusMetadataCardDataScreenValidSoon": "Deze gegevens zijn geldig vanaf {notBeforeTime}.",
     "cardStatusMetadataCardDetailScreenCorrupted": "Werkt niet door een probleem bij {organisation}. Neem contact op met {organisation} voor hulp.",
@@ -343,8 +343,8 @@
     "contactScreenCallUsTitle": "Bel ons",
     "contactScreenDescription": "Wil je meer weten over de NL Wallet? Kijk op onze website of neem contact met ons op.",
     "contactScreenTitle": "Contact",
-    "dashboardScreenFooter": "De overheid ontwikkelt deze app voor jouw gemak, privacy en veiligheid. Lees meer in {cta}.",
-    "dashboardScreenFooterCta": "Over de app",
+    "dashboardScreenFooter": "De overheid ontwikkelt deze app om ervoor te zorgen dat je makkelijk, veilig en privé gebruik kunt maken van digitale diensten. Lees meer {cta}.",
+    "dashboardScreenFooterCta": "over de NL Wallet",
     "dashboardScreenMenuWCAGLabel": "Navigatiemenu",
     "dashboardScreenOverviewAnnouncement": "NL Wallet overzicht",
     "dashboardScreenTitle": "Menu",
@@ -355,13 +355,13 @@
     "deleteCardSuccessPageDescription": "Je kunt de vorige activiteiten van deze kaart nog steeds in je wallet bekijken.",
     "deleteCardSuccessPageTitle": "{cardTitle} kaart is verwijderd",
     "deleteCardSuccessPageToDashboardCta": "Naar mijn overzicht",
-    "demoScreenContentBullets": "Het Ministerie van Binnenlandse Zaken (MinBZK) ontwikkelt de app nog.  \nWe verwachten dat de app in 2027 beschikbaar zal zijn.  \nDe app gebruikt alleen testgegevens, geen echte gegevens.  \nTijdens het testen volgen we hoe je de app gebruikt om deze te verbeteren.  \nDe app kan op elk moment worden bijgewerkt, oudere versies werken mogelijk niet.  \nDe app kan soms instabiel zijn.",
-    "demoScreenContentFooter": "Als er iets misgaat, installeer de app dan opnieuw.",
-    "demoScreenContentHeader": "Je gebruikt nu een demoversie van de app.",
+    "demoScreenContentBullets": "Deze app wordt ontwikkeld door het ministerie van Binnenlandse Zaken en Koninkrijksrelaties. \nDit is een demoversie. Daarmee testen we de app. \nHoe jij de app gebruikt helpt om de app te verbeteren. \nDe app gebruikt daarom ook alleen testgegevens en geen echte gegevens. \nOmdat dit een demo is, kan de app soms instabiel zijn. \nDe demo wordt regelmatig bijgewerkt.\nDe verwachting is dat de app in 2027 af en beschikbaar is.",
+    "demoScreenContentFooter": "Gaat er iets niet goed? Installeer de app dan opnieuw.",
+    "demoScreenContentHeader": "Je gebruikt een demoversie van de app.",
     "demoScreenContinueCta": "Start demo app",
     "demoScreenMoreInfoCta": "Lees meer op edi.pleio.nl",
     "demoScreenTitle": "Demo versie NL Wallet",
-    "detailsIncorrectScreenDescription": "Als je gegevens niet kloppen kan dat voor problemen zorgen. Neem contact op met de uitgever om je gegevens te laten aanpassen.\n\nWacht je nog op een aanpassing? Het kan even duren voordat die beschikbaar is in de app.",
+    "detailsIncorrectScreenDescription": "Neem contact op met de uitgever van je kaart(en).\n\nHeb je je gegevens al aangepast? Het kan even duren voordat de wijzigingen zichtbaar zijn.",
     "detailsIncorrectScreenTitle": "Kloppen de gegevens niet?",
     "developerSettingsScreenDisclaimer": "Deze instellingen zijn alleen voor ontwikkelaars. Je hoeft deze instellingen niet te veranderen om NL Wallet te gebruiken.\n\nZe staan niet in de definitieve versie van de app.",
     "developerSettingsScreenError": "Deze instelling kon niet worden geladen of opgeslagen. Probeer het later opnieuw.",
@@ -370,7 +370,7 @@
     "developerSettingsScreenVerifyIssuerCertificatesDescription": "Controleer het certificaat van de uitgever van ontvangen kaarten. Zet alleen uit voor uitgevers van wie het certificaat niet gecontroleerd kan worden.",
     "developerSettingsScreenWrprcStrictMode": "Strikte WRPRC-modus",
     "developerSettingsScreenWrprcStrictModeDescription": "Registratiecertificaat nodig bij delen op korte afstand. Zet uit voor lezers die dit niet meesturen.",
-    "disclosureConfirmDataAttributesDisclaimer": "Deel alleen als je de organisatie en het verzoek vertrouwt.",
+    "disclosureConfirmDataAttributesDisclaimer": "Deel je gegevens alleen als je de organisatie en het verzoek vertrouwt.",
     "disclosureConfirmDataAttributesPageApproveCta": "Delen",
     "disclosureConfirmDataAttributesPageDenyCta": "Stop",
     "disclosureConfirmDataAttributesShareWithTitle": "Wil je de volgende gegevens delen met {organization}?",
@@ -382,7 +382,7 @@
             }
         }
     },
-    "disclosureConfirmDataAttributesSharedAttributesInfo": "{count, plural, one {Alleen het volgende gegeven wordt gedeeld.} other {Alleen de volgende {count} gegevens worden gedeeld.}}",
+    "disclosureConfirmDataAttributesSharedAttributesInfo": "{count, plural, one {Dit wordt er gedeeld.} other {Deze gegevens worden gedeeld.}}",
     "@disclosureConfirmDataAttributesSharedAttributesInfo": {
         "placeholders": {
             "count": {
@@ -391,7 +391,7 @@
             }
         }
     },
-    "disclosureConfirmDataAttributesSubtitleData": "{count, plural, one {Gevraagde gegeven} other {Gevraagde gegevens}}",
+    "disclosureConfirmDataAttributesSubtitleData": "{count, plural, one {Gevraagde informatie} other {Gevraagde gegevens}}",
     "disclosureConfirmDataAttributesSubtitlePurpose": "Reden",
     "disclosureConfirmPinPageForLoginTitle": "Geef akkoord met pincode",
     "disclosureConfirmPinPageTitle": "Geef akkoord met pincode",
@@ -407,10 +407,10 @@
     "disclosureDisconnectedPageLoginAction": "aanmelden",
     "disclosureDisconnectedPageSharingAction": "delen",
     "disclosureDisconnectedPageTitle": "Sorry, verbinding verbroken",
-    "disclosureLoadingSubtitle": "De aanvraag wordt opgehaald",
+    "disclosureLoadingSubtitle": "Je aanvraag wordt verwerkt",
     "disclosureLoadingTitle": "Even geduld",
     "disclosureReportSubmittedPageCloseCta": "Sluiten",
-    "disclosureReportSubmittedPageSubtitle": "Je melding is anoniem verstuurd.\n\nDeel nooit je gegevens met een organisatie die je niet vertrouwt.",
+    "disclosureReportSubmittedPageSubtitle": "Je melding is anoniem verstuurd.\n\nDeel je gegevens nooit met een organisatie die je niet vertrouwt.",
     "disclosureReportSubmittedPageTitle": "Bedankt voor je feedback",
     "disclosureRequestedAttributeDescription": "Om in te loggen, deel je je {attribute} zodat {organization} zeker weet dat jij het bent.",
     "@disclosureRequestedAttributeDescription": {
@@ -438,7 +438,7 @@
             }
         }
     },
-    "disclosureStopSheetDescription": "Als je stopt worden er geen gegevens gedeeld met {organization}.",
+    "disclosureStopSheetDescription": "Als je stopt, worden je gegevens niet gedeeld met {organization}.",
     "@disclosureStopSheetDescription": {
         "placeholders": {
             "organization": {
@@ -460,12 +460,12 @@
     "disclosureStopSheetDescriptionForUrlCheck": "Stop als de websites niet overeenkomen. Probeer de officiële website van de organisatie te vinden.",
     "disclosureStopSheetDescriptionVariant": "Als je stopt worden er geen gegevens gedeeld.",
     "disclosureStopSheetNegativeCta": "Nee",
-    "disclosureStopSheetPositiveCta": "Ja, stoppen",
+    "disclosureStopSheetPositiveCta": "Ja, ik wil stoppen",
     "disclosureStopSheetReportIssueCta": "Wil je een probleem melden?",
     "disclosureStopSheetTitle": "Weet je zeker dat je wilt stoppen?",
     "disclosureStoppedPageCloseCta": "Sluiten",
-    "disclosureStoppedPageDescription": "Omdat je bent gestopt zijn er geen gegevens gedeeld met {organization}.",
-    "disclosureStoppedPageDescriptionForLogin": "Omdat je bent gestopt kan je niet inloggen bij {organization} en er zijn geen gegevens gedeeld met {organization}.",
+    "disclosureStoppedPageDescription": "Er zijn geen gegevens gedeeld met {organization}.",
+    "disclosureStoppedPageDescriptionForLogin": "Je kunt niet inloggen bij {organization}. Er zijn ook geen gegevens gedeeld.",
     "@disclosureStoppedPageDescriptionForLogin": {
         "placeholders": {
             "organization": {
@@ -485,7 +485,7 @@
             }
         }
     },
-    "disclosureSuccessPageDescriptionForLogin": "Je gegevens zijn gedeeld met {organization}. Sluit dit scherm en ga verder met het proces.",
+    "disclosureSuccessPageDescriptionForLogin": "Je gegevens zijn gedeeld met {organization}. Sluit dit scherm en ga verder.",
     "@disclosureSuccessPageDescriptionForLogin": {
         "placeholders": {
             "organization": {
@@ -494,7 +494,7 @@
             }
         }
     },
-    "disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": "Je gegevens zijn gedeeld met {organization}. Ga verder op de website of in de app van {organization} waar je deze actie bent gestart.",
+    "disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": "Je gegevens zijn gedeeld met {organization}. Ga terug naar de website of app van {organization} waar je deze actie bent gestart.",
     "@disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": {
         "placeholders": {
             "organization": {
@@ -630,7 +630,7 @@
     "generalWCAGClose": "Sluiten",
     "generalWCAGHelp": "Hulp nodig?",
     "generalWCAGInfo": "Meer info",
-    "generalWCAGLanguageUpdatedAnnouncement": "De taal is gewijzigd naar {language}",
+    "generalWCAGLanguageUpdatedAnnouncement": "De taal staat nu op {language}",
     "generalWCAGLogoutAnnouncement": "Je bent uitgelogd",
     "generalWCAGOpenLink": "navigeren",
     "generalWCAGQr": "Scan QR code",
@@ -673,7 +673,7 @@
             }
         }
     },
-    "historyDetailScreenDisclosureCancelledDescription": "Er zijn geen gegevens gedeeld met {organization}, want je hebt het delen gestopt.",
+    "historyDetailScreenDisclosureCancelledDescription": "Er zijn geen gegevens gedeeld met {organization}, omdat je bent gestopt met delen.",
     "@historyDetailScreenDisclosureCancelledDescription": {
         "placeholders": {
             "organization": {
@@ -739,7 +739,7 @@
     },
     "historyDetailScreenPurposeTitle": "Reden voor delen",
     "historyDetailScreenReportIssueCta": "Wil je een probleem melden?",
-    "historyDetailScreenSharedAttributesSubtitle": "{count, plural, one {Alleen het volgende gegeven is gedeeld.} other {Alleen deze volgende {count} gegevens zijn gedeeld.}}",
+    "historyDetailScreenSharedAttributesSubtitle": "{count, plural, one {Dit heb je gedeeld.} other {Deze gegevens heb je gedeeld.}}",
     "@historyDetailScreenSharedAttributesSubtitle": {
         "placeholders": {
             "count": {
@@ -750,7 +750,7 @@
     },
     "historyDetailScreenSharedAttributesTitle": "Gegevens gedeeld",
     "historyDetailScreenShowDetailsCta": "Zie aanvraag details",
-    "historyDetailScreenSigningStatusRejectedDescription": "Er zijn geen gegevens gedeeld met {organization}, want je hebt het ondertekenen gestopt.",
+    "historyDetailScreenSigningStatusRejectedDescription": "Er zijn geen gegevens gedeeld met {organization}, omdat je bent gestopt met ondertekenen.",
     "@historyDetailScreenSigningStatusRejectedDescription": {
         "placeholders": {
             "organization": {
@@ -770,23 +770,23 @@
     "historyOverviewScreenLoadingNextPage": "Meer data laden. Even geduld.",
     "historyOverviewScreenTitle": "Activiteiten",
     "idleWarningDialogContinueCta": "Ja, doorgaan",
-    "idleWarningDialogDescription": "Je wordt bijna uitgelogd omdat je even niets hebt gedaan. Kies 'Ja, doorgaan' voor meer tijd.",
+    "idleWarningDialogDescription": "Je wordt bijna uitgelogd omdat je een tijdje inactief bent geweest. Kies 'Ja, doorgaan' als je ingelogd wilt blijven.",
     "idleWarningDialogLogoutCta": "Uitloggen",
     "idleWarningDialogTitle": "Ben je er nog?",
     "introductionNextPageCta": "Volgende",
-    "introductionPage1Description": "Dit is jouw digitale portemonnee. Je kunt kaarten toevoegen met je gegevens, zoals je naam en adres.",
+    "introductionPage1Description": "In deze app kun je persoonlijke kaarten van organisaties toevoegen. Je kunt eenvoudig gegevens uit deze kaarten delen.",
     "introductionPage1Title": "Welkom in de NL Wallet",
-    "introductionPage2Description": "Je kunt veilig inloggen bij de overheid en andere aangesloten organisaties.",
+    "introductionPage2Description": "Je kunt eenvoudig en veilig inloggen bij de overheid en aangesloten organisaties.",
     "introductionPage2Title": "Veilig inloggen",
     "introductionPage3Description": "Heeft een organisatie bijvoorbeeld je postcode nodig? Dan deel je eenvoudig je postcode.",
     "introductionPage3Title": "Eenvoudig gegevens delen",
-    "introductionPrivacyScreenBulletPoints": "Je gegevens staan beveiligd op dit apparaat.\nJe gegevens zijn beschermd door jouw pincode.\nJe bepaalt zelf met wie je deelt.\nJe kunt op elk moment stoppen.",
+    "introductionPrivacyScreenBulletPoints": "Je gegevens staan beveiligd op dit apparaat.\nJe gegevens zijn beschermd door een persoonlijke pincode.\nJe bepaalt zelf met wie je gegevens deelt.\nJe kunt op elk moment stoppen met delen.",
     "introductionPrivacyScreenHeadline": "Je hebt controle over je privacy",
     "introductionPrivacyScreenNextCta": "Volgende",
     "introductionPrivacyScreenPrivacyCta": "Lees de privacyverklaring",
     "introductionSkipCta": "Overslaan",
-    "introductionWCAGPauseButtonLabel": "Bewegende afbeelding speelt af, Pauze",
-    "introductionWCAGPlayButtonLabel": "Bewegende afbeelding is gestopt, Speel af",
+    "introductionWCAGPauseButtonLabel": "Bewegende afbeelding speelt af. Pauze.",
+    "introductionWCAGPlayButtonLabel": "Bewegende afbeelding is gestopt. Speel af.",
     "invalidQrDialogCta": "OK",
     "invalidQrDialogDescription": "De QR-code die je hebt gescand werd niet herkent. Controleer of je een Wallet QR-code gebruikt en probeer opnieuw.",
     "invalidQrDialogTitle": "Ongeldige QR-code",
@@ -810,11 +810,11 @@
     "issuanceConfirmIssuerPageDescription": "Ga verder om je kaart(en) te bekijken en de gegevens te controleren voordat je ze aan je NL Wallet toevoegt.",
     "issuanceConfirmIssuerPageTitle": "Wil je je kaart(en) ophalen bij {organization}?",
     "issuanceConfirmPinPageTitle": "Geef akkoord met pincode",
-    "issuanceLoadingCardsDescription": "Kaarten worden opgehaald",
+    "issuanceLoadingCardsDescription": "Je kaarten worden opgehaald",
     "issuanceLoadingCardsTitle": "Even geduld",
-    "issuanceLoadingRequestDescription": "De aanvraag wordt opgehaald",
+    "issuanceLoadingRequestDescription": "Je aanvraag wordt verwerkt",
     "issuanceLoadingRequestTitle": "Even geduld",
-    "issuanceNoCardsPageDescription": "Er zijn geen kaarten om toe te voegen van {organization}\n\nAls je denkt dat er kaarten missen, neem dan contact op met {organization}.",
+    "issuanceNoCardsPageDescription": "Er zijn geen kaarten om toe te voegen van {organization}.\n\nOntbreekt er een kaart? Neem dan contact op met {organization}.",
     "@issuanceNoCardsPageDescription": {
         "placeholders": {
             "organization": {
@@ -827,7 +827,7 @@
     "issuanceRelyingPartyErrorDescription": "De kaart(en) kunnen niet worden toegevoegd. Dit kan meerdere redenen hebben.\n\nGa terug naar de website van de organisatie waar je begon en probeer het opnieuw. Lukt het nog steeds niet? Neem contact op met de organisatie.",
     "issuanceRelyingPartyErrorDescriptionWithOrganizationName": "De kaart(en) kunnen niet worden toegevoegd. Dit kan meerdere redenen hebben.\n\nGa terug naar de website van {organization} waar je begon en probeer het opnieuw. Lukt het nog steeds niet? Neem contact op met {organization}.",
     "issuanceRelyingPartyErrorTitle": "Sorry, er gaat iets mis",
-    "issuanceRequestedAttributeDescription": "Om je kaarten te ontvangen, deel je je {attribute} zodat {organization} zeker weet dat jij het bent.",
+    "issuanceRequestedAttributeDescription": "Deel je {attribute} om je kaarten te ontvangen. Zo weet {organization} zeker dat jij het bent.",
     "@issuanceRequestedAttributeDescription": {
         "placeholders": {
             "attribute": {
@@ -923,7 +923,7 @@
         }
     },
     "issuanceReviewCardsPageToggleAddCta": "Bekijk details",
-    "issuanceStopSheetDescription": "Als je stopt, worden er geen kaarten toegevoegd vanuit {organization} aan je NL Wallet.",
+    "issuanceStopSheetDescription": "Als je stopt, worden de kaarten van {organization} niet toegevoegd aan je NL Wallet.",
     "@issuanceStopSheetDescription": {
         "placeholders": {
             "organization": {
@@ -933,15 +933,15 @@
         }
     },
     "issuanceStopSheetNegativeCta": "Nee",
-    "issuanceStopSheetPositiveCta": "Ja, stoppen",
+    "issuanceStopSheetPositiveCta": "Ja, ik wil stoppen",
     "issuanceStopSheetReportIssueCta": "Wil je een probleem melden?",
     "issuanceStopSheetTitle": "Weet je zeker dat je wilt stoppen?",
     "issuanceStoppedPageCloseCta": "Sluiten",
-    "issuanceStoppedPageDescription": "Omdat je bent gestopt zijn er geen gegevens opgehaald.",
-    "issuanceStoppedPageGiveFeedbackCta": "Geef feedback",
+    "issuanceStoppedPageDescription": "Er zijn geen gegevens opgehaald.",
+    "issuanceStoppedPageGiveFeedbackCta": "Deel je mening",
     "issuanceStoppedPageTitle": "Delen gestopt",
     "issuanceStoppedPageToWebsiteCta": "Ga naar website",
-    "issuanceSuccessPageCardsAddedSubtitle": "{cards, plural, one {Je kaarten staan nu in het app-overzicht en zijn klaar voor gebruik.} other {Je kaart staat nu in het app-overzicht en is klaar voor gebruik.}}",
+    "issuanceSuccessPageCardsAddedSubtitle": "{cards, plural, one {Je kaart staat nu in jouw overzicht. Je kunt de kaart meteen gebruiken.} other {Je kaarten staan nu in jouw overzicht. Je kunt ze meteen gebruiken.}}",
     "@issuanceSuccessPageCardsAddedSubtitle": {
         "placeholders": {
             "cards": {
@@ -1009,7 +1009,7 @@
     },
     "missingAttributesPageShowDetailsCta": "Bekijk details",
     "missingAttributesPageTitle": "Je mist gegevens",
-    "missingAttributesSheetAttributesTitle": "Gevraagde attributen",
+    "missingAttributesSheetAttributesTitle": "Gevraagde gegevens",
     "missingAttributesSheetTitle": "Foutdetails",
     "mockDigidScreenAcceptCta": "inloggen",
     "mockDigidScreenDeclineCta": "annuleren",
@@ -1019,7 +1019,7 @@
     "mockDigidScreenHeaderTitle": "Inloggen",
     "mockDigidScreenSignInOrganization": "Rijksdienst voor Identiteits­gegevens",
     "mockDigidScreenTitle": "Vertrouwd inloggen met DigiD",
-    "moveStoppedDialogBody": "Er zijn geen gegevens verplaatst naar dit apparaat.\n\nJe NL Wallet is nog steeds actief op je andere apparaat.",
+    "moveStoppedDialogBody": "Er zijn geen gegevens naar dit apparaat verplaatst.\n\nJe NL Wallet werkt nog op je andere apparaat.",
     "moveStoppedDialogTitle": "Verplaatsing gestopt",
     "organizationApprovePageApproveCta": "Delen",
     "organizationApprovePageCancelLoginCta": "Stop",
@@ -1083,8 +1083,8 @@
     "pinEnteredDigitsAnnouncement": "{count, plural, one {{count} cijfer over} other {{count} cijfers over}}",
     "pinEnteredWCAGAnnouncement": "Pincode ingevoerd",
     "pinErrorDialogCloseCta": "SLUITEN",
-    "pinErrorDialogFinalRoundFinalAttempt": "Je mag het nog 1 keer proberen. Als de volgende pincode ongeldig is wordt de app permanent geblokkeerd.",
-    "pinErrorDialogFinalRoundNonFinalAttempt": "Je mag het nog {count} keer proberen. Na {count} ongeldige pincodes wordt de app permanent geblokkeerd.",
+    "pinErrorDialogFinalRoundFinalAttempt": "Je mag het nog 1 keer proberen. Voer je een ongeldige pincode in? Dan wordt de app permanent geblokkeerd.",
+    "pinErrorDialogFinalRoundNonFinalAttempt": "Je mag het nog {count} keer proberen. Voer je {count} keer een ongeldige pincode in? Dan wordt de app permanent geblokkeerd.",
     "@pinErrorDialogFinalRoundNonFinalAttempt": {
         "placeholders": {
             "count": {
@@ -1094,7 +1094,7 @@
         }
     },
     "pinErrorDialogForgotCodeCta": "PINCODE VERGETEN?",
-    "pinErrorDialogNonFinalRoundFinalAttempt": "Je mag het nog 1 keer proberen. Als de volgende pincode ongeldig is wordt de app tijdelijk geblokkeerd.",
+    "pinErrorDialogNonFinalRoundFinalAttempt": "Je mag het nog 1 keer proberen. Voer je een ongeldige pincode in? Dan wordt de app tijdelijk geblokkeerd.",
     "pinErrorDialogNonFinalRoundInitialAttempt": "Verkeerde pincode. Probeer het opnieuw.",
     "pinErrorDialogNonFinalRoundNonFinalAttempt": "Je mag het nog {count} keer proberen.",
     "@pinErrorDialogNonFinalRoundNonFinalAttempt": {
@@ -1105,7 +1105,7 @@
             }
         }
     },
-    "pinErrorDialogRestartSetupWarning": "Je mag het nog 1 keer proberen. Als de volgende pincode ongeldig is, zal het aanmaken proces opnieuw starten vanaf het begin.",
+    "pinErrorDialogRestartSetupWarning": "Je mag het nog 1 keer proberen. Voer je een verkeerde pincode in? Dan moet je je NL Wallet opnieuw aanmaken.",
     "pinErrorDialogTitle": "Verkeerde pincode",
     "pinFieldAnnouncementLabel": "{count, plural, one {Toegangscode, {count} cijfer over} other {Toegangscode, {count} cijfers over}}",
     "pinKeyboardWCAGBackspaceLabel": "Verwijder",
@@ -1124,9 +1124,9 @@
             }
         }
     },
-    "pinValidationErrorDialogAscendingOrDescendingDigitsError": "Gebruik geen cijfers op volgorde. Kies een andere pincode.",
+    "pinValidationErrorDialogAscendingOrDescendingDigitsError": "Je pincode mag geen opeenvolgende cijfers gebruiken. Kies een andere pincode.",
     "pinValidationErrorDialogDefaultError": "Kies een andere pincode",
-    "pinValidationErrorDialogTitle": "Deze pincode is te simpel",
+    "pinValidationErrorDialogTitle": "Deze pincode is te eenvoudig",
     "pinValidationErrorDialogTooFewUniqueDigitsError": "Kies een pincode met verschillende cijfers.",
     "placeholderScreenContractDescription": "Hier komt het contract te staan.",
     "placeholderScreenGenericDescription": "Probeer het later opnieuw.",
@@ -1181,7 +1181,7 @@
     "policyScreenTitle": "Afspraken",
     "privacySectionCta": "Lees hoe de organisatie jouw gegevens gebruikt",
     "privacySectionTitle": "Privacybeleid",
-    "qrActionButtonSubtitle": "Scan QR of laat je QR-code zien",
+    "qrActionButtonSubtitle": "Scan QR-code of toon je eigen QR-code",
     "qrActionButtonTitle": "Start je actie",
     "qrActionSheetDescription": "Kies wat je wilt doen.",
     "qrActionSheetScanQrDescription": "Scan de QR-code van de organisatie. Of van een ander apparaat.",
@@ -1226,13 +1226,13 @@
     "recoverPinGenericErrorTitle": "Sorry, er gaat iets mis",
     "recoverPinGenericLoadingTitle": "Even geduld",
     "recoverPinIntroPageDescription": "Zo kun je een nieuwe pincode aanmaken.",
-    "recoverPinIntroPageOpenDigidCta": "Open de DigiD app",
+    "recoverPinIntroPageOpenDigidCta": "Open de DigiD-app",
     "recoverPinIntroPageTitle": "Log in met DigiD om te laten zien dat jij het bent",
     "recoverPinLoadingDigidUrlDescription": "DigiD app wordt geopend",
     "recoverPinLoginCancelledPageDescription": "Wil je toch jouw persoonsgegevens ophalen? Log dan opnieuw in bij DigiD.",
     "recoverPinLoginCancelledPageRetryCta": "Opnieuw inloggen",
     "recoverPinLoginCancelledPageTitle": "Inloggen gestopt",
-    "recoverPinOpenDigidWebsiteCta": "Ga naar DigiD-website",
+    "recoverPinOpenDigidWebsiteCta": "Ga naar de website van DigiD",
     "recoverPinStopSheetDescription": "Als je stopt, moet je opnieuw inloggen met DigiD om je nieuwe pincode aan te maken.",
     "recoverPinStopSheetNegativeCta": "Nee",
     "recoverPinStopSheetPositiveCta": "Ja, stop",
@@ -1254,16 +1254,16 @@
     "renewPidCheckDetailsPageTitle": "Kloppen de gegevens?",
     "renewPidConfirmPinPageTitle": "Geef akkoord met pincode",
     "renewPidDigidLoginCancelledDescription": "Als je nog steeds je persoonlijke gegevens wilt ophalen, log dan opnieuw in met DigiD.",
-    "renewPidDigidLoginCancelledOpenWebsiteCta": "Ga naar DigiD-website",
+    "renewPidDigidLoginCancelledOpenWebsiteCta": "Ga naar de website van DigiD",
     "renewPidDigidLoginCancelledRetryCta": "Opnieuw inloggen",
     "renewPidDigidLoginCancelledTitle": "Login gestopt",
     "renewPidDigidMismatchPageDescription": "Deze NL Wallet hoort niet bij dit DigiD-account.\n\nLog in met het DigiD-account waarmee je deze NL Wallet hebt aangemaakt.",
-    "renewPidDigidMismatchPageOpenWebsiteCta": "Ga naar DigiD-website",
+    "renewPidDigidMismatchPageOpenWebsiteCta": "Ga naar de website van DigiD",
     "renewPidDigidMismatchPageRetryCta": "Opnieuw inloggen",
     "renewPidDigidMismatchPageTitle": "Verkeerde DigiD",
     "renewPidIntroPageDescription": "Op deze manier vervang je jouw persoonlijke gegevens kaart.",
-    "renewPidIntroPageDigidWebsiteCta": "Ga naar DigiD-website",
-    "renewPidIntroPageLoginWithDigidCta": "Open de DigiD app",
+    "renewPidIntroPageDigidWebsiteCta": "Ga naar de website van DigiD",
+    "renewPidIntroPageLoginWithDigidCta": "Open de DigiD-app",
     "renewPidIntroPageTitle": "Log in met DigiD om te laten zien dat jij het bent",
     "renewPidLoadingDigidUrlDescription": "DigiD wordt geopend",
     "renewPidLoadingDigidUrlTitle": "Even geduld",
@@ -1315,7 +1315,7 @@
         }
     },
     "requestDetailScreenTitle": "Aanvraag details",
-    "requestDetailsScreenAttributesSubtitle": "{count, plural, one {Alleen het volgende gegeven werd gevraagd.} other {Alleen deze volgende {count} gegevens werden gevraagd.}}",
+    "requestDetailsScreenAttributesSubtitle": "{count, plural, one {Deze informatie werd er gevraagd.} other {Deze gegevens werden er gevraagd.}}",
     "@requestDetailsScreenAttributesSubtitle": {
         "placeholders": {
             "count": {
@@ -1325,24 +1325,24 @@
         }
     },
     "requestDetailsScreenAttributesTitle": "Gevraagde gegevens",
-    "requestNotificationPermissionSheetDescription": "Je ontvangt berichten over wijzigingen aan je kaarten, app-updates en andere belangrijke meldingen. Ook als je de app niet opent.\n\nJe kunt dit later aan- of uitzetten in Instellingen.",
+    "requestNotificationPermissionSheetDescription": "Je ontvangt meldingen op je telefoon. Bijvoorbeeld over wijzigingen aan je kaarten en updates van de app.\n\nJe kunt dit aan- of uitzetten in de instellingen.",
     "requestNotificationPermissionSheetNegativeCta": "Niet nu",
-    "requestNotificationPermissionSheetPositiveCta": "Ja, zet aan",
+    "requestNotificationPermissionSheetPositiveCta": "Ja, zet meldingen aan",
     "requestNotificationPermissionSheetTitle": "Wil je belangrijke updates ontvangen?",
     "resetWalletDialogBody": "Hiermee worden al je gegevens verwijderd. Je kunt de NL Wallet daarna opnieuw aanmaken.",
     "resetWalletDialogCancelCta": "ANNULEREN",
     "resetWalletDialogConfirmCta": "JA, VERWIJDEREN",
     "resetWalletDialogTitle": "Wil je alle gegevens verwijderen?",
-    "reviewRevocationCodeScreenDescription": "Met deze code kun je deze NL Wallet van deze telefoon verwijderen als je telefoon kwijt of gestolen is.\n\nBewaar de code op een veilige plek, maar niet op je telefoon. Deel de code met niemand.",
-    "reviewRevocationCodeScreenSuccessCta": "Ik heb het opgeschreven",
-    "reviewRevocationCodeScreenSuccessDescription": "Je 18-tekens verwijder-code is:",
-    "reviewRevocationCodeScreenSuccessTitle": "Schrijf nu je verwijder-code op",
+    "reviewRevocationCodeScreenDescription": "Deze code is niet hetzelfde als je pincode.\n\nDeze code gebruik je om de NL Wallet van je telefoon te verwijderen. Bijvoorbeeld als je telefoon kwijt of gestolen is.\n\nBewaar de code niet op je telefoon, maar op een veilige plek. Deel deze code met niemand.",
+    "reviewRevocationCodeScreenSuccessCta": "Ik heb de code opgeschreven",
+    "reviewRevocationCodeScreenSuccessDescription": "Dit is je verwijder-code van 18 tekens:",
+    "reviewRevocationCodeScreenSuccessTitle": "Schrijf je verwijder-code op",
     "reviewRevocationCodeScreenTitle": "Bekijk je verwijder-code",
     "reviewRevocationCodeScreenViewCta": "Bekijk",
-    "revocationCodeScreenCodeFooter": "Je vindt de code later terug in Menu > Instellingen en beveiliging > Bekijk je verwijder-code.",
-    "revocationCodeScreenCodeHeader": "Je 18-tekens verwijder-code is:",
-    "revocationCodeScreenContinueCta": "Ik heb het opgeschreven",
-    "revocationCodeScreenDescription": "Met deze code kun je deze NL Wallet van deze telefoon verwijderen als je telefoon kwijt of gestolen is.\n\nBewaar de code op een veilige plek, maar niet op je telefoon. Deel de code met niemand.",
+    "revocationCodeScreenCodeFooter": "Wil je je code terugvinden in deze app? Ga naar Menu → Instellingen en beveiliging → Bekijk je verwijder-code.",
+    "revocationCodeScreenCodeHeader": "Dit is je verwijder-code van 18 tekens:",
+    "revocationCodeScreenContinueCta": "Ik heb de code opgeschreven",
+    "revocationCodeScreenDescription": "Deze code is niet hetzelfde als je pincode.\n\nDeze code gebruik je om de NL Wallet van je telefoon te verwijderen. Bijvoorbeeld als je telefoon kwijt of gestolen is.\n\nBewaar de code niet op je telefoon, maar op een veilige plek. Deel deze code met niemand.",
     "revocationCodeScreenTitle": "Schrijf nu je verwijder-code op",
     "rootDetectedScreenDescription": "Om je gegevens te beschermen, kun je de NL Wallet niet op dit apparaat gebruiken. \n\nDit apparaat is niet meer in de originele staat en is daarom niet veilig. Bekijk de hulppagina voor meer informatie.",
     "rootDetectedScreenTitle": "Je apparaat is niet veilig",
@@ -1367,7 +1367,7 @@
     "settingsScreenShowRevocationCodeCta": "Bekijk je verwijder-code",
     "settingsScreenTitle": "Instellingen en beveiliging",
     "settingsScreenTransferWalletCta": "NL Wallet verplaatsen",
-    "setupBiometricsPageDescription": "Met {supportedBiometrics} open je NL Wallet sneller.\n\nJe gebruikt nog steeds je pincode als je gegevens deelt.",
+    "setupBiometricsPageDescription": "Met {supportedBiometrics} open je sneller jouw NL Wallet.\n\nDeel je gegevens? Dan gebruik je jouw pincode.",
     "setupBiometricsPageEnableCta": "Zet aan",
     "setupBiometricsPageLocalizedReason": "Om de app te openen",
     "setupBiometricsPageSkipCta": "Overslaan",
@@ -1381,9 +1381,9 @@
         }
     },
     "setupSecurityCompletedPageCreateWalletCta": "Volgende",
-    "setupSecurityCompletedPageDescription": "Vergeet je pincode niet. Je hebt die nodig om de app te openen en gegevens te delen.",
+    "setupSecurityCompletedPageDescription": "Vergeet je pincode niet. Daarmee open je de app en deel je gegevens.\n\nTip: schrijf de pincode ergens op.",
     "setupSecurityCompletedPageTitle": "Je NL Wallet is beveiligd",
-    "setupSecurityCompletedPageWithBiometricsDescription": "Vergeet je nieuwe pincode niet. Je hebt die nodig om gegevens te delen. Met {supportedBiometrics} kun je alleen de app openen.",
+    "setupSecurityCompletedPageWithBiometricsDescription": "Met {supportedBiometrics} open je de app. \n\nOm gegevens te delen gebruik je je pincode. Vergeet je pincode daarom niet.",
     "@setupSecurityCompletedPageWithBiometricsDescription": {
         "placeholders": {
             "supportedBiometrics": {
@@ -1393,9 +1393,9 @@
         }
     },
     "setupSecurityConfirmationPageTitle": "Gelukt! Herhaal je pincode",
-    "setupSecurityLoadingPageDescription": "Pincode wordt opgeslagen",
+    "setupSecurityLoadingPageDescription": "Je pincode wordt opgeslagen",
     "setupSecurityLoadingPageTitle": "Even geduld",
-    "setupSecurityScreenWCAGPinChosenAnnouncement": "Pincode gekozen. Herhaal pincode om te bevestigen.",
+    "setupSecurityScreenWCAGPinChosenAnnouncement": "Pincode gekozen. Herhaal je pincode om te bevestigen.",
     "setupSecuritySelectPinPageTitle": "Kies een pincode van 6 cijfers",
     "sharedAttributesCardChangeCardCta": "Wissel kaart",
     "sharedAttributesCardCta": "Bekijk",
@@ -1446,7 +1446,7 @@
     "stopDigidLoginDialogNegativeCta": "ANNULEREN",
     "stopDigidLoginDialogPositiveCta": "INLOGGEN STOPPEN",
     "stopDigidLoginDialogSubtitle": "Als je stopt, moet je opnieuw beginnen.",
-    "stopDigidLoginDialogTitle": "DigiD inloggen stoppen?",
+    "stopDigidLoginDialogTitle": "Wil je het inloggen met je DigiD stoppen?",
     "stopToResetPinDialogCancelCta": "Nee",
     "stopToResetPinDialogConfirmCta": "Ja, Stop",
     "stopToResetPinDialogDescriptionDisclosureVariant": "Als je stopt, worden er geen gegevens gedeeld met {organisation}\n\nJe kunt daarna een nieuwe pincode maken.",
@@ -1473,7 +1473,7 @@
     "stopToResetPinDialogTitleIssuanceVariant": "Stop met kaart(en) toevoegen om een nieuwe pincode te maken.",
     "stopToResetPinDialogTitleLoginVariant": "Stop met inloggen om een nieuwe pincode te maken.",
     "stopToResetPinDialogTitleTransferVariant": "Stop met NL Wallet verplaatsen om een nieuwe pincode te maken.",
-    "tourBannerTitle": "Ontdek hoe NL Wallet werkt en wat je met de app kunt doen",
+    "tourBannerTitle": "Ontdek hoe de NL Wallet werkt en wat je met de app kunt",
     "tourOverviewScreenItemWCAGLabel": "Speel \"{name}\" video af",
     "tourOverviewScreenSubtitle": "Bekijk een korte video of lees hoe NL Wallet werkt.",
     "tourOverviewScreenTitle": "Ontdek hoe NL Wallet werkt en wat je met de app kunt doen",
@@ -1552,25 +1552,25 @@
     "walletPersonalizeCheckDataOfferingPageSubtitle": "Als je gegevens kloppen, dan krijg je een Persoonsgegevens-kaart.",
     "walletPersonalizeCheckDataOfferingPageTitle": "Kloppen je gegevens?",
     "walletPersonalizeConfirmPinPageTitle": "Geef akkoord met pincode",
-    "walletPersonalizeDataIncorrectScreenDescription": "Als je gegevens niet kloppen, kan dat voor problemen zorgen. Voeg daarom gegevens niet toe.",
+    "walletPersonalizeDataIncorrectScreenDescription": "Kloppen je gegevens niet? Voeg ze dan niet toe.",
     "walletPersonalizeDataIncorrectScreenHowToResolveBulletPoints": "Neem contact op met jouw gemeente om je gegevens te laten aanpassen.\nWacht op een bericht van je gemeente dat de aanpassing is gelukt.\nLog opnieuw in met DigiD om de juiste gegevens op te halen.",
     "walletPersonalizeDataIncorrectScreenHowToResolveTitle": "Hoe kan ik foute gegevens aanpassen?",
-    "walletPersonalizeDataIncorrectScreenNotYourDataDescription": "Voeg de gegevens niet toe en log in met je eigen DigiD.",
+    "walletPersonalizeDataIncorrectScreenNotYourDataDescription": "Voeg de gegevens dan niet toe. Log in met je eigen DigiD.",
     "walletPersonalizeDataIncorrectScreenNotYourDataTitle": "Zijn dit niet jouw gegevens?",
     "walletPersonalizeDataIncorrectScreenPrimaryCta": "Gegevens niet toevoegen",
     "walletPersonalizeDataIncorrectScreenSubhead": "Kloppen de gegevens niet?",
     "walletPersonalizeDigidCancelledPageDescription": "Wil je toch jouw persoonsgegevens ophalen? Log dan opnieuw in bij DigiD.",
     "walletPersonalizeDigidCancelledPageTitle": "Inloggen gestopt",
     "walletPersonalizeDigidErrorPageDescription": "Wil je toch jouw persoonsgegevens ophalen? Log dan opnieuw in bij DigiD.",
-    "walletPersonalizeDigidErrorPageDigidWebsiteCta": "Ga naar DigiD-website",
+    "walletPersonalizeDigidErrorPageDigidWebsiteCta": "Ga naar de website van DigiD",
     "walletPersonalizeDigidErrorPageLoginWithDigidCta": "Opnieuw inloggen",
     "walletPersonalizeDigidErrorPageTitle": "Inloggen niet gelukt",
     "walletPersonalizeIntroPageDescription": "Zo haal je je Persoonsgegevens-kaart op.",
-    "walletPersonalizeIntroPageDigidWebsiteCta": "Ga naar DigiD-website",
-    "walletPersonalizeIntroPageLoginWithDigidCta": "Open de DigiD app",
+    "walletPersonalizeIntroPageDigidWebsiteCta": "Ga naar de website van DigiD",
+    "walletPersonalizeIntroPageLoginWithDigidCta": "Open de DigiD-app",
     "walletPersonalizeIntroPageTitle": "Log in met DigiD om te laten zien dat jij het bent",
     "walletPersonalizeScreenAddingCardsSubtitle": "Kaart wordt toegevoegd",
-    "walletPersonalizeScreenAwaitingUserAuthTitle": "Wachten op je gegevens. Ga verder in je DigiD-app.",
+    "walletPersonalizeScreenAwaitingUserAuthTitle": "Wachten op je gegevens. Ga verder in je DigiD-app",
     "walletPersonalizeScreenDigidLoadingStopCta": "Stop",
     "walletPersonalizeScreenExitSheetCancelCta": "Nee",
     "walletPersonalizeScreenExitSheetConfirmCta": "Ja, stoppen",
@@ -1578,21 +1578,21 @@
     "walletPersonalizeScreenExitSheetTitle": "Stop",
     "walletPersonalizeScreenLoadingDigiDUrlDescription": "DigiD app wordt geopend",
     "walletPersonalizeScreenLoadingDigiDUrlTitle": "Even geduld",
-    "walletPersonalizeScreenLoadingSubtitle": "De aanvraag wordt verwerkt",
+    "walletPersonalizeScreenLoadingSubtitle": "Je aanvraag wordt verwerkt",
     "walletPersonalizeScreenLoadingTitle": "Even geduld",
-    "walletPersonalizeScreenProcessingDigiDResultDescription": "Gegevens worden opgehaald",
+    "walletPersonalizeScreenProcessingDigiDResultDescription": "Je gegevens worden opgehaald",
     "walletPersonalizeScreenProcessingDigiDResultTitle": "Even geduld",
     "walletPersonalizeSetupFailedScreenCta": "Probeer opnieuw",
     "walletPersonalizeSetupFailedScreenDescription": "Je hebt te vaak een ongeldige pincode ingevuld. Kies een nieuwe pincode en begin opnieuw.",
     "walletPersonalizeSetupFailedScreenHeadline": "Aanmaken mislukt",
     "walletPersonalizeSuccessPageContinueCta": "Naar mijn overzicht",
-    "walletPersonalizeSuccessPageDescription": "Je kunt de gegevens in deze kaart delen of gebruiken om in te loggen.",
+    "walletPersonalizeSuccessPageDescription": "Je kunt de gegevens in deze kaart delen met de organisatie. Je kunt ook inloggen bij de website van de organisatie.",
     "walletPersonalizeSuccessPageTitle": "Je NL Wallet is klaar",
     "walletTransferAwaitingConfirmationPageCta": "Stop",
-    "walletTransferAwaitingConfirmationPageDescription": "Kies ‘Ja, verplaatsen’ en voer je pincode in op je andere apparaat als je de NL Wallet naar dit apparaat wilt verplaatsen.\n\nWacht dan tot de verplaatsing op beide apparaten is afgerond.\n\nDeze actie kan niet ongedaan worden gemaakt.",
+    "walletTransferAwaitingConfirmationPageDescription": "Kies 'Ja, verplaatsen'. Voer daarna je pincode in op je andere apparaat. Zo verplaats je de NL Wallet naar dit apparaat.\n\nWacht tot de verplaatsing is gelukt.\n\nLet op: je kunt deze actie niet ongedaan maken.",
     "walletTransferAwaitingConfirmationPageTitle": "Bevestig op je andere apparaat",
     "walletTransferAwaitingScanPageCenterQrCta": "Centreer de QR-code op het scherm",
-    "walletTransferAwaitingScanPageDescription": "Gebruik de QR-scanner in de NL Wallet op je andere apparaat.",
+    "walletTransferAwaitingScanPageDescription": "Scan de QR-code in de NL Wallet-app met je andere apparaat.",
     "walletTransferAwaitingScanPageQrWCAGLabel": "QR-code. Scan deze code met de NL Wallet op je andere telefoon.",
     "walletTransferAwaitingScanPageTitle": "Scan de onderstaande QR-code",
     "walletTransferFaqScreenFooter": "Je gegevens staan nu op je nieuwe telefoon. De NL Wallet app op je oude telefoon is leeg en niet meer actief.",
@@ -1612,34 +1612,34 @@
     "walletTransferScreenStoppedTitle": "Gestopt",
     "walletTransferSourceConfirmPinPageTitle": "Geef akkoord met pincode",
     "walletTransferSourceScreenIntroductionCta": "Ja, verplaats",
-    "walletTransferSourceScreenIntroductionDescription": "Na het verplaatsen werkt de NL Wallet niet meer op dit apparaat.",
-    "walletTransferSourceScreenIntroductionTitle": "Wil je je NL Wallet naar je andere apparaat verplaatsen?",
-    "walletTransferSourceScreenStoppedDescription": "Omdat je gestopt bent, worden er geen gegevens naar je andere apparaat verplaatst.",
+    "walletTransferSourceScreenIntroductionDescription": "Verplaats je jouw NL Wallet? Dan werkt die niet meer op dit apparaat.",
+    "walletTransferSourceScreenIntroductionTitle": "Wil je jouw NL Wallet naar je andere apparaat verplaatsen?",
+    "walletTransferSourceScreenStoppedDescription": "Er worden geen gegevens naar je andere apparaat verplaatst.",
     "walletTransferSourceScreenStoppedForgotPinCta": "Naar pincode vergeten",
     "walletTransferSourceScreenStoppedForgotPinVariantDescription": "Omdat je bent gestopt, wordt er geen data naar je andere apparaat verplaatst.\n\nJe kunt nu een nieuwe pincode aanmaken. Daarna kun je de overdracht opnieuw starten.",
     "walletTransferSourceScreenSuccessCta": "Maak nieuwe NL Wallet aan",
-    "walletTransferSourceScreenSuccessDescription": "Deze app is leeg en niet meer actief.\n\nSluit deze app af of maak een nieuwe NL Wallet aan op dit apparaat.",
+    "walletTransferSourceScreenSuccessDescription": "Je hebt geen NL Wallet op dit apparaat.\n\nWil je een nieuwe wallet aanmaken of een bestaande wallet naar dit apparaat verplaatsen? Maak dan een NL Wallet aan op dit apparaat.",
     "walletTransferSourceScreenSuccessTitle": "Verplaatsen gelukt",
-    "walletTransferSourceScreenTransferringDescription": "Sluit dit scherm niet of stop deze actie niet. Dit kan enkele minuten duren.",
-    "walletTransferSourceScreenTransferringTitle": "Even geduld, NL Wallet wordt verplaatst",
+    "walletTransferSourceScreenTransferringDescription": "Sluit dit scherm niet. Het verplaatsen kan enkele minuten duren.",
+    "walletTransferSourceScreenTransferringTitle": "Even geduld, je NL Wallet wordt verplaatst",
     "walletTransferSourceStopSheetCancelCta": "Nee",
     "walletTransferSourceStopSheetConfirmCta": "Ja, stop",
     "walletTransferSourceStopSheetDescription": "Als je stopt, worden er geen gegevens verplaatst naar jouw andere apparaat.",
     "walletTransferSourceStopSheetTitle": "Weet je zeker dat je wilt stoppen?",
-    "walletTransferTargetOptOutDialogDescription": "Er wordt een nieuwe NL Wallet aangemaakt op dit apparaat. NL Wallet-apps zijn niet met elkaar verbonden.",
+    "walletTransferTargetOptOutDialogDescription": "Er wordt een nieuwe NL Wallet aangemaakt op dit apparaat.\n\nLet op: heb je de NL Wallet-app op een ander apparaat? Dan is die niet verbonden met deze app.",
     "walletTransferTargetOptOutDialogTitle": "Nieuwe NL Wallet aanmaken?",
     "walletTransferTargetScreenIntroductionDescription": "Je hebt al een NL Wallet op een ander apparaat. Je kunt al je kaarten en activiteiten naar dit apparaat verplaatsen.  \n\nNa het verplaatsen werkt de NL Wallet alleen op dit apparaat.",
     "walletTransferTargetScreenIntroductionOptInCta": "Ja, verplaats",
     "walletTransferTargetScreenIntroductionOptOutCta": "Nee, maak een nieuwe NL Wallet",
     "walletTransferTargetScreenIntroductionTitle": "Wil je je NL Wallet naar dit apparaat verplaatsen?",
-    "walletTransferTargetScreenStoppedDescription": "Omdat je gestopt bent, worden er geen gegevens naar dit apparaat verplaatst.",
+    "walletTransferTargetScreenStoppedDescription": "Er worden geen gegevens naar dit apparaat verplaatst.",
     "walletTransferTargetScreenSuccessCta": "Naar mijn overzicht",
-    "walletTransferTargetScreenSuccessDescription": "Al jouw gegevens zitten nu in deze NL Wallet app.",
+    "walletTransferTargetScreenSuccessDescription": "Al jouw gegevens staan nu in deze NL Wallet.",
     "walletTransferTargetScreenSuccessTitle": "Gelukt! Je NL Wallet is klaar",
-    "walletTransferTargetScreenTransferringDescription": "Sluit dit scherm niet en stop deze actie niet. Het verplaatsen duurt enkele minuten.",
-    "walletTransferTargetScreenTransferringTitle": "Even geduld, NL Wallet wordt verplaatst naar dit apparaat",
+    "walletTransferTargetScreenTransferringDescription": "Sluit dit scherm niet. Het verplaatsen duurt enkele minuten.",
+    "walletTransferTargetScreenTransferringTitle": "Even geduld. Je NL Wallet wordt naar dit apparaat verplaatst.",
     "walletTransferTargetStopSheetCancelCta": "Nee",
-    "walletTransferTargetStopSheetConfirmCta": "Ja, stop",
+    "walletTransferTargetStopSheetConfirmCta": "Ja, ik wil stoppen",
     "walletTransferTargetStopSheetDescription": "Als je stopt, worden er geen gegevens naar dit apparaat verplaatst.",
     "walletTransferTargetStopSheetTitle": "Weet je zeker dat je wilt stoppen?"
 }
