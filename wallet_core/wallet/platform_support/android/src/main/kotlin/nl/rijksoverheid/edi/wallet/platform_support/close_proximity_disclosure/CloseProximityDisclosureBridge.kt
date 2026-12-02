@@ -155,6 +155,15 @@ class CloseProximityDisclosureBridge(
                 this.encodedSessionTranscript = encodedSessionTranscript
             }
         }
+
+        // Wipes the key material. SessionEncryption owns eDeviceKey once created and closes it as
+        // well; both closes are idempotent, so this is safe to call from every teardown path.
+        suspend fun closeKeys() {
+            sessionMutex.withLock {
+                sessionEncryption?.close()
+                eDeviceKey.close()
+            }
+        }
     }
 
     // UniFFI/Rust can reach these suspend bridge methods from unrelated coroutines. Serialize
@@ -191,17 +200,22 @@ class CloseProximityDisclosureBridge(
 
     private suspend fun createSession(channel: CloseProximityDisclosureChannel): ActiveSession {
         val eDeviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
-        val advertisedTransports = advertiseTransports(buildBleConnectionMethod())
-        val encodedDeviceEngagement = createEncodedDeviceEngagement(
-            eDeviceKey = eDeviceKey,
-            advertisedTransports = advertisedTransports,
-        )
-        return ActiveSession(
-            channel = channel,
-            transports = advertisedTransports,
-            eDeviceKey = eDeviceKey,
-            encodedDeviceEngagement = encodedDeviceEngagement,
-        )
+        return try {
+            val advertisedTransports = advertiseTransports(buildBleConnectionMethod())
+            val encodedDeviceEngagement = createEncodedDeviceEngagement(
+                eDeviceKey = eDeviceKey,
+                advertisedTransports = advertisedTransports,
+            )
+            ActiveSession(
+                channel = channel,
+                transports = advertisedTransports,
+                eDeviceKey = eDeviceKey,
+                encodedDeviceEngagement = encodedDeviceEngagement,
+            )
+        } catch (exception: Exception) {
+            eDeviceKey.close()
+            throw exception
+        }
     }
 
     private fun buildBleConnectionMethod(): MdocConnectionMethodBle =
@@ -398,7 +412,7 @@ class CloseProximityDisclosureBridge(
         // and state-watcher jobs before close(), which otherwise races open()'s transport mutex.
         session.connectionJob?.cancelAndJoin()
         session.cancelReadJobAndJoin()
-        closeSessionTransports(session)
+        closeSessionTransportsAndKeys(session)
         runCatching { session.channel.sendUpdate(update = CloseProximityDisclosureUpdate.Closed) }
     }
 
@@ -549,6 +563,8 @@ class CloseProximityDisclosureBridge(
 
         if (!isSessionActive(session)) {
             transport.close()
+            // The session may have been torn down before this SessionEncryption was stored in it.
+            newContext.sessionEncryption.close()
             return null
         }
         return newContext
@@ -645,7 +661,7 @@ class CloseProximityDisclosureBridge(
         update: CloseProximityDisclosureUpdate,
     ) {
         val shouldReport = clearSession(session)
-        closeSessionTransports(session)
+        closeSessionTransportsAndKeys(session)
         if (shouldReport) {
             runCatching { session.channel.sendUpdate(update = update) }
         }
@@ -687,7 +703,7 @@ class CloseProximityDisclosureBridge(
         exception: Exception,
     ) {
         val shouldReport = clearSession(session)
-        closeSessionTransports(session)
+        closeSessionTransportsAndKeys(session)
         if (shouldReport) {
             runCatching {
                 session.channel.sendUpdate(
@@ -713,13 +729,15 @@ class CloseProximityDisclosureBridge(
         failSession(session = session, exception = exception)
     }
 
-    private suspend fun closeSessionTransports(session: ActiveSession) {
+    private suspend fun closeSessionTransportsAndKeys(session: ActiveSession) {
         // Multipaz expects transport.close() to tear down in-flight BLE work: the transport cancels
         // its current job and the Android peripheral manager closes incomingMessages, which wakes
         // waitForMessage() and lets replaced sessions die without reattaching to the new one.
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/commonMain/kotlin/org/multipaz/mdoc/transport/BleTransportPeripheralMdoc.kt#L206-L214
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/androidMain/kotlin/org/multipaz/mdoc/transport/BlePeripheralManagerAndroid.kt#L567-L579
         session.transports.forEach { runCatching { it.close() } }
+        // Only after the transports are closed, so a message encrypted concurrently can no longer be sent.
+        session.closeKeys()
     }
 
     private fun ByteArray.toUByteList(): List<UByte> = asUByteArray().toList()
