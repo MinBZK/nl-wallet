@@ -199,9 +199,6 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@isaacs/nonrecursive-glob-match@1.0.3':
-    resolution: {integrity: sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==}
-
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
@@ -780,10 +777,6 @@ packages:
     resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
     engines: {node: '>=18'}
 
-  minimatch@11.0.4:
-    resolution: {integrity: sha512-/UJ1dEoVQTjPNDh6SGlUo+ueLMmoHTas4q+8yaAR/5t6nLAIiBDJtoYUh20IYleix7ehiQkgczb84PE3uzHkxg==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
     engines: {node: 20 || >=22}
@@ -1074,15 +1067,15 @@ snapshots:
       '@allurereport/plugin-classic': 3.19.1(preact@11.0.0)
       '@allurereport/plugin-csv': 3.19.1
       '@allurereport/plugin-dashboard': 3.19.1(preact@11.0.0)
-      '@allurereport/plugin-jira': 3.19.1(debug@4.4.3)
+      '@allurereport/plugin-jira': 3.19.1
       '@allurereport/plugin-log': 3.19.1
       '@allurereport/plugin-progress': 3.19.1
       '@allurereport/plugin-slack': 3.19.1
-      '@allurereport/plugin-testops': 3.19.1(debug@4.4.3)
+      '@allurereport/plugin-testops': 3.19.1
       '@allurereport/plugin-testplan': 3.19.1
       '@allurereport/reader': 3.19.1
       '@allurereport/reader-api': 3.19.1
-      '@allurereport/service': 3.19.1(debug@4.4.3)
+      '@allurereport/service': 3.19.1
       '@allurereport/summary': 3.19.1
       glob: 14.0.6
       handlebars: 4.7.10
@@ -1178,7 +1171,7 @@ snapshots:
       - preact
       - react-native-b4a
 
-  '@allurereport/plugin-jira@3.19.1(debug@4.4.3)':
+  '@allurereport/plugin-jira@3.19.1':
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
@@ -1215,7 +1208,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-testops@3.19.1(debug@4.4.3)':
+  '@allurereport/plugin-testops@3.19.1':
     dependencies:
       '@allurereport/ci': 3.19.1(debug@4.4.3)
       '@allurereport/cli-commons': 3.19.1
@@ -1223,7 +1216,7 @@ snapshots:
       '@allurereport/git': 3.19.1
       '@allurereport/plugin-api': 3.19.1
       '@allurereport/reader-api': 3.19.1
-      '@allurereport/service': 3.19.1(debug@4.4.3)
+      '@allurereport/service': 3.19.1
       axios: 1.20.0(debug@4.4.3)
       form-data: 4.0.6
       lodash-es: 4.18.1
@@ -1262,7 +1255,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/service@3.19.1(debug@4.4.3)':
+  '@allurereport/service@3.19.1':
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
@@ -1325,7 +1318,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.4
+      minimatch: 11.0.9
     transitivePeerDependencies:
       - supports-color
 
@@ -1361,8 +1354,6 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
-
-  '@isaacs/nonrecursive-glob-match@1.0.3': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -1469,7 +1460,7 @@ snapshots:
       '@typescript-eslint/types': 8.71.0
       '@typescript-eslint/visitor-keys': 8.71.0
       debug: 4.4.3
-      minimatch: 11.0.4
+      minimatch: 11.0.9
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -1717,7 +1708,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.4
+      minimatch: 11.0.9
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -1961,11 +1952,6 @@ snapshots:
   mime-types@3.0.2:
     dependencies:
       mime-db: 1.54.0
-
-  minimatch@11.0.4:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.0.3
-      brace-expansion: 5.0.12
 
   minimatch@11.0.9:
     dependencies:
