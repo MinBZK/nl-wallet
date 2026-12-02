@@ -243,10 +243,7 @@ class CloseProximityDisclosureBridge(
     private fun waitForConnectionInBackground(session: ActiveSession) {
         session.connectionJob = bridgeScope.launch {
             try {
-                val transport = session.transports.waitForConnection(
-                    eSenderKey = session.eDeviceKey.publicKey,
-                    coroutineScope = this,
-                )
+                val transport = session.transports.waitForConnection(eSenderKey = session.eDeviceKey.publicKey)
                 handleConnectedTransport(session = session, transport = transport)
             } catch (exception: CancellationException) {
                 throw exception
@@ -366,7 +363,7 @@ class CloseProximityDisclosureBridge(
         }
     }
 
-    private fun buildEncryptedDeviceResponse(
+    private suspend fun buildEncryptedDeviceResponse(
         sessionEncryption: SessionEncryption,
         deviceResponse: List<UByte>,
     ): ByteArray =
