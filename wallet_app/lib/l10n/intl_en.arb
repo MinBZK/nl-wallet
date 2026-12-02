@@ -1,7 +1,7 @@
 {
     "@@locale": "en",
-    "@@last_modified": "2026-11-24T15:44:37+01:00",
-    "aboutScreenDescription": "The NL Wallet is created by the Dutch government so that everyone can use digital services safely and easily.\n\nYou can follow the developments on {url}.",
+    "@@last_modified": "2026-12-01T13:33:07+01:00",
+    "aboutScreenDescription": "With NL Wallet, you can easily and safely use different digital services. NL Wallet is developed by the Dutch government.\n\nLearn more about NL Wallet and what you can use it for at {url}.",
     "aboutScreenDescriptionLink": "edi.pleio.nl",
     "@aboutScreenDescriptionLink": {
         "translatable": "false"
@@ -16,8 +16,8 @@
     "activitySummaryCardsDeleted": "{activitySummaryCardsDeleted, plural, one {deleted {count} card} other {deleted {count} cards}}",
     "activitySummaryCardsRenewed": "{activitySummaryCardsRenewed, plural, one {replaced {count} card} other {replaced {count} cards}}",
     "activitySummaryEmpty": "No activities",
-    "activitySummaryLastMonth": "Activities last month",
-    "activitySummaryLastWeek": "Activities last week",
+    "activitySummaryLastMonth": "My activities last month",
+    "activitySummaryLastWeek": "My activities last week",
     "activitySummaryLoggedInMultiple": "logged in to {organizations} and {organization}",
     "activitySummaryLoggedInWith": "logged in to {organization}",
     "activitySummaryLoggedInWithOthers": "{nrOrganizations} other organizations",
@@ -26,7 +26,7 @@
     "activitySummarySharedWith": "shared with {organization}",
     "activitySummarySharedWithMultiple": "shared with {organizations} and {organization}",
     "activitySummarySharedWithOthers": "{nrOrganizations} other organizations",
-    "activitySummaryToday": "Activities today",
+    "activitySummaryToday": "My activities today",
     "appBlockedByUpdateScreenDescription": "You can no longer use this version of the app. Go to the Play Store to update the app.",
     "appBlockedByUpdateScreenDescriptioniOSVariant": "You can no longer use this version of the app. Go to the App Store to update the app.",
     "appBlockedByUpdateScreenTitle": "A new app version is needed",
@@ -71,7 +71,7 @@
             }
         }
     },
-    "biometricSettingsScreenSuccessDescription": "Remember your PIN. You need it to share data. {supportedBiometrics} only opens the app.",
+    "biometricSettingsScreenSuccessDescription": "You can open the app with {supportedBiometrics}. To share your details, you use your PIN. That is why you should not forget your PIN.",
     "@biometricSettingsScreenSuccessDescription": {
         "placeholders": {
             "supportedBiometrics": {
@@ -115,7 +115,7 @@
             }
         }
     },
-    "cardDataIncorrectScreenDescription": "Incorrect data can cause problems. Contact your issuer to have your data changed.\n\nAre you still waiting for an adjustment? It may take a while before it is available in the app.",
+    "cardDataIncorrectScreenDescription": "Contact the organization that issued your card to update your details.\nHave you already updated your details? It may take some time for the changes to appear.",
     "cardDataIncorrectScreenSubhead": "Are your details incorrect?",
     "cardDataScreenIncorrectCta": "Are your details incorrect?",
     "cardDataScreenTitle": "Data from {title}",
@@ -123,9 +123,9 @@
     "cardDetailScreenCardDataPrivacyWarning": "Keep your details private",
     "cardDetailScreenCardDeleteCta": "Delete card",
     "cardDetailScreenCardDeleteWarning": "This card will be deleted",
-    "cardDetailScreenCardHistoryCta": "Card activities",
+    "cardDetailScreenCardHistoryCta": "Activities with this card",
     "cardDetailScreenFallbackTitle": "Card details",
-    "cardDetailScreenIssuerCta": "About the issuer",
+    "cardDetailScreenIssuerCta": "About the card issuer",
     "cardDetailScreenLatestSuccessInteraction": "{shareStatus} {timeAgo} with {organization}",
     "@cardDetailScreenLatestSuccessInteraction": {
         "placeholders": {
@@ -143,7 +143,7 @@
             }
         }
     },
-    "cardDetailScreenLatestSuccessInteractionUnknown": "Never shared before",
+    "cardDetailScreenLatestSuccessInteractionUnknown": "Details not shared before",
     "cardDetailScreenRenewPidCta": "Replace card via DigiD",
     "cardExpiredNotificationDescription": "{card} expired. Replace this card if you still need it.",
     "@cardExpiredNotificationDescription": {
@@ -202,7 +202,7 @@
     "cardHistoryLoginError": "Login may have failed",
     "cardHistoryLoginErrorNoDataShared": "Login failed",
     "cardHistoryLoginSuccess": "Logged in",
-    "cardHistoryScreenTitle": "Card activities",
+    "cardHistoryScreenTitle": "Activities with this card",
     "cardHistorySigningCancelled": "Signing stopped",
     "cardHistorySigningError": "Signing failed",
     "cardHistorySigningSuccess": "Signed",
@@ -244,7 +244,7 @@
     "cardRevokedNotificationTitle": "NL Wallet",
     "cardStatusMetadataCardDataScreenCorrupted": "These details can no longer be used because the card is invalid.",
     "cardStatusMetadataCardDataScreenExpired": "These details can no longer be used because the card has expired.",
-    "cardStatusMetadataCardDataScreenRevoked": "These details can no longer be used because the card has been withdrawn by the issuer.",
+    "cardStatusMetadataCardDataScreenRevoked": "You can no longer use this data because the organization that issued the card has taken it back.",
     "cardStatusMetadataCardDataScreenUndetermined": "Some organisations may not accept a card without validity.",
     "cardStatusMetadataCardDataScreenValidSoon": "These details will be valid from {notBeforeTime}.",
     "cardStatusMetadataCardDetailScreenCorrupted": "Not working due to a problem at {organisation}. Contact {organisation} for help.",
@@ -347,8 +347,8 @@
     "contactScreenCallUsTitle": "Call us",
     "contactScreenDescription": "Want to know more about the NL Wallet? Check our website or contact us.",
     "contactScreenTitle": "Contact",
-    "dashboardScreenFooter": "The government is developing this app for your convenience, privacy and security. Learn more at {cta}.",
-    "dashboardScreenFooterCta": "About this app",
+    "dashboardScreenFooter": "The government is developing this app to help you use digital services easily, safely and privately. Learn more {cta}.",
+    "dashboardScreenFooterCta": "about NL Wallet",
     "dashboardScreenMenuWCAGLabel": "Navigation menu",
     "dashboardScreenOverviewAnnouncement": "NL Wallet overview",
     "dashboardScreenTitle": "Menu",
@@ -359,13 +359,13 @@
     "deleteCardSuccessPageDescription": "You can still view the previous activities of this card in your wallet.",
     "deleteCardSuccessPageTitle": "{cardTitle} card has been deleted",
     "deleteCardSuccessPageToDashboardCta": "To my overview",
-    "demoScreenContentBullets": "The Ministry of the Interior (MinBZK) is still developing the app.\nWe expect the app to be available in 2027.\nThe app uses only test data, not real data.\nDuring testing we will track how you use the app, to make it better.\nThe app can update anytime, older versions may not work.\nThe app may sometimes be unstable.",
-    "demoScreenContentFooter": "If something goes wrong, reinstall the app.",
-    "demoScreenContentHeader": "You are now using a demo version of the app.",
+    "demoScreenContentBullets": "This app is being developed by the Dutch Ministry of the Interior and Kingdom Relations.\nThis is a demo version. We use it to test the app. \nHow you use the app helps us improve it. \nThe app therefore only uses test data, not real personal data.\nBecause this is a demo, the app may not always work properly. The demo is updated regularly.\nThe app is expected to be ready and available in 2027.",
+    "demoScreenContentFooter": "Something went wrong? Reinstall the app.",
+    "demoScreenContentHeader": "You are using a demo version of the app.",
     "demoScreenContinueCta": "Start demo app",
     "demoScreenMoreInfoCta": "Read more at edi.pleio.nl",
     "demoScreenTitle": "Demo version NL Wallet",
-    "detailsIncorrectScreenDescription": "If your details are incorrect, it can cause problems. Contact your issuer to change your details.\n\nAre you still waiting for an adjustment? It can take a while before changes appear in the app.",
+    "detailsIncorrectScreenDescription": "Contact the organization that issued your card(s).\n\nHave you already updated your details? It may take some time for the changes to appear.",
     "detailsIncorrectScreenTitle": "Are your details incorrect?",
     "developerSettingsScreenDisclaimer": "These settings are only for developers. You do not need to change these settings to use NL Wallet.\n\nThey will not be available in the final version of the app.",
     "developerSettingsScreenError": "Could not load or save this setting. Try again later.",
@@ -374,7 +374,7 @@
     "developerSettingsScreenVerifyIssuerCertificatesDescription": "Check the issuer certificate of received cards. Turn off only for issuers whose certificate cannot be verified.",
     "developerSettingsScreenWrprcStrictMode": "WRPRC strict mode",
     "developerSettingsScreenWrprcStrictModeDescription": "Require a registration certificate when sharing nearby. Turn off for readers that do not send one.",
-    "disclosureConfirmDataAttributesDisclaimer": "Only share if you trust the organization and the request.",
+    "disclosureConfirmDataAttributesDisclaimer": "Only share your details if you trust the organization and its request.",
     "disclosureConfirmDataAttributesPageApproveCta": "Share",
     "disclosureConfirmDataAttributesPageDenyCta": "Stop",
     "disclosureConfirmDataAttributesShareWithTitle": "Do you want to share the following details with {organization}?",
@@ -386,7 +386,7 @@
             }
         }
     },
-    "disclosureConfirmDataAttributesSharedAttributesInfo": "{count, plural, one {Only the following detail will be shared.} other {Only the following {count} details will be shared.}}",
+    "disclosureConfirmDataAttributesSharedAttributesInfo": "{count, plural, one {This is what will be shared.} other {These details are being shared.}}",
     "@disclosureConfirmDataAttributesSharedAttributesInfo": {
         "placeholders": {
             "count": {
@@ -411,10 +411,10 @@
     "disclosureDisconnectedPageLoginAction": "logging in",
     "disclosureDisconnectedPageSharingAction": "sharing",
     "disclosureDisconnectedPageTitle": "Sorry, connection lost",
-    "disclosureLoadingSubtitle": "Your request is being retrieved",
+    "disclosureLoadingSubtitle": "Your request is being processed",
     "disclosureLoadingTitle": "Please wait",
     "disclosureReportSubmittedPageCloseCta": "Close",
-    "disclosureReportSubmittedPageSubtitle": "Your report has been sent anonymously. \n\nNever share any data with organizations you do not trust.",
+    "disclosureReportSubmittedPageSubtitle": "Your report was sent anonymously.\n\nNever share your data with an organization you do not trust.",
     "disclosureReportSubmittedPageTitle": "Thanks for your feedback",
     "disclosureRequestedAttributeDescription": "To login, you will share your {attribute} so {organization} can be sure it's really you.",
     "@disclosureRequestedAttributeDescription": {
@@ -442,7 +442,7 @@
             }
         }
     },
-    "disclosureStopSheetDescription": "If you stop, no data will be shared with {organization}.",
+    "disclosureStopSheetDescription": "If you stop, your details will not be shared with {organization}.",
     "@disclosureStopSheetDescription": {
         "placeholders": {
             "organization": {
@@ -464,12 +464,12 @@
     "disclosureStopSheetDescriptionForUrlCheck": "Stop if the websites don’t match. Try to find the official website of the organization.",
     "disclosureStopSheetDescriptionVariant": "If you stop, no data will be shared.",
     "disclosureStopSheetNegativeCta": "No",
-    "disclosureStopSheetPositiveCta": "Yes, stop",
+    "disclosureStopSheetPositiveCta": "Yes, I want to stop",
     "disclosureStopSheetReportIssueCta": "Would you like to report a problem?",
     "disclosureStopSheetTitle": "Are you sure you want to stop?",
     "disclosureStoppedPageCloseCta": "Close",
-    "disclosureStoppedPageDescription": "Because you have stopped, no data has been shared with {organization}.",
-    "disclosureStoppedPageDescriptionForLogin": "Because you have stopped, you cannot log in to {organization} and no data has been shared with  {organization}.",
+    "disclosureStoppedPageDescription": "No details have been shared with {organization}.",
+    "disclosureStoppedPageDescriptionForLogin": "You cannot log in to {organization}. No details have been shared.",
     "@disclosureStoppedPageDescriptionForLogin": {
         "placeholders": {
             "organization": {
@@ -489,7 +489,7 @@
             }
         }
     },
-    "disclosureSuccessPageDescriptionForLogin": "Your data has been shared with {organization}. Close this screen and continue with the process.",
+    "disclosureSuccessPageDescriptionForLogin": "Your data has been shared with {organization}. Close this screen and continue.",
     "@disclosureSuccessPageDescriptionForLogin": {
         "placeholders": {
             "organization": {
@@ -498,7 +498,7 @@
             }
         }
     },
-    "disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": "Your data has been shared with {organization}. Continue on the website or in the app of {organization} where you started this action.",
+    "disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": "Your data has been shared with {organization}. Go back to the website or app of {organization} where you started this action.",
     "@disclosureSuccessPageDescriptionForSameDeviceNoReturnUrl": {
         "placeholders": {
             "organization": {
@@ -634,7 +634,7 @@
     "generalWCAGClose": "Close",
     "generalWCAGHelp": "Need help?",
     "generalWCAGInfo": "More info",
-    "generalWCAGLanguageUpdatedAnnouncement": "Language has been changed to {language}",
+    "generalWCAGLanguageUpdatedAnnouncement": "The language is now set to {language}",
     "generalWCAGLogoutAnnouncement": "You've been logged out",
     "generalWCAGOpenLink": "navigate",
     "generalWCAGQr": "Scan QR code",
@@ -677,7 +677,7 @@
             }
         }
     },
-    "historyDetailScreenDisclosureCancelledDescription": "No data has been shared with {organization}, because you stopped sharing.",
+    "historyDetailScreenDisclosureCancelledDescription": "No data was shared with {organization}, because you stopped sharing.",
     "@historyDetailScreenDisclosureCancelledDescription": {
         "placeholders": {
             "organization": {
@@ -743,7 +743,7 @@
     },
     "historyDetailScreenPurposeTitle": "Sharing reason",
     "historyDetailScreenReportIssueCta": "Would you like to report a problem?",
-    "historyDetailScreenSharedAttributesSubtitle": "{count, plural, one {Only the following detail was shared.} other {Only the following {count} details were shared.}}",
+    "historyDetailScreenSharedAttributesSubtitle": "{count, plural, one {This is what you have shared.} other {These are the details you have shared.}}",
     "@historyDetailScreenSharedAttributesSubtitle": {
         "placeholders": {
             "count": {
@@ -752,9 +752,9 @@
             }
         }
     },
-    "historyDetailScreenSharedAttributesTitle": "Attributes shared",
+    "historyDetailScreenSharedAttributesTitle": "Details shared",
     "historyDetailScreenShowDetailsCta": "See request details",
-    "historyDetailScreenSigningStatusRejectedDescription": "No data has been shared with {organization}, because you stopped the signing process.",
+    "historyDetailScreenSigningStatusRejectedDescription": "No data was shared with {organization} because you stopped signing.",
     "@historyDetailScreenSigningStatusRejectedDescription": {
         "placeholders": {
             "organization": {
@@ -774,23 +774,23 @@
     "historyOverviewScreenLoadingNextPage": "Loading more data. Please wait.",
     "historyOverviewScreenTitle": "Activities",
     "idleWarningDialogContinueCta": "Yes, continue",
-    "idleWarningDialogDescription": "You will be logged out soon because you haven’t used the app for a while. Choose \"Yes, continue\" for more time.",
+    "idleWarningDialogDescription": "You will soon be logged out because you have not used the app for a while. Select 'Yes, continue' to stay logged in.",
     "idleWarningDialogLogoutCta": "Log out",
     "idleWarningDialogTitle": "Are you still there?",
     "introductionNextPageCta": "Next",
-    "introductionPage1Description": "This is your digital wallet. You can add cards with your details, such as your name and address.",
+    "introductionPage1Description": "In this app, you can add personal cards from organizations. You can easily share data from these cards.",
     "introductionPage1Title": "Welcome to the NL Wallet",
-    "introductionPage2Description": "You can log in securely to the government and other organizations.",
+    "introductionPage2Description": "You can easily and safely log in to government services and connected organizations.",
     "introductionPage2Title": "Secure login",
-    "introductionPage3Description": "If an organization needs your postal code, you simply share your postal code.",
+    "introductionPage3Description": "If an organization needs your postal code, you can easily share it.",
     "introductionPage3Title": "Easy data sharing",
-    "introductionPrivacyScreenBulletPoints": "Your data is secure on this device.\nYour data is protected by your PIN.\nYou decide who you share with.\nYou can stop at any time.",
+    "introductionPrivacyScreenBulletPoints": "Your personal data is stored securely on this device.\nYour personal data is protected by a personal PIN.\nYou decide who you share your personal data with.\nYou can stop sharing at any time.",
     "introductionPrivacyScreenHeadline": "You have control over your privacy",
     "introductionPrivacyScreenNextCta": "Next",
     "introductionPrivacyScreenPrivacyCta": "Read the privacy statement",
     "introductionSkipCta": "Skip",
-    "introductionWCAGPauseButtonLabel": "Moving image is playing, Pause",
-    "introductionWCAGPlayButtonLabel": "Moving image is stopped, Play",
+    "introductionWCAGPauseButtonLabel": "Moving image playing. Pause.",
+    "introductionWCAGPlayButtonLabel": "Moving image stopped. Play.",
     "invalidQrDialogCta": "OK",
     "invalidQrDialogDescription": "The scanned QR code is invalid. Ensure you are scanning a QR code for the NL Wallet and try again.",
     "invalidQrDialogTitle": "Invalid QR code",
@@ -814,11 +814,11 @@
     "issuanceConfirmIssuerPageDescription": "Continue to see your card(s) and check the details before adding them to your NL Wallet.",
     "issuanceConfirmIssuerPageTitle": "Do you want to get your card(s) from {organization}?",
     "issuanceConfirmPinPageTitle": "Agree with your PIN",
-    "issuanceLoadingCardsDescription": "Cards are being retrieved",
+    "issuanceLoadingCardsDescription": "Your cards are being retrieved",
     "issuanceLoadingCardsTitle": "Please wait",
-    "issuanceLoadingRequestDescription": "Your request is being retrieved",
+    "issuanceLoadingRequestDescription": "Your request is being processed",
     "issuanceLoadingRequestTitle": "Please wait",
-    "issuanceNoCardsPageDescription": "There are no cards to add from {organization}\n\nIf you believe cards are missing, please contact {organization}.",
+    "issuanceNoCardsPageDescription": "There are no cards to add from {organization}.\n\nMissing a card? Contact {organization}.",
     "@issuanceNoCardsPageDescription": {
         "placeholders": {
             "organization": {
@@ -831,7 +831,7 @@
     "issuanceRelyingPartyErrorDescription": "The card(s) couldn’t be added. This may have several reasons.\n\nGo back to the organization's website where you started and try again. If it still doesn’t work, contact the organization.",
     "issuanceRelyingPartyErrorDescriptionWithOrganizationName": "The card(s) couldn’t be added. This may have several reasons.\n\nGo back to the {organization} website where you started and try again. If it still doesn’t work, contact {organization}.",
     "issuanceRelyingPartyErrorTitle": "Sorry, something went wrong",
-    "issuanceRequestedAttributeDescription": "To receive your cards, you will share your {attribute} so {organization} can be sure it's really you.",
+    "issuanceRequestedAttributeDescription": "Share your {attribute} to receive your cards. This helps {organization} confirm that it's really you.",
     "@issuanceRequestedAttributeDescription": {
         "placeholders": {
             "attribute": {
@@ -927,7 +927,7 @@
         }
     },
     "issuanceReviewCardsPageToggleAddCta": "Check details",
-    "issuanceStopSheetDescription": "If you stop, no cards will be added from {organization} to your NL Wallet.",
+    "issuanceStopSheetDescription": "If you stop, the cards from {organization} will not be added to your NL Wallet.",
     "@issuanceStopSheetDescription": {
         "placeholders": {
             "organization": {
@@ -937,15 +937,15 @@
         }
     },
     "issuanceStopSheetNegativeCta": "No",
-    "issuanceStopSheetPositiveCta": "Yes, Stop",
+    "issuanceStopSheetPositiveCta": "Yes, I want to stop",
     "issuanceStopSheetReportIssueCta": "Would you like to report a problem?",
     "issuanceStopSheetTitle": "Are your sure you want to stop?",
     "issuanceStoppedPageCloseCta": "Close",
-    "issuanceStoppedPageDescription": "Because you stopped, no data was retrieved.",
+    "issuanceStoppedPageDescription": "No data was retrieved.",
     "issuanceStoppedPageGiveFeedbackCta": "Give feedback",
     "issuanceStoppedPageTitle": "Sharing stopped",
     "issuanceStoppedPageToWebsiteCta": "Go to website",
-    "issuanceSuccessPageCardsAddedSubtitle": "{cards, plural, one {Your card is now in the app overview and ready to use. } other {Your cards are now in the app overview and ready to use. }}",
+    "issuanceSuccessPageCardsAddedSubtitle": "{cards, plural, one {Your card is now in your overview. You can use it right away.} other {Your cards are now in your overview. You can use them right away.}}",
     "@issuanceSuccessPageCardsAddedSubtitle": {
         "placeholders": {
             "cards": {
@@ -1013,7 +1013,7 @@
     },
     "missingAttributesPageShowDetailsCta": "See details",
     "missingAttributesPageTitle": "Missing data",
-    "missingAttributesSheetAttributesTitle": "Requested attributes",
+    "missingAttributesSheetAttributesTitle": "Requested details",
     "missingAttributesSheetTitle": "Error details",
     "mockDigidScreenAcceptCta": "login",
     "mockDigidScreenDeclineCta": "cancel",
@@ -1023,7 +1023,7 @@
     "mockDigidScreenHeaderTitle": "Login",
     "mockDigidScreenSignInOrganization": "National Office for Identity Data (RvIG)",
     "mockDigidScreenTitle": "Securely login with DigiD",
-    "moveStoppedDialogBody": "No data has been moved to this device.\n\nYour NL Wallet is still active on your other device.",
+    "moveStoppedDialogBody": "No data was moved to this device.\n\nYour NL Wallet still works on your other device.",
     "moveStoppedDialogTitle": "Move stopped",
     "organizationApprovePageApproveCta": "Share",
     "organizationApprovePageCancelLoginCta": "Stop",
@@ -1077,7 +1077,7 @@
     "organizationFallbackName": "The organization",
     "pageIndicatorSemanticsLabel": "Step {current} out of {total}",
     "pinBlockedScreenDescription": "You have entered your PIN incorrectly too many times.\n\nDo you want to use the Wallet again? Then you have to start again. Clear the Wallet and choose a new PIN.",
-    "pinBlockedScreenHeadline": "Your app has been blocked",
+    "pinBlockedScreenHeadline": "Your app is blocked",
     "pinBlockedScreenResetWalletCta": "Delete Wallet",
     "pinConfirmationErrorDialogDescription": "Try again.",
     "pinConfirmationErrorDialogFatalCta": "CHOOSE NEW PIN",
@@ -1087,8 +1087,8 @@
     "pinEnteredDigitsAnnouncement": "{count, plural, one {{count} digit left} other {{count} digits left}}",
     "pinEnteredWCAGAnnouncement": "PIN entered",
     "pinErrorDialogCloseCta": "CLOSE",
-    "pinErrorDialogFinalRoundFinalAttempt": "You have one more try. If the next PIN is wrong, the app will be permanently blocked.",
-    "pinErrorDialogFinalRoundNonFinalAttempt": "You can try {count} more times. After {count} wrong attempts, the app will be permanently blocked.",
+    "pinErrorDialogFinalRoundFinalAttempt": "You can try one more time. If you enter an incorrect PIN, the app will be permanently blocked.",
+    "pinErrorDialogFinalRoundNonFinalAttempt": "You can try {count} more times. If you enter an incorrect PIN {count} more times, the app will be permanently blocked.",
     "@pinErrorDialogFinalRoundNonFinalAttempt": {
         "placeholders": {
             "count": {
@@ -1098,7 +1098,7 @@
         }
     },
     "pinErrorDialogForgotCodeCta": "FORGOT PIN?",
-    "pinErrorDialogNonFinalRoundFinalAttempt": "You have one more try. If the next PIN is wrong, the app will be temporary blocked.",
+    "pinErrorDialogNonFinalRoundFinalAttempt": "You can try one more time. If you enter an incorrect PIN, the app will be temporarily blocked.",
     "pinErrorDialogNonFinalRoundInitialAttempt": "Incorrect PIN. Please try again.",
     "pinErrorDialogNonFinalRoundNonFinalAttempt": "You can try {count} more times.",
     "@pinErrorDialogNonFinalRoundNonFinalAttempt": {
@@ -1109,7 +1109,7 @@
             }
         }
     },
-    "pinErrorDialogRestartSetupWarning": "You have one more try. If the next PIN is wrong, the setup will start over.",
+    "pinErrorDialogRestartSetupWarning": "You can try one more time. If you enter an incorrect PIN, you will need to set up your NL Wallet again.",
     "pinErrorDialogTitle": "Wrong PIN",
     "pinFieldAnnouncementLabel": "{count, plural, one {Access PIN, {count} digit left} other {Access PIN, {count} digits left}}",
     "pinKeyboardWCAGBackspaceLabel": "Delete",
@@ -1128,7 +1128,7 @@
             }
         }
     },
-    "pinValidationErrorDialogAscendingOrDescendingDigitsError": "Do not use sequential numbers. Choose a different PIN.",
+    "pinValidationErrorDialogAscendingOrDescendingDigitsError": "Your PIN cannot contain numbers in order. Choose a different PIN.",
     "pinValidationErrorDialogDefaultError": "Choose another PIN",
     "pinValidationErrorDialogTitle": "This PIN is too simple",
     "pinValidationErrorDialogTooFewUniqueDigitsError": "Choose a PIN with different digits.",
@@ -1185,7 +1185,7 @@
     "policyScreenTitle": "Agreements",
     "privacySectionCta": "Read how the organisation uses your data",
     "privacySectionTitle": "Privacy Policy",
-    "qrActionButtonSubtitle": "Scan QR or show your QR code",
+    "qrActionButtonSubtitle": "Scan a QR code or show your own QR code",
     "qrActionButtonTitle": "Start your action",
     "qrActionSheetDescription": "Choose what you want to do.",
     "qrActionSheetScanQrDescription": "Scan the QR code from the organisation. Or from another device.",
@@ -1236,7 +1236,7 @@
     "recoverPinLoginCancelledPageDescription": "If you still want to retrieve your personal data, please log in again with DigiD.",
     "recoverPinLoginCancelledPageRetryCta": "Log in again",
     "recoverPinLoginCancelledPageTitle": "Login Stopped",
-    "recoverPinOpenDigidWebsiteCta": "Go to DigiD website",
+    "recoverPinOpenDigidWebsiteCta": "Go to the DigiD website",
     "recoverPinStopSheetDescription": "If you stop, you must log in again with DigiD to create your new PIN.",
     "recoverPinStopSheetNegativeCta": "No",
     "recoverPinStopSheetPositiveCta": "Yes, stop",
@@ -1258,15 +1258,15 @@
     "renewPidCheckDetailsPageTitle": "Are your details correct?",
     "renewPidConfirmPinPageTitle": "Agree with your PIN",
     "renewPidDigidLoginCancelledDescription": "If you still want to retrieve your personal data, please log in again with DigiD.",
-    "renewPidDigidLoginCancelledOpenWebsiteCta": "Go to DigiD website",
+    "renewPidDigidLoginCancelledOpenWebsiteCta": "Go to the DigiD website",
     "renewPidDigidLoginCancelledRetryCta": "Log in again",
     "renewPidDigidLoginCancelledTitle": "Login stopped",
     "renewPidDigidMismatchPageDescription": "This NL Wallet does not belong to this DigiD account.\n\nLog in with the DigiD account you used to create this NL Wallet.",
-    "renewPidDigidMismatchPageOpenWebsiteCta": "Go to DigiD website",
+    "renewPidDigidMismatchPageOpenWebsiteCta": "Go to the DigiD website",
     "renewPidDigidMismatchPageRetryCta": "Log in again",
     "renewPidDigidMismatchPageTitle": "Wrong DigiD",
     "renewPidIntroPageDescription": "This way, you replace your Personal Data card.",
-    "renewPidIntroPageDigidWebsiteCta": "Go to DigiD website",
+    "renewPidIntroPageDigidWebsiteCta": "Go to the DigiD website",
     "renewPidIntroPageLoginWithDigidCta": "Open the DigiD app",
     "renewPidIntroPageTitle": "Log in with DigiD to show that it’s really you",
     "renewPidLoadingDigidUrlDescription": "DigiD app is being opened",
@@ -1319,7 +1319,7 @@
         }
     },
     "requestDetailScreenTitle": "Request details",
-    "requestDetailsScreenAttributesSubtitle": "{count, plural, one {Only the following detail was requested.} other {Only the following {count} details were requested.}}",
+    "requestDetailsScreenAttributesSubtitle": "{count, plural, one {This is the information that was requested.} other {These are the details that were requested.}}",
     "@requestDetailsScreenAttributesSubtitle": {
         "placeholders": {
             "count": {
@@ -1328,25 +1328,25 @@
             }
         }
     },
-    "requestDetailsScreenAttributesTitle": "Requested attributes",
-    "requestNotificationPermissionSheetDescription": "You will get messages about your card changes, app updates, and other important messages. Even when you do not open the app.\n\nYou can turn this on or off later in Settings.",
+    "requestDetailsScreenAttributesTitle": "Requested details",
+    "requestNotificationPermissionSheetDescription": "You will receive notifications on your phone. For example, about changes to your cards and app updates.\n\nYou can turn notifications on or off in the settings.",
     "requestNotificationPermissionSheetNegativeCta": "Not now",
-    "requestNotificationPermissionSheetPositiveCta": "Yes, turn it on",
+    "requestNotificationPermissionSheetPositiveCta": "Yes, turn on notifications",
     "requestNotificationPermissionSheetTitle": "Do you want to get important updates?",
     "resetWalletDialogBody": "This will delete all your data. You can then recreate the NL Wallet.",
     "resetWalletDialogCancelCta": "CANCEL",
     "resetWalletDialogConfirmCta": "YES, DELETE",
     "resetWalletDialogTitle": "Do you want to delete all data?",
-    "reviewRevocationCodeScreenDescription": "You can use this code to delete this NL Wallet from this phone if your phone is lost or stolen.\n\nKeep the code in a safe place, but not on your phone. Do not share the code with anyone.",
-    "reviewRevocationCodeScreenSuccessCta": "I have written it down",
-    "reviewRevocationCodeScreenSuccessDescription": "Your 18 characters deletion code is:",
+    "reviewRevocationCodeScreenDescription": "This code is not the same as your PIN.\n\nYou can use this code to delete this NL Wallet from this phone if your phone is lost or stolen.\n\nKeep the code in a safe place, but not on your phone. Do not share the code with anyone.",
+    "reviewRevocationCodeScreenSuccessCta": "I have written down the code",
+    "reviewRevocationCodeScreenSuccessDescription": "This is your 18-character deletion code:",
     "reviewRevocationCodeScreenSuccessTitle": "Write down your deletion code",
     "reviewRevocationCodeScreenTitle": "View your deletion code",
     "reviewRevocationCodeScreenViewCta": "View",
-    "revocationCodeScreenCodeFooter": "You can find the code later in Menu > Settings and Security > View your deletion code.",
-    "revocationCodeScreenCodeHeader": "Your 18-digit deletion code is:",
-    "revocationCodeScreenContinueCta": "I have written it down",
-    "revocationCodeScreenDescription": "You can use this code to delete this NL Wallet from this phone if your phone is lost or stolen.\n\nKeep the code in a safe place, but not on your phone. Do not share the code with anyone.",
+    "revocationCodeScreenCodeFooter": "Do you want to find your code in this app? Go to Menu → Settings and security → View your deletion code.",
+    "revocationCodeScreenCodeHeader": "This is your 18-character deletion code:",
+    "revocationCodeScreenContinueCta": "I have written down the code",
+    "revocationCodeScreenDescription": "This code is not the same as your PIN.\n\nYou can use this code to delete this NL Wallet from this phone if your phone is lost or stolen.\n\nKeep the code in a safe place, but not on your phone. Do not share the code with anyone.",
     "revocationCodeScreenTitle": "Write down your deletion code now",
     "rootDetectedScreenDescription": "To protect your data, you can not use NL Wallet on this device. \n\nThis device is not in its original state, which makes it not secure. See the help page for more information.",
     "rootDetectedScreenTitle": "Your device is not secure",
@@ -1371,7 +1371,7 @@
     "settingsScreenShowRevocationCodeCta": "View your deletion code",
     "settingsScreenTitle": "Settings and security",
     "settingsScreenTransferWalletCta": "Move NL Wallet",
-    "setupBiometricsPageDescription": "With {supportedBiometrics}, you can open NL Wallet faster.\n\nYou still use your PIN when you share your data.",
+    "setupBiometricsPageDescription": "With {supportedBiometrics}, you can open your NL Wallet faster.\n\nWhen you share your details, you use your PIN.",
     "setupBiometricsPageEnableCta": "Enable",
     "setupBiometricsPageLocalizedReason": "To unlock the app",
     "setupBiometricsPageSkipCta": "Skip",
@@ -1385,9 +1385,9 @@
         }
     },
     "setupSecurityCompletedPageCreateWalletCta": "Next",
-    "setupSecurityCompletedPageDescription": "Remember your PIN. You need it to open the app and share data.",
+    "setupSecurityCompletedPageDescription": "Do not forget your PIN. You use it to open the app and share your data.\n\nTip: Write down your PIN somewhere safe.",
     "setupSecurityCompletedPageTitle": "Your NL Wallet is secured",
-    "setupSecurityCompletedPageWithBiometricsDescription": "Remember your PIN. You need it to share data. {supportedBiometrics} only opens the app.",
+    "setupSecurityCompletedPageWithBiometricsDescription": "You can open the app with {supportedBiometrics}. \n\nYou need your PIN to share your data. So do not forget your PIN.",
     "@setupSecurityCompletedPageWithBiometricsDescription": {
         "placeholders": {
             "supportedBiometrics": {
@@ -1396,10 +1396,10 @@
             }
         }
     },
-    "setupSecurityConfirmationPageTitle": "Success! Repeat your PIN",
-    "setupSecurityLoadingPageDescription": "PIN is being saved",
+    "setupSecurityConfirmationPageTitle": "Success! Enter your PIN again",
+    "setupSecurityLoadingPageDescription": "Your PIN is being saved",
     "setupSecurityLoadingPageTitle": "Please wait",
-    "setupSecurityScreenWCAGPinChosenAnnouncement": "PIN chosen. Repeat to confirm.",
+    "setupSecurityScreenWCAGPinChosenAnnouncement": "PIN chosen. Enter your PIN again to confirm.",
     "setupSecuritySelectPinPageTitle": "Choose a 6-digit PIN",
     "sharedAttributesCardChangeCardCta": "Swap card",
     "sharedAttributesCardCta": "View",
@@ -1450,7 +1450,7 @@
     "stopDigidLoginDialogNegativeCta": "CANCEL",
     "stopDigidLoginDialogPositiveCta": "STOP LOGIN",
     "stopDigidLoginDialogSubtitle": "If you stop, you'll need to start over.",
-    "stopDigidLoginDialogTitle": "Stop DigiD login?",
+    "stopDigidLoginDialogTitle": "Do you want to stop logging in with DigiD?",
     "stopToResetPinDialogCancelCta": "No",
     "stopToResetPinDialogConfirmCta": "Yes, Stop",
     "stopToResetPinDialogDescriptionDisclosureVariant": "If you stop, no data will be shared with {organisation}\n\nYou can then create a new PIN.",
@@ -1556,21 +1556,21 @@
     "walletPersonalizeCheckDataOfferingPageSubtitle": "If your details are correct, you will receive a Personal data card.",
     "walletPersonalizeCheckDataOfferingPageTitle": "Are your details correct?",
     "walletPersonalizeConfirmPinPageTitle": "Agree with your PIN",
-    "walletPersonalizeDataIncorrectScreenDescription": "If your details are incorrect, this can cause problems. Therefore, do not add these details.",
+    "walletPersonalizeDataIncorrectScreenDescription": "Are your details incorrect? Then do not add them.",
     "walletPersonalizeDataIncorrectScreenHowToResolveBulletPoints": "Contact your municipality to have your details changed.\nWait for a message from your municipality confirming the update.\nLog in again with DigiD to retrieve the correct details.",
     "walletPersonalizeDataIncorrectScreenHowToResolveTitle": "How can I correct incorrect details?",
-    "walletPersonalizeDataIncorrectScreenNotYourDataDescription": "Do not add the details and log in with your own DigiD.",
+    "walletPersonalizeDataIncorrectScreenNotYourDataDescription": "Do not add the details. Log in with your own DigiD.",
     "walletPersonalizeDataIncorrectScreenNotYourDataTitle": "Is this not your details?",
     "walletPersonalizeDataIncorrectScreenPrimaryCta": "Do not add details",
     "walletPersonalizeDataIncorrectScreenSubhead": "Are your details incorrect?",
     "walletPersonalizeDigidCancelledPageDescription": "If you still want to retrieve your personal data, please log in again with DigiD.",
     "walletPersonalizeDigidCancelledPageTitle": "Login stopped",
     "walletPersonalizeDigidErrorPageDescription": "Do you still want to retrieve your personal data? Then log in again with DigiD.",
-    "walletPersonalizeDigidErrorPageDigidWebsiteCta": "Go to DigiD website",
+    "walletPersonalizeDigidErrorPageDigidWebsiteCta": "Go to the DigiD website",
     "walletPersonalizeDigidErrorPageLoginWithDigidCta": "Login again",
     "walletPersonalizeDigidErrorPageTitle": "Login failed",
     "walletPersonalizeIntroPageDescription": "This way, you get your Personal Data card.",
-    "walletPersonalizeIntroPageDigidWebsiteCta": "Go to DigiD website",
+    "walletPersonalizeIntroPageDigidWebsiteCta": "Go to the DigiD website",
     "walletPersonalizeIntroPageLoginWithDigidCta": "Open the DigiD app",
     "walletPersonalizeIntroPageTitle": "Log in with DigiD to show that it’s really you",
     "walletPersonalizeScreenAddingCardsSubtitle": "Card is being added",
@@ -1582,21 +1582,21 @@
     "walletPersonalizeScreenExitSheetTitle": "Exit",
     "walletPersonalizeScreenLoadingDigiDUrlDescription": "DigiD app is being opened",
     "walletPersonalizeScreenLoadingDigiDUrlTitle": "Please wait",
-    "walletPersonalizeScreenLoadingSubtitle": "The request is being processed",
+    "walletPersonalizeScreenLoadingSubtitle": "Your request is being processed",
     "walletPersonalizeScreenLoadingTitle": "Please wait",
-    "walletPersonalizeScreenProcessingDigiDResultDescription": "Data is being retrieved",
+    "walletPersonalizeScreenProcessingDigiDResultDescription": "Your details are being retrieved",
     "walletPersonalizeScreenProcessingDigiDResultTitle": "Please wait",
     "walletPersonalizeSetupFailedScreenCta": "Try again",
     "walletPersonalizeSetupFailedScreenDescription": "Too many wrong PIN attempts. Set a new PIN and try again.",
     "walletPersonalizeSetupFailedScreenHeadline": "Setup failed",
     "walletPersonalizeSuccessPageContinueCta": "To my overview",
-    "walletPersonalizeSuccessPageDescription": "You can share the data in this card or use it to log in.",
+    "walletPersonalizeSuccessPageDescription": "You can share the details on this card with the organization. You can also log in to the organization's website.",
     "walletPersonalizeSuccessPageTitle": "Your NL Wallet is ready",
     "walletTransferAwaitingConfirmationPageCta": "Stop",
-    "walletTransferAwaitingConfirmationPageDescription": "Choose ‘Yes, move’ and enter your PIN on your other device if you want to move your NL Wallet to this device.\n\nThen wait until the move is finished on both devices.\n\nThis action cannot be undone.",
+    "walletTransferAwaitingConfirmationPageDescription": "Choose 'Yes, move'. Then enter your PIN on your other device. This will move NL Wallet to this device.\n\nWait until the move is complete.\n\nPlease note: You cannot undo this action.",
     "walletTransferAwaitingConfirmationPageTitle": "Confirm on your other device",
     "walletTransferAwaitingScanPageCenterQrCta": "Center QR code on screen",
-    "walletTransferAwaitingScanPageDescription": "Use the QR scanner in the NL Wallet on your other device.",
+    "walletTransferAwaitingScanPageDescription": "Scan the QR code in the NL Wallet app using your other device.",
     "walletTransferAwaitingScanPageQrWCAGLabel": "QR code. Scan this code with NL Wallet on your other phone.",
     "walletTransferAwaitingScanPageTitle": "Scan the QR code below",
     "walletTransferFaqScreenFooter": "Your data is now on your new phone. The NL Wallet app on your old phone is empty and no longer active.",
@@ -1616,34 +1616,34 @@
     "walletTransferScreenStoppedTitle": "Stopped",
     "walletTransferSourceConfirmPinPageTitle": "Agree with your PIN",
     "walletTransferSourceScreenIntroductionCta": "Yes, move",
-    "walletTransferSourceScreenIntroductionDescription": "After moving, the NL Wallet no longer works on this device.",
+    "walletTransferSourceScreenIntroductionDescription": "If you move your NL Wallet, it will no longer work on this device.",
     "walletTransferSourceScreenIntroductionTitle": "Do you want to move your NL Wallet to your other device?",
-    "walletTransferSourceScreenStoppedDescription": "Because you stopped, no data will be moved to your other device.",
+    "walletTransferSourceScreenStoppedDescription": "No data is being moved to your other device.",
     "walletTransferSourceScreenStoppedForgotPinCta": "To forgot PIN",
     "walletTransferSourceScreenStoppedForgotPinVariantDescription": "Because you stopped, no data will be moved to your other device.\n\nYou can now create a new PIN. After that you can start the move again.",
     "walletTransferSourceScreenSuccessCta": "Create new NL Wallet",
-    "walletTransferSourceScreenSuccessDescription": "This app is empty and no longer active.\n\nClose this app or create new NL Wallet on this device.",
+    "walletTransferSourceScreenSuccessDescription": "You do not have an NL Wallet on this device.\n\nDo you want to create a new wallet or move an existing wallet to this device? Then create an NL Wallet on this device.",
     "walletTransferSourceScreenSuccessTitle": "Move completed",
-    "walletTransferSourceScreenTransferringDescription": "Do not close this screen or stop this action. This may take a few minutes.",
-    "walletTransferSourceScreenTransferringTitle": "Please wait, NL Wallet is being moved",
+    "walletTransferSourceScreenTransferringDescription": "Do not close this screen. Moving your NL Wallet may take a few minutes.",
+    "walletTransferSourceScreenTransferringTitle": "Please wait, your NL Wallet is being moved",
     "walletTransferSourceStopSheetCancelCta": "No",
     "walletTransferSourceStopSheetConfirmCta": "Yes, stop",
     "walletTransferSourceStopSheetDescription": "If you stop, no data will be moved to your other device.",
     "walletTransferSourceStopSheetTitle": "Are you sure you want to stop?",
-    "walletTransferTargetOptOutDialogDescription": "A new NL Wallet will be created on this device. NL Wallet apps are not connected.",
+    "walletTransferTargetOptOutDialogDescription": "A new NL Wallet is being created on this device.\n\nPlease note: If you already have NL Wallet on another device, the two wallets are not connected.",
     "walletTransferTargetOptOutDialogTitle": "Create new NL Wallet?",
     "walletTransferTargetScreenIntroductionDescription": "You already have an NL Wallet on another device. You can move all your cards and activities to this device.\n\nAfter moving it, the NL Wallet will only work on this device.",
     "walletTransferTargetScreenIntroductionOptInCta": "Yes, move",
     "walletTransferTargetScreenIntroductionOptOutCta": "No, create a new NL Wallet",
     "walletTransferTargetScreenIntroductionTitle": "Do you want to move your NL Wallet to this device?",
-    "walletTransferTargetScreenStoppedDescription": "Because you stopped, no data will be moved to this device.",
+    "walletTransferTargetScreenStoppedDescription": "No data is being moved to this device.",
     "walletTransferTargetScreenSuccessCta": "To my overview",
-    "walletTransferTargetScreenSuccessDescription": "All your data is now in this NL Wallet app.",
+    "walletTransferTargetScreenSuccessDescription": "All your details are now in this NL Wallet.",
     "walletTransferTargetScreenSuccessTitle": "Success! Your NL Wallet is ready",
-    "walletTransferTargetScreenTransferringDescription": "Do not close this screen or stop this action. The move will take a few minutes.",
-    "walletTransferTargetScreenTransferringTitle": "Please wait, NL Wallet is being moved to this device",
+    "walletTransferTargetScreenTransferringDescription": "Do not close this screen. The move takes a few minutes.",
+    "walletTransferTargetScreenTransferringTitle": "Please wait. Your NL Wallet is being moved to this device.",
     "walletTransferTargetStopSheetCancelCta": "No",
-    "walletTransferTargetStopSheetConfirmCta": "Yes, stop",
+    "walletTransferTargetStopSheetConfirmCta": "Yes, I want to stop",
     "walletTransferTargetStopSheetDescription": "If you stop, no data will be moved to this device.",
     "walletTransferTargetStopSheetTitle": "Are you sure you want to stop?"
 }
