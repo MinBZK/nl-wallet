@@ -139,8 +139,3 @@ variables:
     key: ruby-${CI_COMMIT_REF_SLUG}
     paths:
       - "vendor/bundle"
-
-.ruby-cache-macos:
-  extends: .ruby-cache
-  cache:
-    key: ruby-macos-${CI_COMMIT_REF_SLUG}
