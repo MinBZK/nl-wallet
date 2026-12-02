@@ -235,7 +235,7 @@
     <notes><![CDATA[
     False positive: the CVE is for the Allure report generator, not the Allure Java libraries.
     ]]></notes>
-    <packageUrl regex="true">^pkg:maven/io\.qameta\.allure/allure-(java-commons|junit5|junit-platform|model|test-filter)@.*$</packageUrl>
+    <packageUrl regex="true">^pkg:maven/io\.qameta\.allure/allure-(java-commons|junit5|junit-platform|jupiter|model|test-filter)@.*$</packageUrl>
     <cve>CVE-2026-33166</cve>
   </suppress>
 
