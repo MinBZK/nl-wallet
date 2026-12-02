@@ -1,10 +1,6 @@
-import 'dart:convert';
-
-import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:wallet/src/util/sentry/sentry_before_send.dart';
-import 'package:wallet/src/wallet_error_handler.dart';
 
 /// Builds a fresh event resembling what the (still active) `FlutterErrorIntegration`
 /// produces for a render/build error on a screen that shows personal data, e.g.
@@ -65,33 +61,6 @@ void main() {
   });
 
   group('beforeSend', () {
-    test('keeps the startup error code while scrubbing the Rust error payload', () async {
-      final error = AnyhowException(
-        jsonEncode({
-          'type': 'Generic',
-          'description': 'platform error for Anna de Vries, BSN 1234.56.789',
-          'data': {
-            'diagnostic_code': 'init.database.key_file.encryption',
-            'path': '/private/Anna de Vries/wallet.key',
-          },
-        }),
-      );
-      final event = createFatalDartErrorEvent(error);
-      // The SDK turns the throwable into an exception before invoking beforeSend.
-      event.exceptions = [SentryException(type: 'AnyhowException', value: error.toString())];
-      expect(jsonEncode(event.toJson()), contains('Anna de Vries'));
-
-      final result = (await beforeSend(event, Hint()))!;
-      final serialized = jsonEncode(result.toJson());
-
-      expect(result.tags, {'wallet.error_code': 'init.database.key_file.encryption'});
-      expect(result.exceptions!.single.type, 'AnyhowException');
-      expect(result.exceptions!.single.value, isNull);
-      expect(serialized, isNot(contains('Anna de Vries')));
-      expect(serialized, isNot(contains('1234.56.789')));
-      expect(serialized, isNot(contains('/private/')));
-    });
-
     test('removes the free-form flutter_error_details context (the render-time leak)', () async {
       final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
 

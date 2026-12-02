@@ -20,12 +20,10 @@ use wallet::errors::HistoryError;
 use wallet::errors::HttpClientError;
 use wallet::errors::InstructionError;
 use wallet::errors::IssuanceError;
-use wallet::errors::KeyFileError;
 use wallet::errors::PinRecoveryError;
 use wallet::errors::RecoveryCodeError;
 use wallet::errors::ResetError;
 use wallet::errors::RevocationCodeError;
-use wallet::errors::StorageError;
 use wallet::errors::TransferError;
 use wallet::errors::UpdatePolicyError;
 use wallet::errors::UriIdentificationError;
@@ -193,23 +191,7 @@ where
 
 // The below traits will output the correct FlutterApiErrorType and data for a given
 // error that can be returned from the Wallet. This can possibly be several layers deep.
-impl FlutterApiErrorFields for WalletInitError {
-    fn data(&self) -> serde_json::Value {
-        // Only fixed codes may cross into Sentry tags; error messages can contain personal data.
-        let diagnostic_code = match self {
-            Self::Configuration(_) => "init.configuration",
-            Self::Utilities(_) => "init.storage_path",
-            Self::Database(StorageError::KeyFile(KeyFileError::Encryption(_))) => "init.database.key_file.encryption",
-            Self::Database(StorageError::KeyFile(KeyFileError::Io(_))) => "init.database.key_file.io",
-            Self::Database(StorageError::Database(_) | StorageError::Sqlite(_)) => "init.database.sql",
-            Self::Database(_) => "init.database",
-            Self::HttpClient(_) => "init.http_client",
-            Self::ConflictingPersistedSessions => "init.conflicting_sessions",
-        };
-
-        serde_json::json!({ "diagnostic_code": diagnostic_code })
-    }
-}
+impl FlutterApiErrorFields for WalletInitError {}
 
 impl FlutterApiErrorFields for WalletRegistrationError {
     fn typ(&self) -> FlutterApiErrorType {
@@ -861,19 +843,14 @@ mod tests {
     use wallet::errors::CancelSessionError;
     use wallet::errors::ChangePinError;
     use wallet::errors::CheckPreconditionsError;
-    use wallet::errors::ConfigurationError;
     use wallet::errors::DeleteAttestationError;
     use wallet::errors::DisclosureError;
-    use wallet::errors::HttpClientError;
     use wallet::errors::InstructionError;
     use wallet::errors::IssuanceError;
-    use wallet::errors::KeyFileError;
     use wallet::errors::PinRecoveryError;
     use wallet::errors::RecoveryCodeError;
     use wallet::errors::RevocationCodeError;
-    use wallet::errors::StorageError;
     use wallet::errors::TransferError;
-    use wallet::errors::WalletInitError;
     use wallet::errors::WalletRegistrationError;
     use wallet::errors::WalletUnlockError;
     use wallet::errors::openid4vc::AuthorizationErrorCode;
@@ -889,38 +866,6 @@ mod tests {
 
     use super::FlutterApiError;
     use super::FlutterApiErrorType;
-
-    #[rstest]
-    #[case::key_file_encryption(
-        WalletInitError::Database(StorageError::KeyFile(KeyFileError::Encryption(
-            "private platform error for Anna de Vries".into()
-        ))),
-        "init.database.key_file.encryption"
-    )]
-    #[case::key_file_io(
-        WalletInitError::Database(StorageError::KeyFile(KeyFileError::Io(std::io::Error::other(
-            "/private/Anna de Vries/wallet.key"
-        )))),
-        "init.database.key_file.io"
-    )]
-    #[case::storage_io(
-        WalletInitError::Database(StorageError::Io(std::io::Error::other("/private/Anna de Vries/wallet.db"))),
-        "init.database"
-    )]
-    #[case::storage_state(WalletInitError::Database(StorageError::NotOpened), "init.database")]
-    #[case::configuration(
-        WalletInitError::Configuration(ConfigurationError::HttpClient(HttpClientError::EmptyBody)),
-        "init.configuration"
-    )]
-    #[case::conflicting_sessions(WalletInitError::ConflictingPersistedSessions, "init.conflicting_sessions")]
-    fn test_wallet_init_error_diagnostic_data(#[case] source_error: WalletInitError, #[case] expected_code: &str) {
-        let flutter_api_error = FlutterApiError::try_from(anyhow::Error::new(source_error)).unwrap();
-        let serialized: serde_json::Value = serde_json::from_str(&flutter_api_error.to_json()).unwrap();
-
-        assert_eq!(serialized["type"], "Generic");
-        // The metadata must contain only a static code, even when the source error contains personal data.
-        assert_eq!(serialized["data"], json!({ "diagnostic_code": expected_code }));
-    }
 
     // TODO: (PVW-4073) Add more error test cases.
     #[rstest]

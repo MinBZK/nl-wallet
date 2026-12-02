@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -45,37 +43,8 @@ Future<void> _reportFatalDartErrorToSentry(Object error, StackTrace stack) async
 @visibleForTesting
 SentryEvent createFatalDartErrorEvent(Object error) {
   final mechanism = Mechanism(type: 'PlatformDispatcher.onError', handled: false);
-  final diagnosticCode = _walletInitErrorCode(error);
   return SentryEvent(
     throwable: ThrowableMechanism(mechanism, error),
     level: SentryLevel.fatal,
-    tags: diagnosticCode == null ? null : {'wallet.error_code': diagnosticCode},
   );
-}
-
-// These literal codes match WalletInitError's diagnostic data in flutter_api/src/errors.rs.
-// Never forward arbitrary data or the error description to Sentry.
-const _walletInitErrorCodes = {
-  'init.configuration',
-  'init.storage_path',
-  'init.database.key_file.encryption',
-  'init.database.key_file.io',
-  'init.database.sql',
-  'init.database',
-  'init.http_client',
-  'init.conflicting_sessions',
-};
-
-String? _walletInitErrorCode(Object error) {
-  if (error is! AnyhowException) return null;
-
-  try {
-    final payload = jsonDecode(error.message);
-    if (payload case {'type': 'Generic', 'data': {'diagnostic_code': final String code}}) {
-      return _walletInitErrorCodes.contains(code) ? code : null;
-    }
-  } on FormatException {
-    // Not every AnyhowException contains a serialized FlutterApiError.
-  }
-  return null;
 }
