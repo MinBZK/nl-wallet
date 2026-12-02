@@ -30,6 +30,7 @@ import screen.issuance.PersonalizeSuccessScreen
 import screen.issuance.StartTransferWalletScreen
 import screen.security.PinScreen
 import screen.web.digid.DigidLoginMockWebPage
+import util.MobileActions.Companion.NETWORK_SCREEN_TIMEOUT_SECONDS
 
 @TestMethodOrder(MethodOrderer.DisplayName::class)
 @DisplayName("UC 3.1 Obtain PID")
@@ -77,7 +78,7 @@ class PidIssuanceTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         assertAll(
             { assertTrue(personalizePidPreviewScreen.visible(), "personalize pid preview screen is not visible") },
             { assertTrue(personalizePidPreviewScreen.humanReadableCardDataVisible(pidData.getValueByField(FIRST_NAME, DEFAULT_BSN)), "first name is not visible") },
@@ -136,7 +137,7 @@ class PidIssuanceTests : TestBase() {
         personalizeInformScreen.clickDigidLoginButton()
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
 
         PersonalizePidPreviewScreen().clickRejectButton()
         assertTrue(personalizePidDataIncorrectScreen.visible(), "personalize pid data incorrect screen is not visible")
@@ -156,9 +157,9 @@ class PidIssuanceTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
-        personalizePidPreviewScreen.clickAcceptButton()
-        personalizePidPreviewScreen.disableInternetConnection()
+        pinScreen.switchToNativeContext()
+        assertTrue(pinScreen.pinKeyboardVisible(timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS), "pin keyboard is not visible")
+        pinScreen.disableInternetConnection()
         pinScreen.enterPin(DEFAULT_PIN)
         assertAll(
             { assertTrue(noInternetErrorScreen.headlineVisible(), "headline is not visible") },

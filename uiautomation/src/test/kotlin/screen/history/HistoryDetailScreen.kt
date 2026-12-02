@@ -13,16 +13,21 @@ class HistoryDetailScreen : MobileActions() {
 
     fun clickBottomBackButton() = clickElementWithText(bottomBackButton)
 
-    fun issuanceOrganizationVisible(organization: String) = elementContainingTextVisible(organization)
+    fun issuanceOrganizationVisible(organization: String) = scrolledIntoView(organization)
 
-    fun disclosureOrganizationVisible(organization: String) = elementContainingTextVisible(organization)
+    fun disclosureOrganizationVisible(organization: String) = scrolledIntoView(organization)
 
     fun titleCorrectForIssuance(card: String) =
-        elementWithTextVisible(l10n.getString("historyDetailScreenTitleForCardIssued").replace("{card}", card))
-
+        scrolledIntoView(l10n.getString("historyDetailScreenTitleForCardIssued").replace("{card}", card))
 
     fun titleCorrectForLogin(organization: String) =
-        elementWithTextVisible(l10n.getString("historyDetailScreenTitleForLogin").replace("{organization}", organization))
+        scrolledIntoView(l10n.getString("historyDetailScreenTitleForLogin").replace("{organization}", organization))
+
+    // The detail screen scrolls on small or high-density screens, and Flutter only renders what is on screen.
+    private fun scrolledIntoView(text: String): Boolean {
+        scrollToElementContainingText(text)
+        return elementContainingTextVisible(text)
+    }
 
     fun openOrganizationScreen() = clickElementContainingText(historyDetailScreenAboutOrganizationCta)
 
