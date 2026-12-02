@@ -106,7 +106,7 @@ open class MobileActions {
 
     private fun iosSwipeArgs(direction: String): Map<String, Any> {
         val args = mutableMapOf<String, Any>("direction" to direction)
-        findIosScrollView()?.let { args["element"] = it.id }
+        findIosScrollView()?.id?.let { args["element"] = it }
         return args
     }
 
