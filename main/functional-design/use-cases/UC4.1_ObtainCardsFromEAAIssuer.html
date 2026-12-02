@@ -475,11 +475,11 @@
 <td><p><strong>System displays screen ‘About sharing’</strong><ul><li>Message: About sharing with [organization]</li><li>Actions: Read about [organization], View card details (per card), Privacy policy, Back</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>4.1b</p></td>
+<tr class="row-even"><td><p>4.1a</p></td>
 <td><p>User selects About [organization]</p></td>
 <td><p>6</p></td>
 </tr>
-<tr class="row-odd"><td><p>4.1a</p></td>
+<tr class="row-odd"><td><p>4.1b</p></td>
 <td><p>User selects View card details</p></td>
 <td><p>4.2</p></td>
 </tr>
@@ -572,94 +572,98 @@
 <td><p>9</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>8.2</strong></p></td>
-<td><p><strong>System displays screen ‘Sharing stopped’</strong><ul><li>Are you sure you want to stop?</li><li>Actions: Yes Stop, No, Report Problem</li></ul></p></td>
+<td><p><strong>System displays screen ‘Sharing stopped’</strong><ul><li>Message: Because you stopped, no data was retrieved</li><li>Actions: Close (cross-device flow), Go to website (same-device flow), Give feedback</li></ul></p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p>8.2a</p></td>
-<td><p>User selects Yes stop</p></td>
+<td><p>User selects Close</p></td>
 <td><p>End</p></td>
 </tr>
 <tr class="row-even"><td><p>8.2b</p></td>
-<td><p>User selects No</p></td>
-<td><p>Back</p></td>
+<td><p>User selects Go to website <br>→ System opens browser and suspends app (in same-device flow only)</p></td>
+<td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>9</strong></p></td>
+<tr class="row-odd"><td><p>8.2c</p></td>
+<td><p>User selects Give feedback</p></td>
+<td><p>Show placeholder ‘under construction’</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>9</strong></p></td>
 <td><p><strong>REPORT PROBLEM</strong></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>9.1</strong></p></td>
+<tr class="row-odd"><td><p><strong>9.1</strong></p></td>
 <td><p><strong>System displays screen ‘Report problem’</strong><ul><li>Message: Report Problem</li><li>Options: problems</li><li>Actions: Back</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>9.1a</p></td>
+<tr class="row-even"><td><p>9.1a</p></td>
 <td><p>User selects Back</p></td>
 <td><p>Back</p></td>
 </tr>
-<tr class="row-even"><td><p>9.1b</p></td>
+<tr class="row-odd"><td><p>9.1b</p></td>
 <td><p>User selects Problem option</p></td>
 <td><p>9.2</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>9.2</strong></p></td>
+<tr class="row-even"><td><p><strong>9.2</strong></p></td>
 <td><p><strong>System displays screen ‘Under construction’</strong><ul><li>Actions: Back</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>9.2a</p></td>
+<tr class="row-odd"><td><p>9.2a</p></td>
 <td><p>User selects Back</p></td>
 <td><p>Back</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>10</strong></p></td>
+<tr class="row-even"><td><p><strong>10</strong></p></td>
 <td><p><strong>WHEN NO CARDS AVAILABLE</strong></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>10.1</strong></p></td>
+<tr class="row-odd"><td><p><strong>10.1</strong></p></td>
 <td><p><strong>System displays screen ‘No cards found’</strong><ul><li>Message: No cards to add from issuer</li><li>Actions: Close, Help</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>10.1a</p></td>
+<tr class="row-even"><td><p>10.1a</p></td>
 <td><p>User selects Close</p></td>
 <td><p>Go to: <a class="reference internal" href="UC7.1_AppOverview.html"><span class="std std-doc">UC7.1 App overview</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>10.1b</p></td>
+<tr class="row-odd"><td><p>10.1b</p></td>
 <td><p>User selects Help</p></td>
 <td><p>Show placeholder ‘under construction’</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>11</strong></p></td>
+<tr class="row-even"><td><p><strong>11</strong></p></td>
 <td><p><strong>WHEN WALLET DOES NOT CONTAIN REQUESTED ATTRIBUTES</strong></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>11.1</strong></p></td>
+<tr class="row-odd"><td><p><strong>11.1</strong></p></td>
 <td><p><strong>System displays screen ‘Missing data’</strong><ul><li>Message: See at verifier what is missing, add and try again</li><li>Actions: Close, See details</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>11.1a</p></td>
+<tr class="row-even"><td><p>11.1a</p></td>
 <td><p>User selects Close</p></td>
-<td><p>9.2</p></td>
+<td><p>End</p></td>
 </tr>
-<tr class="row-even"><td><p>11.1b</p></td>
+<tr class="row-odd"><td><p>11.1b</p></td>
 <td><p>User selects See details</p></td>
 <td><p>11.2</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>11.2</strong></p></td>
+<tr class="row-even"><td><p><strong>11.2</strong></p></td>
 <td><p><strong>System displays bottom sheet ‘Error details’ with list of all requested attributes</strong><ul><li>Actions: Close</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>11.2a</p></td>
+<tr class="row-odd"><td><p>11.2a</p></td>
 <td><p>User selects Close</p></td>
 <td><p>11.1</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>12</strong></p></td>
+<tr class="row-even"><td><p><strong>12</strong></p></td>
 <td><p><strong>WHEN ISSUER PROVIDES NO PREVIEWS</strong></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>12.1</strong></p></td>
+<tr class="row-odd"><td><p><strong>12.1</strong></p></td>
 <td><p><strong>System displays screen ‘Confirm issuer’</strong><ul><li>Message: Do you want to get your card(s) from [organization]?</li><li>Cards are added after confirming with PIN</li><li>Actions: Yes continue, Stop</li></ul></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>12.1a</p></td>
+<tr class="row-even"><td><p>12.1a</p></td>
 <td><p>User selects Yes continue</p></td>
 <td><p>1.6</p></td>
 </tr>
-<tr class="row-even"><td><p>12.1b</p></td>
+<tr class="row-odd"><td><p>12.1b</p></td>
 <td><p>User selects Stop</p></td>
 <td><p>8</p></td>
 </tr>
