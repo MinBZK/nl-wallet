@@ -1,6 +1,7 @@
 package screen.issuance
 
 import util.MobileActions
+import util.MobileActions.Companion.NETWORK_SCREEN_TIMEOUT_SECONDS
 
 class DisclosureIssuanceScreen : MobileActions() {
 
@@ -9,6 +10,7 @@ class DisclosureIssuanceScreen : MobileActions() {
     private val shareButton = l10n.getString("disclosureConfirmDataAttributesPageApproveCta")
     private val stopButton = l10n.getString("organizationApprovePageDenyCta")
     private val bottomSheetConfirmStopButton = l10n.getString("disclosureStopSheetPositiveCta")
+    private val shareDisclaimer = l10n.getString("disclosureConfirmDataAttributesDisclaimer")
 
     fun organizationNameVisible(organizationName: String): Boolean {
         val selector = l10n.getString("organizationApprovePageIssuanceTitle").replace("{organization}", organizationName)
@@ -23,7 +25,11 @@ class DisclosureIssuanceScreen : MobileActions() {
 
     fun share() = clickElementWithText(shareButton)
 
-    fun shareButtonVisible() = elementWithTextVisible(shareButton)
+    fun shareButtonVisible(): Boolean {
+        if (!elementWithTextVisible(shareDisclaimer, NETWORK_SCREEN_TIMEOUT_SECONDS)) return false
+        scrollToElementWithText(shareButton)
+        return elementWithTextVisible(shareButton)
+    }
 
     fun stop() = clickElementWithText(stopButton)
 

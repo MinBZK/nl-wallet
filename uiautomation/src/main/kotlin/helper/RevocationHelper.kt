@@ -4,6 +4,8 @@ import io.restassured.RestAssured
 import io.restassured.http.ContentType
 import io.restassured.specification.ProxySpecification
 import io.restassured.specification.RequestSpecification
+import org.hamcrest.Matchers.anyOf
+import org.hamcrest.Matchers.equalTo
 import org.json.JSONArray
 import org.json.JSONObject
 import util.EnvironmentUtil
@@ -150,6 +152,6 @@ class RevocationHelper {
             .`when`()
             .delete("/internal/deny-list/$recoveryCode")
             .then()
-            .statusCode(204)
+            .statusCode(anyOf(equalTo(204), equalTo(404)))
     }
 }

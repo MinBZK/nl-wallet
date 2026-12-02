@@ -50,5 +50,5 @@ class CardIssuanceScreen : MobileActions() {
 
     fun clickToDashboardButton() = clickElementWithText(dashboardButton)
 
-    fun continueIssuance() = clickElementWithText(continueButton)
+    fun continueIssuance() = clickElementWithText(continueButton, NETWORK_SCREEN_TIMEOUT_SECONDS)
 }

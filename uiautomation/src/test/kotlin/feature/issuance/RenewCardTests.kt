@@ -93,7 +93,6 @@ class RenewCardTests : TestBase() {
         disclosureForIssuanceScreen.share()
         pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickAdd2CardsButton()
-        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickToDashboardButton()
 
         dashboardScreen.clickMenuButton()
@@ -108,7 +107,6 @@ class RenewCardTests : TestBase() {
         cardIssuanceScreen.captureA11ySnapshot("CardIssuanceRenew")
 
         cardIssuanceScreen.clickAdd2CardsButton()
-        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()
         assertTrue(dashboardScreen.cardVisible(tasData.getDiplomaDisplayName()), "Diploma card not visible on dashboard")
@@ -135,7 +133,7 @@ class RenewCardTests : TestBase() {
         personalizeInformScreen.clickDigidLoginButton()
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         assertAll(
             { assertTrue(personalizePidPreviewScreen.renewPidCardTitleVisible(), "Renew pid preview screen is not visible") },
             { assertTrue(personalizePidPreviewScreen.humanReadableCardDataVisible(pidData.getValueByField(FIRST_NAME, DEFAULT_BSN)), "human readable pid data is not visible") },
