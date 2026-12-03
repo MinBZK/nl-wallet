@@ -21,6 +21,7 @@ use jwt::jades_b_b::JadesbbHeader;
 use jwt::nonce::Nonce;
 use serde::Deserialize;
 use serde::Serialize;
+use serde_with::rust::unwrap_or_skip;
 use serde_with::skip_serializing_none;
 use url::Url;
 use utils::date_time_seconds::DateTimeSeconds;
@@ -76,6 +77,8 @@ pub enum WiaVerificationError {
     Expired,
 }
 
+// Optional claims are omitted when absent and rejected when `null`
+#[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WiaClaims {
     pub cnf: ConfirmationClaim,
@@ -84,7 +87,9 @@ pub struct WiaClaims {
     pub iss: String,
     pub sub: String,
     pub exp: DateTimeSeconds,
+    #[serde(default, with = "unwrap_or_skip")]
     pub iat: Option<DateTimeSeconds>,
+    #[serde(default, with = "unwrap_or_skip")]
     pub nbf: Option<DateTimeSeconds>,
 
     #[serde(flatten)]
@@ -98,7 +103,7 @@ pub struct WiaClaims {
 pub struct WiaWalletInfo {
     pub wallet_name: String,
     pub wallet_version: String,
-    #[serde(default)]
+    #[serde(default, with = "unwrap_or_skip")]
     pub wallet_link: Option<Url>,
 
     // The structure (and therefore) type of this field is not yet defined, but the example in TS3 shows a string.
@@ -135,13 +140,15 @@ impl WiaClaims {
     }
 }
 
+#[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WiaPopClaims {
     pub iss: String,
     pub aud: String,
     pub iat: DateTimeSeconds,
     pub jti: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Omitted when absent and rejected when `null`
+    #[serde(default, with = "unwrap_or_skip")]
     pub challenge: Option<Nonce>,
 }
 
