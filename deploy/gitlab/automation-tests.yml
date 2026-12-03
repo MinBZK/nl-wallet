@@ -86,6 +86,7 @@ run-admin-portal-browsertest-test-ont:
   before_script:
     - !reference [.run-browsertest-common, before_script]
     - export AP_OPERATOR1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords  --output=jsonpath='{.data.operator1}' | base64 --decode)"
+    - export AP_OPERATOR2_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.operator2}' | base64 --decode)"
     - export AP_TEAMLEAD1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.teamlead1}' | base64 --decode)"
     - export AP_SUPERUSER1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.superuser1}' | base64 --decode)"
   script:
