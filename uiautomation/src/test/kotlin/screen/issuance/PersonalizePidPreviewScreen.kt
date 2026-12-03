@@ -38,5 +38,6 @@ class PersonalizePidPreviewScreen : MobileActions() {
         clickElementWithText(rejectButton)
     }
 
-    fun renewPidCardTitleVisible() = elementWithTextVisible(renewPidCheckDetailsPageTitle)
+    fun renewPidCardTitleVisible() =
+        elementWithTextVisible(renewPidCheckDetailsPageTitle, timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
 }
