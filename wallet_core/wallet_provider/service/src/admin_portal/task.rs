@@ -183,6 +183,7 @@ where
                 .as_ref()
                 .is_some_and(|reviewer| *reviewer == user.user_id)
             || user.is_authorized_to(&Privilege::from(&task.payload))
+            || user.is_authorized_to(&Privilege::ShowAllTasks)
         {
             Ok(task)
         } else {
@@ -1735,6 +1736,7 @@ mod tests {
     #[case::creator(CREATOR, vec![], State::Created(TaskType::RevokeWallet))]
     #[case::reviewer(REVIEWER, vec![], State::Approved(TaskType::RevokeWallet))]
     #[case::privileged_user("user-3", vec![Privilege::RevokeWallet], State::Created(TaskType::RevokeWallet))]
+    #[case::privileged_user("user-3", vec![Privilege::ShowAllTasks], State::Created(TaskType::RevokeWallet))]
     #[tokio::test]
     async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] privileges: Vec<Privilege>, #[case] state: State) {
         let id = Uuid::new_v4();
