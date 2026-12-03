@@ -10,6 +10,7 @@ use crypto::x509::crl::HttpCrlFetcher;
 use error_category::Category;
 use error_category::ErrorCategory;
 use futures::TryFutureExt;
+use http::StatusCode;
 use http_utils::reqwest::HttpClient;
 use itertools::Either;
 use itertools::Itertools;
@@ -460,13 +461,24 @@ where
         let offer_container = serde_qs::from_str::<CredentialOfferContainer>(query)
             .map_err(WalletIssuanceError::CredentialOfferDeserialization)?;
 
+        // Check the type of Credential Offer, if it is by value, pass it through as-is. If it is by reference fetch the
+        // full Credential Offer using a HTTP GET request.
         let credential_offer = match offer_container {
             CredentialOfferContainer::CredentialOffer(credential_offer) => *credential_offer,
             CredentialOfferContainer::CredentialOfferUri(credential_offer_uri) => self
                 .http_client
                 .get_json(credential_offer_uri.into_url())
                 .await
-                .map_err(WalletIssuanceError::CredentialOfferHttp)?,
+                .map_err(|error| {
+                    // If the server responded with a 404 status code, assume that the Pre-Authorized Code has expired
+                    // and return a specific error. This error in turn allows the UI to show a specific error screen to
+                    // the user, instead of a generic one.
+                    if error.status().is_some_and(|status| status == StatusCode::NOT_FOUND) {
+                        WalletIssuanceError::PreAuthorizedCodeExpired
+                    } else {
+                        WalletIssuanceError::CredentialOfferHttp(error)
+                    }
+                })?,
         };
 
         let normalized = NormalizedCredentialOffer::from_credential_offer(credential_offer)?;
@@ -883,6 +895,7 @@ mod test {
     use crypto::x509::crl::mock::MockCertificateCrlVerifier;
     use crypto::x509::crl::mock::MockCrlFetcher;
     use futures::future::try_join_all;
+    use http::StatusCode;
     use http::header;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use http_utils::reqwest::HttpClient;
@@ -1822,17 +1835,36 @@ mod test {
         assert_matches!(result, Err(WalletIssuanceError::CredentialOfferDeserialization(_)));
     }
 
+    #[rstest]
     #[tokio::test]
-    async fn start_credential_offer_http_error() {
+    async fn start_credential_offer_http_error(
+        #[values(
+            /// 500,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            /// 404,
+            StatusCode::NOT_FOUND,
+            /// 200_empty_body,
+            StatusCode::OK,
+        )]
+        status_code: StatusCode,
+    ) {
         let server = MockServer::start_async().await;
 
-        // Construct a Credential Offer that contains an invalid URI.
-        let offer_url =
-            CredentialOfferContainer::new_uri(server.url("/does-not-exist").parse().unwrap()).to_credential_offer_url();
+        server
+            .mock_async(|when, then| {
+                when.method(GET).path("/credential_offer");
+
+                then.status(status_code);
+            })
+            .await;
+
+        // Construct a by-reference Credential Offer that contains a URL which does not serve a Credential Offer.
+        let offer_url = CredentialOfferContainer::new_uri(server.url("/credential_offer").parse().unwrap())
+            .to_credential_offer_url();
 
         let discovery = mock_discovery();
 
-        let result = discovery
+        let error = discovery
             .start(
                 IssuanceDiscoveryParameters::new(
                     &offer_url,
@@ -1844,9 +1876,14 @@ mod test {
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
-            .await;
+            .await
+            .expect_err("starting issuance should fail");
 
-        assert_matches!(result, Err(WalletIssuanceError::CredentialOfferHttp(_)));
+        if status_code == StatusCode::NOT_FOUND {
+            assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeExpired);
+        } else {
+            assert_matches!(error, WalletIssuanceError::CredentialOfferHttp(_));
+        }
     }
 
     #[tokio::test]
