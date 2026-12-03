@@ -284,6 +284,8 @@ impl From<VerifiedTypeMetadataDocuments> for TypeMetadataDocuments {
 #[cfg(any(test, feature = "example_constructors"))]
 mod example_constructors {
     use ssri::Integrity;
+    use utils::vec_at_least::IntoNonEmptyIterator;
+    use utils::vec_at_least::NonEmptyIterator;
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
 
@@ -299,16 +301,15 @@ mod example_constructors {
 
     impl TypeMetadataDocuments {
         /// Construct a [`TypeMetadataDocuments`] chain for transmission by JSON encoding an ordered sequence of
-        /// [`TypeMetadata`] values. Note that the `extends*` fields of these types will be overwritten in order to
-        /// construct this chain and have the resource integrity values match the encoded JSON.
+        /// [`TypeMetadata`] values, starting at the root. Note that the `extends*` fields of these types will be
+        /// overwritten in order to construct this chain and have the resource integrity values match the encoded JSON.
         pub fn new_metadata_chain(
             metadata: VecNonEmpty<TypeMetadata>,
         ) -> Result<(String, Integrity, Self), serde_json::Error> {
             let mut next_extends: Option<(String, Integrity)> = None;
 
             let documents = metadata
-                .into_iter()
-                .rev()
+                .into_nonempty_iter()
                 .map(|metadata| {
                     let mut unchecked_metadata = metadata.into_inner();
                     if let Some((extends, extends_integrity)) = next_extends.take() {
@@ -324,10 +325,7 @@ mod example_constructors {
 
                     Ok(json)
                 })
-                .rev()
-                .collect::<Result<Vec<_>, serde_json::Error>>()?
-                .try_into()
-                .unwrap();
+                .collect::<Result<VecNonEmpty<_>, serde_json::Error>>()?;
 
             let (vct, integrity) = next_extends.take().unwrap();
 
@@ -398,7 +396,6 @@ mod test {
 
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
-    use itertools::Itertools;
     use rstest::rstest;
     use serde_json::json;
     use ssri::Algorithm;
@@ -467,9 +464,9 @@ mod test {
 
     fn reversed_example_with_extension() -> (Integrity, TypeMetadataDocuments) {
         let (integrity, source_documents) = TypeMetadataDocuments::example_with_extensions();
-        let TypeMetadataDocuments(documents_vec) = source_documents;
-        let source_documents =
-            TypeMetadataDocuments::new(documents_vec.into_iter().rev().collect_vec().try_into().unwrap());
+        let TypeMetadataDocuments(mut documents_vec) = source_documents;
+        documents_vec.reverse();
+        let source_documents = TypeMetadataDocuments::new(documents_vec);
 
         (integrity, source_documents)
     }
