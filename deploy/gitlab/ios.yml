@@ -50,6 +50,7 @@
         show_debug_options:true \
         enable_wrprc_strict_mode_toggle:"${ENABLE_WRPRC_STRICT_MODE_TOGGLE:-true}" \
         show_error_details:"${SHOW_ERROR_DETAILS:-true}" \
+        show_share_app:"${SHOW_SHARE_APP:-false}" \
         build:"$((CI_PIPELINE_IID + APP_BUILD_OFFSET))"
     # Sign
     - |
@@ -115,6 +116,7 @@ build-ios-simulator-app-ont:
         show_debug_options:true \
         enable_wrprc_strict_mode_toggle:"${ENABLE_WRPRC_STRICT_MODE_TOGGLE:-true}" \
         show_error_details:"${SHOW_ERROR_DETAILS:-true}" \
+        show_share_app:"${SHOW_SHARE_APP:-false}" \
         build:"$((CI_PIPELINE_IID + APP_BUILD_OFFSET))"
   after_script:
     - !reference [.build-ios-app, after_script]
@@ -158,6 +160,7 @@ build-ios-app-pub:
     APP_STORE_ID: "6612019892"
     APP_PACKAGE_IDENTIFIER_SUFFIX: "pub"
     APP_NAME: "NL Wallet (pub)"
+    SHOW_SHARE_APP: "true"
 
 ## iOS Deploying
 .deploy-ios-app:

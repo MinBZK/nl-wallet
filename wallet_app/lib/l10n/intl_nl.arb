@@ -977,6 +977,16 @@
     "menuScreenLockCta": "Uitloggen",
     "menuScreenScanQrCta": "Scan QR-code",
     "menuScreenSettingsCta": "Instellingen en beveiliging",
+    "menuScreenShareAppCta": "Laat anderen NL Wallet proberen",
+    "menuScreenShareAppMessage": "Probeer de publieke demo van NL Wallet: {url}",
+    "@menuScreenShareAppMessage": {
+        "placeholders": {
+            "url": {
+                "example": "https://edi.pleio.nl/page/view/3783e3c0-260a-4ebd-95b6-379a6c3ac061/publieke-demo-nl-wallet",
+                "type": "String"
+            }
+        }
+    },
     "menuScreenTitle": "Menu",
     "menuScreenTourCta": "Ontdek hoe NL Wallet werkt",
     "menuScreenWCAGPageAnnouncement": "Menu in lijst {count} stuks",
