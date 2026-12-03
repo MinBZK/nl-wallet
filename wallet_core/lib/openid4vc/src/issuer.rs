@@ -1813,6 +1813,7 @@ mod tests {
     use crate::client_auth::ClientAttestationChallengeMechanism;
     use crate::credential::CredentialResponseBody;
     use crate::credential_configurations::CredentialConfigurationFormat;
+    use crate::credential_offer::CredentialOfferContainer;
     use crate::errors::CredentialErrorCode;
     use crate::errors::VciTokenErrorCode;
     use crate::issuable_document::IssuableDocument;
@@ -1820,6 +1821,7 @@ mod tests {
     use crate::metadata::issuer_metadata::IssuerInfo;
     use crate::nonce::memory_store::MemoryNonceStore;
     use crate::nonce::response::NonceResponse;
+    use crate::pre_authorizing_issuer::CredentialOfferType;
     use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
     use crate::preview::CredentialPreviewResponse;
     use crate::server_state::MemorySessionStore;
@@ -2247,11 +2249,14 @@ mod tests {
         issuer_trust_anchors: TrustAnchors,
         wptl_ca: &Ca,
     ) -> WalletIssuanceError {
-        let credential_offer = message_client
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
-            .unwrap();
+            .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
 
         let issuer_metadata = message_client.issuer().metadata().clone();
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_identifier);
@@ -2323,11 +2328,16 @@ mod tests {
         issuer_identifier: IssuerIdentifier,
         wia_client: &impl WiaClient,
     ) -> WalletIssuanceError {
-        let session_token = message_client
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
+        let session_token = credential_offer
             .grants
             .unwrap()
             .pre_authorized_code
@@ -2449,10 +2459,15 @@ mod tests {
     /// Builds a `VciTokenRequest` for a fresh pre-authorized session on `issuer`, along with a `Dpop`
     /// proof that verifies against the issuer's token endpoint
     async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
-        let code = pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
+            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
+        let code = credential_offer
             .grants
             .unwrap()
             .pre_authorized_code
@@ -3501,10 +3516,14 @@ mod tests {
         );
 
         let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
-        let credential_offer = pre_authorizing_issuer
-            .new_preauthorized_session(documents)
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
+            .new_preauthorized_session(documents, CredentialOfferType::ByValue)
             .await
-            .unwrap();
+            .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
         let code = credential_offer
             .grants
             .unwrap()

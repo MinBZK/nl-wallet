@@ -6,8 +6,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 use issuer_common::IssuanceServerPreAuthorizingIssuer;
-use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::issuable_document::IssuableDocument;
+use openid4vc::pre_authorizing_issuer::CredentialOfferType;
 use openid4vc::pre_authorizing_issuer::PreAuthorizedSessionError;
 use serde::Deserialize;
 use serde::Serialize;
@@ -58,12 +58,14 @@ async fn offer(
     State(state): State<Arc<ApplicationState>>,
     Json(request): Json<OfferRequest>,
 ) -> Result<Json<OfferResponse>, OfferError> {
-    let credential_offer = state
+    // Because the Credential Offer may be rendered as a QR code, keep its serialization as small as possible by
+    // generating an offer that is by reference.
+    let credential_offer_container = state
         .pre_authorizing_issuer
-        .new_preauthorized_session(request.documents)
+        .new_preauthorized_session(request.documents, CredentialOfferType::ByReference)
         .await
         .map_err(OfferError::PreAuthorizedSession)?;
 
-    let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
+    let credential_offer_url = credential_offer_container.to_credential_offer_url();
     Ok(Json(OfferResponse { credential_offer_url }))
 }
