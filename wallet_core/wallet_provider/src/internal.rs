@@ -60,7 +60,7 @@ impl IntoResponse for RevocationError {
                 RevocationServiceError::Storage(_)
                 | RevocationServiceError::Flag(_)
                 | RevocationServiceError::WiaRevocation(_)
-                | RevocationServiceError::RevocationCodeHmac(_)
+                | RevocationServiceError::RevocationCodeEncryption(_)
                 | RevocationServiceError::AuditLog(_),
             ) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             Self::RevocationCodeParsing(
@@ -133,7 +133,7 @@ where
 
     let revoked_at = wallet_provider_service::revocation::revoke_wallet_by_revocation_code(
         revocation_code,
-        &router_state.account_server.keys.revocation_code_key_identifier,
+        &router_state.account_server.keys.revocation_code_kids,
         &router_state.user_state,
         &router_state.generators,
         &router_state.audit_log,
@@ -387,8 +387,8 @@ mod tests {
         StatusCode::INTERNAL_SERVER_ERROR,
         None
     )]
-    #[case::revocation_code_hmac(
-        RevocationServiceError::RevocationCodeHmac(HsmError::KeyNotFound("hmac-key".to_string())).into(),
+    #[case::revocation_code_encryption(
+        RevocationServiceError::RevocationCodeEncryption(HsmError::KeyNotFound("mac-key".to_string())).into(),
         StatusCode::INTERNAL_SERVER_ERROR,
         None
     )]

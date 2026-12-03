@@ -5,11 +5,13 @@ use apple_app_attest::AssertionCounter;
 use chrono::DateTime;
 use chrono::Utc;
 use hsm::model::encrypted::Encrypted;
+use hsm::model::encrypted::SivEncrypted;
 use hsm::model::wrapped_key::WrappedKey;
 use p256::ecdsa::VerifyingKey;
 use semver::Version;
 use utils::vec_at_least::VecNonEmptyUnique;
 use uuid::Uuid;
+use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
 
 use super::errors::PersistenceError;
@@ -59,7 +61,7 @@ pub trait WalletUserRepository {
     async fn find_wallet_user_by_revocation_code(
         &self,
         transaction: &Self::TransactionType,
-        revocation_code_hmac: &[u8],
+        candidates: &[WithKid<SivEncrypted<RevocationCode>>],
     ) -> Result<WalletUserQueryResult>;
 
     /// Returns the wallet user IDs per recovery code. The map contains an entry for every requested recovery code, with
@@ -374,7 +376,7 @@ pub mod mock {
         async fn find_wallet_user_by_revocation_code(
             &self,
             _transaction: &Self::TransactionType,
-            _revocation_code_hmac: &[u8],
+            _candidates: &[WithKid<SivEncrypted<RevocationCode>>],
         ) -> Result<WalletUserQueryResult> {
             Ok(QueryResult::Found(Box::new(wallet_user::mock::wallet_user_1())))
         }

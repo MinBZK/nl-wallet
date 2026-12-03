@@ -8,8 +8,7 @@ use serial_test::serial;
 #[rstest]
 #[case::aes_cmac_test_vectors(TestCase::aes_cmac_test_vectors)]
 #[case::aes_ctr_test_vectors(TestCase::aes_ctr_test_vectors)]
-#[case::aes_siv_encrypt_test_vectors(TestCase::aes_siv_encrypt_test_vectors)]
-#[case::aes_siv_decrypt_test_vectors(TestCase::aes_siv_decrypt_test_vectors)]
+#[case::encrypt_decrypt_siv_test_vectors(TestCase::encrypt_decrypt_siv_test_vectors)]
 #[tokio::test]
 #[serial(hsm)]
 async fn hsm_key_importing_tests<F>(#[context] ctx: Context, #[case] test: F)
