@@ -46,7 +46,7 @@ scheduled-automation-tests-trigger:
     - export BROWSERSTACK_KEY
     - java -version
     - cd uiautomation
-    - set -euxo pipefail
+    - set -euo pipefail
     - !reference [.extract-xyz-bank-registration-certificate, before_script]
   variables:
     APP_IDENTIFIER: "nl.ictu.edi.wallet.latest"
