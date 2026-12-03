@@ -36,6 +36,12 @@
       }
     }
     ```
+- The Wallet Provider now encrypts revocation codes with AES-SIV. The
+  `revocation_code_key_identifier` setting has been replaced by
+  `[revocation_code_kid]`, with a `current` and optional `previous` key
+  identifier (kid). Each kid requires two AES-256 keys in the HSM:
+  `revocation_code_mac_<kid>` and `revocation_code_encryption_<kid>`. The
+  Wallet Provider database has to be recreated.
 
 - The PID issuer is simplified to a simple stand-alone issuer. The connections
   with DigiD and GBA / BRP are removed. All related components for this coupling

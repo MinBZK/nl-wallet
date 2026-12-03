@@ -233,6 +233,12 @@ names <code class="docutils literal notranslate"><span class="pre">_sd</span></c
 </pre></div>
 </div>
 </li>
+<li><p>The Wallet Provider now encrypts revocation codes with AES-SIV. The
+<code class="docutils literal notranslate"><span class="pre">revocation_code_key_identifier</span></code> setting has been replaced by
+<code class="docutils literal notranslate"><span class="pre">[revocation_code_kid]</span></code>, with a <code class="docutils literal notranslate"><span class="pre">current</span></code> and optional <code class="docutils literal notranslate"><span class="pre">previous</span></code> key
+identifier (kid). Each kid requires two AES-256 keys in the HSM:
+<code class="docutils literal notranslate"><span class="pre">revocation_code_mac_&lt;kid&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">revocation_code_encryption_&lt;kid&gt;</span></code>. The
+Wallet Provider database has to be recreated.</p></li>
 <li><p>The PID issuer is simplified to a simple stand-alone issuer. The connections
 with DigiD and GBA / BRP are removed. All related components for this coupling
 are also removed, i.e. redis, nl-rdo-max, brp-proxy, gba-fetch, gba-frontend
