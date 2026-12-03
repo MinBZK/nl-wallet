@@ -26,6 +26,7 @@ import '../common/page/terminal_page.dart';
 import '../common/widget/button/icon/back_icon_button.dart';
 import '../common/widget/button/icon/close_icon_button.dart';
 import '../common/widget/button/primary_button.dart';
+import '../common/widget/button/secondary_button.dart';
 import '../common/widget/button/tertiary_button.dart';
 import '../common/widget/centered_loading_indicator.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
@@ -87,7 +88,7 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
         progress: state.stepperProgress,
       ),
       body: PopScope(
-        canPop: _canPop(state),
+        canPop: _canPop(state) && !state.canGoBack,
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) _handleBackPress(state, context);
         },
@@ -101,6 +102,8 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
   void _handleBackPress(RecoverPinState state, BuildContext context) {
     if (state.canGoBack) {
       context.addBackPressedEvent();
+    } else if (state is RecoverPinDigidVerified) {
+      _stopRecoverPin(context);
     } else if (Navigator.canPop(context)) {
       Navigator.pop(context);
     } else {
@@ -115,6 +118,8 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
         return context.l10n.recoverPinIntroPageTitle;
       case RecoverPinDigidMismatch():
         return context.l10n.recoverPinDigidMismatchPageTitle;
+      case RecoverPinDigidVerified():
+        return context.l10n.recoverPinDigidVerifiedPageTitle;
       case RecoverPinStopped():
         return context.l10n.recoverPinStoppedPageTitle;
       case RecoverPinSuccess():
@@ -143,6 +148,7 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
       RecoverPinAwaitingDigidAuthentication() => false,
       RecoverPinVerifyingDigidAuthentication() => false,
       RecoverPinDigidMismatch() => true,
+      RecoverPinDigidVerified() => false,
       RecoverPinStopped() => false,
       RecoverPinChooseNewPin() => false,
       RecoverPinConfirmNewPin() => false,
@@ -167,6 +173,7 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
       RecoverPinAwaitingDigidAuthentication() => true,
       RecoverPinVerifyingDigidAuthentication() => false,
       RecoverPinDigidMismatch() => false,
+      RecoverPinDigidVerified() => false,
       RecoverPinStopped() => false,
       RecoverPinChooseNewPin() => true,
       RecoverPinConfirmNewPin() => true,
@@ -201,6 +208,7 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
           RecoverPinAwaitingDigidAuthentication() => _buildAwaitingDigidAuthentication(context),
           RecoverPinVerifyingDigidAuthentication() => _buildVerifyingDigidAuthentication(context),
           RecoverPinDigidMismatch() => _buildDigidMismatch(context, state),
+          RecoverPinDigidVerified() => _buildDigidVerified(context, state),
           RecoverPinStopped() => _buildStopped(context, state),
           RecoverPinChooseNewPin() => _buildChooseNewPin(context, state),
           RecoverPinConfirmNewPin() => _buildConfirmNewPin(context, state),
@@ -264,6 +272,24 @@ class _RecoverPinScreenState extends State<RecoverPinScreen> with LockStateMixin
       description: context.l10n.recoverPinVerifyingAuthenticationDescription,
       cancelCta: context.l10n.generalStop,
       onCancel: () => _stopRecoverPin(context),
+    );
+  }
+
+  Widget _buildDigidVerified(BuildContext context, RecoverPinDigidVerified state) {
+    return TerminalPage(
+      key: const Key('digid_verified'),
+      title: _resolvePageTitle(context, state) ?? '',
+      description: context.l10n.recoverPinDigidVerifiedPageDescription,
+      illustration: const PageIllustration(asset: WalletAssets.svg_pilot_version),
+      primaryButton: PrimaryButton(
+        text: Text(context.l10n.recoverPinDigidVerifiedPageContinueCta),
+        onPressed: () => context.bloc.add(const RecoverPinContinueToPinPressed()),
+      ),
+      secondaryButton: SecondaryButton(
+        text: Text(context.l10n.recoverPinDigidVerifiedPageStopCta),
+        icon: const Icon(Icons.block_flipped),
+        onPressed: () => _stopRecoverPin(context),
+      ),
     );
   }
 
