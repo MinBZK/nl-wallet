@@ -142,7 +142,7 @@ where
         // Encode the full Credential Offer directly into the redirect URI.
         let credential_offer_container = self
             .pre_authorizing_issuer
-            .new_preauthorized_session(to_issue, CredentialOfferType::ByValue)
+            .new_session(to_issue, CredentialOfferType::ByValue)
             .await
             .map_err(|e| BoxedErrorWithCode::new(IssuanceResultHandlerError::PreAuthorizedSession(e)))?;
 

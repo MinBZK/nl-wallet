@@ -733,7 +733,7 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
     /// Process each [`IssuableDocument`] in a collection by finding the corresponding [`CredentialConfiguration`],
     /// validating it against that configuration's metadata and returning it along with the
     /// [`CredentialConfigurationId`]. This is called both for Pre-Authorized sessions (by
-    /// `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// `PreAuthorizingIssuer::new_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) fn validate_issuable_documents(
         &self,
@@ -763,7 +763,7 @@ where
     S: SessionStore<IssuanceData>,
 {
     /// Persist a new session that is in the initial [`AuthCodeIssued`] state. This is called both for Pre-Authorized
-    /// sessions (by `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// sessions (by `PreAuthorizingIssuer::new_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) async fn write_auth_code_issued_session(
         &self,
@@ -882,10 +882,10 @@ where
     S: SessionStore<IssuanceData>,
     N: NonceStore,
 {
-    /// Process a token request. The session must already exist, populated by a flow-specific
-    /// provisioner: either via `PreAuthorizingIssuer::new_preauthorized_session()` for the pre-authorized-code
-    /// flow, or via [`AuthorizingIssuer::complete_authorization`] for the authorization-code
-    /// flow (wallet PKCE is then verified by the `openid4vc` layer at `/token`).
+    /// Process a token request. The session must already exist, populated by a flow-specific provisioner: either via
+    /// `PreAuthorizingIssuer::new_session()` for the pre-authorized-code flow, or via
+    /// [`AuthorizingIssuer::complete_authorization`] for the authorization-code flow (wallet PKCE is then verified by
+    /// the `openid4vc` layer at `/token`).
     pub async fn process_token_request(
         &self,
         token_request: VciTokenRequest,
@@ -2251,7 +2251,7 @@ mod tests {
     ) -> WalletIssuanceError {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
         else {
@@ -2330,7 +2330,7 @@ mod tests {
     ) -> WalletIssuanceError {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
         else {
@@ -2460,7 +2460,7 @@ mod tests {
     /// proof that verifies against the issuer's token endpoint
     async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
         else {
@@ -3517,7 +3517,7 @@ mod tests {
 
         let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
         let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-            .new_preauthorized_session(documents, CredentialOfferType::ByValue)
+            .new_session(documents, CredentialOfferType::ByValue)
             .await
             .unwrap()
         else {

@@ -67,7 +67,7 @@ where
     /// Create and store a new Pre-Authorized session, based on a collection of [`IssuableDocument`]s and return a
     /// Credential Offer that can be presented to the Wallet. This offer can be either by value or by reference, which
     /// is indicated by providing [`CredentialOfferType`].
-    pub async fn new_preauthorized_session(
+    pub async fn new_session(
         &self,
         issuable_documents: VecNonEmpty<IssuableDocument>,
         offer_type: CredentialOfferType,
@@ -225,7 +225,7 @@ mod tests {
         let pre_authorizing_issuer = setup_mock_pre_authorizing_issuer();
 
         let inciting_credential_offer_container = pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN), offer_type)
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), offer_type)
             .await
             .unwrap();
 

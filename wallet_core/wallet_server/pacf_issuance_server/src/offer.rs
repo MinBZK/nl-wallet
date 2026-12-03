@@ -62,7 +62,7 @@ async fn offer(
     // generating an offer that is by reference.
     let credential_offer_container = state
         .pre_authorizing_issuer
-        .new_preauthorized_session(request.documents, CredentialOfferType::ByReference)
+        .new_session(request.documents, CredentialOfferType::ByReference)
         .await
         .map_err(OfferError::PreAuthorizedSession)?;
 

@@ -149,7 +149,7 @@ struct AuthCodeFlowServer {
 }
 
 /// Bundle returned by `start_pre_authorized_code_flow_server`. The `pre_authorizing_issuer` is exposed so tests can
-/// create Pre-Authorized sessions via [`MockPreAuthorizingIssuer::new_preauthorized_session`].
+/// create Pre-Authorized sessions via [`MockPreAuthorizingIssuer::new_session`].
 struct PreAuthCodeFlowServer {
     pre_authorizing_issuer: Arc<MockPreAuthorizingIssuer<TimeGenerator>>,
     issuer_trust_anchors: TrustAnchors,
@@ -472,7 +472,7 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
 
     let documents = mock_issuable_documents(attestation_count);
     let credential_offer_container = pre_authorizing_issuer
-        .new_preauthorized_session(documents.clone(), offer_type)
+        .new_session(documents.clone(), offer_type)
         .await
         .unwrap();
 
@@ -595,7 +595,7 @@ async fn pre_authorized_code_flow_rejects_unknown_client_id() {
 
     let documents = mock_issuable_documents(attestation_count);
     let credential_offer_container = pre_authorizing_issuer
-        .new_preauthorized_session(documents, CredentialOfferType::ByValue)
+        .new_session(documents, CredentialOfferType::ByValue)
         .await
         .unwrap();
 
@@ -1473,7 +1473,7 @@ async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let token_url: Url = format!("{base}issuance/token",).parse().unwrap();
 
     let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-        .new_preauthorized_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
+        .new_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
         .await
         .unwrap()
     else {
@@ -1756,7 +1756,7 @@ async fn pre_authorized_code_flow_credential_request() {
     let issuer = pre_authorizing_issuer.issuer();
 
     let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-        .new_preauthorized_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
+        .new_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
         .await
         .unwrap()
     else {
