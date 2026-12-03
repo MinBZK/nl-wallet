@@ -171,6 +171,12 @@ export class AdminPortalPage {
     await this.page.waitForURL(`**/tasks/${taskId}`)
   }
 
+  async openTaskByUrl(taskId) {
+    const response = this.page.waitForResponse(`**/admin-portal/tasks/${taskId}`)
+    await this.page.goto(`/tasks/${taskId}`)
+    return response
+  }
+
   /** Opens a task of another user from 'open tasks'. */
   async openReviewableTask(taskId) {
     await this.taskRow(taskId).getByRole("link", { name: "BEOORDEEL" }).click()
@@ -248,6 +254,10 @@ export class AdminPortalPage {
     await this.startUnblockUserTask(recoveryCode)
     await this.fillReasonAndGoToCheckStep(reason)
     await this.submitTask()
+    return this.createdTaskId()
+  }
+
+  async createdTaskId() {
     await this.taskCreatedHeading.waitFor()
     const idRow = await this.detailRow("Taak ID").innerText()
     return idRow.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/)[0]

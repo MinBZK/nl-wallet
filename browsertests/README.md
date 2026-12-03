@@ -78,6 +78,7 @@ through KeyCloak:
 | ------------------------ | --------------------------------------------- |
 | `ADMIN_PORTAL_URL`       | Base URL of the portal                        |
 | `AP_OPERATOR1_PASSWORD`  | Password of the `operator1` user (Beheerder)  |
+| `AP_OPERATOR2_PASSWORD`  | Password of the `operator2` user (Beheerder)  |
 | `AP_TEAMLEAD1_PASSWORD`  | Password of the `teamlead1` user (Teamleider) |
 | `AP_SUPERUSER1_PASSWORD` | Password of the `superuser1` user (Superuser) |
 
@@ -85,6 +86,7 @@ through KeyCloak:
 cd packages/admin-portal
 ADMIN_PORTAL_URL="http://localhost:5173" \
   AP_OPERATOR1_PASSWORD="operator1" \
+  AP_OPERATOR2_PASSWORD="operator2" \
   AP_TEAMLEAD1_PASSWORD="teamlead1" \
   AP_SUPERUSER1_PASSWORD="superuser1" \
   pnpm run test:local
@@ -98,7 +100,7 @@ the portal session has an absolute 15-minute expiry
 (`admin_portal.session_ttl_in_ms`) that requests do not extend, so a run lasting
 longer than that outlives its stored sessions.
 
-Those three users are seeded by
+Those users are seeded by
 [`realm.json`](../scripts/devenv/keycloak/import/realm.json), which gives each
 one its own username as password. In CI the passwords come from the
 `nl-wallet-keycloak-passwords` secret instead — see
