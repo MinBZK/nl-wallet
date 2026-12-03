@@ -1,6 +1,6 @@
 part of 'wallet_personalize_bloc.dart';
 
-// The last steps of the onboarding are: DigiD (-4), DigiD verified and provide the PIN to retrieve the PID (-3), review
+// The last steps of the onboarding are: DigiD (-5), DigiD verified (-4), provide the PIN to retrieve the PID (-3), review
 // the retrieved PID (-2), provide the PIN to add it to the wallet (-1) and success (0). See also [OnboardingHelper].
 sealed class WalletPersonalizeState extends Equatable {
   FlowProgress? get stepperProgress => null;
@@ -23,7 +23,7 @@ class WalletPersonalizeInitial extends WalletPersonalizeState {
 
   @override
   FlowProgress get stepperProgress =>
-      FlowProgress(currentStep: OnboardingHelper.totalSteps - 4, totalSteps: OnboardingHelper.totalSteps);
+      FlowProgress(currentStep: OnboardingHelper.totalSteps - 5, totalSteps: OnboardingHelper.totalSteps);
 }
 
 class WalletPersonalizeLoadingIssuanceUrl extends WalletPersonalizeState {
@@ -52,7 +52,7 @@ class WalletPersonalizeDigidVerified extends WalletPersonalizeState {
 
   @override
   FlowProgress get stepperProgress =>
-      FlowProgress(currentStep: OnboardingHelper.totalSteps - 3, totalSteps: OnboardingHelper.totalSteps);
+      FlowProgress(currentStep: OnboardingHelper.totalSteps - 4, totalSteps: OnboardingHelper.totalSteps);
 }
 
 /// Asks for the PIN to retrieve the PID.
