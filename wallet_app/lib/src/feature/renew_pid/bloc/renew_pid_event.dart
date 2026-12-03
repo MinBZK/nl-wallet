@@ -25,16 +25,6 @@ class RenewPidContinueToPinPressed extends RenewPidEvent {
   const RenewPidContinueToPinPressed();
 }
 
-/// Notifies whether the PID is currently being retrieved with the entered PIN.
-class RenewPidRetrievalStatusChanged extends RenewPidEvent {
-  final bool isRetrieving;
-
-  const RenewPidRetrievalStatusChanged({required this.isRetrieving});
-
-  @override
-  List<Object?> get props => [isRetrieving];
-}
-
 /// The PID was retrieved after entering the PIN.
 class RenewPidPidRetrieved extends RenewPidEvent {
   final List<Attribute> attributes;

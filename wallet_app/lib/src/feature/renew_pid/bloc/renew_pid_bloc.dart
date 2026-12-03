@@ -34,7 +34,6 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     on<RenewPidLoginWithDigidFailed>(_onDigidLoginFailed);
     on<RenewPidContinuePidRenewal>(_onContinuePidRenewal);
     on<RenewPidContinueToPinPressed>(_onContinueToPinPressed);
-    on<RenewPidRetrievalStatusChanged>(_onRetrievalStatusChanged);
     on<RenewPidPidRetrieved>(_onPidRetrieved);
     on<RenewPidAttributesConfirmed>(_onAttributesConfirmed);
     on<RenewPidAttributesRejected>(_onAttributesRejected);
@@ -86,11 +85,6 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
   void _onContinueToPinPressed(RenewPidContinueToPinPressed event, Emitter<RenewPidState> emit) {
     if (state is! RenewPidDigidVerified) return;
     emit(const RenewPidConfirmPinToRetrieve());
-  }
-
-  void _onRetrievalStatusChanged(RenewPidRetrievalStatusChanged event, Emitter<RenewPidState> emit) {
-    if (state is! RenewPidConfirmPinToRetrieve) return;
-    emit(RenewPidConfirmPinToRetrieve(isRetrieving: event.isRetrieving));
   }
 
   FutureOr<void> _onPidRetrieved(RenewPidPidRetrieved event, Emitter<RenewPidState> emit) {

@@ -404,46 +404,6 @@ void main() {
     );
 
     blocTest<RenewPidBloc, RenewPidState>(
-      'does not navigate back while the PID is being retrieved',
-      build: () {
-        return RenewPidBloc(
-          getPidRenewalUrlUseCase,
-          continuePidIssuanceUseCase,
-          cancelActiveSessionUseCase,
-          getPidCardsUseCase,
-          continueFromDigiD: false,
-        );
-      },
-      seed: () => const RenewPidConfirmPinToRetrieve(isRetrieving: true),
-      act: (bloc) => bloc.add(const RenewPidBackPressed()),
-      expect: () => [],
-    );
-
-    blocTest<RenewPidBloc, RenewPidState>(
-      'allows navigating back again when retrieving the PID did not complete',
-      build: () {
-        return RenewPidBloc(
-          getPidRenewalUrlUseCase,
-          continuePidIssuanceUseCase,
-          cancelActiveSessionUseCase,
-          getPidCardsUseCase,
-          continueFromDigiD: false,
-        );
-      },
-      seed: () => const RenewPidConfirmPinToRetrieve(),
-      act: (bloc) {
-        bloc.add(const RenewPidRetrievalStatusChanged(isRetrieving: true));
-        bloc.add(const RenewPidRetrievalStatusChanged(isRetrieving: false));
-        bloc.add(const RenewPidBackPressed());
-      },
-      expect: () => [
-        const RenewPidConfirmPinToRetrieve(isRetrieving: true),
-        const RenewPidConfirmPinToRetrieve(),
-        const RenewPidDigidVerified(didGoBack: true),
-      ],
-    );
-
-    blocTest<RenewPidBloc, RenewPidState>(
       'emits RenewPidStopped and cancels the session on stop',
       build: () {
         when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));

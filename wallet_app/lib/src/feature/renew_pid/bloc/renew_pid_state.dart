@@ -74,19 +74,13 @@ class RenewPidDigidVerified extends RenewPidState {
 
 /// Asks for the PIN to retrieve the PID.
 class RenewPidConfirmPinToRetrieve extends RenewPidState {
-  /// True while the PID is being retrieved. Navigating back is disabled to make sure the result is not lost.
-  final bool isRetrieving;
-
-  const RenewPidConfirmPinToRetrieve({this.isRetrieving = false});
+  const RenewPidConfirmPinToRetrieve();
 
   @override
   FlowProgress get stepperProgress => const FlowProgress(currentStep: 2, totalSteps: kRenewPidSteps);
 
   @override
-  bool get canGoBack => !isRetrieving;
-
-  @override
-  List<Object?> get props => [isRetrieving, ...super.props];
+  bool get canGoBack => true;
 }
 
 /// Shows the attributes of the retrieved PID. The PID is only added to the wallet after the user accepts it and

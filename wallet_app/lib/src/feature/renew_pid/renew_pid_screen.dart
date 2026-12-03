@@ -188,8 +188,6 @@ class RenewPidScreen extends StatelessWidget {
 
   Widget _buildConfirmPinToRetrievePage(BuildContext context) {
     return RenewPidConfirmPinToRetrievePage(
-      onRetrievalStatusChanged: (isRetrieving) =>
-          context.bloc.add(RenewPidRetrievalStatusChanged(isRetrieving: isRetrieving)),
       onPidRetrieved: (attributes) => context.bloc.add(RenewPidPidRetrieved(attributes)),
       onRetrievePidFailed: (BuildContext context, ErrorState state) => context.bloc.add(
         RenewPidPinConfirmationFailed(error: state.error),
