@@ -147,6 +147,8 @@ void main() {
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
       await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
       await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
@@ -155,6 +157,7 @@ void main() {
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
       const WalletPersonalizeConfirmPinToRetrieve(),
       WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
       WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
@@ -180,6 +183,8 @@ void main() {
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
       await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
       await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
@@ -188,6 +193,7 @@ void main() {
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
       const WalletPersonalizeConfirmPinToRetrieve(),
       WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
       WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
@@ -238,12 +244,15 @@ void main() {
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
       await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(const WalletPersonalizePidRetrieved([]));
       await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizeOfferingRejected());
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
       const WalletPersonalizeConfirmPinToRetrieve(),
       const WalletPersonalizeCheckData(availableAttributes: []),
       isA<WalletPersonalizeLoadInProgress>(),
@@ -268,6 +277,8 @@ void main() {
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
       await Future.delayed(const Duration(milliseconds: 10));
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
       await Future.delayed(const Duration(milliseconds: 10));
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
@@ -276,6 +287,7 @@ void main() {
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
       const WalletPersonalizeConfirmPinToRetrieve(),
       WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
       WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
@@ -306,5 +318,35 @@ void main() {
       isA<WalletPersonalizeLoadInProgress>(),
       isA<WalletPersonalizeDigidCancelled>(),
     ],
+  );
+
+  blocTest<WalletPersonalizeBloc, WalletPersonalizeState>(
+    'navigates back from the pin to DigidVerified, keeping the session',
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+    ),
+    seed: () => const WalletPersonalizeConfirmPinToRetrieve(),
+    act: (bloc) => bloc..add(WalletPersonalizeBackPressed()),
+    expect: () => [const WalletPersonalizeDigidVerified(didGoBack: true)],
+    verify: (_) => verifyNever(mockCancelSessionUseCase.invoke()),
+  );
+
+  blocTest<WalletPersonalizeBloc, WalletPersonalizeState>(
+    'stopping from DigidVerified cancels the session',
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+    ),
+    seed: () => const WalletPersonalizeDigidVerified(),
+    act: (bloc) => bloc..add(const WalletPersonalizeStopPressed()),
+    expect: () => [isA<WalletPersonalizeLoadInProgress>(), const WalletPersonalizeDigidCancelled()],
+    verify: (_) => verify(mockCancelSessionUseCase.invoke()).called(1),
   );
 }

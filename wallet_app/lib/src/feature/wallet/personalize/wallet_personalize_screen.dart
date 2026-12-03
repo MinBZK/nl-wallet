@@ -39,6 +39,7 @@ import '../../wallet/personalize/bloc/wallet_personalize_bloc.dart';
 import 'page/wallet_personalize_check_data_offering_page.dart';
 import 'page/wallet_personalize_confirm_pin_page.dart';
 import 'page/wallet_personalize_confirm_pin_to_retrieve_page.dart';
+import 'page/wallet_personalize_digid_verified_page.dart';
 import 'page/wallet_personalize_intro_page.dart';
 import 'page/wallet_personalize_success_page.dart';
 
@@ -63,6 +64,8 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
             if (didPop) return;
             if (context.bloc.state.canGoBack) {
               context.bloc.add(WalletPersonalizeBackPressed());
+            } else if (context.bloc.state is WalletPersonalizeDigidVerified) {
+              _stopPersonalization(context);
             } else {
               _showExitSheet(context);
             }
@@ -121,6 +124,7 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
       ),
       WalletPersonalizeLoadInProgress() => _buildLoading(context, progress: state.stepperProgress),
       WalletPersonalizeCheckData() => _buildCheckDataOfferingPage(context, state),
+      WalletPersonalizeDigidVerified() => _buildDigidVerifiedPage(context),
       WalletPersonalizeConfirmPinToRetrieve() => _buildConfirmPinToRetrievePage(context),
       WalletPersonalizeConfirmPin() => _buildConfirmPinPage(context, state),
       WalletPersonalizeSuccess() => _buildSuccessPage(context, state),
@@ -254,6 +258,13 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
     );
   }
 
+  Widget _buildDigidVerifiedPage(BuildContext context) {
+    return WalletPersonalizeDigidVerifiedPage(
+      onContinuePressed: () => context.bloc.add(const WalletPersonalizeContinueToPinPressed()),
+      onStopPressed: () => _stopPersonalization(context),
+    );
+  }
+
   Widget _buildDigidCancelledPage(BuildContext context) {
     return TerminalPage(
       title: context.l10n.walletPersonalizeDigidCancelledPageTitle,
@@ -294,9 +305,14 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
     );
   }
 
-  Future<void> _showExitSheet(BuildContext context) async {
-    assert(Platform.isAndroid, 'This should only be reachable through the back button on Android');
-    final confirmed = await ConfirmActionSheet.show(
+  /// Stops the personalization after the user confirms in the sheet.
+  Future<void> _stopPersonalization(BuildContext context) async {
+    final confirmed = await _confirmStop(context);
+    if (confirmed && context.mounted) context.bloc.add(const WalletPersonalizeStopPressed());
+  }
+
+  Future<bool> _confirmStop(BuildContext context) {
+    return ConfirmActionSheet.show(
       context,
       title: context.l10n.walletPersonalizeScreenExitSheetTitle,
       description: context.l10n.walletPersonalizeScreenExitSheetDescription,
@@ -306,6 +322,11 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
       ),
       cancelButton: ConfirmSheetButtonStyle(cta: context.l10n.walletPersonalizeScreenExitSheetCancelCta),
     );
+  }
+
+  Future<void> _showExitSheet(BuildContext context) async {
+    assert(Platform.isAndroid, 'This should only be reachable through the back button on Android');
+    final confirmed = await _confirmStop(context);
     if (confirmed && context.mounted) {
       if (Platform.isAndroid) {
         await SystemNavigator.pop();
@@ -360,6 +381,8 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
     switch (state) {
       case WalletPersonalizeInitial():
         title = context.l10n.walletPersonalizeIntroPageTitle;
+      case WalletPersonalizeDigidVerified():
+        title = context.l10n.walletPersonalizeDigidVerifiedPageTitle;
       case WalletPersonalizeCheckData():
         title = context.l10n.walletPersonalizeCheckDataOfferingPageTitle;
       case WalletPersonalizeSuccess():

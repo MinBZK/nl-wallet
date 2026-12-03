@@ -46,6 +46,8 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     on<WalletPersonalizeRetryPressed>(_onRetryPressed);
     on<WalletPersonalizeUpdateState>(_onStateUpdate);
     on<WalletPersonalizeContinuePidIssuance>(_continuePidIssuance);
+    on<WalletPersonalizeContinueToPinPressed>(_onContinueToPinPressed);
+    on<WalletPersonalizeStopPressed>(_onStopPressed);
     on<WalletPersonalizePidRetrieved>(_onPidRetrieved);
 
     // PID sanity check (PVW-2742)
@@ -62,7 +64,7 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     final continueResult = await continuePidIssuanceUseCase.invoke(event.authUrl);
     await continueResult.process(
       // There is nothing to check yet, the PID is retrieved after entering the PIN.
-      onSuccess: (_) => emit(const WalletPersonalizeConfirmPinToRetrieve()),
+      onSuccess: (_) => emit(const WalletPersonalizeDigidVerified()),
       onError: (error) {
         switch (error) {
           case DeniedPidIssuanceError():
@@ -101,6 +103,21 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
             emit(WalletPersonalizeDigidFailure(error: error));
         }
       },
+    );
+  }
+
+  void _onContinueToPinPressed(WalletPersonalizeContinueToPinPressed event, Emitter<WalletPersonalizeState> emit) {
+    if (state is! WalletPersonalizeDigidVerified) return;
+    emit(const WalletPersonalizeConfirmPinToRetrieve());
+  }
+
+  Future<void> _onStopPressed(WalletPersonalizeStopPressed event, Emitter<WalletPersonalizeState> emit) async {
+    if (state is! WalletPersonalizeDigidVerified) return;
+    emit(WalletPersonalizeLoadInProgress(state.stepperProgress));
+    final result = await cancelSessionUseCase.invoke();
+    await result.process(
+      onSuccess: (_) => emit(const WalletPersonalizeDigidCancelled()),
+      onError: (error) => emit(WalletPersonalizeError(error: error)),
     );
   }
 
@@ -153,6 +170,9 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
   Future<void> _onBackPressed(WalletPersonalizeBackPressed event, Emitter<WalletPersonalizeState> emit) async {
     final state = this.state;
     if (state.canGoBack) {
+      if (state is WalletPersonalizeConfirmPinToRetrieve) {
+        emit(const WalletPersonalizeDigidVerified(didGoBack: true));
+      }
       if (state is WalletPersonalizeConfirmPin) {
         emit(WalletPersonalizeCheckData(didGoBack: true, availableAttributes: state.attributes));
       }

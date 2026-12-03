@@ -237,6 +237,48 @@ void main() {
       await screenMatchesGolden('wallet_personalize/confirm_pin.light');
     });
 
+    testGoldens('WalletPersonalizeDigidVerified Light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+      await screenMatchesGolden('wallet_personalize/digid_verified.light');
+    });
+
+    testGoldens('WalletPersonalizeDigidVerified Dark Landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+      );
+      await screenMatchesGolden('wallet_personalize/digid_verified.landscape.dark');
+    });
+
+    testGoldens('WalletPersonalizeConfirmPinToRetrieve Light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeConfirmPinToRetrieve(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+          RepositoryProvider<IssuePidForReviewUseCase>(create: (_) => MockIssuePidForReviewUseCase()),
+        ],
+      );
+      await screenMatchesGolden('wallet_personalize/confirm_pin_to_retrieve.light');
+    });
+
     testGoldens('ltc1 WalletPersonalizeCheckData Light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -361,6 +403,29 @@ void main() {
   });
 
   group('widgets', () {
+    testWidgets('continue and confirmed stop on the DigidVerified page are forwarded to the bloc', (tester) async {
+      final mockBloc = MockWalletPersonalizeBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          mockBloc,
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.walletPersonalizeDigidVerifiedPageContinueCta));
+      mocktail.verify(() => mockBloc.add(const WalletPersonalizeContinueToPinPressed())).called(1);
+
+      await tester.tap(find.text(l10n.walletPersonalizeDigidVerifiedPageStopCta));
+      await tester.pumpAndSettle();
+      mocktail.verifyNever(() => mockBloc.add(const WalletPersonalizeStopPressed()));
+      await tester.tap(find.text(l10n.walletPersonalizeScreenExitSheetConfirmCta));
+      await tester.pumpAndSettle();
+      mocktail.verify(() => mockBloc.add(const WalletPersonalizeStopPressed())).called(1);
+    });
+
     testWidgets('ltc1 continue button is shown on the success page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(

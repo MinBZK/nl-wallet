@@ -27,6 +27,16 @@ class WalletPersonalizeContinuePidIssuance extends WalletPersonalizeEvent {
   List<Object?> get props => [authUrl, ...super.props];
 }
 
+/// The user wants to continue from [WalletPersonalizeDigidVerified] to entering their PIN.
+class WalletPersonalizeContinueToPinPressed extends WalletPersonalizeEvent {
+  const WalletPersonalizeContinueToPinPressed();
+}
+
+/// The user confirmed that they want to stop after the DigiD authentication was verified.
+class WalletPersonalizeStopPressed extends WalletPersonalizeEvent {
+  const WalletPersonalizeStopPressed();
+}
+
 /// The PID was retrieved after entering the PIN.
 class WalletPersonalizePidRetrieved extends WalletPersonalizeEvent {
   final List<Attribute> attributes;
