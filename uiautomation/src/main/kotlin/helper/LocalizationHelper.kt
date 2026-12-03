@@ -21,6 +21,10 @@ class LocalizationHelper {
         val nl: String,
         val en: String,
     ) {
+        HELP_CATEGORY_CARD_ACTIVITIES(
+            "Kaartactiviteiten",
+            "Card activities",
+        ),
         HELP_TOPIC_CARD_ACTIVITY_NOT_RECOGNISED(
             "Ik herken deze kaartactiviteit niet",
             "I do not recognise this card activity",

@@ -46,7 +46,8 @@ class CardIssuanceScreen : MobileActions() {
 
     fun dataVisible(data: String) = elementContainingTextVisible(data)
 
-    fun renewCardsSectionTitleVisible() = elementWithTextVisible(renewCardsSectionTitle)
+    fun renewCardsSectionTitleVisible() =
+        elementWithTextVisible(renewCardsSectionTitle, timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
 
     fun clickToDashboardButton() = clickElementWithText(dashboardButton)
 

@@ -4,10 +4,10 @@ import util.MobileActions
 
 class CardDataIncorrectScreen : MobileActions() {
 
-    private val detailsIncorrectScreenTitle = l10n.getString("detailsIncorrectScreenTitle")
+    private val title = l10n.getString("cardDataIncorrectScreenSubhead")
     private val generalBottomBackCta = l10n.getString("generalBottomBackCta")
 
-    fun visible() = elementWithTextVisible(detailsIncorrectScreenTitle)
+    fun visible() = elementWithTextVisible(title)
 
     fun goBack() = clickElementWithText(generalBottomBackCta)
 }
