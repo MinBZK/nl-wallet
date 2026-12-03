@@ -136,6 +136,6 @@ variables:
 
 .ruby-cache:
   cache:
-    key: ruby-${CI_COMMIT_REF_SLUG}
+    key: ruby
     paths:
       - "vendor/bundle"
