@@ -37,6 +37,9 @@ pub enum TypeMetadataError {
 
     #[error("internal attributes found in claim: {}", .0.join(", "))]
     InternalAttributeInClaim(Vec<String>),
+
+    #[error("negative array index for claim: {}", ClaimMetadata::path_to_string(.0.as_ref()))]
+    NegativeArrayIndexInClaimPath(VecNonEmpty<ClaimPath>),
 }
 
 /// SD-JWT VC type metadata document.
@@ -122,6 +125,7 @@ impl UncheckedTypeMetadata {
         unchecked_metadata.detect_path_collisions()?;
         unchecked_metadata.detect_duplicate_languages()?;
         unchecked_metadata.validate_svg_ids()?;
+        unchecked_metadata.check_claim_path_indices()?;
 
         Ok(())
     }
@@ -209,6 +213,19 @@ impl UncheckedTypeMetadata {
         let missing_svg_ids = find_missing_svg_ids(&self.display, &self.claims);
         if !missing_svg_ids.is_empty() {
             return Err(TypeMetadataError::MissingSvgIds(missing_svg_ids));
+        }
+
+        Ok(())
+    }
+
+    fn check_claim_path_indices(&self) -> Result<(), TypeMetadataError> {
+        if let Some(claim) = self.claims.iter().find(|claim| {
+            claim
+                .path
+                .iter()
+                .any(|element| matches!(element, ClaimPath::SelectByInteger(index) if *index < 0))
+        }) {
+            return Err(TypeMetadataError::NegativeArrayIndexInClaimPath(claim.path.clone()));
         }
 
         Ok(())
@@ -864,6 +881,49 @@ mod test {
         .unwrap();
 
         assert_type_metadata_error(metadata.check_internal_attributes(), expected);
+    }
+
+    #[rstest]
+    #[case(json!(["nationalities", 0]), Ok(()))]
+    #[case(json!(["nationalities", null]), Ok(()))]
+    #[case(
+        json!(["nationalities", -1]),
+        Err(TypeMetadataError::NegativeArrayIndexInClaimPath(vec_nonempty![
+            ClaimPath::SelectByKey(String::from("nationalities")),
+            ClaimPath::SelectByInteger(-1),
+        ]))
+    )]
+    #[case(
+        json!(["degrees", -2, "type"]),
+        Err(TypeMetadataError::NegativeArrayIndexInClaimPath(vec_nonempty![
+            ClaimPath::SelectByKey(String::from("degrees")),
+            ClaimPath::SelectByInteger(-2),
+            ClaimPath::SelectByKey(String::from("type")),
+        ]))
+    )]
+    fn test_check_claim_path_indices(#[case] path: serde_json::Value, #[case] expected: Result<(), TypeMetadataError>) {
+        let metadata = serde_json::from_value::<UncheckedTypeMetadata>(json!({
+            "vct": VCT_EXAMPLE_CREDENTIAL,
+            "claims": [{ "path": path }]
+        }))
+        .unwrap();
+
+        assert_type_metadata_error(metadata.check_claim_path_indices(), expected);
+    }
+
+    #[test]
+    fn should_detect_negative_array_index_for_deserializing_typemetadata() {
+        let result = serde_json::from_value::<TypeMetadata>(json!({
+            "vct": VCT_EXAMPLE_CREDENTIAL,
+            "claims": [{ "path": ["nationalities", -1] }]
+        }))
+        .expect_err("Should fail deserializing type metadata because of negative array index");
+
+        assert!(
+            result
+                .to_string()
+                .contains("negative array index for claim: [nationalities, -1]")
+        );
     }
 
     fn assert_type_metadata_error(result: Result<(), TypeMetadataError>, expected: Result<(), TypeMetadataError>) {
