@@ -19,7 +19,8 @@ const STATUS_LABELS: Record<WalletRevocationState, string> = {
 
 defineProps<{
   wallet: Wallet
-  actionLabel: string
+  /** Label of the action button; the button is hidden when omitted. */
+  actionLabel?: string
 }>()
 
 const emit = defineEmits<{

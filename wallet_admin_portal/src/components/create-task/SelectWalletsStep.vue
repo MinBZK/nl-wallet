@@ -41,11 +41,13 @@
 
     <section v-if="foundWallet" class="found" :aria-labelledby="foundTitleId">
       <h3 :id="foundTitleId">Wallet gevonden</h3>
-      <WalletRow :wallet="foundWallet" action-label="Voeg toe aan de lijst" @action="add" />
+      <WalletRow
+        :wallet="foundWallet"
+        :action-label="canAdd(foundWallet) ? 'Voeg toe aan de lijst' : undefined"
+        @action="add"
+      />
     </section>
   </TaskCard>
-
-  <WalletNotActiveModal v-if="showNotActiveModal" @close="showNotActiveModal = false" />
 
   <TaskCard>
     <template v-if="wallets.length === 0">
@@ -70,7 +72,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import TaskStepHeader from './TaskStepHeader.vue'
-import WalletNotActiveModal from './WalletNotActiveModal.vue'
 import WalletRow from './WalletRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import TaskCard from '@/components/tasks/TaskCard.vue'
@@ -101,7 +102,6 @@ const foundWallet = ref<Wallet | null>(null)
 const notFound = ref(false)
 const searchFailed = ref(false)
 const isSearching = ref(false)
-const showNotActiveModal = ref(false)
 
 const errorMessage = computed(() => {
   if (notFound.value)
@@ -141,13 +141,14 @@ async function search() {
   }
 }
 
+/** Whether [wallet] can be added to the list: a wallet that is already revoked cannot be revoked again. */
+function canAdd(wallet: Wallet): boolean {
+  return wallet.status !== 'revoked'
+}
+
 function add() {
   const wallet = foundWallet.value
-  if (!wallet) return
-  if (wallet.status === 'revoked') {
-    showNotActiveModal.value = true
-    return
-  }
+  if (!wallet || !canAdd(wallet)) return
   if (!wallets.value.some((selected) => selected.id === wallet.id)) {
     wallets.value = [...wallets.value, wallet]
   }
