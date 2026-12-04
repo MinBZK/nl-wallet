@@ -1,4 +1,4 @@
-# All four real-device suites build PlatformSupport and use the same Mac BLE reader.
+# The PlatformSupport device suites cover the native libraries and their build inputs.
 .device-test-rules:
   rules:
     - !reference [.default-branch, rules]
@@ -21,7 +21,7 @@
         - wallet_core/uniffi-bindgen/**/*
         - wallet_core/wallet/platform_support/*.{rs,sh,toml}
         - wallet_core/wallet/platform_support/{src,udl}/**/*
-        # Local Cargo dependencies of PlatformSupport are also linked by the wallet suites.
+        # Local Cargo dependencies of PlatformSupport.
         - wallet_core/lib/{android_attest,apple_app_attest,attestation_types,cose,crypto,error_category}/**/*
         - wallet_core/lib/{http_utils,jwt,mdoc,token_status_list,utils}/**/*
 
@@ -49,36 +49,23 @@
 
 .wallet-device-rules:
   rules:
+    - !reference [.default-branch, rules]
     - <<: *device-test-mr
       changes:
-        - deploy/gitlab/wallet-device-tests.yml
-        - wallet_core/wallet/*.{rs,toml,json,dict}
-        - wallet_core/wallet/{assets,configuration,entity,migrations,src}/**/*
-        - wallet_core/wallet/device_integration_tests/Cargo.toml
-        - wallet_core/wallet/device_integration_tests/src/**/*
-        - wallet_core/wallet/examples/verify_close_proximity_response.rs
-        - wallet_core/lib/{attestation_data,dcql,jwe,oauth,openid4vc,sd_jwt,sd_jwt_vc_metadata,wscd}/**/*
-        - wallet_core/update_policy/model/**/*
-        - wallet_core/wallet_provider/{readable_identifier,wallet_account}/**/*
+        - scripts/close_proximity/disclosure_mac_reader.swift
+        - wallet_core/wallet/src/wallet/close_proximity_disclosure.rs
+        - wallet_core/wallet/src/wallet/hardware_test/mod.rs
 
 .ios-wallet-device-rules:
   rules:
-    - !reference [.ios-device-rules, rules]
     - !reference [.wallet-device-rules, rules]
     - <<: *device-test-mr
       changes:
-        - wallet_app/ios/**/*
-        # The Xcode project resolves Flutter plugins before building the native test target.
-        - wallet_app/.fvmrc
-        - pubspec.{yaml,lock}
-        - wallet_app/**/pubspec.yaml
-        - wallet_app/plugins/*/ios/**/*
+        - wallet_app/ios/Wallet Integration Tests/CloseProximityDisclosureTests.swift
 
 .android-wallet-device-rules:
   rules:
-    - !reference [.android-device-rules, rules]
     - !reference [.wallet-device-rules, rules]
     - <<: *device-test-mr
       changes:
-        - wallet_app/android/gradlew
-        - wallet_app/android/{gradle,wallet-integration-tests}/**/*
+        - wallet_app/android/wallet-integration-tests/src/androidTest/kotlin/nl/rijksoverheid/edi/wallet/integration_tests/CloseProximityDisclosureTests.kt
