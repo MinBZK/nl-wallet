@@ -217,8 +217,9 @@ where
         ) = self
             .resolve_credential_offer_flow(
                 offer_uri,
-                // As we expect a Credential Offer containing the Authorization Code flow, there is no point in
-                // including the UI language in the HTTP request, should the Credential Offer be by reference.
+                // As the only purpose of the `ui_language` parameter is to allow the issuer to translate the
+                // `description` field associated with the `tx_code` and this transaction code only occurs within the
+                // Pre-Authorized Code flow, there is no point to including it here.
                 None,
                 selection,
                 wrpac_trust_anchors,
