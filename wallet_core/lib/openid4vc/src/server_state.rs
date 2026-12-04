@@ -65,7 +65,8 @@ where
 /// Different timeout values that should be used by the [`SessionStore::cleanup()`] implementation.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionStoreTimeouts {
-    /// After this amount of inactivity, an active session should be expired.
+    /// After this amount of inactivity, an active session should be expired. [`SessionStore::get()`] applies this
+    /// too, so a session expires on time even when [`SessionStore::cleanup()`] has not run yet.
     pub expiration: Duration,
     /// After this amount of time, a successfully completed session should be removed.
     pub successful_deletion: Duration,
@@ -88,6 +89,15 @@ impl<T> SessionState<T> {
             token,
             last_active: Utc::now(),
         }
+    }
+}
+
+impl<T> SessionState<T>
+where
+    T: HasProgress + Expirable,
+{
+    pub fn is_timed_out(&self, expiry_cutoff: DateTime<Utc>) -> bool {
+        !self.data.is_expired() && matches!(self.data.progress(), Progress::Active) && self.last_active < expiry_cutoff
     }
 }
 
@@ -129,7 +139,16 @@ where
     G: Generator<DateTime<Utc>> + Send + Sync,
 {
     async fn get(&self, token: &SessionToken) -> Result<Option<SessionState<T>>, SessionStoreError> {
-        let session = self.sessions.get(token).map(|session| session.clone());
+        let expiry_cutoff = self.time.generate() - self.timeouts.expiration;
+
+        let session = self.sessions.get(token).map(|session| {
+            let mut session = session.clone();
+            // Cleanup only runs periodically, so a session can time out before cleanup marks it as expired.
+            if session.is_timed_out(expiry_cutoff) {
+                session.data.expire();
+            }
+            session
+        });
 
         Ok(session)
     }
@@ -170,10 +189,7 @@ where
         // For all active sessions that are older than the "expiration" timeout,
         // update the last active time and set them to expired.
         self.sessions.iter_mut().for_each(|mut session| {
-            if !session.data.is_expired()
-                && matches!(session.data.progress(), Progress::Active)
-                && session.last_active < expiry_cutoff
-            {
+            if session.is_timed_out(expiry_cutoff) {
                 session.last_active = now;
                 session.data.expire();
             }
@@ -438,6 +454,37 @@ pub mod test {
         assert!(session.is_none());
     }
 
+    pub async fn test_session_store_get_expiration<T>(
+        session_store: &impl SessionStore<T>,
+        timeouts: &SessionStoreTimeouts,
+        mock_time: &RwLock<DateTime<Utc>>,
+    ) where
+        T: HasProgress + Expirable + From<Progress>,
+    {
+        let t1 = *mock_time.read();
+        let token = SessionToken::new_random();
+        let session = SessionState {
+            data: T::from(Progress::Active),
+            token: token.clone(),
+            last_active: t1,
+        };
+
+        session_store.write(session, true).await.unwrap();
+
+        // Without running cleanup, the session should be active just before the "expiration" timeout...
+        let t2 = t1 + timeouts.expiration;
+        *mock_time.write() = t2 - chrono::Duration::milliseconds(1);
+
+        let session = session_store.get(&token).await.unwrap().expect("should return session");
+        assert!(!session.data.is_expired());
+
+        // ...and expired just after it.
+        *mock_time.write() = t2 + chrono::Duration::milliseconds(1);
+
+        let session = session_store.get(&token).await.unwrap().expect("should return session");
+        assert!(session.data.is_expired());
+    }
+
     pub async fn test_memory_store_with_cleanup_task<T, G>(
         session_store: Arc<MemorySessionStore<T, G>>,
         token: SessionToken,
@@ -544,6 +591,13 @@ mod tests {
         let (session_store, mock_time) = memory_session_store_with_mock_time::<MockSessionData>();
 
         test::test_session_store_cleanup_expiration(&session_store, &session_store.timeouts, mock_time.as_ref()).await;
+    }
+
+    #[tokio::test]
+    async fn test_memory_session_store_get_expiration() {
+        let (session_store, mock_time) = memory_session_store_with_mock_time::<MockSessionData>();
+
+        test::test_session_store_get_expiration(&session_store, &session_store.timeouts, mock_time.as_ref()).await;
     }
 
     #[tokio::test]

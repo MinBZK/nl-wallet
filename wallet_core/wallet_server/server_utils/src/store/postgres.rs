@@ -117,11 +117,16 @@ where
                 }
 
                 // Otherwise, convert the remaining columns and return the session state.
-                let state = SessionState {
+                let mut state = SessionState {
                     data,
                     token: state.token.into(),
                     last_active: state.last_active_date_time.into(),
                 };
+
+                // Cleanup only runs periodically, so a session can time out before cleanup marks it as expired.
+                if state.is_timed_out(self.time.generate() - self.timeouts.expiration) {
+                    state.data.expire();
+                }
 
                 Ok(state)
             })
