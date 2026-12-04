@@ -346,7 +346,7 @@ impl From<LoggedInUser> for MeResponse {
     ) -> Self {
         let mut privileges = privileges
             .into_iter()
-            .map(|privilege| privilege.as_ref().to_string())
+            .map(|privilege| privilege.to_string())
             .collect_vec();
         privileges.sort();
         Self {
@@ -1243,10 +1243,7 @@ mod http_tests {
 
         assert_eq!(user.user_id, "user_id");
         assert_eq!(user.display_name, "Jane Doe");
-        assert_eq!(
-            user.privileges.iter().map(|p| p.into()).collect::<Vec<&'static str>>(),
-            vec!["show_all_tasks"]
-        );
+        assert_eq!(user.privileges, HashSet::from([Privilege::ShowAllTasks]));
 
         let response = me(AuthenticatedAdminUser(user)).await;
 

@@ -962,7 +962,7 @@ mod tests {
             .create_task(&revoke_wallet_payload(), TASK_REASON, &user, &user_state, &MockAuditLog)
             .await;
 
-        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [super::super::Privilege::RevokeWallet]);
+        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [Privilege::RevokeWallet]);
     }
 
     #[rstest]
@@ -1377,7 +1377,7 @@ mod tests {
             )
             .await;
 
-        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [super::super::Privilege::RevokeWallet]);
+        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [Privilege::RevokeWallet]);
     }
 
     #[rstest]

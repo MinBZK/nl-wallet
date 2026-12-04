@@ -30,10 +30,9 @@ use oauth::token::AuthorizationCodeGrantType;
 use oauth::token::TokenRequest;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use strum::AsRefStr;
+use strum::Display;
 use strum::EnumString;
 use strum::IntoEnumIterator;
-use strum::IntoStaticStr;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
@@ -72,7 +71,7 @@ static ADMIN_SCOPES: LazyLock<HashSet<Scope>> = LazyLock::new(|| {
 #[error("unknown privilege: privilege_{0}")]
 pub struct UnknownPrivilege(String);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, IntoStaticStr, AsRefStr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, Display)]
 #[strum(serialize_all = "snake_case")]
 pub enum Privilege {
     RevokeWallet,
