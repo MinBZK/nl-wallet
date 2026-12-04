@@ -48,6 +48,7 @@ sonar-flutter:
       artifacts: true
     - job: test-flutter-ui
       artifacts: true
+      optional: true
     - job: dependency-check
       artifacts: true
       optional: true

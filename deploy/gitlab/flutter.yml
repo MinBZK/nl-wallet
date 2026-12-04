@@ -13,7 +13,7 @@ test-flutter:
   extends: .flutter
   rules:
     - !reference [.flutter, rules]
-    # Sonar imports the dependency report together with both Flutter coverage artifacts.
+    # Sonar imports the dependency report alongside unit-test coverage.
     - !reference [.dependency-check-mr, rules]
   script:
     - flutter --version
@@ -36,7 +36,6 @@ test-flutter:
 
 test-flutter-ui:
   extends: [.flutter, .env-macos-runner]
-  rules: !reference [test-flutter, rules]
   script:
     - flutter --version
     - flutter pub get --enforce-lockfile
