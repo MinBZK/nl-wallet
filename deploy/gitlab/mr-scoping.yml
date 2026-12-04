@@ -60,7 +60,6 @@ Run full CI:
         - Gemfile*
         - pubspec.{yaml,lock}
         - rust-toolchain.toml
-        - flake.{nix,lock}
 
 .merge-request-full-manual:
   rules:
