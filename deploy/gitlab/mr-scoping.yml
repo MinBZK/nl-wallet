@@ -1,23 +1,8 @@
-# Rules for selecting CI jobs by the files changed in a merge request (MR).
-#
-# Choose a template according to when the job is needed.
-# - Use .rules-* for component checks, e.g. rules: !reference [.rules-rust, rules].
-# - The native suites share their path rules in device-test-rules.yml.
-# - Use .default-or-full-merge-request* for app builds, service image builds
-#   and deployments that need the complete build graph.
-# - Use .default-or-merge-request* (in .gitlab-ci.yml) for jobs such as
-#   osv-scanner that run on every MR.
-#
-# For all checks, including device suites, add ci:full and start a new pipeline
-# from the MR's Pipelines tab, or set MR_FULL_PIPELINE=true. Shared CI inputs
-# enable all component checks and manual builds and deployments. Device suites
-# follow their own path rules unless the full pipeline is explicitly requested.
-#
-# GitLab uses the first matching rule. Component templates check the default
-# branch and full-MR conditions before their file patterns. MR-only templates
-# start with the full-MR conditions. MR file changes are compared against the
-# target branch using GitLab's default comparison.
+# MR pipelines select component checks from the diff against the target branch.
+
 .merge-request-full-override:
+  # For a full run, set MR_FULL_PIPELINE=true or add the ci:full label
+  # and start a new pipeline from the MR's Pipelines tab.
   rules:
     - &full-mr
       if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($MR_FULL_PIPELINE == "true" || $CI_MERGE_REQUEST_LABELS =~ /(^|,)ci:full(,|$)/)'
@@ -28,6 +13,8 @@
 .merge-request-full:
   rules:
     - *full-mr
+    # Shared tooling can affect every component. Device suites use the explicit
+    # override above and the paths in device-test-rules.yml.
     - &shared-mr
       if: $CI_PIPELINE_SOURCE == "merge_request_event"
       interruptible: true
@@ -47,7 +34,6 @@
         - rust-toolchain.toml
         - flake.{nix,lock}
 
-# Offer optional manual actions in full MR pipelines.
 .merge-request-full-manual:
   rules:
     - <<: *full-mr
@@ -57,26 +43,22 @@
       when: manual
       allow_failure: true
 
-# Select jobs on the default branch or in a full MR pipeline.
 .default-or-full-merge-request:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request-full, rules]
 
-# Run automatically on the default branch and offer a manual action in full MRs.
 .default-or-full-merge-request-manual:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request-full-manual, rules]
 
-# Offer optional manual actions on the default branch and in full MRs.
 .default-manual-or-full-merge-request-manual:
   rules:
     - !reference [.default-branch-manual, rules]
     - !reference [.merge-request-full-manual, rules]
 
-# Rust checks cover the whole workspace because shared crates, Cargo features,
-# migrations and fixtures can affect multiple binaries and test suites.
+# Shared crates, Cargo features and test fixtures can affect the whole Rust workspace.
 .rules-rust:
   rules:
     - !reference [.default-or-full-merge-request, rules]
@@ -94,7 +76,6 @@
       # The integration tests read the app version when generating wallet-provider settings.
       changes: [wallet_app/pubspec.yaml]
 
-# Rust checks needed only in MR pipelines, such as performance-test compilation.
 .rules-rust-mr-only:
   rules:
     - !reference [.merge-request-full, rules]
@@ -111,8 +92,7 @@
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *rust-mr
-      # Cross-compile flutter_api for Android and iOS when the Rust workspace
-      # or the app's native integration changes.
+      # Both mobile platforms cross-compile flutter_api.
       changes:
         - wallet_core/**/*
         - wallet_app/android/**/*
@@ -147,7 +127,7 @@
         - "**/*.md"
         - "**/*.rst"
         - LICENSES/**/*
-        # Documentation links to logical test cases reference IDs in these tests.
+        # Sphinx reads logical test case IDs from these directories.
         - wallet_app/test/**/*
         - wallet_core/tests_integration/**/*
         - uiautomation/**/*
@@ -159,7 +139,6 @@
     - <<: *rust-mr
       changes: [browsertests/**/*]
 
-# MR-only scope for compiling the UI automation tests.
 .rules-ui-automation:
   rules:
     - !reference [.merge-request-full, rules]
