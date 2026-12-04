@@ -26,7 +26,10 @@ use http_utils::reqwest::ReqwestTrustAnchor;
 use http_utils::reqwest::tls_reqwest_client_builder;
 use http_utils::server::TlsServerConfig;
 use itertools::Itertools;
+use jwe::algorithm::EcdhAlgorithm;
 use jwe::algorithm::EncryptionAlgorithm;
+use jwe::decryption::JweDecrypter;
+use jwe::decryption::JweEcdhSecretKey;
 use jwe::encryption::JweEncrypter;
 use jwe::encryption::JwePublicKey;
 use jwt::VerifiedJwt;
@@ -49,6 +52,7 @@ use openid4vc::client_auth::fetch_client_auth_challenge;
 use openid4vc::credential::CredentialRequest;
 use openid4vc::credential::CredentialRequestIdentifier;
 use openid4vc::credential::CredentialResponse;
+use openid4vc::credential::CredentialResponseEncryption;
 use openid4vc::credential::Credentials;
 use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::errors::CredentialErrorCode;
@@ -60,11 +64,13 @@ use openid4vc::metadata::issuer_metadata::IssuerInfo;
 use openid4vc::metadata::issuer_metadata::SignedIssuerMetadataPayload;
 use openid4vc::mock::MOCK_WALLET_CLIENT_ID;
 use openid4vc::nonce::response::NonceResponse;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use openid4vc::server_state::MemorySessionStore;
 use openid4vc::test::MOCK_ATTESTATION_TYPES;
 use openid4vc::test::MOCK_ATTRS;
 use openid4vc::test::MockAuthorizingIssuer;
 use openid4vc::test::MockIssuer;
+use openid4vc::test::MockPreAuthorizingIssuer;
 use openid4vc::test::StaticAuthorizingFlow;
 use openid4vc::test::mock_issuable_document_with_attrs;
 use openid4vc::test::mock_issuable_documents;
@@ -142,8 +148,10 @@ struct AuthCodeFlowServer {
     registration_certificate: MockRegistrationCertificate,
 }
 
-/// Bundle returned by `start_pre_authorized_code_flow_server`.
+/// Bundle returned by `start_pre_authorized_code_flow_server`. The `pre_authorizing_issuer` is exposed so tests can
+/// create Pre-Authorized sessions via [`MockPreAuthorizingIssuer::new_preauthorized_session`].
 struct PreAuthCodeFlowServer {
+    pre_authorizing_issuer: MockPreAuthorizingIssuer<TimeGenerator>,
     issuer: Arc<MockIssuer<TimeGenerator>>,
     issuer_trust_anchors: TrustAnchors,
     wptl_ca: Ca,
@@ -221,7 +229,8 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
 
     let (issuer, issuer_trust_anchors, wptl_ca, crl_verifier, registration_certificate) =
         setup_mock_issuer(issuer_identifier, attestation_count, sessions);
-    let issuer = Arc::new(issuer);
+    let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
+    let issuer = Arc::clone(pre_authorizing_issuer.issuer());
 
     // Pre-authorized-code flow mounts the issuance endpoints standalone.
     let router = create_issuance_router(Arc::clone(&issuer));
@@ -235,6 +244,7 @@ async fn start_pre_authorized_code_flow_server(attestation_count: NonZeroUsize) 
     });
 
     PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         issuer_trust_anchors,
         wptl_ca,
@@ -452,7 +462,7 @@ async fn pre_authorized_code_flow(
     #[values(NonZeroUsize::MIN, NonZeroUsize::new(2).unwrap())] attestation_count: NonZeroUsize,
 ) {
     let PreAuthCodeFlowServer {
-        issuer,
+        pre_authorizing_issuer,
         issuer_trust_anchors,
         wptl_ca,
         tls_trust_anchor,
@@ -462,7 +472,10 @@ async fn pre_authorized_code_flow(
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents.clone()).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents.clone())
+        .await
+        .unwrap();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
     let discovery = HttpIssuanceDiscovery::new(
@@ -513,7 +526,7 @@ async fn pre_authorized_code_flow(
 async fn pre_authorized_code_flow_rejects_unknown_client_id() {
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
-        issuer,
+        pre_authorizing_issuer,
         issuer_trust_anchors,
         tls_trust_anchor,
         wptl_ca,
@@ -523,7 +536,10 @@ async fn pre_authorized_code_flow_rejects_unknown_client_id() {
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
     let credential_offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
     let discovery = HttpIssuanceDiscovery::new(
@@ -1386,6 +1402,7 @@ async fn token_rejects_scope_mismatch() {
 async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         tls_trust_anchor,
         wptl_ca,
@@ -1400,7 +1417,10 @@ async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let token_url: Url = format!("{base}issuance/token",).parse().unwrap();
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
     let pre_authorized_code = credential_offer
         .grants
         .unwrap()
@@ -1662,6 +1682,7 @@ async fn pre_authorized_code_flow_credential_request() {
     // Prepare an issuer with a new Pre-Authorized Code flow.
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
+        pre_authorizing_issuer,
         issuer,
         tls_trust_anchor,
         wptl_ca,
@@ -1669,7 +1690,10 @@ async fn pre_authorized_code_flow_credential_request() {
     } = start_pre_authorized_code_flow_server(attestation_count).await;
 
     let documents = mock_issuable_documents(attestation_count);
-    let credential_offer = issuer.new_preauthorized_session(documents).await.unwrap();
+    let credential_offer = pre_authorizing_issuer
+        .new_preauthorized_session(documents)
+        .await
+        .unwrap();
 
     // Retrieve the client authorization challenge from the issuer.
     let http_client = tls_reqwest_client_builder([tls_trust_anchor.into_certificate()])
@@ -1749,9 +1773,14 @@ async fn pre_authorized_code_flow_credential_request() {
         Some(nonce_response.c_nonce),
         &time,
     );
+    let response_secret_key = JweEcdhSecretKey::new_random(None, EcdhAlgorithm::EcdhEs);
+    let credential_response_encryption =
+        CredentialResponseEncryption::new(response_secret_key.to_jwe_public_key(), EncryptionAlgorithm::A128Gcm);
+    let response_decrypter = JweDecrypter::from_ecdh_secret_key(&response_secret_key);
     let credential_request = CredentialRequest::new(
         CredentialRequestIdentifier::CredentialIdentifier(credential_id.clone()),
-        key_attestation,
+        key_attestation.clone(),
+        Some(credential_response_encryption.clone()),
     );
 
     let credential_request_encrypter = JweEncrypter::from(
@@ -1901,7 +1930,7 @@ async fn pre_authorized_code_flow_credential_request() {
         )
         .header(DPOP_HEADER_NAME, dpop_header)
         .header(CONTENT_TYPE, APPLICATION_JWT)
-        .body(credential_request_jwe.clone())
+        .body(credential_request_jwe)
         .send()
         .await
         .unwrap();
@@ -1919,8 +1948,65 @@ async fn pre_authorized_code_flow_credential_request() {
     .unwrap()
     .to_string();
 
-    // Sending an encrypted Credential Request should succeed and result in issued credentials.
-    let credential_response = http_client
+    // Sending a Credential Request that does not contain parameters for encryption of the Credential Response should
+    // fail, as response encryption is mandatory.
+
+    let credential_request_no_response_encryption = CredentialRequest::new(
+        CredentialRequestIdentifier::CredentialIdentifier(credential_id.clone()),
+        key_attestation,
+        None,
+    );
+    let credential_request_jwe_no_response_encryption = credential_request_no_response_encryption
+        .encrypt(&credential_request_encrypter, EncryptionAlgorithm::A128Gcm, None)
+        .unwrap();
+
+    let response = http_client
+        .post(credential_url.clone())
+        .header(
+            AUTHORIZATION,
+            format!("DPoP {}", token_response.oauth_response.access_token.as_ref()),
+        )
+        .header(DPOP_HEADER_NAME, dpop_header)
+        .header(CONTENT_TYPE, HeaderValue::from_static(APPLICATION_JWT))
+        .body(credential_request_jwe_no_response_encryption.clone())
+        .send()
+        .await
+        .expect("sending credential request to issuer should succeed");
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body = response.text().await.unwrap();
+    assert!(
+        body.contains("invalid_encryption_parameters"),
+        "unexpected body: {body}"
+    );
+
+    // Sending an encrypted Credential Request should succeed and result in issued credentials. This will require both
+    // nonces to be fresh, as they will have both been purged from the database during the previous request.
+    let (nonce_response, dpop_nonce) = request_issuance_nonces(&http_client, &nonce_url).await;
+    let dpop_header = Dpop::new(
+        &dpop_key,
+        credential_url.clone(),
+        &Method::POST,
+        Some(&token_response.oauth_response.access_token),
+        Some(dpop_nonce),
+    )
+    .unwrap()
+    .to_string();
+    let key_attestation = wscd.sign_key_attestation(
+        vec_nonempty![*SigningKey::generate().verifying_key()],
+        Some(nonce_response.c_nonce),
+        &time,
+    );
+    let credential_request = CredentialRequest::new(
+        CredentialRequestIdentifier::CredentialIdentifier(credential_id.clone()),
+        key_attestation,
+        Some(credential_response_encryption.clone()),
+    );
+    let credential_request_jwe = credential_request
+        .encrypt(&credential_request_encrypter, EncryptionAlgorithm::A128Gcm, None)
+        .unwrap();
+
+    let credential_response_jwe = http_client
         .post(credential_url.clone())
         .header(
             AUTHORIZATION,
@@ -1934,9 +2020,16 @@ async fn pre_authorized_code_flow_credential_request() {
         .expect("sending credential request to issuer should succeed")
         .error_for_status()
         .expect("requesting credential from issuer should succeed")
-        .json::<CredentialResponse>()
+        .text()
         .await
-        .expect("requesting credential from issuer should result in a CredentialResponse");
+        .expect("requesting credential from issuer should result in a CredentialResponse JWE");
+
+    let credential_response = CredentialResponse::decrypt(
+        &credential_response_jwe,
+        &response_decrypter,
+        EncryptionAlgorithm::A128Gcm,
+    )
+    .expect("CredentialResponse JWE should decrypt correctly");
 
     let Credentials::SdJwt(sd_jwt_credentials) = credential_response
         .into_immediate_credentials()
@@ -1973,6 +2066,7 @@ async fn pre_authorized_code_flow_credential_request() {
     let credential_request = CredentialRequest::new(
         CredentialRequestIdentifier::CredentialIdentifier(credential_id),
         key_attestation,
+        Some(credential_response_encryption),
     );
     let credential_request_jwe = credential_request
         .encrypt(&credential_request_encrypter, EncryptionAlgorithm::A128Gcm, None)

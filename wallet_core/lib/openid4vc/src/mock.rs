@@ -18,6 +18,7 @@ use crate::metadata::issuer_metadata::CredentialConfiguration;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::CredentialMetadata;
 use crate::metadata::issuer_metadata::CredentialRequestEncryption;
+use crate::metadata::issuer_metadata::CredentialResponseEncryption;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::metadata::issuer_metadata::IssuerMetadata;
 use crate::metadata::issuer_metadata::JoinCredentialConfigurationId;
@@ -69,7 +70,7 @@ impl IssuerMetadata {
             authorization_servers: None,
             endpoints,
             credential_request_encryption: Some(CredentialRequestEncryption::new_mock()),
-            credential_response_encryption: None,
+            credential_response_encryption: Some(CredentialResponseEncryption::new_required()),
             batch_credential_issuance: Some(BatchCredentialIssuance {
                 batch_size: AtLeastTwoU64::try_new(10.try_into().unwrap()).unwrap(),
             }),

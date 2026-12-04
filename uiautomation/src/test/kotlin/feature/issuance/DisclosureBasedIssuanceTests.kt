@@ -91,7 +91,6 @@ class DisclosureBasedIssuanceTests : TestBase() {
         cardIssuanceScreen.clickBackButton()
         cardIssuanceScreen.captureA11ySnapshot("CardIssuanceMultiple")
         cardIssuanceScreen.clickAdd2CardsButton()
-        pinScreen.enterPin(DEFAULT_PIN)
 
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()
@@ -128,7 +127,6 @@ class DisclosureBasedIssuanceTests : TestBase() {
         )
         cardIssuanceScreen.clickBackButton()
         cardIssuanceScreen.clickAdd2CardsButton()
-        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()
         assertTrue(dashboardScreen.cardVisible(tasData.getDiplomaDisplayName()), "Diploma card not visible on dashboard")

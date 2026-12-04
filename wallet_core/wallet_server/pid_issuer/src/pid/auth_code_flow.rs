@@ -526,7 +526,7 @@ mod tests {
             Arc::clone(&sessions),
         );
         let authorizing_issuer = AuthorizingIssuer::new(
-            Arc::new(issuer),
+            issuer,
             MemoryStore::new(PAR_TTL),
             flow,
             vec_nonempty![WALLET_REDIRECT_URI.parse().unwrap()],

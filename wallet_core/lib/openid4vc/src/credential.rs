@@ -9,6 +9,7 @@ use jwe::decryption::AllowedDecompression;
 use jwe::decryption::ExpectedEncryptionAlgorithm;
 use jwe::decryption::JweDecrypter;
 use jwe::encryption::JweEncrypter;
+use jwe::encryption::JwePublicKey;
 use jwe::error::JweJsonDecryptionError;
 use jwe::error::JweJsonEncryptionError;
 use jwk_simple::Key;
@@ -53,17 +54,19 @@ pub struct CredentialRequest {
 
     /// Object containing information for encrypting the Credential Response. If this request element is not present,
     /// the corresponding credential response returned is not encrypted.
-    ///
-    /// TODO (PVW-5538): Implement credential request and response encryption.
     pub credential_response_encryption: Option<CredentialResponseEncryption>,
 }
 
 impl CredentialRequest {
-    pub fn new(identifier: CredentialRequestIdentifier, key_attestation: KeyAttestation) -> Self {
+    pub fn new(
+        identifier: CredentialRequestIdentifier,
+        key_attestation: KeyAttestation,
+        credential_response_encryption: Option<CredentialResponseEncryption>,
+    ) -> Self {
         Self {
             identifier,
             proofs: Some(CredentialRequestProofs::Attestation([key_attestation])),
-            credential_response_encryption: None,
+            credential_response_encryption,
         }
     }
 
@@ -127,6 +130,25 @@ pub struct CredentialResponseEncryption {
     pub zip: Option<JweCompressionAlgorithm>,
 }
 
+impl CredentialResponseEncryption {
+    pub fn new(jwe_public_key: JwePublicKey, enc: EncryptionAlgorithm) -> Self {
+        // Never request that the Issuer applies Deflate compression in order to prevent zip bombs during decompression.
+        Self {
+            jwk: jwe_public_key.into(),
+            enc: enc.into(),
+            zip: None,
+        }
+    }
+}
+
+/// Wraps the contents of the Credential Response, either un-encrypted as [`CredentialResponse`] or already serialized
+/// and encrypted as a JWE.
+#[derive(Debug, Clone)]
+pub enum CredentialResponseBody {
+    Plain(CredentialResponse),
+    Encrypted(String),
+}
+
 /// A Credential Response, see: <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3>.
 #[serde_as]
 #[skip_serializing_none]
@@ -150,6 +172,27 @@ impl CredentialResponse {
             credentials,
             notification_id: None,
         }
+    }
+
+    pub fn decrypt(
+        jwe: &str,
+        decrypter: &JweDecrypter,
+        encryption_algorithm: EncryptionAlgorithm,
+    ) -> Result<Self, JweJsonDecryptionError> {
+        // Never perform Deflate decompression on the JWE received from the Issuer in order to prevent zip bombs.
+        decrypter.decrypt_json(
+            jwe,
+            ExpectedEncryptionAlgorithm::Algorithms(&[encryption_algorithm]),
+            AllowedDecompression::None,
+        )
+    }
+
+    pub fn encrypt(
+        &self,
+        encrypter: &JweEncrypter,
+        encryption_algorithm: EncryptionAlgorithm,
+    ) -> Result<String, JweJsonEncryptionError> {
+        encrypter.encrypt_json(self, encryption_algorithm, None, None, None)
     }
 
     pub fn into_immediate_credentials(self) -> Option<Credentials> {

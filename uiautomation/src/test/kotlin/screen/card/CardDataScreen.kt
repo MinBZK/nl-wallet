@@ -4,14 +4,13 @@ import util.MobileActions
 
 class CardDataScreen : MobileActions() {
 
-    private val cardPreviewScreenIncorrectCta = l10n.getString("cardPreviewScreenIncorrectCta")
     private val dataIncorrectButton = l10n.getString("cardDataScreenIncorrectCta")
     private val bottomBackButton = l10n.getString("generalBottomBackCta")
     private val revocationMessage = l10n.getString("cardStatusMetadataCardDataScreenRevoked")
 
     fun visible(): Boolean {
-        scrollToElementWithText(cardPreviewScreenIncorrectCta)
-        return elementContainingTextVisible(cardPreviewScreenIncorrectCta)
+        scrollToElementWithText(dataIncorrectButton)
+        return elementContainingTextVisible(dataIncorrectButton)
     }
 
     fun dataAttributeVisible(attribute: String): Boolean {

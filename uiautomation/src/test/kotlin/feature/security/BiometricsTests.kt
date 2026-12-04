@@ -78,7 +78,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
         startTransferWalletScreen.createNewWallet()
@@ -109,7 +109,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
         startTransferWalletScreen.createNewWallet()
@@ -144,7 +144,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
         startTransferWalletScreen.createNewWallet()
@@ -180,7 +180,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        personalizePidPreviewScreen.switchToNativeContext()
+        pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
         startTransferWalletScreen.createNewWallet()

@@ -1,5 +1,5 @@
 .build-docker-image:
-  image: "$HARBOR_REGISTRY/quay-proxy/buildah/stable:v1.42.2"
+  image: "$HARBOR_REGISTRY/quay-proxy/buildah/stable:v1.46.1"
   tags:
     - linux
   stage: build

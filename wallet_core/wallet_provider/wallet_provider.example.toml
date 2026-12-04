@@ -10,9 +10,6 @@ current_certificate_kid = "0"
 # key identifier used to sign instruction results sent from wallet_provider to wallet
 current_instruction_result_kid = "0"
 
-# Identifier for key used to generate revocation code HMACs that are stored in the database
-revocation_code_key_identifier = "revocation_code_key"
-
 # Certificate with which the WIA is signed
 wia_certificate = "MIIBlDCC..."
 
@@ -73,6 +70,12 @@ current = "1"
 
 # Identifier for the key used to encrypt the pin public key
 [pin_pubkey_encryption_kid]
+current = "1"
+# previous = "0"
+
+# Identifier for the keys used to encrypt the revocation codes that are stored in the database. Each identifier takes
+# two AES keys in the HSM, labelled `revocation_code_mac_<identifier>` and `revocation_code_encryption_<identifier>`.
+[revocation_code_kid]
 current = "1"
 # previous = "0"
 

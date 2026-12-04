@@ -43,7 +43,7 @@ class PinScreen : MobileActions() {
 
     fun personalizeConfirmPinScreenVisible() = elementWithTextVisible(personalizeConfirmPinScreen)
 
-    fun pinKeyboardVisible() = elementWithTextVisible("1")
+    fun pinKeyboardVisible(timeoutInSeconds: Long = 5) = elementWithTextVisible("1", timeoutInSeconds)
 
     fun enteredPinAbsent(pin: String) = !elementWithTextVisible(pin)
 
@@ -70,6 +70,12 @@ class PinScreen : MobileActions() {
     fun confirmPin(pin: String) {
         elementWithTextVisible(confirmPinScreen)
         Thread.sleep(ANIMATION_SETTLE_MILLIS)
+        enterPin(pin)
+    }
+
+    fun enterPinToRetrievePid(pin: String) {
+        switchToNativeContext()
+        pinKeyboardVisible(timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
         enterPin(pin)
     }
 

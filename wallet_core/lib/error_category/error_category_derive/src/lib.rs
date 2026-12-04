@@ -80,15 +80,16 @@ fn sentry_capture_error_function(
     sig: &Signature,
     block: &Block,
 ) -> TokenStream {
-    let stmts = &block.stmts;
+    // Keep `?` and explicit returns inside the wrapped body so they cannot bypass error capture.
+    let wrapped_block = if sig.asyncness.is_some() {
+        quote! { (async #block).await }
+    } else {
+        quote! { (|| #block)() }
+    };
 
     quote! {
         #(#attrs)* #vis #defaultness #sig {
-            Result::inspect_err(
-                {
-                    #(#stmts)*
-                },
-                ::error_category::sentry::classify_mask_and_capture)
+            Result::inspect_err(#wrapped_block, ::error_category::sentry::classify_mask_and_capture)
         }
     }
 }

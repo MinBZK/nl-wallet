@@ -3,6 +3,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use health_checkers::hsm::HsmChecker;
 use hsm::service::Pkcs11Hsm;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use pacf_issuance_server::server;
 use pacf_issuance_server::settings::PacfIssuanceServerSettings;
 use server_utils::server::wallet_server_main;
@@ -30,5 +31,13 @@ async fn main_impl(settings: PacfIssuanceServerSettings) -> Result<()> {
         .into_iter()
         .chain(database_checkers.into_iter().map(|checker| Box::new(checker) as Box<_>));
 
-    server::serve(Arc::new(issuer), server_settings, serve_status_lists, health_checkers).await
+    let pre_authorizing_issuer = Arc::new(PreAuthorizingIssuer::new(issuer));
+
+    server::serve(
+        pre_authorizing_issuer,
+        server_settings,
+        serve_status_lists,
+        health_checkers,
+    )
+    .await
 }

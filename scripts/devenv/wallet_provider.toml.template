@@ -45,6 +45,9 @@ current = "${WP_ATTESTATION_WRAPPING_KID}"
 [pin_pubkey_encryption_kid]
 current = "${WP_PIN_PUBKEY_ENCRYPTION_KID}"
 
+[revocation_code_kid]
+current = "${WP_REVOCATION_CODE_KID}"
+
 [recovery_code_paths]
 "urn:eudi:pid:nl:1" = ["recovery_code"]
 

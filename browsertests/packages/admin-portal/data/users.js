@@ -36,3 +36,9 @@ export const USERS = {
     taskActions: ["revoke_solution"],
   },
 }
+
+export const CREATOR = {
+  username: "operator2",
+  password: process.env.AP_OPERATOR2_PASSWORD,
+  displayName: "Oper Ator 2",
+}

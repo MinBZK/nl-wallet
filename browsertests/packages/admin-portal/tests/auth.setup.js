@@ -1,9 +1,9 @@
 import { test as setup, expect } from "@playwright/test"
 import { AdminPortalPage } from "../pages/adminPortalPage.js"
-import { USERS } from "../data/users.js"
+import { CREATOR, USERS } from "../data/users.js"
 import { authFile } from "../data/auth.js"
 
-for (const [profile, user] of Object.entries(USERS)) {
+for (const [profile, user] of Object.entries({ ...USERS, creator: CREATOR })) {
   setup(`authenticate as ${profile}`, async ({ page }) => {
     const adminPortal = new AdminPortalPage(page)
 

@@ -32,7 +32,8 @@ impl MigrationTrait for Migration {
                     .col(timestamp_with_time_zone(WalletUser::AttestationDateTime))
                     .col(uuid_null(WalletUser::AppleAttestationId))
                     .col(uuid_null(WalletUser::AndroidAttestationId))
-                    .col(binary_uniq(WalletUser::RevocationCodeHmac))
+                    .col(binary_uniq(WalletUser::EncryptedRevocationCode))
+                    .col(string(WalletUser::RevocationCodeKid))
                     .col(string_null(WalletUser::RevocationReason))
                     .col(timestamp_with_time_zone_null(WalletUser::RevocationDateTime))
                     .col(string_null(WalletUser::RecoveryCode))
@@ -121,6 +122,7 @@ pub enum WalletUser {
     AttestationDateTime,
     AppleAttestationId,
     AndroidAttestationId,
-    RevocationCodeHmac,
+    EncryptedRevocationCode,
+    RevocationCodeKid,
     RecoveryCode,
 }

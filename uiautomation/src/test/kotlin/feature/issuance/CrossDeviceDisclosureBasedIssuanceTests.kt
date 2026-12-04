@@ -100,7 +100,6 @@ class CrossDeviceDisclosureBasedIssuanceTests : TwoDeviceTestBase() {
             sourceCardIssuanceScreen.viewDetailsOfCard(issuanceData.getAttributeValues("university", DEFAULT_BSN, "education").last())
             sourceCardIssuanceScreen.clickBackButton()
             sourceCardIssuanceScreen.clickAdd2CardsButton()
-            sourcePinScreen.enterPin(DEFAULT_PIN)
 
             sourceCardIssuanceScreen.clickToDashboardButton()
             sourceDashboard.scrollToEndOfScreen()

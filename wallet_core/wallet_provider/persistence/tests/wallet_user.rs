@@ -7,9 +7,11 @@ use apple_app_attest::AssertionCounter;
 use chrono::SubsecRound;
 use chrono::Utc;
 use crypto::kid::Kid;
+use crypto::utils::random_bytes;
 use crypto::utils::random_string;
 use db_test::DbSetup;
 use hsm::model::encrypted::Encrypted;
+use hsm::model::encrypted::SivEncrypted;
 use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::EncodePublicKey;
 use uuid::Uuid;
@@ -139,6 +141,72 @@ async fn test_find_wallet_user_by_wallet_id() {
     let wallet_user = wallet_user_result.unwrap_found();
 
     assert!(wallet_user.instruction_challenge.is_some());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_find_wallet_user_by_revocation_code() {
+    let db_setup = DbSetup::create().await;
+    let (db, wallet_user_id, _wallet_id, wallet_user_model) =
+        common::create_test_user(&db_setup, WalletDeviceVendor::Apple).await;
+
+    let repositories = Repositories::from(db);
+    let transaction = repositories.begin_transaction().await.unwrap();
+
+    let encrypted_revocation_code = SivEncrypted::dangerous_from_storage(wallet_user_model.encrypted_revocation_code);
+    let kid = Kid::try_from(wallet_user_model.revocation_code_kid).unwrap();
+    let other_kid = Kid::try_from(format!("not_{}", kid.as_ref())).unwrap();
+
+    let found = repositories
+        .find_wallet_user_by_revocation_code(
+            &transaction,
+            &[WithKid {
+                value: encrypted_revocation_code.clone(),
+                kid: kid.clone(),
+            }],
+        )
+        .await
+        .unwrap();
+    assert_matches!(found, QueryResult::Found(user) if user.id == wallet_user_id);
+
+    // During key rollover, the revocation code is looked up under both the current and the previous key.
+    let found = repositories
+        .find_wallet_user_by_revocation_code(
+            &transaction,
+            &[
+                WithKid {
+                    value: SivEncrypted::dangerous_from_storage(random_bytes(32)),
+                    kid: other_kid.clone(),
+                },
+                WithKid {
+                    value: encrypted_revocation_code.clone(),
+                    kid,
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    assert_matches!(found, QueryResult::Found(user) if user.id == wallet_user_id);
+
+    // The ciphertext only matches together with the kid of the key it was encrypted with.
+    let found = repositories
+        .find_wallet_user_by_revocation_code(
+            &transaction,
+            &[WithKid {
+                value: encrypted_revocation_code,
+                kid: other_kid,
+            }],
+        )
+        .await
+        .unwrap();
+    assert_matches!(found, QueryResult::NotFound);
+
+    let found = repositories
+        .find_wallet_user_by_revocation_code(&transaction, &[])
+        .await
+        .unwrap();
+    assert_matches!(found, QueryResult::NotFound);
+
+    transaction.commit().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]

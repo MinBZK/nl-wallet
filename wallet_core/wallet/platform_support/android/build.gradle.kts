@@ -163,8 +163,8 @@ dependencies {
     implementation("androidx.startup:startup-runtime:1.1.1") // Auto initialization
     implementation("com.google.android.play:integrity:1.4.0") // Play Integrity API
     implementation("net.java.dev.jna:jna:5.14.0@aar") // Java Native Access, Android Archive version
-    implementation("org.multipaz:multipaz:0.96.0") // Multipaz core library
-    implementation("org.multipaz:multipaz-android:0.96.0") // Multipaz Android BLE support
+    implementation("org.multipaz:multipaz:0.102.0") // Multipaz core library
+    implementation("org.multipaz:multipaz-android:0.102.0") // Multipaz Android BLE support
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1") // Kotlin coroutines, core library
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3") // Kotlin coroutines for play-services
 

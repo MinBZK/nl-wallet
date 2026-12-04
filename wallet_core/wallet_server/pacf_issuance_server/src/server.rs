@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use http_utils::health::HealthChecker;
 use http_utils::health::create_health_router;
-use issuer_common::IssuanceServerIssuer;
+use issuer_common::IssuanceServerPreAuthorizingIssuer;
 use itertools::Itertools;
 use openid4vc::cleanup::CLEANUP_INTERVAL;
 use openid4vc::cleanup::start_cleanup_task;
@@ -22,7 +22,7 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::offer::create_offer_router;
 
 pub async fn serve(
-    issuer: Arc<IssuanceServerIssuer>,
+    pre_authorizing_issuer: Arc<IssuanceServerPreAuthorizingIssuer>,
     server_settings: Settings,
     serve_status_lists: bool,
     health_checkers: impl IntoIterator<Item = Box<dyn HealthChecker + Send + Sync>>,
@@ -30,7 +30,7 @@ pub async fn serve(
     serve_with_listeners(
         create_wallet_listener(&server_settings.wallet_server).await?,
         create_internal_listener(&server_settings.internal_server).await?,
-        issuer,
+        pre_authorizing_issuer,
         server_settings,
         serve_status_lists,
         health_checkers,
@@ -41,18 +41,19 @@ pub async fn serve(
 pub async fn serve_with_listeners(
     wallet_listener: TcpListener,
     internal_listener: Option<TcpListener>,
-    issuer: Arc<IssuanceServerIssuer>,
+    pre_authorizing_issuer: Arc<IssuanceServerPreAuthorizingIssuer>,
     server_settings: Settings,
     serve_status_lists: bool,
     health_checkers: impl IntoIterator<Item = Box<dyn HealthChecker + Send + Sync>>,
 ) -> Result<()> {
+    let issuer = pre_authorizing_issuer.issuer();
     let status_list_services = VecNonEmpty::try_from(issuer.status_lists().cloned().collect_vec())?;
 
     // Periodically remove expired sessions and proof nonces for as long as the server runs; the
     // guard aborts the task when this function returns.
-    let _cleanup_task = start_cleanup_task(CLEANUP_INTERVAL, Arc::clone(&issuer));
+    let _cleanup_task = start_cleanup_task(CLEANUP_INTERVAL, Arc::clone(issuer));
 
-    let mut router = add_cache_control_no_store_layer(create_issuance_router(Arc::clone(&issuer)));
+    let mut router = add_cache_control_no_store_layer(create_issuance_router(Arc::clone(issuer)));
 
     if serve_status_lists {
         let status_list_router = create_serve_router(
@@ -65,7 +66,7 @@ pub async fn serve_with_listeners(
     }
 
     let (internal_router, internal_openapi) = create_revocation_router(status_list_services);
-    let internal_router = internal_router.merge(create_offer_router(issuer));
+    let internal_router = internal_router.merge(create_offer_router(pre_authorizing_issuer));
 
     #[cfg(feature = "test_internal_ui")]
     let mut internal_router = internal_router.merge(

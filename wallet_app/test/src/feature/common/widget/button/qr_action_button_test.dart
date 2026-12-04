@@ -13,7 +13,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: qrActionButtonSize,
+          surfaceSize: const Size(240, 252),
         );
         await screenMatchesGolden('qr_action_button/light');
       },
@@ -24,7 +24,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: qrActionButtonSize,
+          surfaceSize: const Size(240, 252),
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
@@ -37,7 +37,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: const Size(240, 360),
+          surfaceSize: const Size(240, 400),
           textScaleSize: 2,
         );
         await screenMatchesGolden('qr_action_button/light.scaled');
@@ -49,7 +49,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: const Size(240, 871),
+          surfaceSize: const Size(240, 872),
           textScaleSize: 4,
         );
         await screenMatchesGolden('qr_action_button/light.4x_scaled');
@@ -61,7 +61,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: qrActionButtonSize,
+          surfaceSize: const Size(240, 252),
           brightness: Brightness.dark,
         );
         await screenMatchesGolden('qr_action_button/dark');
@@ -73,7 +73,7 @@ void main() {
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
-          surfaceSize: qrActionButtonSize,
+          surfaceSize: const Size(240, 252),
           brightness: Brightness.dark,
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
