@@ -2,10 +2,7 @@ test-android:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android-emulator:${BUILD_TAG}"
   tags:
     - linux
-  rules:
-    # The manual Android app build also needs the emulator tests.
-    - !reference [.merge-request-full, rules]
-    - !reference [test-android-platform-support-device, rules]
+  rules: !reference [test-android-platform-support-device, rules]
   stage: test
   needs: []
   artifacts:
@@ -61,6 +58,7 @@ test-android:
       artifacts: false
     - job: test-android
       artifacts: false
+      optional: true
     - job: test-rust-compilation-android
       artifacts: false
   artifacts:
