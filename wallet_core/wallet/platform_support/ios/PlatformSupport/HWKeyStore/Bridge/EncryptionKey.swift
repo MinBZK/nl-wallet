@@ -12,6 +12,10 @@ final class EncryptionKey {
     // The app constructs this bridge at launch. Protected data availability is safe to read on the keystore worker.
     private let application = Thread.isMainThread ? MainActor.assumeIsolated { UIApplication.shared } : nil
 
+    private var protectionEnabledAndLocked: Bool {
+        self.application?.isProtectedDataAvailable == false
+    }
+
     private func secureEnclaveKey(for identifier: String) throws -> SecureEnclaveKey {
         return try SecureEnclaveKey(identifier: "\(Self.identifierPrefix)_\(identifier)")
     }
@@ -22,7 +26,7 @@ extension EncryptionKey: EncryptionKeyBridge {
         do {
             return try Array(self.secureEnclaveKey(for: identifier).encrypt(payload: Data(payload)))
         } catch let error as SecureEnclaveKeyError {
-            throw KeyStoreError.from(error, protectedDataAvailable: self.application?.isProtectedDataAvailable)
+            throw KeyStoreError.from(error, protectionEnabledAndLocked: self.protectionEnabledAndLocked)
         }
     }
 
@@ -30,7 +34,7 @@ extension EncryptionKey: EncryptionKeyBridge {
         do {
             return try Array(self.secureEnclaveKey(for: identifier).decrypt(payload: Data(payload)))
         } catch let error as SecureEnclaveKeyError {
-            throw KeyStoreError.from(error, protectedDataAvailable: self.application?.isProtectedDataAvailable)
+            throw KeyStoreError.from(error, protectionEnabledAndLocked: self.protectionEnabledAndLocked)
         }
     }
 

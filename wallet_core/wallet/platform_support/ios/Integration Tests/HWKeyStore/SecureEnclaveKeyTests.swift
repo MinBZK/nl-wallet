@@ -71,18 +71,18 @@ final class SecureEnclaveKeyTests: XCTestCase {
         let deniedOperations = [fetch, .create(keyChainError: denial), .encrypt(keyChainError: denial),
                                 .decrypt(keyChainError: denial)]
         for error in deniedOperations {
-            guard case .DeviceLocked = KeyStoreError.from(error, protectedDataAvailable: false) else {
+            guard case .DeviceLocked = KeyStoreError.from(error, protectionEnabledAndLocked: true) else {
                 return XCTFail("Expected a confirmed lock")
             }
         }
 
         let otherDomain = NSError(domain: NSPOSIXErrorDomain, code: Int(errSecInteractionNotAllowed))
-        let ordinaryFailures: [(SecureEnclaveKeyError, Bool?)] = [
-            (fetch, true), (fetch, nil), (.fetch(status: errSecAuthFailed), false),
-            (.decrypt(keyChainError: otherDomain), false)
+        let ordinaryFailures: [(SecureEnclaveKeyError, Bool)] = [
+            (fetch, false), (.fetch(status: errSecAuthFailed), true),
+            (.decrypt(keyChainError: otherDomain), true)
         ]
-        for (error, available) in ordinaryFailures {
-            guard case let .KeyError(reason) = KeyStoreError.from(error, protectedDataAvailable: available) else {
+        for (error, locked) in ordinaryFailures {
+            guard case let .KeyError(reason) = KeyStoreError.from(error, protectionEnabledAndLocked: locked) else {
                 return XCTFail("Expected the original keystore error")
             }
             XCTAssertEqual(reason, error.localizedDescription)
