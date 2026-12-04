@@ -24,6 +24,7 @@ import screen.card.CardDetailScreen
 import screen.dashboard.DashboardScreen
 import screen.history.HistoryOverviewScreen
 import screen.issuance.CardIssuanceScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.DisclosureIssuanceScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidPreviewScreen
@@ -53,6 +54,7 @@ class RenewCardTests : TestBase() {
     private lateinit var historyOverviewScreen: HistoryOverviewScreen
     private lateinit var personalizeInformScreen: PersonalizeInformScreen
     private lateinit var digidLoginMockWebPage: DigidLoginMockWebPage
+    private lateinit var digidVerifiedScreen: DigidVerifiedScreen
     private lateinit var personalizePidPreviewScreen: PersonalizePidPreviewScreen
 
     fun setUp(testInfo: TestInfo) {
@@ -74,6 +76,7 @@ class RenewCardTests : TestBase() {
         historyOverviewScreen = HistoryOverviewScreen()
         personalizeInformScreen = PersonalizeInformScreen()
         digidLoginMockWebPage = DigidLoginMockWebPage()
+        digidVerifiedScreen = DigidVerifiedScreen()
         personalizePidPreviewScreen = PersonalizePidPreviewScreen()
 
         MenuNavigator().toScreen(MenuNavigatorScreen.Dashboard)
@@ -133,6 +136,9 @@ class RenewCardTests : TestBase() {
         personalizeInformScreen.clickDigidLoginButton()
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
+        assertTrue(digidVerifiedScreen.renewPidVisible(), "renew pid digid verified screen is not visible")
+        digidVerifiedScreen.captureA11ySnapshot("RenewPidDigidVerified")
+        digidVerifiedScreen.clickRenewPidContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         assertAll(
             { assertTrue(personalizePidPreviewScreen.renewPidCardTitleVisible(), "Renew pid preview screen is not visible") },

@@ -22,6 +22,7 @@ import org.junit.jupiter.api.assertAll
 import org.junitpioneer.jupiter.RetryingTest
 import screen.dashboard.DashboardScreen
 import screen.error.NoInternetErrorScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.PersonalizeAuthenticatingWithDigidScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidDataIncorrectScreen
@@ -40,6 +41,7 @@ class PidIssuanceTests : TestBase() {
     private lateinit var personalizeAuthenticatingWithDigidScreen: PersonalizeAuthenticatingWithDigidScreen
     private lateinit var personalizePidDataIncorrectScreen: PersonalizePidDataIncorrectScreen
     private lateinit var digidLoginMockWebPage: DigidLoginMockWebPage
+    private lateinit var digidVerifiedScreen: DigidVerifiedScreen
     private lateinit var personalizePidPreviewScreen: PersonalizePidPreviewScreen
     private lateinit var personalizeSuccessScreen: PersonalizeSuccessScreen
     private lateinit var dashboardScreen: DashboardScreen
@@ -57,6 +59,7 @@ class PidIssuanceTests : TestBase() {
         personalizeAuthenticatingWithDigidScreen = PersonalizeAuthenticatingWithDigidScreen()
         personalizePidDataIncorrectScreen = PersonalizePidDataIncorrectScreen()
         digidLoginMockWebPage = DigidLoginMockWebPage()
+        digidVerifiedScreen = DigidVerifiedScreen()
         personalizePidPreviewScreen = PersonalizePidPreviewScreen()
         personalizeSuccessScreen = PersonalizeSuccessScreen()
         pinScreen = PinScreen()
@@ -78,6 +81,9 @@ class PidIssuanceTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        assertTrue(digidVerifiedScreen.visible(), "digid verified screen is not visible")
+        digidVerifiedScreen.captureA11ySnapshot("PersonalizeDigidVerified")
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         assertAll(
             { assertTrue(personalizePidPreviewScreen.visible(), "personalize pid preview screen is not visible") },
@@ -137,6 +143,7 @@ class PidIssuanceTests : TestBase() {
         personalizeInformScreen.clickDigidLoginButton()
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
 
         PersonalizePidPreviewScreen().clickRejectButton()
@@ -157,7 +164,7 @@ class PidIssuanceTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
-        pinScreen.switchToNativeContext()
+        digidVerifiedScreen.clickContinueButton()
         assertTrue(pinScreen.pinKeyboardVisible(timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS), "pin keyboard is not visible")
         pinScreen.disableInternetConnection()
         pinScreen.enterPin(DEFAULT_PIN)
