@@ -531,7 +531,7 @@ mod tests {
         KeyFileError::Encryption(HardwareKeyStoreError::from(KeyStoreError::DeviceLocked).into()).into()
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn test_wallet_init_opens_storage_after_unlock() {
         let mut storage = MockStorage::default();
         storage.expect_state().times(1).returning(|| Ok(StorageState::Unopened));
@@ -556,7 +556,7 @@ mod tests {
         ));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn test_wallet_init_returns_persistent_lock_after_one_retry() {
         let mut storage = MockStorage::default();
         storage.expect_state().once().returning(|| Ok(StorageState::Unopened));
