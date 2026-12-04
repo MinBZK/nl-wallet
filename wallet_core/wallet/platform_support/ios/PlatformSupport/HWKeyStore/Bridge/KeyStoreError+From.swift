@@ -8,7 +8,10 @@
 import Foundation
 
 extension KeyStoreError {
-    static func from(_ error: SecureEnclaveKeyError) -> Self {
+    static func from(_ error: SecureEnclaveKeyError, protectedDataAvailable: Bool? = nil) -> Self {
+        if protectedDataAvailable == false, error.isInteractionNotAllowed {
+            return .DeviceLocked
+        }
         return .KeyError(reason: error.localizedDescription)
     }
 }

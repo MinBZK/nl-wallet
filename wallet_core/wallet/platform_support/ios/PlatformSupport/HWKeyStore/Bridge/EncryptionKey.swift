@@ -5,10 +5,12 @@
 //  Created by The Wallet Developers on 07/04/2023.
 //
 
-import Foundation
+import UIKit
 
 final class EncryptionKey {
     private static let identifierPrefix = "ecies"
+    // The app constructs this bridge at launch. Protected data availability is safe to read on the keystore worker.
+    private let application = Thread.isMainThread ? MainActor.assumeIsolated { UIApplication.shared } : nil
 
     private func secureEnclaveKey(for identifier: String) throws -> SecureEnclaveKey {
         return try SecureEnclaveKey(identifier: "\(Self.identifierPrefix)_\(identifier)")
@@ -20,7 +22,7 @@ extension EncryptionKey: EncryptionKeyBridge {
         do {
             return try Array(self.secureEnclaveKey(for: identifier).encrypt(payload: Data(payload)))
         } catch let error as SecureEnclaveKeyError {
-            throw KeyStoreError.from(error)
+            throw KeyStoreError.from(error, protectedDataAvailable: self.application?.isProtectedDataAvailable)
         }
     }
 
@@ -28,7 +30,7 @@ extension EncryptionKey: EncryptionKeyBridge {
         do {
             return try Array(self.secureEnclaveKey(for: identifier).decrypt(payload: Data(payload)))
         } catch let error as SecureEnclaveKeyError {
-            throw KeyStoreError.from(error)
+            throw KeyStoreError.from(error, protectedDataAvailable: self.application?.isProtectedDataAvailable)
         }
     }
 

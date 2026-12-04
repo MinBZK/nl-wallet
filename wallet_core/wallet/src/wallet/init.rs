@@ -25,6 +25,8 @@ use openid4vc::wallet_issuance::discovery::HttpIssuanceDiscovery;
 #[cfg(any(test, feature = "test"))]
 use openid4vc::wallet_issuance::mock::MockIssuanceDiscovery;
 use platform_support::attested_key::AttestedKeyHolder;
+use platform_support::hw_keystore::HardwareKeyStoreError;
+use platform_support::hw_keystore::KeyStoreError;
 use platform_support::hw_keystore::hardware::HardwareEncryptionKey;
 use platform_support::utils::PlatformUtilities;
 use platform_support::utils::UtilitiesError;
@@ -60,6 +62,7 @@ use crate::repository::BackgroundUpdateableRepository;
 use crate::repository::Repository;
 use crate::storage::DatabaseStorage;
 use crate::storage::KeyData;
+use crate::storage::KeyFileError;
 use crate::storage::RegistrationData;
 use crate::storage::Storage;
 use crate::storage::StorageError;
@@ -67,6 +70,7 @@ use crate::storage::StorageState;
 use crate::update_policy::UpdatePolicyRepository;
 
 const DATABASE_NAME: &str = "wallet";
+const DEVICE_UNLOCK_RETRY_DELAY: Duration = Duration::from_secs(1);
 
 const REVOCATION_CHECK_FREQUENCY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -397,7 +401,19 @@ where
             // If there is no database file, we can conclude early that there is no registration.
             StorageState::Uninitialized => return Ok(RegistrationStatus::Unregistered),
             // Open the database, if necessary.
-            StorageState::Unopened => storage.open().await?,
+            StorageState::Unopened => match storage.open().await {
+                Err(StorageError::KeyFile(KeyFileError::Encryption(error)))
+                    if matches!(
+                        error.downcast_ref(),
+                        Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::DeviceLocked))
+                    ) =>
+                {
+                    // Startup can race the OS making protected keys available during unlock.
+                    tokio::time::sleep(DEVICE_UNLOCK_RETRY_DELAY).await;
+                    storage.open().await?;
+                }
+                result => result?,
+            },
             StorageState::Opened => (),
         }
 
@@ -516,12 +532,16 @@ mod tests {
         assert!(wallet.is_locked());
     }
 
-    // Tests the initialization logic on a wallet with a database file, but no registration.
+    fn locked_storage_error() -> StorageError {
+        KeyFileError::Encryption(HardwareKeyStoreError::from(KeyStoreError::DeviceLocked).into()).into()
+    }
+
     #[tokio::test]
-    async fn test_wallet_init_fetch_registration_no_registration() {
+    async fn test_wallet_init_opens_storage_after_unlock() {
         let mut storage = MockStorage::default();
         storage.expect_state().times(1).returning(|| Ok(StorageState::Unopened));
-        storage.expect_open().returning(|| Ok(()));
+        storage.expect_open().once().return_once(|| Err(locked_storage_error()));
+        storage.expect_open().once().return_once(|| Ok(()));
         storage.expect_fetch_data::<RegistrationData>().returning(|| Ok(None));
         storage.expect_fetch_data::<KeyData>().returning(|| Ok(None));
         storage.expect_state().times(1).returning(|| Ok(StorageState::Opened));
@@ -539,6 +559,37 @@ mod tests {
             wallet.storage.read().await.state().await.unwrap(),
             StorageState::Opened
         ));
+    }
+
+    #[tokio::test]
+    async fn test_wallet_init_returns_persistent_lock_after_one_retry() {
+        let mut storage = MockStorage::default();
+        storage.expect_state().once().returning(|| Ok(StorageState::Unopened));
+        storage.expect_open().times(2).returning(|| Err(locked_storage_error()));
+
+        assert_matches!(
+            TestWalletMockStorage::<LocalConfigurationRepository>::fetch_registration_status(&mut storage).await.err(),
+            Some(StorageError::KeyFile(KeyFileError::Encryption(error)))
+                if matches!(error.downcast_ref(), Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::DeviceLocked)))
+        );
+    }
+
+    #[tokio::test]
+    async fn test_wallet_init_returns_other_keystore_errors_immediately() {
+        let mut storage = MockStorage::default();
+        storage.expect_state().once().returning(|| Ok(StorageState::Unopened));
+        storage.expect_open().once().return_once(|| {
+            let error = KeyStoreError::KeyError {
+                reason: "other failure".to_owned(),
+            };
+            Err(KeyFileError::Encryption(HardwareKeyStoreError::from(error).into()).into())
+        });
+
+        assert_matches!(
+            TestWalletMockStorage::<LocalConfigurationRepository>::fetch_registration_status(&mut storage).await.err(),
+            Some(StorageError::KeyFile(KeyFileError::Encryption(error)))
+                if matches!(error.downcast_ref(), Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::KeyError { .. })))
+        );
     }
 
     // Tests the initialization logic on a wallet with a database file that contains a registration.

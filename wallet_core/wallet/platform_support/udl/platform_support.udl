@@ -3,8 +3,9 @@
 // Error type returned from native code
 [Error]
 interface KeyStoreError {
-    KeyError(string reason); // All exceptions in native code are represented by this error
+    KeyError(string reason);
     BridgingError(string reason); // Reserved for UnexpectedUniFFICallbackError
+    DeviceLocked();
 };
 
 // This bridge grants access to EC keys that are securely stored in hardware.

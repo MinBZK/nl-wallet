@@ -65,6 +65,30 @@ final class SecureEnclaveKeyTests: XCTestCase {
         }
     }
 
+    func testDeviceLockedRequiresBothKeychainDenialAndUnavailableProtectedData() {
+        let denial = NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed))
+        let fetch = SecureEnclaveKeyError.fetch(status: errSecInteractionNotAllowed)
+        let deniedOperations = [fetch, .create(keyChainError: denial), .encrypt(keyChainError: denial),
+                                .decrypt(keyChainError: denial)]
+        for error in deniedOperations {
+            guard case .DeviceLocked = KeyStoreError.from(error, protectedDataAvailable: false) else {
+                return XCTFail("Expected a confirmed lock")
+            }
+        }
+
+        let otherDomain = NSError(domain: NSPOSIXErrorDomain, code: Int(errSecInteractionNotAllowed))
+        let ordinaryFailures: [(SecureEnclaveKeyError, Bool?)] = [
+            (fetch, true), (fetch, nil), (.fetch(status: errSecAuthFailed), false),
+            (.decrypt(keyChainError: otherDomain), false)
+        ]
+        for (error, available) in ordinaryFailures {
+            guard case let .KeyError(reason) = KeyStoreError.from(error, protectedDataAvailable: available) else {
+                return XCTFail("Expected the original keystore error")
+            }
+            XCTAssertEqual(reason, error.localizedDescription)
+        }
+    }
+
     func testPublicKey() {
         let key1 = try! SecureEnclaveKey(identifier: Self.identifiers[0])
         let key1Again = try! SecureEnclaveKey(identifier: Self.identifiers[0])

@@ -3,6 +3,7 @@ package nl.rijksoverheid.edi.wallet.platform_support.keystore.encryption
 import android.content.Context
 import nl.rijksoverheid.edi.wallet.platform_support.keystore.KeyBridge
 import nl.rijksoverheid.edi.wallet.platform_support.keystore.KeyExceptionBuilder
+import nl.rijksoverheid.edi.wallet.platform_support.utilities.isDeviceLocked
 import uniffi.platform_support.KeyStoreException
 import uniffi.platform_support.EncryptionKeyBridge as RustEncryptionBridge
 
@@ -14,7 +15,7 @@ class EncryptionKeyBridge(context: Context) : KeyBridge(context), RustEncryption
     fun getOrCreateKey(identifier: String): EncryptionKey {
         val keyAlias = ENCRYPT_KEY_PREFIX + identifier
         try {
-            verifyDeviceUnlocked()
+            if (context.isDeviceLocked()) throw KeyStoreException.DeviceLocked()
             if (!keyExists(keyAlias)) EncryptionKey.createKey(context, keyAlias)
             return EncryptionKey(keyAlias)
         } catch (ex: Exception) {
