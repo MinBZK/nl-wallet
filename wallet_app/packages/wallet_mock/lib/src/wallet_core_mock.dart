@@ -160,8 +160,10 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
-  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({required String offerUri}) =>
-      _issuanceManager.startIssuanceFromOffer(offerUri);
+  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
+    required String offerUri,
+    required String uiLanguage,
+  }) => _issuanceManager.startIssuanceFromOffer(offerUri);
 
   @override
   Future<String> crateApiFullCreatePidIssuanceRedirectUri() async {
@@ -290,6 +292,7 @@ class WalletCoreMock implements WalletCoreApi {
   Future<DisclosureBasedIssuanceInstructionResult> crateApiFullContinueDisclosureBasedIssuance({
     required List<int> selectedIndices,
     required String pin,
+    required String uiLanguage,
   }) async {
     assert(_issuanceManager.hasActiveIssuanceSession, 'invalid state');
     final attestations = await _issuanceManager.discloseForIssuance(pin);

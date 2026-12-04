@@ -4,6 +4,7 @@ use attestation_data::organization::Organization;
 use error_category::ErrorCategory;
 use error_category::sentry_capture_error;
 use http_utils::client::TlsPinningConfig;
+use language_tags::LanguageTag;
 use oauth::errors::RemoteErrorCode;
 use openid4vc::credential_offer::OPENID4VCI_CREDENTIAL_OFFER_URL_SCHEME;
 use openid4vc::disclosure_session::DisclosureClient;
@@ -98,6 +99,7 @@ where
         &mut self,
         selected_indices: &[usize],
         pin: Pin,
+        ui_language: LanguageTag,
     ) -> Result<DisclosureBasedIssuanceResult, DisclosureBasedIssuanceError> {
         info!("Continuing disclosure based issuance");
 
@@ -150,13 +152,16 @@ where
 
         let issuance_session = self
             .issuance_discovery
-            .start_pre_authorized_code_flow(IssuanceDiscoveryParameters {
-                offer_uri: &redirect_uri,
-                selection: CredentialSelection::All,
-                wia_client: &self.new_remote_wia_client(attested_key, &registration_data, &config),
-                wrpac_trust_anchors: config.wrpac_trust_anchors(),
-                wrprc_trust_anchors: config.wrprc_trust_anchors(),
-            })
+            .start_pre_authorized_code_flow(
+                IssuanceDiscoveryParameters {
+                    offer_uri: &redirect_uri,
+                    selection: CredentialSelection::All,
+                    wia_client: &self.new_remote_wia_client(attested_key, &registration_data, &config),
+                    wrpac_trust_anchors: config.wrpac_trust_anchors(),
+                    wrprc_trust_anchors: config.wrprc_trust_anchors(),
+                },
+                ui_language,
+            )
             .await
             .map_err(|e| convert_and_enrich_error(e, &organization))?;
 
@@ -217,6 +222,7 @@ mod tests {
     use crypto::server_keys::generate::Ca;
     use indexmap::IndexMap;
     use itertools::Itertools;
+    use language_tags::LanguageTag;
     use mdoc::holder::disclosure::PartialMdoc;
     use oauth::errors::BoxedErrorWithCode;
     use oauth::errors::ErrorResponse;
@@ -270,6 +276,8 @@ mod tests {
     use crate::wallet::test::TestWalletMockStorage;
     use crate::wallet::test::create_example_pid_mdoc;
     use crate::wallet::test::mock_issuance_session;
+
+    static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
 
     static PIN: LazyLock<Pin> = LazyLock::new(|| "051097".into());
 
@@ -405,7 +413,7 @@ mod tests {
 
         // Accept disclosure based issuance
         let result = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("continuing disclosure based issuance should not have resulted in an error");
 
@@ -474,7 +482,7 @@ mod tests {
             .returning(move || Ok(vec![]));
 
         let result = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("continuing disclosure based issuance should not have resulted in an error");
 
@@ -574,7 +582,7 @@ mod tests {
 
         // The issued attestation should not be stored yet (no expectation for `insert_credentials()`).
         let result = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("continuing disclosure based issuance without previews should succeed");
 
@@ -609,7 +617,7 @@ mod tests {
         wallet.session = Some(Session::Disclosure(disclosure_session));
 
         let error = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("continuing disclosure based issuance should have resulted in an error");
 
@@ -634,7 +642,7 @@ mod tests {
         }));
 
         let error = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("continuing disclosure based issuance should have resulted in an error");
 
@@ -669,7 +677,7 @@ mod tests {
         let mut wallet = wallet_for_disclosure_based_issuance(issuance_session).await;
 
         let error = wallet
-            .continue_disclosure_based_issuance(&[0], PIN.clone())
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("continuing disclosure based issuance should have resulted in an error");
 

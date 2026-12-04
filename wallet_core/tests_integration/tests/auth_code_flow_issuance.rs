@@ -164,13 +164,14 @@ async fn test_acf_demo_issuer_wallet_issuance() {
         TimeGenerator,
     )
     .await;
+
     let acf = setup_auth_code_env(&db_setup, None).await;
     let mut wallet = do_wallet_registration(wallet, pin.clone()).await;
 
     let offer_uri = create_auth_code_credential_offer(&acf.public, ISSUER_STATE, "com.example.insurance");
 
     let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri)
+        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {
@@ -238,7 +239,7 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
     let offer_uri = create_auth_code_credential_offer(&acf.public, "loyalty", "com.example.jum.bonuskaart");
 
     let IssuanceStartResult::AuthorizationUrl(authorization_url) = wallet
-        .start_issuance_from_offer(offer_uri)
+        .start_issuance_from_offer(offer_uri, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")
     else {

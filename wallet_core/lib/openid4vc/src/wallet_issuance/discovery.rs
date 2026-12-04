@@ -10,12 +10,14 @@ use crypto::x509::crl::HttpCrlFetcher;
 use error_category::Category;
 use error_category::ErrorCategory;
 use futures::TryFutureExt;
+use http::header::ACCEPT_LANGUAGE;
 use http_utils::reqwest::HttpClient;
 use itertools::Either;
 use itertools::Itertools;
 use jwt::DEFAULT_VALIDATION;
 use jwt::UnverifiedJwt;
 use jwt::headers::HeaderWithX5c;
+use language_tags::LanguageTag;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::well_known::WellKnownMetadata;
@@ -100,6 +102,7 @@ where
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
@@ -123,7 +126,13 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                Some(ui_language),
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let issuance_flow = match flow {
@@ -206,7 +215,16 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                // As the only purpose of the `ui_language` parameter is to allow the issuer to translate the
+                // `description` field associated with the `tx_code` and this transaction code only occurs within the
+                // Pre-Authorized Code flow, there is no point to including it here.
+                None,
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let CredentialOfferFlow::AuthorizationCode {
@@ -239,6 +257,7 @@ where
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient,
@@ -260,7 +279,13 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                Some(ui_language),
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let CredentialOfferFlow::PreAuthorizedCode {
@@ -448,10 +473,12 @@ where
     C: StatusListClient,
 {
     /// Parse a [`CredentialOffer`] from the URI or fetch it from a remote server, then convert it to a
-    /// [`NormalizedCredentialOffer`].
+    /// [`NormalizedCredentialOffer`]. This takes the current UI language as a parameter, so that this may be forwarded
+    /// to the HTTP server that hosts the Credential Offer, if this offer is by reference.
     async fn process_credential_offer(
         &self,
         offer_uri: &Url,
+        ui_language: Option<LanguageTag>,
     ) -> Result<NormalizedCredentialOffer, WalletIssuanceError> {
         let query = offer_uri
             .query()
@@ -462,11 +489,21 @@ where
 
         let credential_offer = match offer_container {
             CredentialOfferContainer::CredentialOffer(credential_offer) => *credential_offer,
-            CredentialOfferContainer::CredentialOfferUri(credential_offer_uri) => self
-                .http_client
-                .get_json(credential_offer_uri.into_url())
-                .await
-                .map_err(WalletIssuanceError::CredentialOfferHttp)?,
+            CredentialOfferContainer::CredentialOfferUri(credential_offer_uri) => {
+                self.http_client
+                    .get_json_with(credential_offer_uri.into_url(), |request| {
+                        if let Some(language) = ui_language {
+                            // Include the `Accept-Language` header with the user's current UI language in the request,
+                            // so that the server may adapt the `description` field of a potentially included
+                            // transaction code to a language the user understands.
+                            request.header(ACCEPT_LANGUAGE, language.into_string())
+                        } else {
+                            request
+                        }
+                    })
+                    .await
+                    .map_err(WalletIssuanceError::CredentialOfferHttp)?
+            }
         };
 
         let normalized = NormalizedCredentialOffer::from_credential_offer(credential_offer)?;
@@ -661,6 +698,7 @@ where
     async fn resolve_credential_offer_flow(
         &self,
         offer_uri: &Url,
+        ui_language: Option<LanguageTag>,
         selection: CredentialSelection<'_>,
         wrpac_trust_anchors: &TrustAnchors,
         wrprc_trust_anchors: &TrustAnchors,
@@ -676,7 +714,7 @@ where
         ),
         WalletIssuanceError,
     > {
-        let credential_offer = self.process_credential_offer(offer_uri).await?;
+        let credential_offer = self.process_credential_offer(offer_uri, ui_language).await?;
 
         let (issuer_metadata, flow, issuer_registration) = self
             .fetch_metadata(&credential_offer, wrpac_trust_anchors, wrprc_trust_anchors)
@@ -884,16 +922,19 @@ mod test {
     use crypto::x509::crl::mock::MockCrlFetcher;
     use futures::future::try_join_all;
     use http::header;
+    use http::header::ACCEPT_LANGUAGE;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use http_utils::reqwest::HttpClient;
     use httpmock::Method::GET;
     use httpmock::Method::POST;
     use httpmock::MockServer;
+    use httpmock::Then;
     use itertools::Itertools;
     use jwt::SignedJwt;
     use jwt::UnverifiedJwt;
     use jwt::error::JwtVerifyError;
     use jwt::error::JwtX5cVerifyError;
+    use language_tags::LanguageTag;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::metadata::oauth_metadata::GrantType;
     use rstest::rstest;
@@ -944,6 +985,7 @@ mod test {
     static CONFIG_ID_MDOC: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_mdoc".to_string().into());
     static CONFIG_ID_SD_JWT: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_sd_jwt".to_string().into());
     const CREDENTIAL_ID: &str = "credential_id";
+    static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
 
     const DEFAULT_GRANT_TYPES_SUPPORTED: &[&str] = &[
         "authorization_code",
@@ -1375,6 +1417,14 @@ mod test {
         EmptyGrants { has_grant_types_supported: bool },
     }
 
+    /// Indicates whether the Credential Offer is passed by value or by reference. In the latter case this includes the
+    /// current UI language.
+    #[derive(Debug)]
+    enum CredentialOfferType {
+        ByValue,
+        ByReference(LanguageTag),
+    }
+
     #[rstest]
     #[case::authorization_code(IssuanceDiscoveryScenario::AuthorizationCode)]
     #[case::pre_authorized_code(IssuanceDiscoveryScenario::PreAuthorizedCode)]
@@ -1385,8 +1435,20 @@ mod test {
     #[tokio::test]
     async fn http_issuance_discovery_start(
         #[case] scenario: IssuanceDiscoveryScenario,
-        #[values(false, true)] is_by_reference: bool,
-        #[values(true, false)] has_credential_preview_endpoint: bool,
+        #[values(
+            /// by_value
+            CredentialOfferType::ByValue,
+            /// by_reference
+            CredentialOfferType::ByReference("nl".parse().unwrap()),
+        )]
+        credential_offer_type: CredentialOfferType,
+        #[values(
+            /// with_credential_preview_endpoint
+            true,
+            /// without_credential_preview_endpoint
+            false,
+        )]
+        has_credential_preview_endpoint: bool,
     ) {
         // Start a mock issuance server, which may or may not have a "grant_types_supported" field.
         let has_grant_types_supported = match &scenario {
@@ -1430,22 +1492,45 @@ mod test {
 
         // If the Credential Offer is by reference, have the mock issuance server serve it. Construct the Credential
         // Offer URL based on this.
-        let offer_url = if is_by_reference {
-            server
-                .mock_async(|when, then| {
-                    when.method(GET).path("/credential_offer");
+        let (offer_url, offer_mocks) = if let CredentialOfferType::ByReference(ui_language) = &credential_offer_type {
+            let respond_with_credential_offer = |then: Then| {
+                then.status(200)
+                    .header(header::CONTENT_TYPE.to_string(), mime::APPLICATION_JSON.to_string())
+                    .json_body(serde_json::to_value(&credential_offer).unwrap());
+            };
 
-                    then.status(200)
-                        .header(header::CONTENT_TYPE.as_str(), mime::APPLICATION_JSON.as_ref())
-                        .json_body(serde_json::to_value(&credential_offer).unwrap());
+            let mock_with_accept_language = server
+                .mock_async(|when, then| {
+                    // Make this mock only respond when the expected `Accept-Language` header is sent.
+                    when.method(GET)
+                        .header(ACCEPT_LANGUAGE.to_string(), ui_language.clone().into_string())
+                        .path("/credential_offer");
+
+                    respond_with_credential_offer(then);
                 })
                 .await;
 
-            CredentialOfferContainer::new_uri(server.url("/credential_offer").parse().unwrap())
+            let mock_without_accept_language = server
+                .mock_async(|when, then| {
+                    when.method(GET)
+                        .header_missing(ACCEPT_LANGUAGE.to_string())
+                        .path("/credential_offer");
+
+                    respond_with_credential_offer(then);
+                })
+                .await;
+
+            (
+                CredentialOfferContainer::new_uri(server.url("/credential_offer").parse().unwrap())
+                    .to_credential_offer_url(),
+                Some((mock_with_accept_language, mock_without_accept_language)),
+            )
         } else {
-            CredentialOfferContainer::new_offer(credential_offer)
-        }
-        .to_credential_offer_url();
+            (
+                CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url(),
+                None,
+            )
+        };
 
         // Start issuance based on this Credential Offer URL.
         let discovery = HttpIssuanceDiscovery::new(
@@ -1453,6 +1538,10 @@ mod test {
             crl_verifier,
             registration_certificate.status_list_client.clone(),
         );
+        let ui_language = match credential_offer_type {
+            CredentialOfferType::ByValue => DEFAULT_UI_LANGUAGE.clone(),
+            CredentialOfferType::ByReference(language) => language,
+        };
         let flow = discovery
             .start(
                 IssuanceDiscoveryParameters::new(
@@ -1462,6 +1551,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                ui_language.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1505,13 +1595,16 @@ mod test {
 
                 // Staring issuance while expecting a Pre-Authorized Code flow results in an error.
                 let error = discovery
-                    .start_pre_authorized_code_flow(IssuanceDiscoveryParameters::new(
-                        &offer_url,
-                        CredentialSelection::All,
-                        &MockWiaClient::new(),
-                        &wrpac_trust_anchors,
-                        &registration_certificate.trust_anchors,
-                    ))
+                    .start_pre_authorized_code_flow(
+                        IssuanceDiscoveryParameters::new(
+                            &offer_url,
+                            CredentialSelection::All,
+                            &MockWiaClient::new(),
+                            &wrpac_trust_anchors,
+                            &registration_certificate.trust_anchors,
+                        ),
+                        ui_language,
+                    )
                     .await
                     .expect_err("staring pre-authorized code issuance should fail");
 
@@ -1558,13 +1651,16 @@ mod test {
             (IssuanceDiscoveryScenario::PreAuthorizedCode, IssuanceFlow::PreAuthorizedCode { issuance_session }) => {
                 // Start issuance again, this time directly expecting the Pre-Authorized Code flow.
                 let second_issuance_session = discovery
-                    .start_pre_authorized_code_flow(IssuanceDiscoveryParameters::new(
-                        &offer_url,
-                        CredentialSelection::All,
-                        &MockWiaClient::new(),
-                        &wrpac_trust_anchors,
-                        &registration_certificate.trust_anchors,
-                    ))
+                    .start_pre_authorized_code_flow(
+                        IssuanceDiscoveryParameters::new(
+                            &offer_url,
+                            CredentialSelection::All,
+                            &MockWiaClient::new(),
+                            &wrpac_trust_anchors,
+                            &registration_certificate.trust_anchors,
+                        ),
+                        ui_language,
+                    )
                     .await
                     .expect("staring pre-authorized code issuance should succeed");
 
@@ -1593,6 +1689,14 @@ mod test {
                 panic!("unexpected issuance flow type received");
             }
         };
+
+        // If the Credential Offer is by reference, check that both the `start()` and `start_pre_authorized_code_flow()`
+        // fetched it while including the correct `Accept-Language` header, while the `start_authorization_code_flow`
+        // omitted it.
+        if let Some((mock_with_accept_language, mock_without_accept_language)) = &offer_mocks {
+            mock_with_accept_language.assert_calls_async(2).await;
+            mock_without_accept_language.assert_calls_async(1).await;
+        }
 
         for issuance_session in issuance_sessions {
             let context = issuance_session.issuer_registration();
@@ -1674,6 +1778,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1735,6 +1840,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1792,6 +1898,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1814,6 +1921,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1841,6 +1949,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1883,6 +1992,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1990,6 +2100,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2032,6 +2143,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2090,6 +2202,7 @@ mod test {
                 &trust_anchors,
                 &registration_certificate.trust_anchors,
             ),
+            DEFAULT_UI_LANGUAGE.clone(),
             MOCK_WALLET_CLIENT_ID.to_string(),
             REDIRECT_URI.clone(),
         )
@@ -2131,6 +2244,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2196,6 +2310,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2286,6 +2401,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2412,6 +2528,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2742,6 +2859,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2793,6 +2911,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2837,6 +2956,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2883,6 +3003,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2929,6 +3050,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2976,6 +3098,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -3003,6 +3126,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -3043,6 +3167,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )

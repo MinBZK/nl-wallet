@@ -37,6 +37,7 @@ use jwe::error::JweJsonEncryptionError;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
 use jwt::error::JwtX5cVerifyError;
+use language_tags::LanguageTag;
 use oauth::dpop::DpopError;
 use oauth::dpop::DpopNonceInvalid;
 use oauth::errors::RemoteErrorResponse;
@@ -541,22 +542,39 @@ pub trait IssuanceDiscovery {
     type Authorization: AuthorizationSession<Issuance = Self::Issuance>;
     type Issuance: IssuanceSession;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then either returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow (if the Credential
-    /// Offer resolves to an Authorization Code flow) or immediately returns an [`IssuanceSession`] that the caller can
-    /// use to request issued credentials (if the Credential Offer contains a Pre-Authorized Code).
+    /// Starts a new credential issuance flow by taking the following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It returns either:
+    ///
+    /// - An [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow, if the
+    ///   Credential Offer resolves to an Authorization Code flow.
+    /// - An [`IssuanceSession`] that the caller can use to request issued credentials, if the Credential Offer contains
+    ///   a Pre-Authorized Code.
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow. If the credential
-    /// offer contains a Pre-Authorized code, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Authorization Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents. It does not pass the UI language while doing
+    ///   this, as this information would only be relevant for a Credential Offer using the Pre-Authorized Code Flow.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow.
+    /// If the credential offer contains a Pre-Authorized code, this returns an error.
     async fn start_authorization_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
@@ -566,12 +584,20 @@ pub trait IssuanceDiscovery {
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential Offer resolves to
-    /// an Authorization Code flow, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Pre-Authorized Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential
+    /// Offer resolves to an Authorization Code flow, this returns an error.
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient;
