@@ -31,7 +31,8 @@
     - &shared-mr
       <<: *mr-rule
       changes:
-        - ".*" # Root tooling configuration, including .gitlab-ci.yml
+        - .gitlab-ci.yml
+        - .prettierrc
         - deploy/gitlab/*.yml
         - deploy/docker-images/{ci,postgres}/**/*
         - deploy/{docker-images,macos-image}/*.{Dockerfile,hcl,sh,yml}
