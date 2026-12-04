@@ -25,8 +25,6 @@ use openid4vc::wallet_issuance::discovery::HttpIssuanceDiscovery;
 #[cfg(any(test, feature = "test"))]
 use openid4vc::wallet_issuance::mock::MockIssuanceDiscovery;
 use platform_support::attested_key::AttestedKeyHolder;
-use platform_support::hw_keystore::HardwareKeyStoreError;
-use platform_support::hw_keystore::KeyStoreError;
 use platform_support::hw_keystore::hardware::HardwareEncryptionKey;
 use platform_support::utils::PlatformUtilities;
 use platform_support::utils::UtilitiesError;
@@ -62,7 +60,6 @@ use crate::repository::BackgroundUpdateableRepository;
 use crate::repository::Repository;
 use crate::storage::DatabaseStorage;
 use crate::storage::KeyData;
-use crate::storage::KeyFileError;
 use crate::storage::RegistrationData;
 use crate::storage::Storage;
 use crate::storage::StorageError;
@@ -402,12 +399,7 @@ where
             StorageState::Uninitialized => return Ok(RegistrationStatus::Unregistered),
             // Open the database, if necessary.
             StorageState::Unopened => match storage.open().await {
-                Err(StorageError::KeyFile(KeyFileError::Encryption(error)))
-                    if matches!(
-                        error.downcast_ref(),
-                        Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::DeviceLocked))
-                    ) =>
-                {
+                Err(StorageError::KeyFile(error)) if error.is_device_locked() => {
                     // Startup can race the OS making protected keys available during unlock.
                     tokio::time::sleep(DEVICE_UNLOCK_RETRY_DELAY).await;
                     storage.open().await?;
@@ -477,6 +469,8 @@ mod tests {
     use openid4vc::wallet_issuance::mock::MockIssuanceDiscovery;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
+    use platform_support::hw_keystore::HardwareKeyStoreError;
+    use platform_support::hw_keystore::KeyStoreError;
     use token_status_list::verification::client::mock::MockStatusListClient;
     use wallet_account::RevocationCode;
 
@@ -488,6 +482,7 @@ mod tests {
     use crate::config::LocalConfigurationRepository;
     use crate::config::UNIVERSAL_LINK_BASE_URL;
     use crate::pin::key as pin_key;
+    use crate::storage::KeyFileError;
     use crate::storage::MockStorage;
     use crate::update_policy::MockUpdatePolicyRepository;
     use crate::wallet::PersistedIssuanceSessionData;
@@ -569,8 +564,7 @@ mod tests {
 
         assert_matches!(
             TestWalletMockStorage::<LocalConfigurationRepository>::fetch_registration_status(&mut storage).await.err(),
-            Some(StorageError::KeyFile(KeyFileError::Encryption(error)))
-                if matches!(error.downcast_ref(), Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::DeviceLocked)))
+            Some(StorageError::KeyFile(error)) if error.is_device_locked()
         );
     }
 

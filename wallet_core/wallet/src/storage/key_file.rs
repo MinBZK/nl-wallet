@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use crypto::keys::SecureEncryptionKey;
 use error_category::ErrorCategory;
+use platform_support::hw_keystore::HardwareKeyStoreError;
+use platform_support::hw_keystore::KeyStoreError;
 use tokio::fs;
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
@@ -13,6 +15,18 @@ pub enum KeyFileError {
     Io(#[from] io::Error),
     #[error("key file platform key store error: {0}")]
     Encryption(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl KeyFileError {
+    pub(crate) fn is_device_locked(&self) -> bool {
+        match self {
+            Self::Encryption(error) => matches!(
+                error.downcast_ref(),
+                Some(HardwareKeyStoreError::KeyStoreError(KeyStoreError::DeviceLocked))
+            ),
+            Self::Io(_) => false,
+        }
+    }
 }
 
 pub async fn get_or_create_key_file(
