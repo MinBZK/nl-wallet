@@ -136,6 +136,7 @@ variables:
 
 .ruby-cache:
   cache:
-    key: ruby
-    paths:
-      - "vendor/bundle"
+    - key: ruby
+      paths:
+        - "vendor/bundle"
+      policy: $CACHE_POLICY
