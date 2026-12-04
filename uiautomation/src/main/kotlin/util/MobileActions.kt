@@ -106,7 +106,7 @@ open class MobileActions {
 
     private fun iosSwipeArgs(direction: String): Map<String, Any> {
         val args = mutableMapOf<String, Any>("direction" to direction)
-        findIosScrollView()?.let { args["element"] = it.id }
+        findIosScrollView()?.id?.let { args["element"] = it }
         return args
     }
 
@@ -1193,6 +1193,7 @@ open class MobileActions {
         const val WAIT_FOR_ELEMENT_MAX_WAIT_MILLIS = 4000L
         const val WAIT_FOR_CONTEXT_MAX_WAIT_MILLIS = 4000L
         const val WAIT_FOR_WEB_WINDOW_MAX_WAIT_MILLIS = 45_000L
+        const val NETWORK_SCREEN_TIMEOUT_SECONDS = 30L
         const val DEFAULT_RESET_SLEEP = 10_000L
         const val ANIMATION_SETTLE_MILLIS = 300L
         const val SCREEN_TRANSITION_MILLIS = 1000L

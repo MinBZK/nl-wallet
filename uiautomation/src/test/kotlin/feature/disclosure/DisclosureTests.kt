@@ -305,7 +305,6 @@ class DisclosureTests : TestBase() {
         disclosureForIssuanceScreen.share()
         pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickAdd2CardsButton()
-        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.clickToDashboardButton()
 
         dashboardScreen.clickMenuButton()

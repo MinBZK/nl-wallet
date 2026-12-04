@@ -19,6 +19,8 @@ const kDigidWebsiteUrl = 'https://www.digid.nl/inlogmethodes/identiteitsbewijs';
 const kSafeBrowsingUrl = 'https://veiliginternetten.nl';
 const kFeedbackFormUrlEn = 'https://formulieren.pleio.nl/forms/55e9b98f-39f1-4aec-81e4-2e3ab11fbc88/introduction';
 const kFeedbackFormUrlNl = 'https://formulieren.pleio.nl/forms/f00f1f33-71f1-459f-a6c1-a34c84772eac/introduction';
+const kShareAppUrlEn = 'https://edi.pleio.nl/page/view/1f612830-d590-43cb-ab38-543a79fc53cb/nl-wallet-public-demo-page';
+const kShareAppUrlNl = 'https://edi.pleio.nl/page/view/3783e3c0-260a-4ebd-95b6-379a6c3ac061/publieke-demo-nl-wallet';
 
 // Mocking
 const kDefaultMockDelay = Duration(milliseconds: 1000);

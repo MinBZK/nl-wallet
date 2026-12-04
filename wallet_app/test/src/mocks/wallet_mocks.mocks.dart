@@ -3362,10 +3362,12 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
   _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(
     String? pin,
     List<int>? selectedIndices,
+    String? uiLanguage,
   ) => (super.noSuchMethod(
     Invocation.method(#continueDisclosureBasedIssuance, [
       pin,
       selectedIndices,
+      uiLanguage,
     ]),
     returnValue: _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult>.value(
       _i11.dummyValue<_i15.DisclosureBasedIssuanceInstructionResult>(
@@ -3373,6 +3375,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
         Invocation.method(#continueDisclosureBasedIssuance, [
           pin,
           selectedIndices,
+          uiLanguage,
         ]),
       ),
     ),
@@ -3382,6 +3385,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
         Invocation.method(#continueDisclosureBasedIssuance, [
           pin,
           selectedIndices,
+          uiLanguage,
         ]),
       ),
     ),
@@ -3390,18 +3394,19 @@ class MockTypedWalletCore extends _i1.Mock implements _i73.TypedWalletCore {
   @override
   _i9.Future<_i15.IssuanceStartResult> startIssuanceFromOffer(
     String? offerUri,
+    String? uiLanguage,
   ) => (super.noSuchMethod(
-    Invocation.method(#startIssuanceFromOffer, [offerUri]),
+    Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
     returnValue: _i9.Future<_i15.IssuanceStartResult>.value(
       _i11.dummyValue<_i15.IssuanceStartResult>(
         this,
-        Invocation.method(#startIssuanceFromOffer, [offerUri]),
+        Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
       ),
     ),
     returnValueForMissingStub: _i9.Future<_i15.IssuanceStartResult>.value(
       _i11.dummyValue<_i15.IssuanceStartResult>(
         this,
-        Invocation.method(#startIssuanceFromOffer, [offerUri]),
+        Invocation.method(#startIssuanceFromOffer, [offerUri, uiLanguage]),
       ),
     ),
   ) as _i9.Future<_i15.IssuanceStartResult>);
@@ -4201,10 +4206,12 @@ class MockWalletCoreApi extends _i1.Mock implements _i15.WalletCoreApi {
   _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult> crateApiFullContinueDisclosureBasedIssuance({
     required List<int>? selectedIndices,
     required String? pin,
+    required String? uiLanguage,
   }) => (super.noSuchMethod(
     Invocation.method(#crateApiFullContinueDisclosureBasedIssuance, [], {
       #selectedIndices: selectedIndices,
       #pin: pin,
+      #uiLanguage: uiLanguage,
     }),
     returnValue: _i9.Future<_i15.DisclosureBasedIssuanceInstructionResult>.value(
       _i11.dummyValue<_i15.DisclosureBasedIssuanceInstructionResult>(
@@ -4212,7 +4219,11 @@ class MockWalletCoreApi extends _i1.Mock implements _i15.WalletCoreApi {
         Invocation.method(
           #crateApiFullContinueDisclosureBasedIssuance,
           [],
-          {#selectedIndices: selectedIndices, #pin: pin},
+          {
+            #selectedIndices: selectedIndices,
+            #pin: pin,
+            #uiLanguage: uiLanguage,
+          },
         ),
       ),
     ),
@@ -4222,7 +4233,11 @@ class MockWalletCoreApi extends _i1.Mock implements _i15.WalletCoreApi {
         Invocation.method(
           #crateApiFullContinueDisclosureBasedIssuance,
           [],
-          {#selectedIndices: selectedIndices, #pin: pin},
+          {
+            #selectedIndices: selectedIndices,
+            #pin: pin,
+            #uiLanguage: uiLanguage,
+          },
         ),
       ),
     ),
@@ -4730,15 +4745,18 @@ class MockWalletCoreApi extends _i1.Mock implements _i15.WalletCoreApi {
   @override
   _i9.Future<_i15.IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
     required String? offerUri,
+    required String? uiLanguage,
   }) => (super.noSuchMethod(
     Invocation.method(#crateApiFullStartIssuanceFromOffer, [], {
       #offerUri: offerUri,
+      #uiLanguage: uiLanguage,
     }),
     returnValue: _i9.Future<_i15.IssuanceStartResult>.value(
       _i11.dummyValue<_i15.IssuanceStartResult>(
         this,
         Invocation.method(#crateApiFullStartIssuanceFromOffer, [], {
           #offerUri: offerUri,
+          #uiLanguage: uiLanguage,
         }),
       ),
     ),
@@ -4747,6 +4765,7 @@ class MockWalletCoreApi extends _i1.Mock implements _i15.WalletCoreApi {
         this,
         Invocation.method(#crateApiFullStartIssuanceFromOffer, [], {
           #offerUri: offerUri,
+          #uiLanguage: uiLanguage,
         }),
       ),
     ),

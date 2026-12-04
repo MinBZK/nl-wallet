@@ -24,7 +24,6 @@ use crate::authorizing_issuer::AuthorizationRequestError;
 use crate::authorizing_issuer::AuthorizeError;
 use crate::authorizing_issuer::CompleteAuthorizationError;
 use crate::authorizing_issuer::ParError;
-use crate::issuer::CredentialPreviewError;
 use crate::issuer::CredentialRequestError;
 use crate::issuer::IssuanceError;
 use crate::issuer::TokenRequestError;
@@ -324,22 +323,6 @@ impl ErrorStatusCode for CredentialPreviewErrorCode {
     }
 }
 
-impl ErrorWithCode for CredentialPreviewError {
-    type ErrorCode = CredentialPreviewErrorCode;
-
-    fn error_code(&self) -> Self::ErrorCode {
-        match self {
-            Self::IssuanceError(IssuanceError::SessionStore(_)) => CredentialPreviewErrorCode::ServerError,
-
-            Self::IssuanceError(_) => CredentialPreviewErrorCode::InvalidRequest,
-
-            Self::MalformedToken | CredentialPreviewError::Unauthorized => CredentialPreviewErrorCode::InvalidToken,
-
-            Self::MissingCredentialConfiguration(_) => CredentialPreviewErrorCode::ServerError,
-        }
-    }
-}
-
 /// See <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3.1>.
 #[derive(Debug, Clone, PartialEq, Eq, strum::Display, EnumString)]
 #[strum(serialize_all = "snake_case")]
@@ -415,6 +398,11 @@ impl ErrorWithCode for CredentialRequestError {
 
             Self::TooManyCopiesRequested(_) => CredentialErrorCode::InvalidCredentialRequest,
 
+            Self::ResponseEncryptionNotRequested
+            | Self::ResponseJwkPublicKey(_)
+            | Self::ResponseEncryptionAlgorithmUnsupported(_)
+            | Self::ResponseEncryptionCompressionUnsupported(_) => CredentialErrorCode::InvalidEncryptionParameters,
+
             Self::InvalidAttestationProof(_) => CredentialErrorCode::InvalidProof,
 
             Self::MissingProofNonce => CredentialErrorCode::InvalidNonce,
@@ -433,9 +421,10 @@ impl ErrorWithCode for CredentialRequestError {
 
             Self::ObtainStatusClaim(_) | Self::IncorrectNumberOfStatusClaims { .. } => CredentialErrorCode::ServerError,
 
-            Self::JwkConversion(_) | Self::MdocConversion(_) | Self::SdJwtConversion(_) => {
-                CredentialErrorCode::ServerError
-            }
+            Self::JwkConversion(_)
+            | Self::MdocConversion(_)
+            | Self::SdJwtConversion(_)
+            | Self::ResponseEncryption(_) => CredentialErrorCode::ServerError,
         }
     }
 }

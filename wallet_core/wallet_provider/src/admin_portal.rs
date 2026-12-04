@@ -91,7 +91,8 @@ impl IntoResponse for TaskApiError {
             Self::Create(CreateTaskError::WalletIdsNotFound(_)) => StatusCode::BAD_REQUEST,
             Self::Create(CreateTaskError::RecoveryCodesNotDenied(_)) => StatusCode::NOT_FOUND,
             Self::Retrieve(RetrieveTaskError::UnAuthorized)
-            | Self::Create(CreateTaskError::MissingPrivilege(_))
+            | Self::Create(CreateTaskError::MissingPrivilege(_) | CreateTaskError::RevokeSolutionDisabled)
+            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled)
             | Self::Review(ReviewTaskError::MissingPrivilege(_)) => StatusCode::FORBIDDEN,
             Self::Retrieve(RetrieveTaskError::NotFound(_))
             | Self::Withdraw(WithdrawTaskError::NotFound(_))
@@ -167,6 +168,7 @@ impl AdminPortalState {
         repository: Repositories,
         audit_log: DbAuditLog<PostgresAuditLogRepository, UuidV7Generator>,
         user_state: Arc<ProductionUserState>,
+        revoke_solution_enabled: bool,
     ) -> Result<Self, reqwest::Error> {
         let certs = settings
             .keycloak_trust_anchors
@@ -182,6 +184,7 @@ impl AdminPortalState {
                 public_url: settings.public_url.clone(),
                 session_ttl: settings.session_ttl,
                 login_attempt_ttl: settings.login_attempt_ttl,
+                revoke_solution_enabled,
             },
             client,
             repository,
@@ -799,6 +802,10 @@ mod tests {
         TaskApiError::Create(CreateTaskError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
+    #[case::create_solution_disabled(
+        TaskApiError::Create(CreateTaskError::RevokeSolutionDisabled),
+        StatusCode::FORBIDDEN
+    )]
     #[case::create_wallet_ids_not_found(
         TaskApiError::Create(CreateTaskError::WalletIdsNotFound(HashSet::from([WalletId::from(
             "wallet-1".to_string()
@@ -862,6 +869,10 @@ mod tests {
         StatusCode::NOT_FOUND
     )]
     #[case::execution_invalid_state(TaskApiError::Execution(ExecuteTaskError::InvalidState), StatusCode::CONFLICT)]
+    #[case::execution_solution_disabled(
+        TaskApiError::Execution(ExecuteTaskError::RevokeSolutionDisabled),
+        StatusCode::FORBIDDEN
+    )]
     #[case::execution_storage(
         TaskApiError::Execution(ExecuteTaskError::Storage(storage_error())),
         StatusCode::INTERNAL_SERVER_ERROR

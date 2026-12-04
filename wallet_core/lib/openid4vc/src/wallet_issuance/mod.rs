@@ -1,9 +1,9 @@
 pub mod authorization;
 mod authorization_endpoints;
 pub mod credential;
-mod credential_request_encryption;
 pub mod discovery;
 pub(crate) mod dpop;
+mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
 
@@ -32,15 +32,18 @@ use derive_more::Constructor;
 use error_category::ErrorCategory;
 use itertools::Either;
 use itertools::Itertools;
+use jwe::error::JweJsonDecryptionError;
 use jwe::error::JweJsonEncryptionError;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
 use jwt::error::JwtX5cVerifyError;
+use language_tags::LanguageTag;
 use oauth::dpop::DpopError;
 use oauth::dpop::DpopNonceInvalid;
 use oauth::errors::RemoteErrorResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::well_known::WellKnownError;
 use oauth::scope::Scope;
 use reqwest::header::ToStrError;
@@ -62,7 +65,7 @@ use wscd::wia::WiaClient;
 use self::authorization::OAuthError;
 use self::authorization_endpoints::AuthorizationEndpointsError;
 use self::credential::CredentialWithMetadata;
-pub use self::credential_request_encryption::CredentialRequestEncryptionMetadataError;
+pub use self::encryption::EncryptionMetadataError;
 use self::issuer_registration::IssuerRegistration;
 use crate::authorization_details::CredentialId;
 use crate::client_auth::ClientAttestationChallengeError;
@@ -212,6 +215,24 @@ pub enum WalletIssuanceError {
     #[error("public key contained in mdoc not equal to expected value")]
     #[category(critical)]
     PublicKeyMismatch,
+
+    #[error("could not decrypt Credential Response received from issuer: {0}")]
+    #[category(pd)]
+    CredentialResponseDecryption(#[source] JweJsonDecryptionError),
+
+    #[error(
+        "the issuer did not encrypt the Credential Response, while credential_response_encryption was included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    CredentialResponseNotEncrypted,
+
+    #[error(
+        "the issuer encrypted the Credential Response, while credential_response_encryption was not included in the \
+         Credential Request"
+    )]
+    #[category(critical)]
+    UnexpectedEncryptedCredentialResponse,
 
     #[error("deferred issuance is not supported")]
     #[category(expected)]
@@ -426,12 +447,9 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     CredentialOfferUnknownGrants(HashSet<String>),
 
-    #[error(
-        "the Credential Offer did not contain any grants and the Authorization Server does not support the \
-         Authorization Code grant"
-    )]
+    #[error("the Authorization Server does not support the grant type of the Credential Offer: {0}")]
     #[category(expected)]
-    AuthorizationCodeNotSupported,
+    GrantTypeNotSupported(GrantType),
 
     #[error("a Credential Offer containing a Pre-Authorized code with a Transaction Code is unsupported")]
     #[category(expected)]
@@ -448,8 +466,8 @@ pub enum WalletIssuanceError {
     #[error("could not verify Authorization Server support for Attestation-Based Client Authentication: {0}")]
     ClientAttestationMetadata(#[source] ClientAttestationMetadataError),
 
-    #[error("could not determine credential request encryption parameters from issuer metadata: {0}")]
-    CredentialRequestEncryptionMetadata(#[source] CredentialRequestEncryptionMetadataError),
+    #[error("could not determine credential request / response encryption parameters from issuer metadata: {0}")]
+    CredentialEncryptionMetadata(#[source] EncryptionMetadataError),
 
     #[error("could not determine Attestation-Based Client Authentication challenge mechanism: {0}")]
     ClientAttestationChallengeMechanism(#[source] ClientAttestationChallengeMechanismError),
@@ -524,22 +542,39 @@ pub trait IssuanceDiscovery {
     type Authorization: AuthorizationSession<Issuance = Self::Issuance>;
     type Issuance: IssuanceSession;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then either returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow (if the Credential
-    /// Offer resolves to an Authorization Code flow) or immediately returns an [`IssuanceSession`] that the caller can
-    /// use to request issued credentials (if the Credential Offer contains a Pre-Authorized Code).
+    /// Starts a new credential issuance flow by taking the following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It returns either:
+    ///
+    /// - An [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow, if the
+    ///   Credential Offer resolves to an Authorization Code flow.
+    /// - An [`IssuanceSession`] that the caller can use to request issued credentials, if the Credential Offer contains
+    ///   a Pre-Authorized Code.
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow. If the credential
-    /// offer contains a Pre-Authorized code, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Authorization Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents. It does not pass the UI language while doing
+    ///   this, as this information would only be relevant for a Credential Offer using the Pre-Authorized Code Flow.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow.
+    /// If the credential offer contains a Pre-Authorized code, this returns an error.
     async fn start_authorization_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
@@ -549,12 +584,20 @@ pub trait IssuanceDiscovery {
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential Offer resolves to
-    /// an Authorization Code flow, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Pre-Authorized Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential
+    /// Offer resolves to an Authorization Code flow, this returns an error.
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient;

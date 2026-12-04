@@ -213,6 +213,13 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("io.sentry:sentry-android:8.43.0") // Also a transitive dependency from sentry_flutter, change both when upgrading
     implementation(project(path = ":platform_support"))
+
+    constraints {
+        // Transitive dependency of video_player_android through media3, which still requires 33.3.1-android
+        implementation("com.google.guava:guava:33.8.0-android") {
+            because("Guava before 33.7.2 is affected by CVE-2026-102554")
+        }
+    }
 }
 
 // Target directory for the Rust library files

@@ -7,24 +7,34 @@ use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::crl::CertificateCrlVerifier;
 use crypto::x509::crl::CrlFetcher;
 use crypto::x509::crl::HttpCrlFetcher;
+use error_category::Category;
+use error_category::ErrorCategory;
+use futures::TryFutureExt;
+use http::header::ACCEPT_LANGUAGE;
 use http_utils::reqwest::HttpClient;
 use itertools::Either;
 use itertools::Itertools;
 use jwt::DEFAULT_VALIDATION;
 use jwt::UnverifiedJwt;
 use jwt::headers::HeaderWithX5c;
+use language_tags::LanguageTag;
 use oauth::issuer_identifier::IssuerIdentifier;
+use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::well_known::WellKnownMetadata;
 use oauth::token::AuthorizationCode;
 use token_status_list::verification::client::StatusListClient;
 use token_status_list::verification::reqwest::HttpStatusListClient;
 use token_status_list::verification::verifier::RevocationVerifier;
 use tracing::error;
+use tracing::warn;
 use url::Url;
 use utils::generator::TimeGenerator;
+use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_at_least::VecNonEmptyUnique;
+use utils::vec_at_least::select_ok;
+use utils::vec_nonempty;
 use wscd::wia::WiaClient;
 
 use super::AuthorizationSession;
@@ -34,8 +44,8 @@ use super::IssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
 use super::dpop::DpopState;
+use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -92,6 +102,7 @@ where
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
@@ -115,7 +126,13 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                Some(ui_language),
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let issuance_flow = match flow {
@@ -198,7 +215,16 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                // As the only purpose of the `ui_language` parameter is to allow the issuer to translate the
+                // `description` field associated with the `tx_code` and this transaction code only occurs within the
+                // Pre-Authorized Code flow, there is no point to including it here.
+                None,
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let CredentialOfferFlow::AuthorizationCode {
@@ -231,6 +257,7 @@ where
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient,
@@ -252,7 +279,13 @@ where
             encryption_parameters,
             flow,
         ) = self
-            .resolve_credential_offer_flow(offer_uri, selection, wrpac_trust_anchors, wrprc_trust_anchors)
+            .resolve_credential_offer_flow(
+                offer_uri,
+                Some(ui_language),
+                selection,
+                wrpac_trust_anchors,
+                wrprc_trust_anchors,
+            )
             .await?;
 
         let CredentialOfferFlow::PreAuthorizedCode {
@@ -297,11 +330,20 @@ struct NormalizedCredentialOffer {
     grant: CredentialOfferGrant,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum CredentialOfferGrant {
     AuthorizationCode { issuer_state: Option<String> },
     PreAuthorizedCode { pre_authorized_code: AuthorizationCode },
-    NoKnownGrant,
+}
+
+impl CredentialOfferGrant {
+    /// The grant type that the Authorization Server needs to support for this grant to be used.
+    fn grant_type(&self) -> GrantType {
+        match self {
+            Self::AuthorizationCode { .. } => GrantType::AuthorizationCode,
+            Self::PreAuthorizedCode { .. } => GrantType::PreAuthorizedCode,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -363,7 +405,16 @@ impl NormalizedCredentialOffer {
                     unknown.into_keys().collect(),
                 ));
             }
-            Some(Grants { .. }) | None => (CredentialOfferGrant::NoKnownGrant, None),
+            // According to the OpenID4VCI 1.0 specification:
+            // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
+            //
+            // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
+            // Issuer's Authorization Server supports using the respective metadata. "
+            //
+            // Since a Pre-Authorized Code grant type without an actual code does not make any sense, only the
+            // Authorization Code grant type can be used here. Like any other grant, it is checked against the
+            // metadata of the Authorization Server in `CredentialOfferFlow::try_from_offer_grant()`.
+            Some(Grants { .. }) | None => (CredentialOfferGrant::AuthorizationCode { issuer_state: None }, None),
         };
 
         let normalized = NormalizedCredentialOffer {
@@ -379,11 +430,17 @@ impl NormalizedCredentialOffer {
 
 impl CredentialOfferFlow {
     /// Determine which flow to use based on the preferred Grant present in the Credential Offer, combined with the
-    /// OAuth metadata, while extracting the relevant portions of that metadata.
+    /// OAuth metadata, while extracting the relevant portions of that metadata. This fails if the Authorization Server
+    /// does not support the grant type of that Grant.
     fn try_from_offer_grant(
         offer_grant: CredentialOfferGrant,
         oauth_metadata: IssuerAuthorizationServerMetadata,
     ) -> Result<Self, WalletIssuanceError> {
+        let grant_type = offer_grant.grant_type();
+        if !oauth_metadata.oauth_metadata.supports_grant_type(grant_type) {
+            return Err(WalletIssuanceError::GrantTypeNotSupported(grant_type));
+        }
+
         let flow = match offer_grant {
             CredentialOfferGrant::AuthorizationCode { issuer_state } => {
                 let authorization_server = oauth_metadata.oauth_metadata.issuer.clone();
@@ -404,41 +461,6 @@ impl CredentialOfferFlow {
                 token_endpoint: oauth_metadata.oauth_metadata.token_endpoint,
                 challenge_endpoint: oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             },
-            CredentialOfferGrant::NoKnownGrant => {
-                // According to the OpenID4VCI 1.0 specification:
-                // (source: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-2.3)
-                //
-                // "If grants is not present or is empty, the Wallet MUST determine the Grant Types the Credential
-                // Issuer's Authorization Server supports using the respective metadata. "
-                //
-                // Since a Pre-Authorized Code grant type without an actual code does not make any sense, we only check
-                // for the Authorization Code grant type here and use that if the Authorization Server supports it.
-                if !oauth_metadata
-                    .oauth_metadata
-                    .grant_types_supported
-                    .as_ref()
-                    .map(|grant_types| grant_types.contains("authorization_code"))
-                    // RFC 8414 says about the "grant_types" field:
-                    // (source: https://datatracker.ietf.org/doc/html/rfc8414#section-2)
-                    //
-                    // If omitted, the default value is "["authorization_code", "implicit"]".
-                    .unwrap_or(true)
-                {
-                    return Err(WalletIssuanceError::AuthorizationCodeNotSupported);
-                }
-
-                let authorization_server = oauth_metadata.oauth_metadata.issuer.clone();
-
-                let auth_endpoints = oauth_metadata
-                    .try_into()
-                    .map_err(WalletIssuanceError::AuthorizationEndpoints)?;
-
-                Self::AuthorizationCode {
-                    issuer_state: None,
-                    authorization_server,
-                    auth_endpoints,
-                }
-            }
         };
 
         Ok(flow)
@@ -451,10 +473,12 @@ where
     C: StatusListClient,
 {
     /// Parse a [`CredentialOffer`] from the URI or fetch it from a remote server, then convert it to a
-    /// [`NormalizedCredentialOffer`].
+    /// [`NormalizedCredentialOffer`]. This takes the current UI language as a parameter, so that this may be forwarded
+    /// to the HTTP server that hosts the Credential Offer, if this offer is by reference.
     async fn process_credential_offer(
         &self,
         offer_uri: &Url,
+        ui_language: Option<LanguageTag>,
     ) -> Result<NormalizedCredentialOffer, WalletIssuanceError> {
         let query = offer_uri
             .query()
@@ -465,11 +489,21 @@ where
 
         let credential_offer = match offer_container {
             CredentialOfferContainer::CredentialOffer(credential_offer) => *credential_offer,
-            CredentialOfferContainer::CredentialOfferUri(credential_offer_uri) => self
-                .http_client
-                .get_json(credential_offer_uri.into_url())
-                .await
-                .map_err(WalletIssuanceError::CredentialOfferHttp)?,
+            CredentialOfferContainer::CredentialOfferUri(credential_offer_uri) => {
+                self.http_client
+                    .get_json_with(credential_offer_uri.into_url(), |request| {
+                        if let Some(language) = ui_language {
+                            // Include the `Accept-Language` header with the user's current UI language in the request,
+                            // so that the server may adapt the `description` field of a potentially included
+                            // transaction code to a language the user understands.
+                            request.header(ACCEPT_LANGUAGE, language.into_string())
+                        } else {
+                            request
+                        }
+                    })
+                    .await
+                    .map_err(WalletIssuanceError::CredentialOfferHttp)?
+            }
         };
 
         let normalized = NormalizedCredentialOffer::from_credential_offer(credential_offer)?;
@@ -477,13 +511,13 @@ where
         Ok(normalized)
     }
 
-    /// Fetch the Issuer Metadata, select an Authorization Server and fetch the OAuth server metadata from that.
+    /// Fetch the Issuer Metadata, select an Authorization Server and determine the flow to use with it.
     async fn fetch_metadata(
         &self,
         credential_offer: &NormalizedCredentialOffer,
         wrpac_trust_anchors: &TrustAnchors,
         wrprc_trust_anchors: &TrustAnchors,
-    ) -> Result<(IssuerMetadata, IssuerAuthorizationServerMetadata, IssuerRegistration), WalletIssuanceError> {
+    ) -> Result<(IssuerMetadata, CredentialOfferFlow, IssuerRegistration), WalletIssuanceError> {
         let issuer_metadata_jwt: UnverifiedJwt<SignedIssuerMetadataPayload, HeaderWithX5c> = self
             .http_client
             .get_jwt(IssuerMetadata::well_known_url(&credential_offer.credential_issuer))
@@ -579,7 +613,7 @@ where
             IssuerRegistration::new(registration_certificate.clone(), access_certificate, &validated);
 
         let metadata_auth_servers = issuer_metadata.authorization_servers();
-        let authorization_server = match credential_offer.authorization_server.as_ref() {
+        let candidates = match credential_offer.authorization_server.as_ref() {
             Some(authorization_server) => {
                 // If the Credential Offer contains an Authorization Server, it must match one of the entries in the
                 // Issuer Metadata.
@@ -590,27 +624,81 @@ where
                     ));
                 }
 
-                authorization_server
+                vec_nonempty![authorization_server]
             }
-            None => {
-                // Otherwise, choose one at random from the list Authorization Servers in order to be a good client and
-                // load-balance requests between them.
-                metadata_auth_servers.choose()
-            }
+            // Otherwise, any of the Authorization Servers in the Issuer Metadata can be used.
+            None => metadata_auth_servers,
         };
 
+        let flow = self
+            .resolve_authorization_server(candidates, &credential_offer.grant)
+            .await?;
+
+        Ok((issuer_metadata, flow, issuer_registration))
+    }
+
+    /// Try all candidate Authorization Servers concurrently and return the flow of the first one that can be used for
+    /// the Grant from the Credential Offer, see [`Self::try_authorization_server()`].
+    ///
+    /// If none of them can be used, the error of one of them is returned, in order of priority:
+    /// 1. An error that is not expected, which indicates that the issuer needs to be fixed.
+    /// 2. A failure to fetch the OAuth metadata, as trying again may reach that Authorization Server.
+    /// 3. Any other error.
+    ///
+    /// Errors with the same priority are returned in the order of the candidates, which keeps the returned error
+    /// independent of the order in which the Authorization Servers respond.
+    async fn resolve_authorization_server(
+        &self,
+        candidates: VecNonEmpty<&IssuerIdentifier>,
+        offer_grant: &CredentialOfferGrant,
+    ) -> Result<CredentialOfferFlow, WalletIssuanceError> {
+        // The attempts are collected before passing them to `select_ok()`, as the future it returns captures the type
+        // of the iterator, which here contains references. When checking whether the future of an `async fn` that
+        // awaits this is `Send`, the compiler then fails with "implementation of `Send` is not general enough", see
+        // https://github.com/rust-lang/rust/issues/64552.
+        let attempts: VecNonEmpty<_> = candidates
+            .into_nonempty_iter()
+            .map(|authorization_server| {
+                self.try_authorization_server(authorization_server, offer_grant.clone())
+                    .inspect_err(move |error| warn!("cannot use Authorization Server {authorization_server}: {error}"))
+            })
+            .collect();
+
+        select_ok(attempts).await.map_err(|errors| {
+            errors.into_nonempty_iter().min_by_key(|error| match error {
+                error if error.category() != Category::Expected => 0,
+                WalletIssuanceError::OauthDiscovery(_) => 1,
+                _ => 2,
+            })
+        })
+    }
+
+    /// Fetch the OAuth metadata of an Authorization Server, check that it can be used for the Grant from the Credential
+    /// Offer and determine the flow to use with it.
+    async fn try_authorization_server(
+        &self,
+        authorization_server: &IssuerIdentifier,
+        offer_grant: CredentialOfferGrant,
+    ) -> Result<CredentialOfferFlow, WalletIssuanceError> {
         let oauth_metadata =
             IssuerAuthorizationServerMetadata::fetch_well_known_json(&self.http_client, authorization_server)
                 .await
                 .map_err(WalletIssuanceError::OauthDiscovery)?;
 
-        Ok((issuer_metadata, oauth_metadata, issuer_registration))
+        check_client_attestation_metadata(
+            &oauth_metadata.oauth_metadata,
+            &oauth_metadata.client_attestation_metadata_extension,
+        )
+        .map_err(WalletIssuanceError::ClientAttestationMetadata)?;
+
+        CredentialOfferFlow::try_from_offer_grant(offer_grant, oauth_metadata)
     }
 
     /// Parse or fetch the [`CredentialOffer`], fetch both the issuer and OAuth metadata and determine the flow type.
     async fn resolve_credential_offer_flow(
         &self,
         offer_uri: &Url,
+        ui_language: Option<LanguageTag>,
         selection: CredentialSelection<'_>,
         wrpac_trust_anchors: &TrustAnchors,
         wrprc_trust_anchors: &TrustAnchors,
@@ -621,38 +709,27 @@ where
             IssuerEndpoints,
             IssuerRegistration,
             NonZeroU8,
-            Option<CredentialRequestEncryptionParameters>,
+            Option<CredentialMessageEncryptionParameters>,
             CredentialOfferFlow,
         ),
         WalletIssuanceError,
     > {
-        let credential_offer = self.process_credential_offer(offer_uri).await?;
+        let credential_offer = self.process_credential_offer(offer_uri, ui_language).await?;
 
-        let (issuer_metadata, oauth_metadata, issuer_registration) = self
+        let (issuer_metadata, flow, issuer_registration) = self
             .fetch_metadata(&credential_offer, wrpac_trust_anchors, wrprc_trust_anchors)
             .await?;
-
-        check_client_attestation_metadata(
-            &oauth_metadata.oauth_metadata,
-            &oauth_metadata.client_attestation_metadata_extension,
-        )
-        .map_err(WalletIssuanceError::ClientAttestationMetadata)?;
 
         // Limit credential copy count to a sane maximum, even if the issuer indicates it can provide more copies.
         let batch_size = std::cmp::min(issuer_metadata.batch_size(), BATCH_SIZE_MAX.into())
             .try_into()
             .expect("IssuerMetadata batch size is capped to BATCH_SIZE_MAX, which is u8");
 
-        let IssuerMetadata {
-            credential_issuer,
-            endpoints: issuer_endpoints,
-            credential_request_encryption,
-            mut credential_configurations_supported,
-            ..
-        } = issuer_metadata;
-
-        // Select the public key and other Credential Request encryption parameters based on the contents of the Issuer
-        // Metadata. There are three cases in which request encryption is not used:
+        // Select parameters for both Credential Request and Credential Response encryption, based on the contents of
+        // the Issuer Metadata. This consists of choosing a public key amongst those offered for the Credential Request
+        // and selecting a set of algorithms for either message.
+        //
+        // Note that there are three cases in which request encryption is not used:
         //
         // 1. When the `credential_request_encryption` field is not present in the Issuer Metadata.
         // 2. When all of the JWKs contained in the `credential_request_encryption` field are unsupported or lack a
@@ -661,11 +738,22 @@ where
         // 3. The `credential_request_encryption` field does not contain a `enc_values_supported` value that the Wallet
         //    supports and request encryption is optional.
         //
-        // Note that the Wallet chooses to always apply request encryption when there is a valid JWK.
-        let encryption_parameters = credential_request_encryption
-            .and_then(|encryption| encryption.select_encryption_parameters().transpose())
-            .transpose()
-            .map_err(WalletIssuanceError::CredentialRequestEncryptionMetadata)?;
+        // In all other cases, the Wallet will choose to apply request encryption, even if the Issuer Metadata indicates
+        // that this is optional.
+        //
+        // Similarly, the Wallet will request Credential Response encryption from the Issuer in the Credential Request,
+        // unless the `credential_response_encryption` field is not present in the Issuer Metadata, or if it supports
+        // none of the advertised algorithms.
+        let encryption_parameters = issuer_metadata
+            .select_encryption_parameters()
+            .map_err(WalletIssuanceError::CredentialEncryptionMetadata)?;
+
+        let IssuerMetadata {
+            credential_issuer,
+            endpoints: issuer_endpoints,
+            mut credential_configurations_supported,
+            ..
+        } = issuer_metadata;
 
         // Collect the indices of all Credential Configuration IDs that appear in the Credential Offer, but not in the
         // Issuer Metadata. If any are missing we can use these indices to collect the owned values for returning the
@@ -750,8 +838,6 @@ where
             }
         };
 
-        let flow = CredentialOfferFlow::try_from_offer_grant(credential_offer.grant, oauth_metadata)?;
-
         Ok((
             selected_credential_configs.into_iter().collect(),
             credential_issuer,
@@ -772,7 +858,7 @@ where
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         token_endpoint: Url,
         challenge_endpoint: Option<Url>,
         wia_client: &impl WiaClient,
@@ -813,6 +899,7 @@ mod test {
     use std::collections::HashMap;
     use std::collections::HashSet;
     use std::sync::LazyLock;
+    use std::time::Duration;
 
     use attestation_data::credential_payload::CredentialContents;
     use attestation_data::registration_certificate::RegistrationCertificateAuthorizationError;
@@ -835,17 +922,21 @@ mod test {
     use crypto::x509::crl::mock::MockCrlFetcher;
     use futures::future::try_join_all;
     use http::header;
+    use http::header::ACCEPT_LANGUAGE;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use http_utils::reqwest::HttpClient;
     use httpmock::Method::GET;
     use httpmock::Method::POST;
     use httpmock::MockServer;
+    use httpmock::Then;
     use itertools::Itertools;
     use jwt::SignedJwt;
     use jwt::UnverifiedJwt;
     use jwt::error::JwtVerifyError;
     use jwt::error::JwtX5cVerifyError;
+    use language_tags::LanguageTag;
     use oauth::issuer_identifier::IssuerIdentifier;
+    use oauth::metadata::oauth_metadata::GrantType;
     use rstest::rstest;
     use sd_jwt_vc_metadata::TypeMetadata;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
@@ -855,6 +946,7 @@ mod test {
     use url::Url;
     use utils::date_time_seconds::DateTimeSeconds;
     use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
     use wscd::payload::wia::WIA_CLIENT_AUTH_METHOD;
     use wscd::wia::mock::MockWiaClient;
@@ -867,6 +959,7 @@ mod test {
     use crate::client_auth::ClientAttestationMetadataError;
     use crate::credential_offer::CredentialOffer;
     use crate::credential_offer::CredentialOfferContainer;
+    use crate::credential_offer::GrantAuthorizationCode;
     use crate::credential_offer::GrantPreAuthorizedCode;
     use crate::credential_offer::Grants;
     use crate::credential_offer::PreAuthTransactionCode;
@@ -892,6 +985,7 @@ mod test {
     static CONFIG_ID_MDOC: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_mdoc".to_string().into());
     static CONFIG_ID_SD_JWT: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_sd_jwt".to_string().into());
     const CREDENTIAL_ID: &str = "credential_id";
+    static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
 
     const DEFAULT_GRANT_TYPES_SUPPORTED: &[&str] = &[
         "authorization_code",
@@ -987,6 +1081,37 @@ mod test {
         }
     }
 
+    /// Construct the OAuth metadata of an Authorization Server, of which the token and PAR endpoints are on the mock
+    /// server under `endpoint_path`.
+    fn oauth_metadata_json(
+        server: &MockServer,
+        issuer_identifier: &IssuerIdentifier,
+        authorization_endpoint: &str,
+        endpoint_path: &str,
+        grant_types_supported: Option<&[&str]>,
+        has_client_attestation_support: bool,
+    ) -> serde_json::Value {
+        let mut oauth_metadata_json = json!({
+            "issuer": issuer_identifier.to_string(),
+            "authorization_endpoint": authorization_endpoint,
+            "token_endpoint": server.url(format!("{endpoint_path}/token")),
+            "response_types_supported": ["code"],
+            "subject_types_supported": [],
+            "id_token_signing_alg_values_supported": [],
+            "pushed_authorization_request_endpoint": server.url(format!("{endpoint_path}/par")),
+        });
+        if let Some(grant_types_supported) = grant_types_supported {
+            oauth_metadata_json["grant_types_supported"] = json!(grant_types_supported);
+        }
+        if has_client_attestation_support {
+            oauth_metadata_json["token_endpoint_auth_methods_supported"] = json!([WIA_CLIENT_AUTH_METHOD]);
+            oauth_metadata_json["client_attestation_signing_alg_values_supported"] = json!(["ES256"]);
+            oauth_metadata_json["client_attestation_pop_signing_alg_values_supported"] = json!(["ES256"]);
+        }
+
+        oauth_metadata_json
+    }
+
     async fn httpmock_issuer_add_metadata<'a>(
         server: &MockServer,
         options: IssuerMetadataOptions<'_>,
@@ -1072,6 +1197,7 @@ mod test {
         let registration_certificate =
             mock_issuer_registration_certificate(wrpac_keypair.certificate(), options.registration_certificate);
         let mut issuer_metadata: IssuerMetadata = serde_json::from_value(issuer_metadata_json).unwrap();
+        issuer_metadata.authorization_servers = options.authorization_servers.cloned();
         let issuer_info = IssuerInfo::RegistrationCertificate {
             data: RegistrationCertificateEnvelope::from_slice(registration_certificate.certificate.as_slice()).unwrap(),
         };
@@ -1088,24 +1214,14 @@ mod test {
             .await
             .unwrap();
 
-        // Construct OAuth metadata JSON.
-        let mut oauth_metadata_json = json!({
-            "issuer": issuer_identifier.to_string(),
-            "authorization_endpoint": AUTHORIZATION_ENDPOINT,
-            "token_endpoint": server.url("/issuance/token"),
-            "response_types_supported": ["code"],
-            "subject_types_supported": [],
-            "id_token_signing_alg_values_supported": [],
-            "pushed_authorization_request_endpoint": server.url("/issuance/par")
-        });
-        if let Some(grant_types_supported) = options.grant_types_supported {
-            oauth_metadata_json["grant_types_supported"] = json!(grant_types_supported);
-        }
-        if options.has_client_attestation_support {
-            oauth_metadata_json["token_endpoint_auth_methods_supported"] = json!([WIA_CLIENT_AUTH_METHOD]);
-            oauth_metadata_json["client_attestation_signing_alg_values_supported"] = json!(["ES256"]);
-            oauth_metadata_json["client_attestation_pop_signing_alg_values_supported"] = json!(["ES256"]);
-        }
+        let oauth_metadata_json = oauth_metadata_json(
+            server,
+            &issuer_identifier,
+            AUTHORIZATION_ENDPOINT,
+            "/issuance",
+            options.grant_types_supported,
+            options.has_client_attestation_support,
+        );
 
         server
             .mock_async(|when, then| {
@@ -1164,6 +1280,7 @@ mod test {
         has_nonce_endpoint: bool,
         has_credential_preview_endpoint: bool,
         key_binding: KeyBinding,
+        authorization_servers: Option<&'a VecNonEmpty<IssuerIdentifier>>,
         grant_types_supported: Option<&'a [&'a str]>,
         has_client_attestation_support: bool,
         with_crl: bool,
@@ -1178,6 +1295,7 @@ mod test {
                 has_nonce_endpoint: true,
                 has_credential_preview_endpoint: true,
                 key_binding: KeyBinding::default(),
+                authorization_servers: None,
                 grant_types_supported: Some(DEFAULT_GRANT_TYPES_SUPPORTED),
                 has_client_attestation_support: true,
                 with_crl: true,
@@ -1299,6 +1417,14 @@ mod test {
         EmptyGrants { has_grant_types_supported: bool },
     }
 
+    /// Indicates whether the Credential Offer is passed by value or by reference. In the latter case this includes the
+    /// current UI language.
+    #[derive(Debug)]
+    enum CredentialOfferType {
+        ByValue,
+        ByReference(LanguageTag),
+    }
+
     #[rstest]
     #[case::authorization_code(IssuanceDiscoveryScenario::AuthorizationCode)]
     #[case::pre_authorized_code(IssuanceDiscoveryScenario::PreAuthorizedCode)]
@@ -1309,8 +1435,20 @@ mod test {
     #[tokio::test]
     async fn http_issuance_discovery_start(
         #[case] scenario: IssuanceDiscoveryScenario,
-        #[values(false, true)] is_by_reference: bool,
-        #[values(true, false)] has_credential_preview_endpoint: bool,
+        #[values(
+            /// by_value
+            CredentialOfferType::ByValue,
+            /// by_reference
+            CredentialOfferType::ByReference("nl".parse().unwrap()),
+        )]
+        credential_offer_type: CredentialOfferType,
+        #[values(
+            /// with_credential_preview_endpoint
+            true,
+            /// without_credential_preview_endpoint
+            false,
+        )]
+        has_credential_preview_endpoint: bool,
     ) {
         // Start a mock issuance server, which may or may not have a "grant_types_supported" field.
         let has_grant_types_supported = match &scenario {
@@ -1354,22 +1492,45 @@ mod test {
 
         // If the Credential Offer is by reference, have the mock issuance server serve it. Construct the Credential
         // Offer URL based on this.
-        let offer_url = if is_by_reference {
-            server
-                .mock_async(|when, then| {
-                    when.method(GET).path("/credential_offer");
+        let (offer_url, offer_mocks) = if let CredentialOfferType::ByReference(ui_language) = &credential_offer_type {
+            let respond_with_credential_offer = |then: Then| {
+                then.status(200)
+                    .header(header::CONTENT_TYPE.to_string(), mime::APPLICATION_JSON.to_string())
+                    .json_body(serde_json::to_value(&credential_offer).unwrap());
+            };
 
-                    then.status(200)
-                        .header(header::CONTENT_TYPE.as_str(), mime::APPLICATION_JSON.as_ref())
-                        .json_body(serde_json::to_value(&credential_offer).unwrap());
+            let mock_with_accept_language = server
+                .mock_async(|when, then| {
+                    // Make this mock only respond when the expected `Accept-Language` header is sent.
+                    when.method(GET)
+                        .header(ACCEPT_LANGUAGE.to_string(), ui_language.clone().into_string())
+                        .path("/credential_offer");
+
+                    respond_with_credential_offer(then);
                 })
                 .await;
 
-            CredentialOfferContainer::new_uri(server.url("/credential_offer").parse().unwrap())
+            let mock_without_accept_language = server
+                .mock_async(|when, then| {
+                    when.method(GET)
+                        .header_missing(ACCEPT_LANGUAGE.to_string())
+                        .path("/credential_offer");
+
+                    respond_with_credential_offer(then);
+                })
+                .await;
+
+            (
+                CredentialOfferContainer::new_uri(server.url("/credential_offer").parse().unwrap())
+                    .to_credential_offer_url(),
+                Some((mock_with_accept_language, mock_without_accept_language)),
+            )
         } else {
-            CredentialOfferContainer::new_offer(credential_offer)
-        }
-        .to_credential_offer_url();
+            (
+                CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url(),
+                None,
+            )
+        };
 
         // Start issuance based on this Credential Offer URL.
         let discovery = HttpIssuanceDiscovery::new(
@@ -1377,6 +1538,10 @@ mod test {
             crl_verifier,
             registration_certificate.status_list_client.clone(),
         );
+        let ui_language = match credential_offer_type {
+            CredentialOfferType::ByValue => DEFAULT_UI_LANGUAGE.clone(),
+            CredentialOfferType::ByReference(language) => language,
+        };
         let flow = discovery
             .start(
                 IssuanceDiscoveryParameters::new(
@@ -1386,6 +1551,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                ui_language.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1429,13 +1595,16 @@ mod test {
 
                 // Staring issuance while expecting a Pre-Authorized Code flow results in an error.
                 let error = discovery
-                    .start_pre_authorized_code_flow(IssuanceDiscoveryParameters::new(
-                        &offer_url,
-                        CredentialSelection::All,
-                        &MockWiaClient::new(),
-                        &wrpac_trust_anchors,
-                        &registration_certificate.trust_anchors,
-                    ))
+                    .start_pre_authorized_code_flow(
+                        IssuanceDiscoveryParameters::new(
+                            &offer_url,
+                            CredentialSelection::All,
+                            &MockWiaClient::new(),
+                            &wrpac_trust_anchors,
+                            &registration_certificate.trust_anchors,
+                        ),
+                        ui_language,
+                    )
                     .await
                     .expect_err("staring pre-authorized code issuance should fail");
 
@@ -1482,13 +1651,16 @@ mod test {
             (IssuanceDiscoveryScenario::PreAuthorizedCode, IssuanceFlow::PreAuthorizedCode { issuance_session }) => {
                 // Start issuance again, this time directly expecting the Pre-Authorized Code flow.
                 let second_issuance_session = discovery
-                    .start_pre_authorized_code_flow(IssuanceDiscoveryParameters::new(
-                        &offer_url,
-                        CredentialSelection::All,
-                        &MockWiaClient::new(),
-                        &wrpac_trust_anchors,
-                        &registration_certificate.trust_anchors,
-                    ))
+                    .start_pre_authorized_code_flow(
+                        IssuanceDiscoveryParameters::new(
+                            &offer_url,
+                            CredentialSelection::All,
+                            &MockWiaClient::new(),
+                            &wrpac_trust_anchors,
+                            &registration_certificate.trust_anchors,
+                        ),
+                        ui_language,
+                    )
                     .await
                     .expect("staring pre-authorized code issuance should succeed");
 
@@ -1517,6 +1689,14 @@ mod test {
                 panic!("unexpected issuance flow type received");
             }
         };
+
+        // If the Credential Offer is by reference, check that both the `start()` and `start_pre_authorized_code_flow()`
+        // fetched it while including the correct `Accept-Language` header, while the `start_authorization_code_flow`
+        // omitted it.
+        if let Some((mock_with_accept_language, mock_without_accept_language)) = &offer_mocks {
+            mock_with_accept_language.assert_calls_async(2).await;
+            mock_without_accept_language.assert_calls_async(1).await;
+        }
 
         for issuance_session in issuance_sessions {
             let context = issuance_session.issuer_registration();
@@ -1598,6 +1778,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1659,6 +1840,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1716,6 +1898,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1738,6 +1921,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1765,6 +1949,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1807,6 +1992,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1819,27 +2005,83 @@ mod test {
         );
     }
 
+    #[rstest]
+    #[case::no_grants(None, false, Some(vec!["implicit"]), GrantType::AuthorizationCode)]
+    #[case::authorization_code(
+        Some(GrantType::AuthorizationCode),
+        false,
+        Some(vec!["urn:ietf:params:oauth:grant-type:pre-authorized_code"]),
+        GrantType::AuthorizationCode
+    )]
+    #[case::authorization_code_named_server(
+        Some(GrantType::AuthorizationCode),
+        true,
+        Some(vec!["urn:ietf:params:oauth:grant-type:pre-authorized_code"]),
+        GrantType::AuthorizationCode
+    )]
+    #[case::pre_authorized_code(
+        Some(GrantType::PreAuthorizedCode),
+        false,
+        Some(vec!["authorization_code"]),
+        GrantType::PreAuthorizedCode
+    )]
+    #[case::pre_authorized_code_named_server(
+        Some(GrantType::PreAuthorizedCode),
+        true,
+        Some(vec!["authorization_code"]),
+        GrantType::PreAuthorizedCode
+    )]
+    #[case::pre_authorized_code_no_grant_types(
+        Some(GrantType::PreAuthorizedCode),
+        false,
+        None,
+        GrantType::PreAuthorizedCode
+    )]
     #[tokio::test]
-    async fn start_authorization_code_not_supported_error() {
+    async fn start_grant_type_not_supported_error(
+        #[case] offer_grant_type: Option<GrantType>,
+        #[case] offer_names_authorization_server: bool,
+        #[case] grant_types_supported: Option<Vec<&str>>,
+        #[case] expected_grant_type: GrantType,
+    ) {
         let server = MockServer::start_async().await;
 
-        // Have the OAuth Authorization Server metadata not include "authorization_code" as a supported grant type.
+        // Have the OAuth Authorization Server metadata announce the supported grant types of this case, if any.
         let (credential_issuer, wrpac_trust_anchors, crl_verifier, registration_certificate) =
             httpmock_issuer_add_metadata(
                 &server,
                 IssuerMetadataOptions {
-                    grant_types_supported: Some(&["implicit"]),
+                    grant_types_supported: grant_types_supported.as_deref(),
                     ..IssuerMetadataOptions::default()
                 },
                 default_signed_metadata(),
             )
             .await;
 
-        // Construct a Credential Offer that contains no grants.
+        // Construct a Credential Offer that contains the grant of this case, if any, which may name the Credential
+        // Issuer as its Authorization Server.
+        let authorization_server = offer_names_authorization_server.then(|| credential_issuer.clone());
+        let grants = offer_grant_type.map(|grant_type| match grant_type {
+            GrantType::AuthorizationCode => Grants {
+                authorization_code: Some(GrantAuthorizationCode {
+                    issuer_state: None,
+                    authorization_server,
+                }),
+                ..Grants::default()
+            },
+            GrantType::PreAuthorizedCode => Grants {
+                pre_authorized_code: Some(GrantPreAuthorizedCode {
+                    pre_authorized_code: "code".to_string().into(),
+                    tx_code: None,
+                    authorization_server,
+                }),
+                ..Grants::default()
+            },
+        });
         let credential_offer = CredentialOffer {
             credential_issuer,
             credential_configuration_ids: vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
-            grants: None,
+            grants,
         };
         let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
@@ -1858,12 +2100,16 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
             .await;
 
-        assert_matches!(result, Err(WalletIssuanceError::AuthorizationCodeNotSupported));
+        assert_matches!(
+            result,
+            Err(WalletIssuanceError::GrantTypeNotSupported(grant_type)) if grant_type == expected_grant_type
+        );
     }
 
     #[tokio::test]
@@ -1897,6 +2143,7 @@ mod test {
                     &TrustAnchors::empty(),
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -1955,6 +2202,7 @@ mod test {
                 &trust_anchors,
                 &registration_certificate.trust_anchors,
             ),
+            DEFAULT_UI_LANGUAGE.clone(),
             MOCK_WALLET_CLIENT_ID.to_string(),
             REDIRECT_URI.clone(),
         )
@@ -1996,6 +2244,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2061,6 +2310,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2151,6 +2401,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &TrustAnchors::empty(),
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2277,6 +2528,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2287,6 +2539,283 @@ mod test {
             Err(WalletIssuanceError::AuthorizationServerMismatch(auth_server, metadata_auth_servers))
                 if auth_server.as_ref().as_ref() == "https://auth.example.com" &&
                     metadata_auth_servers.iter().eq([&issuer_identifier])
+        );
+    }
+
+    /// The OAuth metadata that a mock Authorization Server serves, which determines whether it can be used for a
+    /// Credential Offer with an Authorization Code grant.
+    #[derive(Debug, Clone, Copy)]
+    enum AuthorizationServerScenario {
+        Usable,
+        /// The OAuth metadata cannot be fetched.
+        Unavailable,
+        /// Only the Pre-Authorized Code grant type is supported.
+        PreAuthorizedCodeOnly,
+        /// Attestation-Based Client Authentication is not supported.
+        NoClientAttestation,
+        /// There is no PAR endpoint, which results in an error that is not expected.
+        NoParEndpoint,
+    }
+
+    /// Add an Authorization Server with `name` as its path to the mock server, which serves the OAuth metadata of the
+    /// scenario after the delay. Its authorization endpoint is `/{name}/authorize` and its PAR endpoint `/{name}/par`.
+    async fn httpmock_add_authorization_server(
+        server: &MockServer,
+        name: &str,
+        scenario: AuthorizationServerScenario,
+        delay: Duration,
+    ) -> IssuerIdentifier {
+        let authorization_server = server.url(format!("/{name}")).parse::<IssuerIdentifier>().unwrap();
+
+        let grant_types_supported: &[&str] = match scenario {
+            AuthorizationServerScenario::PreAuthorizedCodeOnly => {
+                &["urn:ietf:params:oauth:grant-type:pre-authorized_code"]
+            }
+            _ => DEFAULT_GRANT_TYPES_SUPPORTED,
+        };
+        let mut oauth_metadata_json = oauth_metadata_json(
+            server,
+            &authorization_server,
+            &server.url(format!("/{name}/authorize")),
+            &format!("/{name}"),
+            Some(grant_types_supported),
+            !matches!(scenario, AuthorizationServerScenario::NoClientAttestation),
+        );
+        if matches!(scenario, AuthorizationServerScenario::NoParEndpoint) {
+            oauth_metadata_json
+                .as_object_mut()
+                .unwrap()
+                .remove("pushed_authorization_request_endpoint");
+        }
+
+        server
+            .mock_async(|when, then| {
+                when.method(GET)
+                    .path(format!("/.well-known/oauth-authorization-server/{name}"));
+
+                let then = then.delay(delay);
+                match scenario {
+                    AuthorizationServerScenario::Unavailable => {
+                        then.status(503);
+                    }
+                    _ => {
+                        then.status(200)
+                            .header(header::CONTENT_TYPE.as_str(), mime::APPLICATION_JSON.as_ref())
+                            .json_body(oauth_metadata_json);
+                    }
+                }
+            })
+            .await;
+
+        server
+            .mock_async(|when, then| {
+                when.method(POST).path(format!("/{name}/par"));
+
+                then.status(201)
+                    .header(header::CONTENT_TYPE.as_str(), mime::APPLICATION_JSON.as_ref())
+                    .json_body(json!({
+                        "request_uri": "urn:ietf:params:oauth:request_uri:mock-test-uri",
+                        "expires_in": 60,
+                    }));
+            })
+            .await;
+
+        authorization_server
+    }
+
+    /// Start a mock issuer with an Authorization Server for each of the scenarios, which serves its OAuth metadata
+    /// after the delay in milliseconds. These are named `as0`, `as1` and so on, and listed in that order in the Issuer
+    /// Metadata. Then start issuance with a Credential Offer without grants, or, if `offer_authorization_server` is
+    /// given, with an Authorization Code grant that names the Authorization Server at that index.
+    async fn start_with_authorization_servers(
+        authorization_servers: &[(AuthorizationServerScenario, u64)],
+        offer_authorization_server: Option<usize>,
+    ) -> Result<HttpAuthorizationSession, WalletIssuanceError> {
+        let server = MockServer::start_async().await;
+
+        let mut authorization_server_identifiers = Vec::new();
+        for (index, (scenario, delay)) in authorization_servers.iter().enumerate() {
+            let identifier = httpmock_add_authorization_server(
+                &server,
+                &format!("as{index}"),
+                *scenario,
+                Duration::from_millis(*delay),
+            )
+            .await;
+            authorization_server_identifiers.push(identifier);
+        }
+        let authorization_server_identifiers = VecNonEmpty::try_from(authorization_server_identifiers).unwrap();
+
+        let (credential_issuer, wrpac_trust_anchors, crl_verifier, registration_certificate) =
+            httpmock_issuer_add_metadata(
+                &server,
+                IssuerMetadataOptions {
+                    authorization_servers: Some(&authorization_server_identifiers),
+                    ..IssuerMetadataOptions::default()
+                },
+                default_signed_metadata(),
+            )
+            .await;
+
+        let grants = offer_authorization_server.map(|index| Grants {
+            authorization_code: Some(GrantAuthorizationCode {
+                issuer_state: None,
+                authorization_server: Some(authorization_server_identifiers.as_ref()[index].clone()),
+            }),
+            ..Grants::default()
+        });
+        let credential_offer = CredentialOffer {
+            credential_issuer,
+            credential_configuration_ids: vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
+            grants,
+        };
+        let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
+
+        HttpIssuanceDiscovery::new(
+            HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
+            crl_verifier,
+            registration_certificate.status_list_client.clone(),
+        )
+        .start_authorization_code_flow(
+            IssuanceDiscoveryParameters::new(
+                &offer_url,
+                CredentialSelection::All,
+                &MockWiaClient::new(),
+                &wrpac_trust_anchors,
+                &registration_certificate.trust_anchors,
+            ),
+            MOCK_WALLET_CLIENT_ID.to_string(),
+            REDIRECT_URI.clone(),
+        )
+        .await
+    }
+
+    #[rstest]
+    #[case::first_usable(
+        &[(AuthorizationServerScenario::Usable, 0), (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0)],
+        0
+    )]
+    #[case::last_usable(
+        &[
+            (AuthorizationServerScenario::NoParEndpoint, 0),
+            (AuthorizationServerScenario::Unavailable, 0),
+            (AuthorizationServerScenario::NoClientAttestation, 0),
+            (AuthorizationServerScenario::Usable, 0),
+        ],
+        3
+    )]
+    #[case::fastest_usable(
+        &[(AuthorizationServerScenario::Usable, 5000), (AuthorizationServerScenario::Usable, 0)],
+        1
+    )]
+    #[case::pre_authorized_code_only_responds_first(
+        &[(AuthorizationServerScenario::Usable, 100), (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0)],
+        0
+    )]
+    #[tokio::test]
+    async fn start_selects_usable_authorization_server(
+        #[case] authorization_servers: &[(AuthorizationServerScenario, u64)],
+        #[case] expected_index: usize,
+    ) {
+        // Start issuance with a Credential Offer without grants and the Authorization Servers of this case, of which
+        // at least one can be used.
+        let authorization_session = start_with_authorization_servers(authorization_servers, None)
+            .await
+            .expect("starting issuance should succeed");
+
+        // The authorization endpoint of the expected Authorization Server should be used.
+        assert_eq!(
+            authorization_session.auth_url().path(),
+            format!("/as{expected_index}/authorize")
+        );
+    }
+
+    #[rstest]
+    #[case::critical_first(
+        &[
+            (AuthorizationServerScenario::Unavailable, 0),
+            (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0),
+            (AuthorizationServerScenario::NoParEndpoint, 0),
+        ],
+        |error: &WalletIssuanceError| matches!(error, WalletIssuanceError::AuthorizationEndpoints(_))
+    )]
+    #[case::discovery_before_other(
+        &[(AuthorizationServerScenario::PreAuthorizedCodeOnly, 0), (AuthorizationServerScenario::Unavailable, 0)],
+        |error: &WalletIssuanceError| matches!(error, WalletIssuanceError::OauthDiscovery(_))
+    )]
+    #[case::candidate_order(
+        &[
+            (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0),
+            (AuthorizationServerScenario::NoClientAttestation, 0),
+        ],
+        |error: &WalletIssuanceError| matches!(
+            error,
+            WalletIssuanceError::GrantTypeNotSupported(GrantType::AuthorizationCode)
+        )
+    )]
+    #[case::candidate_order_reversed(
+        &[
+            (AuthorizationServerScenario::NoClientAttestation, 0),
+            (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0),
+        ],
+        |error: &WalletIssuanceError| matches!(error, WalletIssuanceError::ClientAttestationMetadata(_))
+    )]
+    #[case::candidate_order_first_slowest(
+        &[
+            (AuthorizationServerScenario::NoClientAttestation, 100),
+            (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0),
+        ],
+        |error: &WalletIssuanceError| matches!(error, WalletIssuanceError::ClientAttestationMetadata(_))
+    )]
+    #[tokio::test]
+    async fn start_no_usable_authorization_server_error(
+        #[case] authorization_servers: &[(AuthorizationServerScenario, u64)],
+        #[case] is_expected_error: fn(&WalletIssuanceError) -> bool,
+    ) {
+        // Start issuance with a Credential Offer without grants and the Authorization Servers of this case, none of
+        // which can be used.
+        let error = start_with_authorization_servers(authorization_servers, None)
+            .await
+            .expect_err("starting issuance should fail");
+
+        assert!(is_expected_error(&error), "unexpected error: {error}");
+    }
+
+    #[tokio::test]
+    async fn start_named_authorization_server() {
+        // Start issuance with a Credential Offer that names the second of two usable Authorization Servers, while the
+        // first one responds sooner.
+        let authorization_session = start_with_authorization_servers(
+            &[
+                (AuthorizationServerScenario::Usable, 0),
+                (AuthorizationServerScenario::Usable, 100),
+            ],
+            Some(1),
+        )
+        .await
+        .expect("starting issuance should succeed");
+
+        // The authorization endpoint of the named Authorization Server should be used.
+        assert_eq!(authorization_session.auth_url().path(), "/as1/authorize");
+    }
+
+    #[tokio::test]
+    async fn start_named_authorization_server_not_usable_error() {
+        // Start issuance with a Credential Offer that names the second Authorization Server, which does not support
+        // the Authorization Code grant, while the first one does.
+        let error = start_with_authorization_servers(
+            &[
+                (AuthorizationServerScenario::Usable, 0),
+                (AuthorizationServerScenario::PreAuthorizedCodeOnly, 0),
+            ],
+            Some(1),
+        )
+        .await
+        .expect_err("starting issuance should fail");
+
+        assert_matches!(
+            error,
+            WalletIssuanceError::GrantTypeNotSupported(GrantType::AuthorizationCode)
         );
     }
 
@@ -2330,6 +2859,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2381,6 +2911,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2425,6 +2956,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2471,6 +3003,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2517,6 +3050,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2564,6 +3098,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2591,6 +3126,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )
@@ -2631,6 +3167,7 @@ mod test {
                     &wrpac_trust_anchors,
                     &registration_certificate.trust_anchors,
                 ),
+                DEFAULT_UI_LANGUAGE.clone(),
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.clone(),
             )

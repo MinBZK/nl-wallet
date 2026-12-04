@@ -17,6 +17,7 @@ import '../../test_util/test_utils.dart';
 class MockMenuBloc extends MockBloc<MenuEvent, MenuState> implements MenuBloc {}
 
 const _kUrlLauncherMethodChannel = MethodChannel('plugins.flutter.io/url_launcher');
+const _kShareMethodChannel = MethodChannel('dev.fluttercommunity.plus/share');
 
 void main() {
   group('goldens', () {
@@ -32,6 +33,20 @@ void main() {
       );
 
       await screenMatchesGolden('light');
+    });
+
+    testGoldens('ltc26 light - share app', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const MenuScreen(showDesignSystemRow: false, showShareAppRow: true).withState<MenuBloc, MenuState>(
+          MockMenuBloc(),
+          const MenuInitial(),
+        ),
+        providers: [
+          Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+
+      await screenMatchesGolden('light.share_app');
     });
 
     testGoldens('ltc26 dark - landscape', (tester) async {
@@ -88,6 +103,21 @@ void main() {
       expect(find.text(l10n.menuScreenDesignCta), findsNothing);
     });
 
+    testWidgets('ltc26 share app menu item is hidden when disabled', (WidgetTester tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const MenuScreen(showShareAppRow: false).withState<MenuBloc, MenuState>(
+          MockMenuBloc(),
+          const MenuInitial(),
+        ),
+        providers: [
+          Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+
+      final l10n = await TestUtils.englishLocalizations;
+      expect(find.text(l10n.menuScreenShareAppCta), findsNothing);
+    });
+
     group('feedback', () {
       late List<MethodCall> launchCalls;
 
@@ -140,6 +170,63 @@ void main() {
         final launch = launchCalls.single;
         expect(launch.arguments['url'], kFeedbackFormUrlNl);
         expect(launch.arguments['useWebView'], isFalse);
+      });
+    });
+
+    group('share app', () {
+      late List<MethodCall> shareCalls;
+
+      setUp(() {
+        shareCalls = [];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          _kShareMethodChannel,
+          (MethodCall methodCall) async {
+            shareCalls.add(methodCall);
+            return 'dev.fluttercommunity.plus/share/unavailable';
+          },
+        );
+      });
+
+      tearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          _kShareMethodChannel,
+          null,
+        );
+      });
+
+      Future<void> pumpAndTapShareApp(WidgetTester tester, Locale locale) async {
+        await tester.pumpWidgetWithAppWrapper(
+          const MenuScreen(showDesignSystemRow: false, showShareAppRow: true).withState<MenuBloc, MenuState>(
+            MockMenuBloc(),
+            const MenuInitial(),
+          ),
+          locale: locale,
+          providers: [
+            Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+          ],
+        );
+
+        final l10n = await TestUtils.getLocalizations(locale);
+        await tester.scrollUntilVisible(find.text(l10n.menuScreenShareAppCta), 100);
+        await tester.tap(find.text(l10n.menuScreenShareAppCta));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('ltc26 share app shares the english page', (WidgetTester tester) async {
+        await pumpAndTapShareApp(tester, const Locale('en'));
+
+        final l10n = await TestUtils.englishLocalizations;
+        final share = shareCalls.single;
+        expect(share.method, 'share');
+        expect(share.arguments['text'], l10n.menuScreenShareAppMessage(kShareAppUrlEn));
+      });
+
+      testWidgets('ltc26 share app shares the dutch page', (WidgetTester tester) async {
+        await pumpAndTapShareApp(tester, const Locale('nl'));
+
+        final l10n = await TestUtils.dutchLocalizations;
+        final share = shareCalls.single;
+        expect(share.arguments['text'], l10n.menuScreenShareAppMessage(kShareAppUrlNl));
       });
     });
   });

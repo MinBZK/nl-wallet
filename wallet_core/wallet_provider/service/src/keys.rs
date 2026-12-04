@@ -2,6 +2,7 @@ use crypto::keys::EcdsaKey;
 use crypto::keys::SecureEcdsaKey;
 use crypto::kid::Kid;
 use hsm::keys::HsmEcdsaKey;
+use hsm::model::AesSivKeyIdentifiers;
 use hsm::service::HsmError;
 use jwt::KeyWithKid;
 use p256::ecdsa::Signature;
@@ -11,6 +12,8 @@ const WALLET_CERTIFICATE_SIGNING_KEY_PREFIX: &str = "wallet_certificate_signing_
 const PIN_HMAC_KEY_PREFIX: &str = "pin_hmac_";
 const PIN_PUBKEY_ENCRYPTION_KEY_PREFIX: &str = "pin_pubkey_encryption_";
 const ATTESTATION_WRAPPING_KEY_PREFIX: &str = "attestation_wrapping_";
+const REVOCATION_CODE_MAC_KEY_PREFIX: &str = "revocation_code_mac_";
+const REVOCATION_CODE_ENCRYPTION_KEY_PREFIX: &str = "revocation_code_encryption_";
 
 pub fn certificate_signing_key_identifier(kid: &Kid) -> String {
     format!("{}{}", WALLET_CERTIFICATE_SIGNING_KEY_PREFIX, kid.as_ref())
@@ -26,6 +29,14 @@ pub fn attestation_wrapping_key_identifier(kid: &Kid) -> String {
 
 pub fn pin_pubkey_encryption_key_identifier(kid: &Kid) -> String {
     format!("{}{}", PIN_PUBKEY_ENCRYPTION_KEY_PREFIX, kid.as_ref())
+}
+
+/// AES-SIV takes two keys, so a single revocation code `kid` identifies a pair of keys in the HSM.
+pub fn revocation_code_key_identifiers(kid: &Kid) -> AesSivKeyIdentifiers {
+    AesSivKeyIdentifiers {
+        mac_key: format!("{}{}", REVOCATION_CODE_MAC_KEY_PREFIX, kid.as_ref()),
+        encryption_key: format!("{}{}", REVOCATION_CODE_ENCRYPTION_KEY_PREFIX, kid.as_ref()),
+    }
 }
 
 pub trait WalletCertificateSigningKey: SecureEcdsaKey + KeyWithKid {}

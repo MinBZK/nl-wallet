@@ -111,8 +111,9 @@ class GenericIssuanceTests : TestBase() {
 
         cardIssuanceScreen.switchToNativeContext()
         cardIssuanceScreen.captureA11ySnapshot("CardIssuanceMuseumMaandkaart")
-        cardIssuanceScreen.clickAddCardButton()
+        cardIssuanceScreen.continueIssuance()
         pinScreen.enterPin(DEFAULT_PIN)
+        cardIssuanceScreen.clickAddCardButton()
 
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()
@@ -136,6 +137,8 @@ class GenericIssuanceTests : TestBase() {
         issuerWebPage.acceptOpenWalletDialog()
 
         cardIssuanceScreen.switchToNativeContext()
+        cardIssuanceScreen.continueIssuance()
+        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.viewDetailsOfCard(tasData.getDrivingLicenseDisplayName())
         val portraitImage = cardIssuanceScreen.portraitImageElement()
         assertTrue(
@@ -149,7 +152,6 @@ class GenericIssuanceTests : TestBase() {
         )
         cardIssuanceScreen.clickBackButton()
         cardIssuanceScreen.clickAddCardButton()
-        pinScreen.enterPin(DEFAULT_PIN)
 
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()
@@ -172,6 +174,8 @@ class GenericIssuanceTests : TestBase() {
         issuerWebPage.acceptOpenWalletDialog()
 
         cardIssuanceScreen.switchToNativeContext()
+        cardIssuanceScreen.continueIssuance()
+        pinScreen.enterPin(DEFAULT_PIN)
         cardIssuanceScreen.viewDetailsOfCard(tasData.getRegistrationCertificateDisplayName())
         assertAll(
             { assertTrue(cardIssuanceScreen.labelVisible(tasData.getRegistrationCertificateClaimLabel("registration_number")), "Label registration number is not visible") },
@@ -179,7 +183,6 @@ class GenericIssuanceTests : TestBase() {
         )
         cardIssuanceScreen.clickBackButton()
         cardIssuanceScreen.clickAddCardButton()
-        pinScreen.enterPin(DEFAULT_PIN)
 
         cardIssuanceScreen.clickToDashboardButton()
         dashboardScreen.scrollToEndOfScreen()

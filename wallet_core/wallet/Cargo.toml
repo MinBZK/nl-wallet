@@ -71,6 +71,7 @@ http.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 jwk-simple.workspace = true
+language-tags.workspace = true
 # This feature is necessary on the transitive dependency sqlx.sqlite
 # so it does not rely on a local dynamic library for SQLCipher.
 libsqlite3-sys = { workspace = true, features = ["bundled-sqlcipher"] }

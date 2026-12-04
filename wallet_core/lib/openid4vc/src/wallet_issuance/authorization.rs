@@ -37,9 +37,9 @@ use super::Attempt;
 use super::AuthorizationSession;
 use super::WalletIssuanceError;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::credential_request_encryption::CredentialRequestEncryptionParameters;
 use super::dpop::DpopState;
 use super::dpop::nonce_from_headers;
+use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
@@ -231,7 +231,7 @@ pub struct HttpAuthorizationSession<P = S256PkcePair> {
     issuer_endpoints: IssuerEndpoints,
     issuer_registration: IssuerRegistration,
     batch_size: NonZeroU8,
-    encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+    encryption_parameters: Option<CredentialMessageEncryptionParameters>,
     token_endpoint: Url,
     client_attestation_challenge: ClientAttestationChallengeMechanism,
     authorization_server: IssuerIdentifier,
@@ -251,7 +251,7 @@ pub struct HttpAuthorizationSessionData {
     issuer_endpoints: IssuerEndpoints,
     issuer_registration: IssuerRegistration,
     batch_size: NonZeroU8,
-    encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+    encryption_parameters: Option<CredentialMessageEncryptionParameters>,
     token_endpoint: Url,
     client_attestation_challenge: ClientAttestationChallengeMechanism,
     authorization_server: IssuerIdentifier,
@@ -274,7 +274,7 @@ impl<P: PkcePair> HttpAuthorizationSession<P> {
         issuer_endpoints: IssuerEndpoints,
         issuer_registration: IssuerRegistration,
         batch_size: NonZeroU8,
-        encryption_parameters: Option<CredentialRequestEncryptionParameters>,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
         auth_endpoints: AuthorizationEndpoints,
         client_id: String,
         redirect_uri: Url,
@@ -554,10 +554,10 @@ mod tests {
     use super::super::AuthorizationSession;
     use super::super::WalletIssuanceError;
     use super::super::authorization_endpoints::AuthorizationEndpoints;
-    use super::super::credential_request_encryption::CredentialRequestEncryptionParameters;
     use super::super::dpop::DpopState;
     use super::super::dpop::tests::request_nonce_matches;
     use super::super::dpop::tests::wia_challenge_matches;
+    use super::super::encryption::CredentialRequestEncryptionParameters;
     use super::super::issuer_registration::IssuerRegistration;
     use super::super::mock::RecordingWiaClient;
     use super::HttpAuthorizationSession;
@@ -567,6 +567,8 @@ mod tests {
     use crate::metadata::issuer_metadata::CredentialConfigurationId;
     use crate::metadata::issuer_metadata::IssuerMetadata;
     use crate::mock::MOCK_WALLET_CLIENT_ID;
+    use crate::wallet_issuance::encryption::CredentialMessageEncryptionParameters;
+    use crate::wallet_issuance::encryption::CredentialResponseEncryptionParameters;
 
     const ISSUER_URL: &str = "https://example.com";
     const TOKEN_ENDPOINT: &str = "/issuance/token";
@@ -1020,14 +1022,20 @@ mod tests {
             )],
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let encryption_parameters = CredentialRequestEncryptionParameters::new(
-            JwePublicKey::new(
-                Some("key".to_string()),
-                SecretKey::generate().public_key(),
-                EcdhAlgorithm::EcdhEs,
+        let encryption_parameters = CredentialMessageEncryptionParameters::new(
+            CredentialRequestEncryptionParameters::new(
+                JwePublicKey::new(
+                    Some("key".to_string()),
+                    SecretKey::generate().public_key(),
+                    EcdhAlgorithm::EcdhEs,
+                ),
+                EncryptionAlgorithm::A128Gcm,
+                None,
             ),
-            EncryptionAlgorithm::A128Gcm,
-            None,
+            Some(CredentialResponseEncryptionParameters::new(
+                EcdhAlgorithm::EcdhEsA256kw,
+                EncryptionAlgorithm::A256Gcm,
+            )),
         );
         let persisted = HttpAuthorizationSessionData {
             credential_configurations: issuer_metadata.credential_configurations_supported,

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/issuance/core/core_issuance_repository.dart';
@@ -14,10 +16,13 @@ void main() {
   late CoreIssuanceRepository repository;
   late MockTypedWalletCore mockTypedWalletCore;
   late Mapper<AttestationPresentation, WalletCard> mockAttestationMapper;
+  late MockActiveLocaleProvider mockActiveLocaleProvider;
 
   setUp(() {
     mockTypedWalletCore = MockTypedWalletCore();
     mockAttestationMapper = MockMapper<AttestationPresentation, WalletCard>();
+    mockActiveLocaleProvider = MockActiveLocaleProvider();
+    when(mockActiveLocaleProvider.activeLocale).thenReturn(const Locale('nl'));
     repository = CoreIssuanceRepository(
       mockTypedWalletCore,
       mockAttestationMapper,
@@ -25,6 +30,7 @@ void main() {
       MockMapper(),
       MockMapper(),
       MockMapper(),
+      mockActiveLocaleProvider,
     );
   });
 
@@ -52,7 +58,7 @@ void main() {
 
   group('discloseForIssuance', () {
     test('previews are returned as previews', () async {
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any)).thenAnswer(
+      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(DisclosureBasedIssuanceResult.previews([])),
       );
 
@@ -63,7 +69,7 @@ void main() {
 
     test('previews are mapped to wallet cards', () async {
       when(mockAttestationMapper.mapList([CoreMockData.attestation])).thenReturn([WalletMockData.card]);
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any)).thenAnswer(
+      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.previews([CoreMockData.attestation]),
         ),
@@ -75,7 +81,7 @@ void main() {
     });
 
     test('no issuable attestations results in empty previews', () async {
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any)).thenAnswer(
+      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.noIssuableAttestations(),
         ),
@@ -87,7 +93,7 @@ void main() {
     });
 
     test('cards issued without previews are returned for review', () async {
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any)).thenAnswer(
+      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.issuedForReview([]),
         ),
@@ -100,7 +106,7 @@ void main() {
 
     test('cards issued without previews are mapped to wallet cards', () async {
       when(mockAttestationMapper.mapList([CoreMockData.attestation])).thenReturn([WalletMockData.card]);
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any)).thenAnswer(
+      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.issuedForReview([CoreMockData.attestation]),
         ),
@@ -118,5 +124,31 @@ void main() {
 
       verify(mockTypedWalletCore.commitIssuedCredentials()).called(1);
     });
+  });
+
+  group('ui language', () {
+    for (final languageCode in ['nl', 'en']) {
+      test('active language `$languageCode` is passed on when starting issuance from offer', () async {
+        when(mockActiveLocaleProvider.activeLocale).thenReturn(Locale(languageCode));
+        when(mockTypedWalletCore.startIssuanceFromOffer(any, any)).thenAnswer(
+          (_) async => const IssuanceStartResult.authorizationUrl('https://example.org/auth'),
+        );
+
+        await repository.startIssuanceFromOffer('https://example.org/offer');
+
+        verify(mockTypedWalletCore.startIssuanceFromOffer('https://example.org/offer', languageCode)).called(1);
+      });
+
+      test('active language `$languageCode` is passed on when continuing disclosure based issuance', () async {
+        when(mockActiveLocaleProvider.activeLocale).thenReturn(Locale(languageCode));
+        when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
+          (_) async => const DisclosureBasedIssuanceInstructionResult.ok(DisclosureBasedIssuanceResult.previews([])),
+        );
+
+        await repository.discloseForIssuance('123123', [0]);
+
+        verify(mockTypedWalletCore.continueDisclosureBasedIssuance('123123', [0], languageCode)).called(1);
+      });
+    }
   });
 }

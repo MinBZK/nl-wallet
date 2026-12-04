@@ -85,6 +85,7 @@ void _setupMockitoDummies() {
 
   // Core issuance result dummies
   provideDummy<core.IssuanceContinueResult>(const core.IssuanceContinueResult.previews([]));
+  provideDummy<core.IssuanceStartResult>(const core.IssuanceStartResult.previews([]));
 
   // Domain issuance result dummies
   provideDummy<ContinuePidIssuanceResult>(const ContinuePidIssuanceResult.noPreviews());

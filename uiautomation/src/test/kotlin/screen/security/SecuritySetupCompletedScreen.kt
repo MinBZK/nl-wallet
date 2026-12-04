@@ -8,7 +8,7 @@ class SecuritySetupCompletedScreen : MobileActions() {
     private val nextButton = l10n.getString("setupSecurityCompletedPageCreateWalletCta")
     private val closeButton = l10n.getString("generalClose")
 
-    fun visible() = elementWithTextVisible(setupSecurityCompletedPageTitle)
+    fun visible() = elementWithTextVisible(setupSecurityCompletedPageTitle, timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
 
     fun clickNextButton() {
         visible()

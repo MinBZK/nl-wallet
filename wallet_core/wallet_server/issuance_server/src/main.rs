@@ -6,6 +6,7 @@ use hsm::service::Pkcs11Hsm;
 use http_utils::reqwest::default_reqwest_client_builder;
 use issuance_server::server;
 use issuance_server::settings::IssuanceServerSettings;
+use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use server_utils::server::wallet_server_main;
 use server_utils::store::SessionStoreVariant;
 use token_status_list::verification::reqwest::HttpStatusListClient;
@@ -34,7 +35,7 @@ async fn main_impl(settings: IssuanceServerSettings) -> Result<()> {
     let (issuer, database_checkers, store_connection, server_settings) =
         settings.issuer_settings.into_issuer(hsm.clone()).await?;
 
-    let issuer = Arc::new(issuer);
+    let pre_authorizing_issuer = Arc::new(PreAuthorizingIssuer::new(issuer));
 
     let disclosure_sessions = SessionStoreVariant::new(store_connection, (&server_settings.storage).into());
 
@@ -42,7 +43,7 @@ async fn main_impl(settings: IssuanceServerSettings) -> Result<()> {
         .verifier_settings
         .into_disclosure_router(
             hsm,
-            Arc::clone(&issuer),
+            Arc::clone(&pre_authorizing_issuer),
             disclosure_sessions,
             revocation_verifier,
             &server_settings,
@@ -55,7 +56,7 @@ async fn main_impl(settings: IssuanceServerSettings) -> Result<()> {
 
     // This will block until the server shuts down.
     server::serve(
-        issuer,
+        pre_authorizing_issuer,
         server_settings,
         serve_status_lists,
         health_checkers,

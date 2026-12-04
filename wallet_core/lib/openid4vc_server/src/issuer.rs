@@ -24,14 +24,15 @@ use axum_extra::headers;
 use axum_extra::headers::Authorization;
 use axum_extra::headers::CacheControl;
 use axum_extra::headers::Header;
-use axum_extra::headers::authorization::Bearer;
 use axum_extra::headers::authorization::Credentials;
 use crypto::keys::EcdsaKeySend;
 use http::header::ACCEPT;
+use http::header::CONTENT_TYPE;
 use http::header::WWW_AUTHENTICATE;
 use http::request::Parts;
 use http_utils::mediatype::MediaType;
 use http_utils::mediatype::find_content_type_from_accept;
+use http_utils::reqwest::APPLICATION_JWT;
 use oauth::authorization::PushedAuthorizationRequest;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::dpop::DPOP_HEADER_NAME;
@@ -46,10 +47,8 @@ use openid4vc::authorization::VciAuthorizationRequest;
 use openid4vc::authorization_code_flow::AuthorizationCodeFlow;
 use openid4vc::authorizing_issuer::AuthorizingIssuer;
 use openid4vc::client_auth::AttestationChallenge;
-use openid4vc::credential::CredentialResponse;
 use openid4vc::credential_offer::CredentialOffer;
 use openid4vc::errors::CredentialErrorCode;
-use openid4vc::errors::CredentialPreviewErrorCode;
 use openid4vc::errors::ParErrorCode;
 use openid4vc::errors::VciTokenErrorCode;
 use openid4vc::issuer::CREDENTIAL_ENDPOINT_PATH;
@@ -60,7 +59,6 @@ use openid4vc::metadata::issuer_metadata::CredentialConfigurationId;
 use openid4vc::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
 use openid4vc::nonce::response::NonceResponse;
 use openid4vc::nonce::store::NonceStore;
-use openid4vc::preview::CredentialPreviewResponse;
 use openid4vc::server_state::SessionStore;
 use openid4vc::store::Store;
 use openid4vc::token::VciTokenRequest;
@@ -152,13 +150,6 @@ where
         .route("/issuance/type_metadata/{id}", get(type_metadata))
         .route("/issuance/nonce", post(nonce))
         .route(&credential_path, post(credential));
-
-    // Only serve the Credential Preview Endpoint when the Credential Issuer Metadata advertises it.
-    let router = if issuer.has_credential_preview_endpoint() {
-        router.route("/issuance/credential_preview", post(credential_preview))
-    } else {
-        router
-    };
 
     router.with_state(IssuanceState { issuer })
 }
@@ -293,23 +284,6 @@ async fn type_metadata<K, L, S, N>(
         .unwrap_or_else(|| Err(StatusCode::NOT_FOUND))
 }
 
-async fn credential_preview<K, L, S, N>(
-    State(state): State<IssuanceState<K, L, S, N>>,
-    TypedHeader(Authorization(authorization_header)): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<CredentialPreviewResponse>, ErrorResponse<CredentialPreviewErrorCode>>
-where
-    S: SessionStore<IssuanceData>,
-{
-    let access_token = AccessToken::from(authorization_header.token().to_string());
-    let response = state
-        .issuer
-        .process_credential_preview(access_token)
-        .await
-        .inspect_err(|error| warn!("processing credential preview failed: {}", error))?;
-
-    Ok(Json(response))
-}
-
 async fn nonce<K, L, S, N>(State(state): State<IssuanceState<K, L, S, N>>) -> Result<impl IntoResponse, StatusCode>
 where
     N: NonceStore,
@@ -338,7 +312,7 @@ async fn credential<K, L, S, N>(
     TypedHeader(Authorization(authorization_header)): TypedHeader<Authorization<DpopBearer>>,
     TypedHeader(DpopHeader(dpop)): TypedHeader<DpopHeader>,
     credential_request_jwe: String,
-) -> Result<Json<CredentialResponse>, CredentialErrorResponse>
+) -> Result<Response, CredentialErrorResponse>
 where
     K: EcdsaKeySend,
     L: StatusListService,
@@ -350,7 +324,7 @@ where
         .issuer
         .process_credential_request(&access_token, dpop, &credential_request_jwe, &TimeGenerator)
         .await;
-    let response = match response {
+    let jwe = match response {
         Err(CredentialRequestError::MissingDpopNonce) => {
             // Only challenge after the access token and DPoP signature/key binding have been verified.
             let nonce = state.issuer.generate_dpop_nonce().await.map_err(|error| {
@@ -365,11 +339,14 @@ where
         result => result.inspect_err(|error| warn!("processing credential request failed: {error}"))?,
     };
 
+    // The `Issuer` will always encrypt the Credential Response, so set the correct `Content-Type` for JWE.
+    let response = ([(CONTENT_TYPE, APPLICATION_JWT)], jwe).into_response();
+
     // According to <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3-2.2>, the
     // issuer should respond with a 202 status code in case of a deferred `CredentialResponse`. As we do not support
     // deferred responses, the status code is always 200.
 
-    Ok(Json(response))
+    Ok(response)
 }
 
 struct CredentialErrorResponse {

@@ -23,6 +23,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.multipaz.crypto.Crypto
+import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
 import org.multipaz.mdoc.transport.MdocTransport
 import org.multipaz.mdoc.transport.MdocTransportFactory
@@ -56,6 +58,7 @@ class CloseProximityDisclosureLifecycleTest {
     }
 
     private val connections = mutableListOf<PendingConnection>()
+    private val deviceKeys = mutableListOf<EcPrivateKey>()
 
     @Before
     fun setUp() {
@@ -63,12 +66,16 @@ class CloseProximityDisclosureLifecycleTest {
         mockkObject(Logger)
         every { Logger.i(any(), any()) } returns Unit
         every { Logger.e(any(), any(), any()) } returns Unit
+        // Record the ephemeral device keys the bridge creates, so tests can check they are wiped.
+        mockkObject(Crypto)
+        coEvery { Crypto.createEcPrivateKey(any()) } coAnswers { callOriginal().also { deviceKeys.add(it) } }
     }
 
     @After
     fun tearDown() = runTest {
         // Also clean up detached Multipaz jobs when a regression makes an assertion fail.
         connections.forEach { it.openJob?.cancelAndJoin() }
+        unmockkObject(Crypto)
         unmockkObject(Logger)
     }
 
@@ -136,5 +143,31 @@ class CloseProximityDisclosureLifecycleTest {
         coVerify(exactly = 0) { connections.single().transport.open(any()) }
         coVerify(exactly = 1) { connections.single().transport.close() }
         coVerify(exactly = 1) { channel.sendUpdate(CloseProximityDisclosureUpdate.Closed) }
+    }
+
+    @Test
+    fun `stopping a session wipes its device key`() = runTest {
+        val bridge = createBridge()
+
+        bridge.startQrHandover(mockk(relaxed = true))
+        assertFalse(deviceKeys.single().isDestroyed)
+
+        bridge.stopBleServer()
+        assertTrue(deviceKeys.single().isDestroyed)
+    }
+
+    @Test
+    fun `replacing a session wipes only the device key of the replaced session`() = runTest {
+        val bridge = createBridge()
+
+        bridge.startQrHandover(mockk(relaxed = true))
+        bridge.startQrHandover(mockk(relaxed = true))
+
+        val (firstKey, secondKey) = deviceKeys
+        assertTrue(firstKey.isDestroyed)
+        assertFalse(secondKey.isDestroyed)
+
+        bridge.stopBleServer()
+        assertTrue(secondKey.isDestroyed)
     }
 }

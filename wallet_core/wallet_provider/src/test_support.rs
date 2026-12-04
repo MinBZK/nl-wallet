@@ -110,6 +110,7 @@ pub async fn setup_state() -> TestState {
             repositories.clone(),
             setup_audit_log(&db_setup).await,
             Arc::new(user_state),
+            true,
         )
         .unwrap(),
     );

@@ -21,7 +21,7 @@ class PersonalizePidPreviewScreen : MobileActions() {
 
     fun clickAcceptButton() {
         switchToNativeContext()
-        elementWithTextVisible(walletPersonalizeCheckDataOfferingPageTitle, timeoutInSeconds = 30)
+        elementWithTextVisible(walletPersonalizeCheckDataOfferingPageTitle, timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
         scrollToEndOfScreen()
         scrollToElementWithText(acceptButton)
         clickElementWithText(acceptButton)
@@ -38,5 +38,6 @@ class PersonalizePidPreviewScreen : MobileActions() {
         clickElementWithText(rejectButton)
     }
 
-    fun renewPidCardTitleVisible() = elementWithTextVisible(renewPidCheckDetailsPageTitle)
+    fun renewPidCardTitleVisible() =
+        elementWithTextVisible(renewPidCheckDetailsPageTitle, timeoutInSeconds = NETWORK_SCREEN_TIMEOUT_SECONDS)
 }

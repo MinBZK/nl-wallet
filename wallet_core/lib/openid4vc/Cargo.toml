@@ -65,6 +65,7 @@ http.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 jwk-simple.workspace = true
+language-tags.workspace = true
 mime.workspace = true
 nonempty-collections = { workspace = true, features = ["either", "serde"] }
 nutype = { workspace = true, features = ["serde"] }

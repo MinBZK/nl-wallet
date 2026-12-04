@@ -215,7 +215,7 @@ where
                 },
                 previous_certificate_signing_keys,
                 pin_pubkey_encryption_kids: settings.pin_pubkey_encryption_kid,
-                revocation_code_key_identifier: settings.revocation_code_key_identifier,
+                revocation_code_kids: settings.revocation_code_kid,
             },
             settings.recovery_code_paths.into(),
             apple_config,

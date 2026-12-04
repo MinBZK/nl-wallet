@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../../environment.dart';
@@ -22,9 +23,11 @@ import 'bloc/menu_bloc.dart';
 
 class MenuScreen extends StatelessWidget {
   final bool showDesignSystemRow;
+  final bool? showShareAppRow;
 
   const MenuScreen({
     this.showDesignSystemRow = !kReleaseMode,
+    this.showShareAppRow,
     super.key,
   });
 
@@ -101,7 +104,7 @@ class MenuScreen extends StatelessWidget {
   }
 
   List<Widget> _buildMenuItems(BuildContext context) {
-    final defaultMenuItems = [
+    final defaultMenuItems = <Widget>[
       MenuItem(
         label: Text.rich(context.l10n.menuScreenHelpCta.toTextSpan(context)),
         leftIcon: const Icon(Icons.help_outline),
@@ -150,7 +153,28 @@ class MenuScreen extends StatelessWidget {
       );
       defaultMenuItems.add(browserTestItem);
     }
+    if (showShareAppRow ?? Environment.showShareApp) {
+      final shareAppItem = Builder(
+        builder: (context) => MenuItem(
+          label: Text.rich(context.l10n.menuScreenShareAppCta.toTextSpan(context)),
+          leftIcon: const Icon(Icons.share_outlined),
+          onPressed: () => _shareApp(context),
+        ),
+      );
+      defaultMenuItems.add(shareAppItem);
+    }
     return defaultMenuItems;
+  }
+
+  Future<void> _shareApp(BuildContext context) {
+    final url = context.activeLocale.languageCode == 'nl' ? kShareAppUrlNl : kShareAppUrlEn;
+    final box = context.findRenderObject() as RenderBox?;
+    return SharePlus.instance.share(
+      ShareParams(
+        text: context.l10n.menuScreenShareAppMessage(url),
+        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
   }
 
   String _feedbackFormUrl(BuildContext context) =>

@@ -5,6 +5,7 @@ browsertests-format-lint:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
   script:
     - cd browsertests
+    - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
     - pnpm run format-check
     - pnpm run lint
@@ -22,6 +23,7 @@ browsertests-format-lint:
       artifacts: false
   before_script:
     - cd browsertests
+    - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
 
 run-wallet-web-browsertest-test-ont:
@@ -86,6 +88,7 @@ run-admin-portal-browsertest-test-ont:
   before_script:
     - !reference [.run-browsertest-common, before_script]
     - export AP_OPERATOR1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords  --output=jsonpath='{.data.operator1}' | base64 --decode)"
+    - export AP_OPERATOR2_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.operator2}' | base64 --decode)"
     - export AP_TEAMLEAD1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.teamlead1}' | base64 --decode)"
     - export AP_SUPERUSER1_PASSWORD="$(kubectl get secret nl-wallet-keycloak-passwords --output=jsonpath='{.data.superuser1}' | base64 --decode)"
   script:
@@ -154,6 +157,8 @@ retrieve-performance-test-results-ont:
   before_script:
     - python3 -m venv venv
     - source venv/bin/activate
+    - printf "machine ${NEXUS_URL#https://}\nlogin ${NEXUS_ROBOT_NAME}\npassword ${NEXUS_ROBOT_SECRET}\n" > ~/.netrc
+    - pip3 config set global.index-url "${NEXUS_URL}/repository/pypi.python.org/simple"
     - pip3 install --no-cache-dir --upgrade pip
     - pip3 install --uploaded-prior-to P3D certifi==2026.10.19 # Exception to the standard 7D rule
     - pip3 install --no-cache-dir -r deploy/qa-util/requirements.txt
