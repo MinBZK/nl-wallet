@@ -1,10 +1,5 @@
 <template>
-  <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
-    title="Voeg een reden toe"
-    description="Leg uit waarom deze taak nodig is."
-  />
+  <TaskStepHeader title="Voeg een reden toe" description="Leg uit waarom deze taak nodig is." />
   <TaskCard class="reason-card">
     <ReasonInput
       v-model="reason"
@@ -21,11 +16,6 @@ import TaskCard from '@/components/tasks/TaskCard.vue'
 import ReasonInput from '@/components/ui/ReasonInput.vue'
 
 const reason = defineModel<string>({ required: true })
-
-defineProps<{
-  stepNumber: number
-  totalSteps: number
-}>()
 </script>
 
 <style scoped>

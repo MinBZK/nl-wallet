@@ -23,8 +23,6 @@ beforeEach(() => {
 function mountStep(modelValue: Wallet[] = [], error: string | null = null) {
   return mount(SelectWalletsStep, {
     props: {
-      stepNumber: 1,
-      totalSteps: 3,
       title: 'Zoek een wallet',
       description: 'Beschrijving',
       modelValue,
@@ -69,9 +67,8 @@ describe('SelectWalletsStep', () => {
   it('shows the header and the empty list state initially', () => {
     const wrapper = mountStep()
 
-    expect(wrapper.text()).toContain('Stap 1 van 3')
     expect(wrapper.text()).toContain('Zoek een wallet')
-    expect(wrapper.text()).toContain('Er staat nog geen wallet in de lijst')
+    expect(wrapper.text()).toContain('Nog geen wallets gekozen')
   })
 
   it('limits the Wallet-ID input to 32 characters', () => {
@@ -200,7 +197,7 @@ describe('SelectWalletsStep', () => {
     const wrapper = mountStep()
     await search(wrapper, WALLET.id)
 
-    await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Kies deze wallet')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[WALLET]]])
     expect(wrapper.get<HTMLInputElement>('input[type="text"]').element.value).toBe('')
@@ -216,14 +213,14 @@ describe('SelectWalletsStep', () => {
     expect(wrapper.text()).toContain('Wallet gevonden')
     expect(wrapper.text()).toContain(REVOKED_WALLET.id)
     expect(wrapper.text()).toContain('Status: Ingetrokken')
-    expect(buttonByText(wrapper, 'Voeg toe aan de lijst')).toBeUndefined()
+    expect(buttonByText(wrapper, 'Kies deze wallet')).toBeUndefined()
   })
 
   it('does not add a wallet that is already in the list', async () => {
     const wrapper = mountStep([WALLET])
     await search(wrapper, WALLET.id)
 
-    await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Kies deze wallet')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
@@ -232,15 +229,15 @@ describe('SelectWalletsStep', () => {
     const singular = mountStep([WALLET])
     const plural = mountStep([WALLET, OTHER_WALLET])
 
-    expect(singular.text()).toContain('1 wallet in de lijst')
-    expect(plural.text()).toContain('2 wallets in de lijst')
+    expect(singular.text()).toContain('1 wallet gekozen')
+    expect(plural.text()).toContain('2 wallets gekozen')
     expect(plural.text()).toContain(OTHER_WALLET.id)
   })
 
   it('emits the remaining wallets when one is removed', async () => {
     const wrapper = mountStep([WALLET, OTHER_WALLET])
 
-    await buttonByText(wrapper, 'Verwijder uit de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Verwijder')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[OTHER_WALLET]]])
   })

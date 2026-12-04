@@ -5,7 +5,7 @@ import type { TaskDetailRow } from '@/types/task-detail-row.ts'
 
 function mountStep(details: TaskDetailRow[], consequences: string[]) {
   return mount(CheckTaskStep, {
-    props: { stepNumber: 3, totalSteps: 4, details, consequences },
+    props: { details, consequences },
   })
 }
 

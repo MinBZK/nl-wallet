@@ -25,14 +25,14 @@ export class AdminPortalPage {
     this.logoutButton = page.getByRole("button", { name: "Uitloggen" })
 
     // sidebar navigation
-    this.navOpenTasks = page.getByRole("link", { name: "Openstaande taken" })
-    this.navMyTasks = page.getByRole("link", { name: "Mijn open taken" })
+    this.navOpenTasks = page.getByRole("link", { name: "Te beoordelen" })
+    this.navMyTasks = page.getByRole("link", { name: "Door mij aangemaakt" })
     this.navHistory = page.getByRole("link", { name: "Taakgeschiedenis" })
     this.navItems = page.locator(".nav-item")
 
     // header
     this.pageTitle = page.getByRole("heading", { level: 1 })
-    this.createTaskButton = page.getByRole("button", { name: "Maak taak aan" })
+    this.createTaskButton = page.getByRole("button", { name: "Taak aanmaken", exact: true })
 
     // no-access page, shown when a user opens a route they hold no privilege for
     this.forbiddenTitle = page.getByRole("heading", { name: "Je hebt geen toegang" })
@@ -65,7 +65,7 @@ export class AdminPortalPage {
     this.walletSearchClearButton = page.getByRole("button", { name: "Wis invoer" })
     this.walletStepError = page.getByRole("alert")
     this.foundWallet = page.getByRole("region", { name: "Wallet gevonden" })
-    this.walletListHeading = page.getByRole("heading", { level: 3, name: /in de lijst/ })
+    this.walletListHeading = page.getByRole("heading", { level: 3, name: /gekozen/ })
     this.walletNotActiveDialog = page.getByRole("dialog", { name: "Deze wallet is niet actief" })
     this.walletNotActiveConfirmButton = page.getByRole("button", { name: "Begrepen" })
 
@@ -219,13 +219,19 @@ export class AdminPortalPage {
     await this.goToReasonStep()
   }
 
-  /** The button that adds a found wallet or user, by its Wallet-ID or recovery code, to the list of the wizard. */
-  addToListButton(id) {
-    return this.page.getByRole("button", { name: `Voeg toe aan de lijst ${id}`, exact: true })
+  /** The button that chooses a found wallet, by its Wallet-ID, in the wizard. */
+  chooseWalletButton(walletId) {
+    return this.page.getByRole("button", { name: `Kies deze wallet ${walletId}`, exact: true })
   }
 
-  removeFromListButton(id) {
-    return this.page.getByRole("button", { name: `Verwijder uit de lijst ${id}`, exact: true })
+  /** The button that removes a chosen wallet, by its Wallet-ID, in the wizard. */
+  removeWalletButton(walletId) {
+    return this.page.getByRole("button", { name: `Verwijder ${walletId}`, exact: true })
+  }
+
+  /** The button that chooses a found user, by their recovery code, in the wizard. */
+  chooseUserButton(recoveryCode) {
+    return this.page.getByRole("button", { name: `Kies deze gebruiker ${recoveryCode}`, exact: true })
   }
 
   async searchWallet(walletId) {
@@ -235,13 +241,13 @@ export class AdminPortalPage {
 
   async addWallet(walletId) {
     await this.searchWallet(walletId)
-    await this.addToListButton(walletId).click()
+    await this.chooseWalletButton(walletId).click()
   }
 
   async addRecoveryCode(recoveryCode) {
     await this.recoveryCodeSearchInput.fill(recoveryCode)
     await this.searchButton.click()
-    await this.addToListButton(recoveryCode).click()
+    await this.chooseUserButton(recoveryCode).click()
   }
 
   async fillReasonAndGoToCheckStep(reason) {

@@ -3,30 +3,27 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import TopHeader from '../../components/TopHeader.vue'
 import router from '../../router'
 import { mockAuthenticatedUser } from '../mockAuth'
-import { usePageTitle } from '@/composables/pageTitle.ts'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 
 beforeEach(() => {
   mockAuthenticatedUser()
 })
 
 afterEach(() => {
-  usePageTitle().resetPageTitle()
+  usePageHeader().resetPageHeader()
 })
 
-async function mountHeader(path: string, showCreateTaskButton = false) {
+async function mountHeader(path: string) {
   await router.push(path)
   await router.isReady()
-  return mount(TopHeader, {
-    props: { showCreateTaskButton },
-    global: { plugins: [router] },
-  })
+  return mount(TopHeader, { global: { plugins: [router] } })
 }
 
 describe('TopHeader', () => {
   it('renders the title and description from the current route meta', async () => {
     const wrapper = await mountHeader('/tasks')
 
-    expect(wrapper.get('h1').text()).toBe('Openstaande taken')
+    expect(wrapper.get('h1').text()).toBe('Te beoordelen')
     expect(wrapper.get('p').text()).toBe(
       'Je ziet alleen taken die passen bij jouw rol en rechten. Dit zijn de taken waarvoor jij nu iets moet doen.',
     )
@@ -41,25 +38,22 @@ describe('TopHeader', () => {
     expect(wrapper.get('p').text()).toBe('Bekijk gesloten taken en het oordeel.')
   })
 
-  it('hides the create task button by default', async () => {
-    const wrapper = await mountHeader('/tasks')
-
-    expect(wrapper.find('button').exists()).toBe(false)
-  })
-
-  it('shows the create task button when showCreateTaskButton is true', async () => {
-    const wrapper = await mountHeader('/tasks', true)
-
-    expect(wrapper.get('button').text()).toContain('Maak taak aan')
-  })
-
   it('prefers a view-set title override over the route title', async () => {
     const wrapper = await mountHeader('/tasks')
-    expect(wrapper.get('h1').text()).toBe('Openstaande taken')
+    expect(wrapper.get('h1').text()).toBe('Te beoordelen')
 
-    usePageTitle().setPageTitle('Updated title')
+    usePageHeader().setPageTitle('Updated title')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('h1').text()).toBe('Updated title')
+  })
+
+  it('prefers a view-set description override over the route description', async () => {
+    const wrapper = await mountHeader('/history')
+
+    usePageHeader().setPageDescription('Stap 1 van 3')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('p').text()).toBe('Stap 1 van 3')
   })
 })

@@ -17,7 +17,7 @@ test.describe("Admin portal", () => {
       await accessibilityCheck()
     })
 
-    test("It logs in through KeyCloak and lands on Openstaande taken with the user's details and navigation", async ({
+    test("It logs in through KeyCloak and lands on Te beoordelen with the user's details and navigation", async ({
       page,
       adminPortal,
       accessibilityCheck,
@@ -26,12 +26,17 @@ test.describe("Admin portal", () => {
       await adminPortal.login(USERS.operator.username, USERS.operator.password)
 
       await expect(page).toHaveURL(/\/tasks$/)
-      await expect(adminPortal.pageTitle).toHaveText("Openstaande taken")
-      await expect(adminPortal.navItems).toHaveText(["Openstaande taken", "Mijn open taken", "Taakgeschiedenis"])
+      await expect(adminPortal.pageTitle).toHaveText("Te beoordelen")
+      await expect(adminPortal.navItems).toHaveText([
+        "Te beoordelen",
+        "Door mij aangemaakt",
+        "Taakgeschiedenis",
+        "Taak aanmaken",
+      ])
 
       await adminPortal.open("/")
       await expect(page).toHaveURL(/\/tasks$/)
-      await expect(adminPortal.pageTitle).toHaveText("Openstaande taken")
+      await expect(adminPortal.pageTitle).toHaveText("Te beoordelen")
 
       await expect(adminPortal.searchFields).toHaveCount(0)
       await expect(adminPortal.textFields).toHaveCount(0)
@@ -136,14 +141,14 @@ test.describe("Admin portal", () => {
       await expect(adminPortal.genericErrorTitle).toHaveCount(0)
     })
 
-    test("It returns to Openstaande taken from the no-access page", async ({ page, adminPortal }) => {
+    test("It returns to Te beoordelen from the no-access page", async ({ page, adminPortal }) => {
       await adminPortal.open("/my-tasks")
       await expect(adminPortal.forbiddenHomeButton).toBeVisible()
 
       await adminPortal.forbiddenHomeButton.click()
 
       await expect(page).toHaveURL(/\/tasks$/)
-      await expect(adminPortal.pageTitle).toHaveText("Openstaande taken")
+      await expect(adminPortal.pageTitle).toHaveText("Te beoordelen")
     })
   })
 })

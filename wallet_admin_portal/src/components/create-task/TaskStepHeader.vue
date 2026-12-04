@@ -1,6 +1,5 @@
 <template>
   <div class="step-header">
-    <p class="step-count">Stap {{ stepNumber }} van {{ totalSteps }}</p>
     <h2 ref="heading" tabindex="-1">{{ title }}</h2>
     <p class="description">{{ description }}</p>
   </div>
@@ -10,8 +9,6 @@
 import { onMounted, ref } from 'vue'
 
 defineProps<{
-  stepNumber: number
-  totalSteps: number
   title: string
   description: string
 }>()
@@ -34,13 +31,6 @@ onMounted(() => {
   width: var(--width-task-wizard);
   max-width: 100%;
   text-align: start;
-}
-
-.step-count {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.3333;
 }
 
 h2 {

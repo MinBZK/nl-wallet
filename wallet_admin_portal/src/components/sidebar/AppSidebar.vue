@@ -15,7 +15,23 @@
         <img :src="item.icon" alt="" class="icon" />
         <span>{{ item.title }}</span>
       </RouterLink>
+
+      <template v-if="loggedInUser?.canCreateTask">
+        <hr class="divider" />
+        <button
+          type="button"
+          class="nav-item"
+          :class="{ active: isCreatingTask }"
+          :aria-current="isCreatingTask ? 'page' : undefined"
+          @click="isCreateTaskModalOpen = true"
+        >
+          <img src="@/assets/icons/add.svg" alt="" class="icon" />
+          <span>Taak aanmaken</span>
+        </button>
+      </template>
     </nav>
+
+    <CreateTaskModal v-if="isCreateTaskModalOpen" @close="isCreateTaskModalOpen = false" />
 
     <SidebarUserCard
       :name="loggedInUser?.displayName ?? ''"
@@ -25,15 +41,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuth } from '@/composables/authentication.ts'
 import { navItemsFor } from '@/router/access.ts'
 import { Role } from '@/types/roles.ts'
 import SidebarBrand from './SidebarBrand.vue'
 import SidebarUserCard from './SidebarUserCard.vue'
+import CreateTaskModal from '@/components/tasks/modal/CreateTaskModal.vue'
 
+const route = useRoute()
 const { loggedInUser } = useAuth()
 const navItems = computed(() => (loggedInUser.value ? navItemsFor(loggedInUser.value) : []))
+const isCreatingTask = computed(() => route.name === 'create-task')
+const isCreateTaskModalOpen = ref(false)
 </script>
 
 <style scoped>
@@ -57,7 +78,10 @@ const navItems = computed(() => (loggedInUser.value ? navItemsFor(loggedInUser.v
 
 .nav-item {
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
   align-items: center;
+  font: inherit;
   gap: 0.625rem;
   border: 1px solid transparent;
   background: transparent;
@@ -74,6 +98,12 @@ const navItems = computed(() => (loggedInUser.value ? navItemsFor(loggedInUser.v
   border-color: var(--color-primary);
   background: var(--color-surface-tint);
   box-shadow: inset 0 0 0 1px rgba(56, 62, 222, 0.12);
+}
+
+.divider {
+  margin: 1rem -1rem;
+  border: none;
+  border-top: 1px solid var(--color-border);
 }
 
 .icon {

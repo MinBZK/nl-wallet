@@ -33,9 +33,8 @@ export interface TaskActionInfo {
 export const TASK_ACTION_INFO: Record<TaskActionType, TaskActionInfo> = {
   [TaskActionType.RevokeWallet]: {
     title: 'Wallet(s) intrekken',
-    header: 'Zoek een wallet en voeg die toe aan de lijst',
-    description:
-      "Gebruik zoeken om een Wallet-ID te vinden. Je kunt één of meer Wallet-ID's toevoegen.",
+    header: 'Stap 1. Kies een of meer actieve wallets',
+    description: 'Zoek een actieve wallet die je wilt intrekken. Je kunt meerdere wallets kiezen.',
     consequences: ['De gebruiker(s) kan/kunnen deze wallet(s) niet meer gebruiken.'],
   },
   [TaskActionType.BlockUser]: {

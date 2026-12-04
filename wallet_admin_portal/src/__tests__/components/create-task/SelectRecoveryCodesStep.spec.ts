@@ -56,8 +56,6 @@ function mountStep(
 ) {
   return mount(SelectRecoveryCodesStep, {
     props: {
-      stepNumber: 1,
-      totalSteps: 3,
       title: 'Zoek een herstelcode',
       description: 'Beschrijving',
       taskType,
@@ -78,7 +76,6 @@ describe('SelectRecoveryCodesStep', () => {
   it('shows the header and the empty list state initially', () => {
     const wrapper = mountStep()
 
-    expect(wrapper.text()).toContain('Stap 1 van 3')
     expect(wrapper.text()).toContain('Zoek een herstelcode')
     expect(wrapper.text()).toContain('Zoek herstelcode')
     expect(wrapper.text()).toContain('Er staat nog geen gebruiker in de lijst')
@@ -131,7 +128,7 @@ describe('SelectRecoveryCodesStep', () => {
     const wrapper = mountStep()
     await search(wrapper, CODE.code)
 
-    await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[CODE]]])
     expect(wrapper.get<HTMLInputElement>('input[type="text"]').element.value).toBe('')
@@ -145,7 +142,7 @@ describe('SelectRecoveryCodesStep', () => {
 
     expect(wrapper.get('.warning').text()).toBe('Status: onbekend')
 
-    await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[UNKNOWN_CODE]]])
   })
@@ -157,14 +154,14 @@ describe('SelectRecoveryCodesStep', () => {
 
     expect(wrapper.text()).toContain('Gebruiker gevonden')
     expect(wrapper.text()).toContain('Status: Geblokkeerd in de deny list')
-    expect(buttonByText(wrapper, 'Voeg toe aan de lijst')).toBeUndefined()
+    expect(buttonByText(wrapper, 'Kies deze gebruiker')).toBeUndefined()
   })
 
   it('does not add a recovery code that is already in the list', async () => {
     const wrapper = mountStep([CODE])
     await search(wrapper, CODE.code)
 
-    await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
@@ -181,7 +178,7 @@ describe('SelectRecoveryCodesStep', () => {
   it('emits the remaining recovery codes when one is removed', async () => {
     const wrapper = mountStep([CODE, OTHER_CODE])
 
-    await buttonByText(wrapper, 'Verwijder uit de lijst')!.trigger('click')
+    await buttonByText(wrapper, 'Verwijder')!.trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[[OTHER_CODE]]])
   })
@@ -229,7 +226,7 @@ describe('SelectRecoveryCodesStep', () => {
       expect(wrapper.text()).toContain('Status: Geblokkeerd in de deny list')
       expect(wrapper.text()).not.toContain("Wallet-ID's")
 
-      await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+      await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
       expect(wrapper.emitted('update:modelValue')).toEqual([[[BLOCKED_CODE]]])
     })

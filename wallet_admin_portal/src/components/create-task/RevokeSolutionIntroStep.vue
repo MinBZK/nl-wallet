@@ -1,10 +1,5 @@
 <template>
-  <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
-    :title="title"
-    :description="description"
-  />
+  <TaskStepHeader :title="title" :description="description" />
 
   <TaskCard>
     <h3>Wanneer gebruik je dit?</h3>
@@ -51,8 +46,6 @@ const RULES = [
 const acknowledged = defineModel<boolean>({ required: true })
 
 defineProps<{
-  stepNumber: number
-  totalSteps: number
   title: string
   description: string
   consequences: string[]
