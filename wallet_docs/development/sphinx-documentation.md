@@ -21,8 +21,8 @@ documentation](https://www.sphinx-doc.org/en/master/index.html) or the
 documentation](https://myst-parser.readthedocs.io/en/latest/index.html).
 
 `build-documentation` checks links and builds the site in full MR pipelines
-and on changes to `wallet_docs/`, `*.md`, `*.rst`, `LICENSES/`, or test
-directories scanned for logical test case IDs.
+and on changes to `wallet_docs/`, `LICENSES/`, or test sources that Sphinx
+scans for logical test case IDs.
 
 Run the same checks locally from `wallet_docs/`.
 

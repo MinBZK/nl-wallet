@@ -144,14 +144,12 @@
     - <<: *mr-rule
       changes:
         - wallet_docs/**/*
-        - "**/*.md"
-        - "**/*.rst"
         - LICENSES/**/*
-        # Sphinx reads logical test case IDs from these directories.
-        - wallet_app/test/**/*
-        - wallet_core/tests_integration/**/*
-        - uiautomation/**/*
-        - browsertests/**/*
+        # Sphinx scans these test sources for logical test case IDs (wallet_docs/conf.py).
+        - wallet_app/test/**/*.{kt,dart,rs,js,ts}
+        - wallet_core/tests_integration/**/*.{kt,dart,rs,js,ts}
+        - uiautomation/**/*.{kt,dart,rs,js,ts}
+        - browsertests/**/*.{kt,dart,rs,js,ts}
 
 .rules-browser-tests:
   rules:
