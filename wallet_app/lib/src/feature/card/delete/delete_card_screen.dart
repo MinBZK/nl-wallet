@@ -9,6 +9,7 @@ import '../../../util/extension/build_context_extension.dart';
 import '../../../util/extension/navigator_state_extension.dart';
 import '../../../wallet_assets.dart';
 import '../../common/page/terminal_page.dart';
+import '../../common/widget/button/icon/back_icon_button.dart';
 import '../../common/widget/button/icon/close_icon_button.dart';
 import '../../common/widget/button/primary_button.dart';
 import '../../common/widget/fake_paging_animated_switcher.dart';
@@ -37,6 +38,7 @@ class DeleteCardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: WalletAppBar(
+        leading: _canGoBack(context) ? const BackIconButton() : null,
         automaticallyImplyLeading: false,
         fadeInTitleOnScroll: false,
         actions: [
@@ -94,6 +96,8 @@ class DeleteCardScreen extends StatelessWidget {
       Navigator.pop(context);
     }
   }
+
+  bool _canGoBack(BuildContext context) => context.watch<DeleteCardBloc>().state is! DeleteCardSuccess;
 
   FlowProgress _resolveProgress(BuildContext context) {
     final state = context.watch<DeleteCardBloc>().state;
