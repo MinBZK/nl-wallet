@@ -1,3 +1,6 @@
+use std::fmt::Display;
+use std::fmt::Formatter;
+
 use serde::Deserialize;
 use serde::Serialize;
 use utils::vec_at_least::VecNonEmpty;
@@ -55,6 +58,49 @@ impl SdJwtClaimsPathPointer {
 
     pub fn push(&mut self, component: SdJwtPathComponent) {
         self.components.push(component);
+    }
+
+    /// Convert to a generic claim path.
+    pub fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim.clone())];
+        path.extend(self.components.iter().cloned().map(ClaimPath::from));
+        path
+    }
+
+    /// Convert to the elements of a generic claim path.
+    pub fn to_vec(&self) -> Vec<ClaimPath> {
+        self.to_vec_nonempty().into_inner()
+    }
+}
+
+impl Display for SdJwtClaimsPathPointer {
+    /// Formats the pointer as a comma-separated list in brackets, e.g. `[claim, key, 0, null]`, for error reporting
+    /// only. Keys are not quoted, so a key containing `, ` or `]`, or a key such as `null` or `0`, is ambiguous.
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[{}", self.claim)?;
+        for component in &self.components {
+            match component {
+                SdJwtPathComponent::Key(key) => write!(f, ", {key}")?,
+                SdJwtPathComponent::Index(index) => write!(f, ", {index}")?,
+                SdJwtPathComponent::All => f.write_str(", null")?,
+            }
+        }
+        f.write_str("]")
+    }
+}
+
+#[cfg(any(test, feature = "test"))]
+impl SdJwtClaimsPathPointer {
+    /// Create a pointer that selects only by key, for use in tests. Panics if `keys` is empty.
+    pub fn from_keys(keys: &[&str]) -> Self {
+        let (claim, keys) = keys.split_first().expect("keys should not be empty");
+
+        Self::new(
+            claim.to_string(),
+            keys.iter()
+                .map(|key| SdJwtPathComponent::Key(key.to_string()))
+                .collect(),
+        )
     }
 }
 
@@ -147,5 +193,22 @@ mod test {
         let error = SdJwtClaimsPathPointer::try_from(serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap())
             .unwrap_err();
         assert_eq!(error, expected);
+    }
+
+    #[rstest]
+    #[case::claim(json!(["claim"]), "[claim]")]
+    #[case::nested(json!(["claim", "key", 0, null]), "[claim, key, 0, null]")]
+    fn test_sd_jwt_claims_path_pointer_display(#[case] json: Value, #[case] expected: &str) {
+        let path: SdJwtClaimsPathPointer = serde_json::from_value(json).unwrap();
+        assert_eq!(path.to_string(), expected);
+    }
+
+    #[test]
+    fn test_sd_jwt_claims_path_pointer_from_keys() {
+        let path = SdJwtClaimsPathPointer::from_keys(&["place_of_birth", "locality"]);
+        assert_eq!(
+            serde_json::to_value(path).unwrap(),
+            json!(["place_of_birth", "locality"])
+        );
     }
 }

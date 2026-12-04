@@ -849,11 +849,10 @@ mod example_constructors {
         pub fn new_mdoc_example_from_type_metadata(name_space: &str, type_metadata: &NormalizedTypeMetadata) -> Self {
             let claim_names = type_metadata
                 .claim_constraints()
-                .filter_map(|claim| claim.key_path())
-                .map(|path| *path.last())
+                .filter_map(|claim| claim.key_path().map(|path| path.last().to_string()))
                 .collect_vec();
 
-            Self::new_mdoc_example(name_space, &claim_names)
+            Self::new_mdoc_example(name_space, &claim_names.iter().map(String::as_str).collect_vec())
         }
 
         pub fn new_mdoc_example(name_space: &str, claim_names: &[&str]) -> Self {
@@ -1006,7 +1005,7 @@ impl From<ClaimMetadata> for CredentialClaim {
             .ok();
 
         Self {
-            path: value.path,
+            path: value.path.to_vec_nonempty(),
             mandatory: value.mandatory,
             display,
         }
@@ -1050,7 +1049,7 @@ impl CredentialMetadata {
 impl AttestationClaims for CredentialMetadata {
     fn claim_constraints(&self) -> impl Iterator<Item = ClaimConstraint<'_>> {
         self.claim_descriptions().map(|claim| ClaimConstraint {
-            path: &claim.path,
+            path: Cow::Borrowed(&claim.path),
             mandatory: claim.mandatory,
         })
     }

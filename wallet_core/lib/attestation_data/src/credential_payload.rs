@@ -296,7 +296,7 @@ impl CredentialPayload {
             type_metadata
                 .claims()
                 .iter()
-                .map(|claim| (&claim.path, claim.sd))
+                .map(|claim| (claim.path.to_vec_nonempty(), claim.sd))
                 .collect::<HashMap<_, _>>()
         });
 

@@ -1,8 +1,10 @@
 use std::collections::HashSet;
 use std::fmt::Debug;
+use std::iter;
 use std::ops::Deref;
 
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtPathComponent;
 use itertools::Itertools;
 use nutype::nutype;
 use regex::regex;
@@ -12,7 +14,6 @@ use serde_with::skip_serializing_none;
 use ssri::Integrity;
 use url::Url;
 use utils::spec::SpecOptional;
-use utils::vec_at_least::VecNonEmpty;
 
 #[derive(Debug, thiserror::Error)]
 pub enum TypeMetadataError {
@@ -24,10 +25,10 @@ pub enum TypeMetadataError {
 
     #[error(
         "detected duplicate claim display metadata language(s) at path {}: {}",
-        ClaimMetadata::path_to_string(.0.as_ref()),
+        .0,
         .1.join(", ")
     )]
-    DuplicateClaimDisplayLanguages(VecNonEmpty<ClaimPath>, Vec<String>),
+    DuplicateClaimDisplayLanguages(SdJwtClaimsPathPointer, Vec<String>),
 
     #[error("detected duplicate `svg_id`s: {}", .0.join(", "))]
     DuplicateSvgIds(Vec<String>),
@@ -37,9 +38,6 @@ pub enum TypeMetadataError {
 
     #[error("internal attributes found in claim: {}", .0.join(", "))]
     InternalAttributeInClaim(Vec<String>),
-
-    #[error("negative array index for claim: {}", ClaimMetadata::path_to_string(.0.as_ref()))]
-    NegativeArrayIndexInClaimPath(VecNonEmpty<ClaimPath>),
 }
 
 /// SD-JWT VC type metadata document.
@@ -125,7 +123,6 @@ impl UncheckedTypeMetadata {
         unchecked_metadata.detect_path_collisions()?;
         unchecked_metadata.detect_duplicate_languages()?;
         unchecked_metadata.validate_svg_ids()?;
-        unchecked_metadata.check_claim_path_indices()?;
 
         Ok(())
     }
@@ -134,10 +131,9 @@ impl UncheckedTypeMetadata {
         let internal_claims = self
             .claims
             .iter()
-            .filter_map(|claim| match claim.path.first() {
-                ClaimPath::SelectByKey(key) if INTERNAL_ATTRIBUTES.contains(&key.as_str()) => Some(key.clone()),
-                _ => None,
-            })
+            .map(|claim| claim.path.claim())
+            .filter(|claim| INTERNAL_ATTRIBUTES.contains(claim))
+            .map(ToString::to_string)
             .collect::<Vec<String>>();
         if !internal_claims.is_empty() {
             return Err(TypeMetadataError::InternalAttributeInClaim(internal_claims));
@@ -150,11 +146,11 @@ impl UncheckedTypeMetadata {
 
         for claim in &self.claims {
             // Flatten all claim paths by joining them with a '.'
-            let flattened_key = claim
-                .path
-                .iter()
-                .filter_map(|path| path.try_key_path())
-                .collect::<Vec<_>>()
+            let flattened_key = iter::once(claim.path.claim())
+                .chain(claim.path.components().iter().filter_map(|component| match component {
+                    SdJwtPathComponent::Key(key) => Some(key.as_str()),
+                    SdJwtPathComponent::Index(_) | SdJwtPathComponent::All => None,
+                }))
                 .join(".");
 
             // If the flattened key is already present in the set, this means
@@ -213,19 +209,6 @@ impl UncheckedTypeMetadata {
         let missing_svg_ids = find_missing_svg_ids(&self.display, &self.claims);
         if !missing_svg_ids.is_empty() {
             return Err(TypeMetadataError::MissingSvgIds(missing_svg_ids));
-        }
-
-        Ok(())
-    }
-
-    fn check_claim_path_indices(&self) -> Result<(), TypeMetadataError> {
-        if let Some(claim) = self.claims.iter().find(|claim| {
-            claim
-                .path
-                .iter()
-                .any(|element| matches!(element, ClaimPath::SelectByInteger(index) if *index < 0))
-        }) {
-            return Err(TypeMetadataError::NegativeArrayIndexInClaimPath(claim.path.clone()));
         }
 
         Ok(())
@@ -309,7 +292,7 @@ pub struct BackgroundImageMetadata {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClaimMetadata {
     /// A list indicating the claim or claims that are being addressed, as described below.
-    pub path: VecNonEmpty<ClaimPath>,
+    pub path: SdJwtClaimsPathPointer,
 
     /// A list of objects containing display information for the claim.  The array contains an object for each
     /// language that is supported by the type.
@@ -331,10 +314,6 @@ pub struct ClaimMetadata {
 }
 
 impl ClaimMetadata {
-    pub(crate) fn path_to_string(path: &[ClaimPath]) -> String {
-        format!("[{}]", path.iter().join(", "))
-    }
-
     fn find_duplicate_languages(&self) -> Vec<String> {
         self.display
             .iter()
@@ -391,9 +370,8 @@ impl Deref for SvgId {
 #[cfg(any(test, feature = "test"))]
 mod example_constructors {
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use crypto::utils::random_string;
-    use utils::vec_nonempty;
 
     use super::ClaimDisplayMetadata;
     use super::ClaimMetadata;
@@ -442,7 +420,7 @@ mod example_constructors {
                 claims: names
                     .iter()
                     .map(|name| ClaimMetadata {
-                        path: vec_nonempty![ClaimPath::SelectByKey(String::from(*name))],
+                        path: SdJwtClaimsPathPointer::new(String::from(*name), Vec::new()),
                         display: vec![ClaimDisplayMetadata {
                             locale: String::from("en"),
                             label: name.to_uppercase(),
@@ -501,10 +479,9 @@ mod test {
     use std::assert_matches;
     use std::collections::HashMap;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use rstest::rstest;
     use serde_json::json;
-    use utils::vec_nonempty;
 
     use super::*;
     use crate::examples::EXAMPLE_METADATA_BYTES;
@@ -553,16 +530,6 @@ mod test {
         pub(crate) fn simple_embedded_example() -> Self {
             Self::try_new(UncheckedTypeMetadata::simple_embedded_example()).unwrap()
         }
-    }
-
-    #[test]
-    fn test_path_to_string() {
-        let result = ClaimMetadata::path_to_string(&[
-            ClaimPath::SelectByKey("key".to_string()),
-            ClaimPath::SelectByInteger(3),
-            ClaimPath::SelectAll,
-        ]);
-        assert_eq!(result, String::from("[key, 3, null]"));
     }
 
     #[test]
@@ -756,7 +723,7 @@ mod test {
             .detect_duplicate_languages()
             .expect_err("duplicate claim display metadata languages should result in an error");
 
-        let expected_path = vec_nonempty![ClaimPath::SelectByKey("address.street".to_string())];
+        let expected_path = SdJwtClaimsPathPointer::from_keys(&["address.street"]);
         assert_matches!(
             error,
             TypeMetadataError::DuplicateClaimDisplayLanguages(path, duplicates)
@@ -884,46 +851,20 @@ mod test {
     }
 
     #[rstest]
-    #[case(json!(["nationalities", 0]), Ok(()))]
-    #[case(json!(["nationalities", null]), Ok(()))]
-    #[case(
-        json!(["nationalities", -1]),
-        Err(TypeMetadataError::NegativeArrayIndexInClaimPath(vec_nonempty![
-            ClaimPath::SelectByKey(String::from("nationalities")),
-            ClaimPath::SelectByInteger(-1),
-        ]))
-    )]
-    #[case(
-        json!(["degrees", -2, "type"]),
-        Err(TypeMetadataError::NegativeArrayIndexInClaimPath(vec_nonempty![
-            ClaimPath::SelectByKey(String::from("degrees")),
-            ClaimPath::SelectByInteger(-2),
-            ClaimPath::SelectByKey(String::from("type")),
-        ]))
-    )]
-    fn test_check_claim_path_indices(#[case] path: serde_json::Value, #[case] expected: Result<(), TypeMetadataError>) {
-        let metadata = serde_json::from_value::<UncheckedTypeMetadata>(json!({
+    #[case::negative_index(json!(["nationalities", -1]), "negative array index: -1")]
+    #[case::nested_negative_index(json!(["degrees", -2, "type"]), "negative array index: -2")]
+    #[case::no_leading_claim_name(json!([0]), "claims path pointer does not start with a claim name")]
+    fn should_reject_invalid_claim_path_for_deserializing_typemetadata(
+        #[case] path: serde_json::Value,
+        #[case] expected_error: &str,
+    ) {
+        let result = serde_json::from_value::<TypeMetadata>(json!({
             "vct": VCT_EXAMPLE_CREDENTIAL,
             "claims": [{ "path": path }]
         }))
-        .unwrap();
+        .expect_err("Should fail deserializing type metadata because of an invalid claim path");
 
-        assert_type_metadata_error(metadata.check_claim_path_indices(), expected);
-    }
-
-    #[test]
-    fn should_detect_negative_array_index_for_deserializing_typemetadata() {
-        let result = serde_json::from_value::<TypeMetadata>(json!({
-            "vct": VCT_EXAMPLE_CREDENTIAL,
-            "claims": [{ "path": ["nationalities", -1] }]
-        }))
-        .expect_err("Should fail deserializing type metadata because of negative array index");
-
-        assert!(
-            result
-                .to_string()
-                .contains("negative array index for claim: [nationalities, -1]")
-        );
+        assert!(result.to_string().contains(expected_error));
     }
 
     fn assert_type_metadata_error(result: Result<(), TypeMetadataError>, expected: Result<(), TypeMetadataError>) {

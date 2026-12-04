@@ -993,6 +993,7 @@ mod tests {
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
@@ -3140,8 +3141,8 @@ mod tests {
         );
         for claim in &mut type_metadata_with_non_selectively_disclosable_claim.claims {
             if [
-                vec_nonempty![ClaimPath::SelectByKey(my_first_non_sd_claim.to_string())],
-                vec_nonempty![ClaimPath::SelectByKey(my_second_non_sd_claim.to_string())],
+                SdJwtClaimsPathPointer::from_keys(&[my_first_non_sd_claim]),
+                SdJwtClaimsPathPointer::from_keys(&[my_second_non_sd_claim]),
             ]
             .contains(&claim.path)
             {

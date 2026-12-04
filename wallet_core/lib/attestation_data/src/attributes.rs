@@ -317,7 +317,7 @@ impl Attributes {
                     .key_path()
                     .is_some_and(|path| flattened_attributes.contains_key(&path))
             })
-            .map(|claim| claim.path.clone())
+            .map(|claim| claim.path.as_ref().clone())
             .collect_vec();
 
         if !missing_mandatory.is_empty() {

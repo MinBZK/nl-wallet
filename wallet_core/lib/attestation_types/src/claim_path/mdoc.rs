@@ -1,3 +1,6 @@
+use std::fmt::Display;
+use std::fmt::Formatter;
+
 use serde::Deserialize;
 use serde::Serialize;
 use utils::vec_at_least::VecNonEmpty;
@@ -62,6 +65,38 @@ impl MdocClaimsPathPointer {
 
     pub fn push(&mut self, component: MdocPathComponent) {
         self.components.push(component);
+    }
+
+    /// Convert to a generic claim path.
+    pub fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        let mut path = vec_nonempty![
+            ClaimPath::SelectByKey(self.namespace.clone()),
+            ClaimPath::SelectByKey(self.data_element.clone())
+        ];
+        path.extend(self.components.iter().cloned().map(ClaimPath::from));
+        path
+    }
+
+    /// Convert to the elements of a generic claim path.
+    pub fn to_vec(&self) -> Vec<ClaimPath> {
+        self.to_vec_nonempty().into_inner()
+    }
+}
+
+impl Display for MdocClaimsPathPointer {
+    /// Formats the pointer as a comma-separated list in brackets, e.g. `[namespace, data_element, key, -1, null]`, for
+    /// error reporting only. Keys are not quoted, so a key containing `, ` or `]`, or a key such as `null` or `0`, is
+    /// ambiguous.
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[{}, {}", self.namespace, self.data_element)?;
+        for component in &self.components {
+            match component {
+                MdocPathComponent::Key(key) => write!(f, ", {key}")?,
+                MdocPathComponent::Integer(integer) => write!(f, ", {integer}")?,
+                MdocPathComponent::All => f.write_str(", null")?,
+            }
+        }
+        f.write_str("]")
     }
 }
 
@@ -163,5 +198,16 @@ mod test {
         let error = MdocClaimsPathPointer::try_from(serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap())
             .unwrap_err();
         assert_eq!(error, expected);
+    }
+
+    #[rstest]
+    #[case::data_element(json!(["namespace", "data_element"]), "[namespace, data_element]")]
+    #[case::nested(
+        json!(["namespace", "data_element", "key", -1, null]),
+        "[namespace, data_element, key, -1, null]"
+    )]
+    fn test_mdoc_claims_path_pointer_display(#[case] json: Value, #[case] expected: &str) {
+        let path: MdocClaimsPathPointer = serde_json::from_value(json).unwrap();
+        assert_eq!(path.to_string(), expected);
     }
 }
