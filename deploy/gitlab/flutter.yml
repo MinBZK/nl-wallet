@@ -12,7 +12,7 @@
 test-flutter:
   extends: .flutter
   rules:
-    - !reference [.rules-flutter, rules]
+    - !reference [.flutter, rules]
     # Sonar imports the dependency report together with both Flutter coverage artifacts.
     - !reference [.dependency-check-mr, rules]
   script:
