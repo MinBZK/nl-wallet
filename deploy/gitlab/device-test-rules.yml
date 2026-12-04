@@ -55,7 +55,7 @@
         - deploy/gitlab/wallet-device-tests.yml
         - scripts/close_proximity/disclosure_mac_reader.swift
         - wallet_core/wallet/src/wallet/close_proximity_disclosure.rs
-        - wallet_core/wallet/src/wallet/hardware_test/mod.rs
+        - wallet_core/wallet/src/wallet/hardware_test/**/*.rs
 
 .ios-wallet-device-rules:
   rules:
