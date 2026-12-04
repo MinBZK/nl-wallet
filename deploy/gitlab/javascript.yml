@@ -6,7 +6,7 @@ build-wallet-web:
   variables:
     VITE_HELP_BASE_URL: ${WALLET_WEB_HELP_BASE_URL}
   script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_web
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
@@ -51,7 +51,7 @@ test-revocation-portal-js:
   stage: test
   needs: []
   script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core/revocation_portal
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
@@ -76,7 +76,7 @@ build-admin-portal:
   stage: build
   needs: []
   script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_admin_portal
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile

@@ -20,7 +20,7 @@
     paths:
       - zapreports/
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - mkdir zapreports
 
 .run-zap-scan:
