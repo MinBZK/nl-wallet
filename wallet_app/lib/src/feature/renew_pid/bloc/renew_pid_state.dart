@@ -1,8 +1,8 @@
 part of 'renew_pid_bloc.dart';
 
-// The steps are: DigiD (1), provide the PIN to retrieve the PID (2), review the retrieved PID (3), provide the PIN to
-// add it to the wallet (4) and success (5).
-const kRenewPidSteps = 5;
+// The steps are: DigiD (1), DigiD verified (2), provide the PIN to retrieve the PID (3), review the retrieved PID (4),
+// provide the PIN to add it to the wallet (5) and success (6).
+const kRenewPidSteps = 6;
 
 sealed class RenewPidState extends Equatable {
   FlowProgress? get stepperProgress => null;
@@ -77,7 +77,7 @@ class RenewPidConfirmPinToRetrieve extends RenewPidState {
   const RenewPidConfirmPinToRetrieve();
 
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 2, totalSteps: kRenewPidSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 3, totalSteps: kRenewPidSteps);
 
   @override
   bool get canGoBack => true;
@@ -93,7 +93,7 @@ class RenewPidCheckData extends RenewPidState {
   const RenewPidCheckData({required this.availableAttributes, this.didGoBack = false});
 
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 3, totalSteps: kRenewPidSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 4, totalSteps: kRenewPidSteps);
 
   @override
   List<Object?> get props => [availableAttributes, ...super.props];
@@ -107,7 +107,7 @@ class RenewPidConfirmPin extends RenewPidState {
   const RenewPidConfirmPin(this.attributes);
 
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 4, totalSteps: kRenewPidSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 5, totalSteps: kRenewPidSteps);
 
   @override
   bool get canGoBack => true;
@@ -118,7 +118,7 @@ class RenewPidConfirmPin extends RenewPidState {
 
 class RenewPidUpdatingCards extends RenewPidState {
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 4, totalSteps: kRenewPidSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 5, totalSteps: kRenewPidSteps);
 
   const RenewPidUpdatingCards();
 }
