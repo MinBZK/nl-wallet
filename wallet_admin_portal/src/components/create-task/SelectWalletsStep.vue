@@ -1,10 +1,5 @@
 <template>
-  <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
-    :title="title"
-    :description="description"
-  />
+  <TaskStepHeader :title="title" :description="description" />
 
   <TaskCard>
     <form class="search-form" @submit.prevent="search">
@@ -43,7 +38,7 @@
       <h3 :id="foundTitleId">Wallet gevonden</h3>
       <WalletRow
         :wallet="foundWallet"
-        :action-label="canAdd(foundWallet) ? 'Voeg toe aan de lijst' : undefined"
+        :action-label="canAdd(foundWallet) ? 'Kies deze wallet' : undefined"
         @action="add"
       />
     </section>
@@ -51,18 +46,14 @@
 
   <TaskCard>
     <template v-if="wallets.length === 0">
-      <h3>Er staat nog geen wallet in de lijst</h3>
-      <p class="hint">Zoek op een Wallet-ID om een wallet toe te voegen aan de lijst.</p>
+      <h3>Nog geen wallets gekozen</h3>
+      <p class="hint">De wallets die je kiest, verschijnen hier.</p>
     </template>
     <template v-else>
-      <h3>{{ wallets.length }} {{ wallets.length === 1 ? 'wallet' : 'wallets' }} in de lijst</h3>
+      <h3>{{ wallets.length }} {{ wallets.length === 1 ? 'wallet' : 'wallets' }} gekozen</h3>
       <ul class="wallet-list">
         <li v-for="wallet in wallets" :key="wallet.id">
-          <WalletRow
-            :wallet="wallet"
-            action-label="Verwijder uit de lijst"
-            @action="remove(wallet)"
-          />
+          <WalletRow :wallet="wallet" action-label="Verwijder" @action="remove(wallet)" />
         </li>
       </ul>
     </template>
@@ -79,8 +70,6 @@ import { findWallet } from '@/api/wallets.ts'
 import type { Wallet } from '@/types/wallet.ts'
 
 const props = defineProps<{
-  stepNumber: number
-  totalSteps: number
   title: string
   description: string
   /** Set by the wizard when the user tries to continue without a valid selection. */

@@ -1,10 +1,5 @@
 <template>
-  <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
-    :title="title"
-    :description="description"
-  />
+  <TaskStepHeader :title="title" :description="description" />
 
   <TaskCard>
     <form class="search-form" @submit.prevent="search">
@@ -43,7 +38,7 @@
       <h3 :id="foundTitleId">Gebruiker gevonden</h3>
       <RecoveryCodeRow
         :recovery-code="foundCode"
-        :action-label="canAdd(foundCode) ? 'Voeg toe aan de lijst' : undefined"
+        :action-label="canAdd(foundCode) ? 'Kies deze gebruiker' : undefined"
         @action="add"
       />
     </section>
@@ -60,7 +55,7 @@
         <li v-for="recoveryCode in recoveryCodes" :key="recoveryCode.code">
           <RecoveryCodeRow
             :recovery-code="recoveryCode"
-            action-label="Verwijder uit de lijst"
+            action-label="Verwijder"
             @action="remove(recoveryCode)"
           />
         </li>
@@ -81,8 +76,6 @@ import type { RecoveryCode } from '@/types/recovery-code.ts'
 import { formatUserCount } from '@/utils/userCount.ts'
 
 const props = defineProps<{
-  stepNumber: number
-  totalSteps: number
   title: string
   description: string
   /** The task the codes are selected for: unblocking only accepts codes on the block list. */
