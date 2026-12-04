@@ -118,6 +118,19 @@ async fn test_cleanup_expiration() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_get_expiration() {
+    let db_setup = DbSetup::create().await;
+    let (session_store, mock_time) = postgres_session_store_with_mock_time(&db_setup).await;
+
+    test::test_session_store_get_expiration::<MockSessionData>(
+        &session_store,
+        &session_store.timeouts,
+        mock_time.as_ref(),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn test_cleanup_successful_deletion() {
     let db_setup = DbSetup::create().await;
     let (session_store, mock_time) = postgres_session_store_with_mock_time(&db_setup).await;
