@@ -58,6 +58,7 @@ test-android:
       artifacts: false
     - job: test-android
       artifacts: false
+      # The Flutter and Rust checks cover every MR that includes this build. The emulator has narrower path rules.
       optional: true
     - job: test-rust-compilation-android
       artifacts: false
