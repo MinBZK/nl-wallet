@@ -8,6 +8,7 @@ import screen.dashboard.DashboardScreen
 import screen.demo.DemoScreen
 import screen.introduction.IntroductionPrivacyScreen
 import screen.introduction.IntroductionScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidPreviewScreen
 import screen.issuance.PersonalizeSuccessScreen
@@ -37,7 +38,8 @@ class OnboardingNavigator {
         if (screen > OnboardingNavigatorScreen.RevocationCode) RevocationCodeSetupScreen().confirmReceive()
         if (screen > OnboardingNavigatorScreen.PersonalizeInform) PersonalizeInformScreen().clickDigidLoginButton()
         if (screen > OnboardingNavigatorScreen.DigidLoginMockWebPage) DigidLoginMockWebPage().login(bsn)
-        if (screen > OnboardingNavigatorScreen.DigidLoginMockWebPage) PinScreen().enterPinToRetrievePid(DEFAULT_PIN)
+        if (screen > OnboardingNavigatorScreen.PersonalizeDigidVerified) DigidVerifiedScreen().clickContinueButton()
+        if (screen > OnboardingNavigatorScreen.PersonalizeDigidVerified) PinScreen().enterPinToRetrievePid(DEFAULT_PIN)
         if (screen > OnboardingNavigatorScreen.PersonalizePidPreview) PersonalizePidPreviewScreen().clickAcceptButton()
         if (screen > OnboardingNavigatorScreen.PersonalizeConfirmIssuance) PinScreen().enterPin(DEFAULT_PIN)
         if (screen > OnboardingNavigatorScreen.PersonalizeTransferWallet) StartTransferWalletScreen().createNewWallet()

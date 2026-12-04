@@ -12,6 +12,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.TestMethodOrder
 import org.junitpioneer.jupiter.RetryingTest
 import screen.dashboard.DashboardScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidPreviewScreen
 import screen.issuance.PersonalizeSuccessScreen
@@ -37,6 +38,7 @@ class BiometricsTests : TestBase() {
     private lateinit var personalizeInformScreen: PersonalizeInformScreen
     private lateinit var revocationCodeSetupScreen: RevocationCodeSetupScreen
     private lateinit var digidLoginMockWebPage: DigidLoginMockWebPage
+    private lateinit var digidVerifiedScreen: DigidVerifiedScreen
     private lateinit var personalizePidPreviewScreen: PersonalizePidPreviewScreen
     private lateinit var personalizeSuccessScreen: PersonalizeSuccessScreen
     private lateinit var startTransferWalletScreen: StartTransferWalletScreen
@@ -58,6 +60,7 @@ class BiometricsTests : TestBase() {
         personalizeInformScreen = PersonalizeInformScreen()
         revocationCodeSetupScreen = RevocationCodeSetupScreen()
         digidLoginMockWebPage = DigidLoginMockWebPage()
+        digidVerifiedScreen = DigidVerifiedScreen()
         personalizePidPreviewScreen = PersonalizePidPreviewScreen()
         personalizeSuccessScreen = PersonalizeSuccessScreen()
         startTransferWalletScreen = StartTransferWalletScreen()
@@ -78,6 +81,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
@@ -109,6 +113,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
@@ -144,6 +149,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
@@ -180,6 +186,7 @@ class BiometricsTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)
