@@ -697,13 +697,14 @@ code flow.</p>
 
     App-&gt;&gt;App: Parse Token Request from Credential Offer
     App-&gt;&gt;+Issuer: Pre-authorized code [OpenID4VCI]
-    Issuer-&gt;&gt;-App: Access Token + attestation previews [OpenID4VCI]
-
-    App-&gt;&gt;-User: Request approval for attestations
-    User-&gt;&gt;+App: Approve attestation issuance with PIN
+    Issuer-&gt;&gt;-App: Access Token [OpenID4VCI]
 
     App-&gt;&gt;+Issuer: Access token [OpenID4VCI]
     Issuer-&gt;&gt;-App: Attestations [OpenID4VCI]
+
+    App-&gt;&gt;-User: Request approval for received attestations
+    User-&gt;&gt;+App: Approve storing the attestations
+    App-&gt;&gt;App: Store attestations
     deactivate App
     </pre><!-- References -->
 </section>

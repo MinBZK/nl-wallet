@@ -562,9 +562,8 @@ window.addEventListener("load", load);
   <section id="issuance-with-openid4vci">
 <h1>Issuance with OpenID4VCI<a class="headerlink" href="#issuance-with-openid4vci" title="Link to this heading"></a></h1>
 <p>We’ve implemented issuance with <a class="reference external" href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a> following the <a class="reference external" href="https://openid.github.io/OpenID4VC-HAIP/openid4vc-high-assurance-interoperability-profile-1_0-wg-draft.html">High
-Assurance Interoperability Profile (HAIP)</a>, with attestation preview as a
-custom addition. OpenID4VCI defines two grant flows and we use both across our
-two issuance implementations.</p>
+Assurance Interoperability Profile (HAIP)</a>. OpenID4VCI defines two grant
+flows and we use both across our two issuance implementations.</p>
 <p>We currently have two issuance implementations: the <code class="docutils literal notranslate"><span class="pre">pid_issuer</span></code>, a specialized
 issuer specifically for Dutch <a class="reference external" href="https://eudi.dev/latest/annexes/annex-3/annex-3.01-pid-rulebook">PID</a>s, which this page is about, and
 <code class="docutils literal notranslate"><span class="pre">issuance_server</span></code>, a disclosure-based-issuance service that can issue all kinds
@@ -621,9 +620,6 @@ described below.</p>
     AS-&gt;&gt;Wallet: Token Response (access_token)
 
     Note over OS,AS: Issuance phase
-
-    Wallet-&gt;&gt;CI: POST /previews(access_token)
-    CI-&gt;&gt;Wallet: previews
 
     loop for every credential
         Wallet-&gt;&gt;CI: POST Nonce Request
@@ -691,9 +687,6 @@ carrying one Proof of Possession per attestation private key.</p></li>
 
     Note over OS,AS: Issuance phase
 
-    Wallet-&gt;&gt;CI: POST /previews(access_token)
-    CI-&gt;&gt;Wallet: previews
-
     loop for every credential
         Wallet-&gt;&gt;CI: POST Nonce Request
         CI-&gt;&gt;Wallet: c_nonce
@@ -756,7 +749,7 @@ is in play.</p>
 <td><p>both</p></td>
 <td><p>30 min</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SessionStoreTimeouts::expiration</span></code></p></td>
-<td><p>inactivity between <code class="docutils literal notranslate"><span class="pre">/token</span></code>, previews and <code class="docutils literal notranslate"><span class="pre">/credential</span></code>; also a pre-authorized code’s lifetime</p></td>
+<td><p>inactivity between <code class="docutils literal notranslate"><span class="pre">/token</span></code> and <code class="docutils literal notranslate"><span class="pre">/credential</span></code>; also a pre-authorized code’s lifetime</p></td>
 </tr>
 </tbody>
 </table>
@@ -807,11 +800,11 @@ POSTs the code to <code class="docutils literal notranslate"><span class="pre">/
 maps to the spec’s <code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code>; the wallet recognises a pre-authorized
 <code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code> and shows a “QR code no longer valid” screen. It is a plain
 API call, so the error reaches the wallet cleanly.</p></li>
-<li><p><strong>Issuance session expired mid-issuance</strong> (both flows). The holder dwells on a
-preview or the PIN screen past the inactivity timeout and the session is
-cleaned up. The next <code class="docutils literal notranslate"><span class="pre">/credential</span></code> call presents an access token whose session
-no longer exists, which maps to <code class="docutils literal notranslate"><span class="pre">invalid_token</span></code>; the wallet shows a “session
-expired” screen. Also an API call, so it surfaces cleanly.</p></li>
+<li><p><strong>Issuance session expired mid-issuance</strong> (both flows). The holder dwells on
+the PIN screen past the inactivity timeout and the session is cleaned up. The
+next <code class="docutils literal notranslate"><span class="pre">/credential</span></code> call presents an access token whose session no longer
+exists, which maps to <code class="docutils literal notranslate"><span class="pre">invalid_token</span></code>; the wallet shows a “session expired”
+screen. Also an API call, so it surfaces cleanly.</p></li>
 <li><p><strong>Auth-code browser dead-end</strong> (both <code class="docutils literal notranslate"><span class="pre">pid_issuer</span></code> and <code class="docutils literal notranslate"><span class="pre">acf_demo_issuer</span></code>).
 During the front-channel round-trip — login page for the PID issuer, the local
 consent page for the acf-demo issuer — the state-bridge entry expires. The
