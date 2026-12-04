@@ -144,12 +144,17 @@ where
             last_active_date_time: ActiveValue::set(session.last_active.into()),
         });
 
-        // If this is an existing session, an update is allowed.
+        // If this is an existing session, an update is allowed. Since this also updates the status, a write overrides
+        // an expiry by `cleanup()` that happened after the session was retrieved.
         let final_query = match is_new {
             true => query,
             false => query.on_conflict(
                 OnConflict::columns([session_state::PrimaryKey::Type, session_state::PrimaryKey::Token])
-                    .update_columns([session_state::Column::Data, session_state::Column::LastActiveDateTime])
+                    .update_columns([
+                        session_state::Column::Data,
+                        session_state::Column::Status,
+                        session_state::Column::LastActiveDateTime,
+                    ])
                     .to_owned(),
             ),
         };
