@@ -1,7 +1,7 @@
 check-test-reporting:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
   stage: test
-  rules: !reference [.rules-testreporting, rules]
+  rules: !reference [.default-or-mr-testreporting, rules]
   needs: []
   script:
     - cd testreporting

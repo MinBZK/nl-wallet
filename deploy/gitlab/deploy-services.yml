@@ -20,7 +20,7 @@
 
 create-deployment-ont:
   extends: .create-deployment
-  rules: !reference [.rules-deployment-template, rules]
+  rules: !reference [.default-or-mr-deployment-template, rules]
   variables:
     DEPLOY_ENV: ont
 

@@ -1,6 +1,6 @@
 .rust:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-rust:${BUILD_TAG}"
-  rules: !reference [.rules-rust, rules]
+  rules: !reference [.default-or-mr-rust, rules]
   tags:
     - linux
 
@@ -69,7 +69,7 @@ manual-check-rust-feature-powerset:
 
 test-rust:
   extends: .test-rust
-  rules: !reference [.rules-rust-integration, rules]
+  rules: !reference [.default-or-mr-rust-integration, rules]
   variables:
     SKIP_WALLET_WEB: "true"
     SKIP_KEYCLOAK: "true"
@@ -138,7 +138,7 @@ test-rust-doctest:
     - cd wallet_core
 
 test-rust-compilation-android:
-  rules: !reference [.rules-rust-compilation-android, rules]
+  rules: !reference [.default-or-mr-rust-compilation-android, rules]
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
   tags:
     - linux
@@ -148,13 +148,13 @@ test-rust-compilation-android:
 
 test-rust-compilation-ios:
   extends: [.test-rust-compilation, .env-macos-runner]
-  rules: !reference [.rules-rust-compilation-ios, rules]
+  rules: !reference [.default-or-mr-rust-compilation-ios, rules]
   script:
     - cargo check --locked --release --package flutter_api --target aarch64-apple-ios
 
 test-compilation-performance-test:
   extends: [.test-rust-compilation, .rust]
-  rules: !reference [.rules-rust-mr-only, rules]
+  rules: !reference [.merge-request-rust, rules]
   script:
     - cargo check --package "tests_integration" --bin performance_test --features performance_test,allow_insecure_url
 

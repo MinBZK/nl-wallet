@@ -1,6 +1,6 @@
 browsertests-format-lint:
   stage: build
-  rules: !reference [.rules-browser-tests, rules]
+  rules: !reference [.default-or-mr-browser-tests, rules]
   needs: []
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
   script:

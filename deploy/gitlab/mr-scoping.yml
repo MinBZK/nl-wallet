@@ -67,78 +67,78 @@
     - !reference [.default-branch-manual, rules]
     - !reference [.merge-request-full-manual, rules]
 
-.rules-deployment-template:
+.default-or-mr-deployment-template:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       changes: [deploy/gitlab-templates/deploy-template.yml]
 
 # Shared crates, Cargo features and test fixtures can affect the whole Rust workspace.
-.rules-rust-mr-only:
+.merge-request-rust:
   rules:
     - !reference [.merge-request-full, rules]
     - <<: *mr-rule
       changes: [wallet_core/**/*]
 
-.rules-rust:
+.default-or-mr-rust:
   rules:
     - !reference [.default-branch, rules]
-    - !reference [.rules-rust-mr-only, rules]
+    - !reference [.merge-request-rust, rules]
 
-.rules-rust-integration:
+.default-or-mr-rust-integration:
   rules:
-    - !reference [.rules-rust, rules]
+    - !reference [.default-or-mr-rust, rules]
     - <<: *mr-rule
       # The integration tests read the app version when generating wallet-provider settings.
       changes: [wallet_app/pubspec.yaml]
 
-.rules-flutter:
+.default-or-mr-flutter:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       # Rust API changes must also validate the checked-in Flutter bindings.
       changes: [wallet_app/**/*, wallet_core/**/*]
 
-.rules-rust-compilation:
+.default-or-mr-rust-compilation:
   rules:
-    - !reference [.rules-rust, rules]
+    - !reference [.default-or-mr-rust, rules]
     - <<: *mr-rule
       # Both mobile platforms cross-compile flutter_api.
       changes:
         - wallet_app/packages/wallet_core/**/*
         - wallet_app/flutter_rust_bridge.yaml
 
-.rules-rust-compilation-android:
+.default-or-mr-rust-compilation-android:
   rules:
-    - !reference [.rules-rust-compilation, rules]
+    - !reference [.default-or-mr-rust-compilation, rules]
     - <<: *mr-rule
       changes: [wallet_app/android/**/*]
 
-.rules-rust-compilation-ios:
+.default-or-mr-rust-compilation-ios:
   rules:
-    - !reference [.rules-rust-compilation, rules]
+    - !reference [.default-or-mr-rust-compilation, rules]
     - <<: *mr-rule
       changes: [wallet_app/ios/**/*]
 
-.rules-web:
+.default-or-mr-web:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       changes: [wallet_web/**/*, wallet_core/**/*]
 
-.rules-web-bindings:
+.default-or-mr-web-bindings:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       changes: [wallet_core/**/*, wallet_web/lib/models/**/*]
 
-.rules-admin:
+.default-or-mr-admin:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       changes: [wallet_admin_portal/**/*]
 
-.rules-documentation:
+.default-or-mr-documentation:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
@@ -151,19 +151,19 @@
         - uiautomation/**/*.{kt,dart,rs,js,ts}
         - browsertests/**/*.{kt,dart,rs,js,ts}
 
-.rules-browser-tests:
+.default-or-mr-browser-tests:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule
       changes: [browsertests/**/*]
 
-.rules-ui-automation:
+.merge-request-ui-automation:
   rules:
     - !reference [.merge-request-full, rules]
     - <<: *mr-rule
       changes: [uiautomation/**/*]
 
-.rules-testreporting:
+.default-or-mr-testreporting:
   rules:
     - !reference [.default-or-full-merge-request, rules]
     - <<: *mr-rule

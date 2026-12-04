@@ -1,7 +1,7 @@
 automation-compile-check:
   stage: test
   needs: []
-  rules: !reference [.rules-ui-automation, rules]
+  rules: !reference [.merge-request-ui-automation, rules]
   script:
     - java -version
     - cd uiautomation

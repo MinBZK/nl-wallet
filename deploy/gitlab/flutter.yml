@@ -1,6 +1,6 @@
 .flutter:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-flutter:${BUILD_TAG}"
-  rules: !reference [.rules-flutter, rules]
+  rules: !reference [.default-or-mr-flutter, rules]
   tags:
     - linux
   stage: test
