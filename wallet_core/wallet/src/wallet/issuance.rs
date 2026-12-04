@@ -1064,7 +1064,6 @@ mod tests {
     use wallet_account::messages::errors::RevocationReason;
     use wallet_account::messages::instructions::DiscloseRecoveryCodeResult;
     use wallet_account::messages::instructions::Instruction;
-    use wallet_configuration::wallet_config::SdJwtPidClaims;
 
     use super::super::test;
     use super::super::test::TestWalletMockStorage;
@@ -1598,152 +1597,6 @@ mod tests {
             .expect_err("Continuing PID issuance should have resulted in error");
 
         assert_matches!(error, IssuanceError::IssuanceSession { .. });
-    }
-
-    #[rstest]
-    // An attestation that is identical to one that the wallet already has should overwrite the old one.
-    #[case::non_pid_identical(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", Some(0), |contents| {contents}
-    )]
-    // An attestation that has a different format but is otherwise identical should not overwrite the existing one.
-    #[case::non_pid_identical_mdoc(
-        None, vec_nonempty![Format::MsoMdoc], "some_attestation_type", None, |contents| {contents}
-    )]
-    // Given two identical attestations, only the first one should overwrite an existing credential.
-    #[case::non_pid_multiple_attestations(
-        None, vec_nonempty![Format::SdJwt, Format::SdJwt], "some_attestation_type", Some(0), |contents| {contents}
-    )]
-    // Only the existing SD-JWT credential should be overwritten.
-    #[case::non_pid_multiple_formats1(
-        None, vec_nonempty![Format::SdJwt, Format::MsoMdoc], "some_attestation_type", Some(0), |contents| {contents})]
-    #[case::non_pid_multiple_formats2(
-        None, vec_nonempty![Format::MsoMdoc, Format::SdJwt], "some_attestation_type", Some(1), |contents| {contents}
-    )]
-    // When the attestation_type is different from the one stored in the database, it should be considered as a new
-    // attestation and the identity is None.
-    #[case::non_pid_different(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
-            contents.attestation_type = String::from("some_other_attestation_type");
-            contents
-        }
-    )]
-    // When the attestation already exists in the database, but the incoming one has a newer nbf, it should be
-    // considered as a new attestation and the identity is None.
-    #[case::non_pid_newer_nbf(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
-            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
-            contents
-        }
-    )]
-    // A new PID always overwrites an older PID, even in cases where other attestation types would be overwritten.
-    #[case::pid_enrollment(
-        Some(PidIssuancePurpose::Enrollment), vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |contents| {contents}
-    )]
-    #[case::pid_renewal(
-        Some(PidIssuancePurpose::Renewal), vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |contents| {contents}
-    )]
-    #[case::pid_renewal_newer_nbf(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::SdJwt],
-        PID_ATTESTATION_TYPE,
-        Some(0),
-        |mut contents: CredentialContents| {
-            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
-            contents
-        }
-    )]
-    // However, the PID should not override a PID credential with the same attestation type but a different format.
-    #[case::pid_renewal_multiple_formats1(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::SdJwt, Format::MsoMdoc],
-        PID_ATTESTATION_TYPE,
-        Some(0),
-        |contents| {contents}
-    )]
-    #[case::pid_renewal_multiple_formats2(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::MsoMdoc, Format::SdJwt],
-        PID_ATTESTATION_TYPE,
-        Some(1),
-        |contents| {contents}
-    )]
-    #[tokio::test]
-    async fn test_fetch_renewal_matcher(
-        #[case] purpose: Option<PidIssuancePurpose>,
-        #[case] incoming_formats: VecNonEmpty<Format>,
-        #[case] attestation_type: &str,
-        #[case] expect_fixed_index: Option<usize>,
-        #[case] modifier: impl Fn(CredentialContents) -> CredentialContents,
-    ) {
-        // Prepare a registered wallet.
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-        let time_generator = MockTimeGenerator::default();
-
-        let incoming = incoming_formats
-            .into_iter()
-            .map(|format| {
-                let (payload, _) = create_example_credential_payload(&time_generator, format, attestation_type);
-
-                (format, modifier(payload.contents))
-            })
-            .collect_vec();
-
-        let ca = Ca::generate_mock();
-        let issuer_key_pair = ca.generate_issuer_mock().unwrap();
-
-        let (payload, stored_metadata) =
-            create_example_credential_payload(&time_generator, Format::SdJwt, attestation_type);
-        let OfferedCredentialMetadata::TypeMetadata {
-            normalized: type_metadata,
-            ..
-        } = stored_metadata
-        else {
-            panic!("an SD-JWT should be described by Type Metadata");
-        };
-        let sd_jwt = payload
-            .into_signed_sd_jwt(Some(&type_metadata), &issuer_key_pair)
-            .now_or_never()
-            .unwrap()
-            .unwrap();
-
-        let stored = StoredAttestationCopy::new(
-            Uuid::new_v4(),
-            Uuid::new_v4(),
-            ValidityWindow::new_valid_mock(),
-            WithKeyIdentifier {
-                key_identifier: "sd_jwt_key_identifier".to_string(),
-                data: StoredAttestation::SdJwt(DecodedSdJwt::try_from(sd_jwt.into_verified()).unwrap()),
-            },
-            StoredAttestationMetadata::TypeMetadata(type_metadata),
-            None,
-            IssuerRegistration::new_mock(),
-        );
-        let attestation_id = stored.attestation_id();
-
-        wallet
-            .mut_storage()
-            .expect_fetch_unique_attestations_by_credential_kinds()
-            .return_once(move |_| Ok(vec![stored]));
-
-        let pid_config = wallet.config_repository.get().pid_attributes.clone();
-        let mut matcher = wallet
-            .fetch_renewal_matcher(
-                incoming
-                    .iter()
-                    .map(|(format, contents)| CredentialKind::new(*format, contents.attestation_type.clone()))
-                    .collect(),
-                purpose.is_some().then_some(&pid_config),
-            )
-            .await
-            .expect("fetching the renewal matcher should succeed");
-
-        for (index, (format, contents)) in incoming.iter().enumerate() {
-            let expected_id = expect_fixed_index
-                .is_some_and(|expected_index| expected_index == index)
-                .then_some(attestation_id);
-
-            assert_eq!(matcher(*format, contents), expected_id);
-        }
     }
 
     #[tokio::test]
@@ -3174,14 +3027,73 @@ mod tests {
         assert!(wallet.session.is_none());
     }
 
-    #[test]
-    fn test_renewal_matcher() {
-        let ca = Ca::generate_mock();
-        let issuer_key_pair = ca.generate_issuer_mock().unwrap();
+    /// A configured SD-JWT PID attestation type other than [`PID_ATTESTATION_TYPE`].
+    const OTHER_PID_ATTESTATION_TYPE: &str = "urn:example:pid:nl:2";
 
+    /// Tests which incoming credential, if any, renews a single stored SD-JWT attestation of `attestation_type`. An
+    /// incoming credential of `attestation_type` is created for each of `incoming_formats`, with `modifier` applied to
+    /// its contents.
+    #[rstest]
+    // An attestation that is identical to the stored one renews it.
+    #[case::identical(false, vec_nonempty![Format::SdJwt], "some_attestation_type", Some(0), |contents| contents)]
+    // An attestation that has a different format but is otherwise identical does not renew the stored one.
+    #[case::identical_mdoc(false, vec_nonempty![Format::MsoMdoc], "some_attestation_type", None, |contents| contents)]
+    // Of two identical attestations, only the first one renews the stored one.
+    #[case::multiple_identical(
+        false, vec_nonempty![Format::SdJwt, Format::SdJwt], "some_attestation_type", Some(0), |contents| contents
+    )]
+    // Only the attestation in the format of the stored one renews it, also when it comes after one that renews nothing.
+    #[case::multiple_formats1(
+        false, vec_nonempty![Format::SdJwt, Format::MsoMdoc], "some_attestation_type", Some(0), |contents| contents
+    )]
+    #[case::multiple_formats2(
+        false, vec_nonempty![Format::MsoMdoc, Format::SdJwt], "some_attestation_type", Some(1), |contents| contents
+    )]
+    // An attestation with a different attestation type does not renew the stored one.
+    #[case::different_attestation_type(
+        false, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
+            contents.attestation_type = String::from("some_other_attestation_type");
+            contents
+        }
+    )]
+    // An attestation with a newer nbf does not renew the stored one.
+    #[case::newer_nbf(
+        false, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
+            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
+            contents
+        }
+    )]
+    // During PID issuance, a PID renews the stored PID of the same format, even when other attestations would not...
+    #[case::pid_identical(true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |contents| contents)]
+    #[case::pid_newer_nbf(
+        true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |mut contents: CredentialContents| {
+            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
+            contents
+        }
+    )]
+    #[case::pid_other_attestation_type(
+        true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |mut contents: CredentialContents| {
+            contents.attestation_type = OTHER_PID_ATTESTATION_TYPE.to_string();
+            contents
+        }
+    )]
+    // ...but not a stored PID of another format.
+    #[case::pid_multiple_formats1(
+        true, vec_nonempty![Format::SdJwt, Format::MsoMdoc], PID_ATTESTATION_TYPE, Some(0), |contents| contents
+    )]
+    #[case::pid_multiple_formats2(
+        true, vec_nonempty![Format::MsoMdoc, Format::SdJwt], PID_ATTESTATION_TYPE, Some(1), |contents| contents
+    )]
+    fn test_renewal_matcher(
+        #[case] pid_issuance: bool,
+        #[case] incoming_formats: VecNonEmpty<Format>,
+        #[case] attestation_type: &str,
+        #[case] expected_renewing_index: Option<usize>,
+        #[case] modifier: impl Fn(CredentialContents) -> CredentialContents,
+    ) {
         let time_generator = MockTimeGenerator::default();
 
-        let (payload, metadata) = create_example_pid_credential_payload(&time_generator, Format::SdJwt);
+        let (payload, metadata) = create_example_credential_payload(&time_generator, Format::SdJwt, attestation_type);
         let OfferedCredentialMetadata::TypeMetadata {
             normalized: type_metadata,
             ..
@@ -3189,78 +3101,29 @@ mod tests {
         else {
             panic!("an SD-JWT should be described by Type Metadata");
         };
-        let sd_jwt = payload
-            .into_signed_sd_jwt(Some(&type_metadata), &issuer_key_pair)
-            .now_or_never()
-            .unwrap()
-            .unwrap();
-
-        let attestation_id = Uuid::new_v4();
-        let stored = StoredAttestationCopy::new(
-            attestation_id,
-            Uuid::new_v4(),
-            ValidityWindow::new_valid_mock(),
-            WithKeyIdentifier {
-                key_identifier: "sd_jwt_key_identifier".to_string(),
-                data: StoredAttestation::SdJwt(DecodedSdJwt::try_from(sd_jwt.into_verified()).unwrap()),
-            },
+        let stored = example_stored_attestation_copy(
+            Format::SdJwt,
+            payload,
             StoredAttestationMetadata::TypeMetadata(type_metadata),
-            None,
-            IssuerRegistration::new_mock(),
+            &SigningKey::generate(),
         );
+        let stored_id = stored.attestation_id();
 
-        // When the attestation already exists in the database, we expect the identity to be known.
-        let (CredentialPayload { contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(Format::SdJwt, &contents), Some(attestation_id));
+        // Configure a second SD-JWT PID attestation type.
+        let mut pid_config = test::create_wallet_configuration().pid_attributes;
+        let pid_claims = pid_config.sd_jwt[PID_ATTESTATION_TYPE].clone();
+        pid_config
+            .sd_jwt
+            .insert(OTHER_PID_ATTESTATION_TYPE.to_string(), pid_claims);
 
-        // When the existing attestation has a different format, the identity is None.
-        let (CredentialPayload { contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::MsoMdoc);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(Format::MsoMdoc, &contents), None);
+        let mut matcher = renewal_matcher(vec![stored], pid_issuance.then_some(&pid_config), &time_generator);
 
-        // When the same attestation is offered twice, we expect only the first identity to be known.
-        let (CredentialPayload { contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(Format::SdJwt, &contents), Some(attestation_id));
-        assert_eq!(matcher(Format::SdJwt, &contents), None);
+        for (index, format) in incoming_formats.into_iter().enumerate() {
+            let (payload, _) = create_example_credential_payload(&time_generator, format, attestation_type);
+            let expected_id = (expected_renewing_index == Some(index)).then_some(stored_id);
 
-        // When the attestation already exists in the database, but the incoming one has a newer nbf, it should be
-        // considered as a new attestation and the identity is None.
-        let (CredentialPayload { mut contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
-        contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(Format::SdJwt, &contents), None);
-
-        // When the attestation doesn't exists in the database, the identity is None.
-        let (CredentialPayload { mut contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
-        contents.attestation_type = String::from("att_type_1");
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(Format::SdJwt, &contents), None);
-
-        // If the attestation is the PID, then its identity should match the identity of a stored PID
-        // even when that wouldn't be the case for non-PID attestations.
-        let paths = SdJwtPidClaims {
-            login_path: vec_nonempty!["login".parse().unwrap()],
-            recovery_code_path: vec_nonempty!["recovery_code".parse().unwrap()],
-        };
-        let pid_config: PidAttributesConfiguration = PidAttributesConfiguration {
-            mso_mdoc: HashMap::new(),
-            sd_jwt: HashMap::from([
-                (PID_ATTESTATION_TYPE.to_string(), paths.clone()),
-                ("att_type_1".to_string(), paths),
-            ]),
-        };
-        let (CredentialPayload { mut contents, .. }, _) =
-            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
-        contents.attestation_type = String::from("att_type_1");
-        let mut matcher = renewal_matcher(vec![stored], Some(&pid_config), &time_generator);
-        assert_eq!(matcher(Format::SdJwt, &contents), Some(attestation_id));
+            assert_eq!(matcher(format, &modifier(payload.contents)), expected_id);
+        }
     }
 
     /// When several stored attestations match, the oldest one according to its UUIDv7 attestation id is matched first,
