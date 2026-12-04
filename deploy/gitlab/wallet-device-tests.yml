@@ -6,7 +6,7 @@ test-ios-wallet-device:
     - job: automation-tests-load-device-config
       artifacts: true
   rules:
-    - !reference [.merge-request-full-override, rules]
+    - !reference [.full-mr-child, rules]
     - !reference [.ios-wallet-device-rules, rules]
   before_script:
     - !reference [.install-ios-signing, before_script]
@@ -37,7 +37,7 @@ test-android-wallet-device:
     - job: automation-tests-load-device-config
       artifacts: true
   rules:
-    - !reference [.merge-request-full-override, rules]
+    - !reference [.full-mr-child, rules]
     - !reference [.android-wallet-device-rules, rules]
   before_script:
     - export PATH="$ANDROID_HOME/platform-tools:$HOME/.cargo/bin:$HOME/.rbenv/shims:$HOME/.rbenv/bin:$PATH"

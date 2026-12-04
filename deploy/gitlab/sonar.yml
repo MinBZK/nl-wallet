@@ -5,7 +5,7 @@
   variables:
     GIT_STRATEGY: clone
   before_script: |
-    if [[ $CI_PIPELINE_SOURCE == "merge_request_event" ]]; then
+    if [[ -n ${CI_MERGE_REQUEST_ID:-} ]]; then
       QUALITY_GATE_WAIT="true"
     else
       QUALITY_GATE_WAIT="false"
