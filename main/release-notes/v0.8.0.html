@@ -330,6 +330,9 @@ card via DigiD” and “Back” buttons.</p></li>
 <li><p>The NL Wallet logo on the revocation portal, the admin portal, the demo pages
 and <code class="docutils literal notranslate"><span class="pre">wallet_web</span></code> (on high-resolution screens) is no longer blurry in Safari on
 iOS.</p></li>
+<li><p>Disclosure and issuance sessions on the servers now expire as soon as
+<code class="docutils literal notranslate"><span class="pre">storage.expiration_minutes</span></code> has passed. Before, a session only expired at
+the next periodic cleanup, which could be minutes later.</p></li>
 </ul>
 </section>
 <section id="wallet-app-improvements">
