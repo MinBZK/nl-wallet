@@ -1,3 +1,12 @@
+//! The Wallet Instance Attestation (WIA) and its proof of possession, used for
+//! [OAuth 2.0 Attestation-Based Client Authentication](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07).
+//!
+//! We implement draft -07 of that specification, the version that
+//! [OpenID4VCI 1.0, section 14.7](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-14.7)
+//! references. As a client, the wallet is also compatible with Authorization Servers that implement later drafts, up
+//! to and including -12: the WIA includes `iss` (required in -07) and `iat` (required in -12), and the PoP includes
+//! `iss` (required in -07, allowed in later drafts).
+
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -40,7 +49,7 @@ pub const WIA_POP_JWT_TYP: &str = "oauth-client-attestation-pop+jwt";
 
 /// The `token_endpoint_auth_methods_supported` value for Attestation-Based Client Authentication using a client
 /// attestation PoP JWT, as defined by
-/// [draft-ietf-oauth-attestation-based-client-auth](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-10#name-authorization-server-and-re).
+/// [draft-ietf-oauth-attestation-based-client-auth-07](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-10.1).
 pub const WIA_CLIENT_AUTH_METHOD: &str = "attest_jwt_client_auth";
 
 // Returns the JWS validation for WIA verification.

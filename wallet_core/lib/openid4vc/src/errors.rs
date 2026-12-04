@@ -107,15 +107,15 @@ pub enum ParErrorCode {
     UseDpopNonce,
 
     /// The next WIA PoP must carry the challenge supplied in this response.
-    /// See <https://www.ietf.org/archive/id/draft-ietf-oauth-attestation-based-client-auth-12.html#section-6.1>.
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.1.1>.
     UseAttestationChallenge,
 
     /// Invalid Client Attestation / WIA.
-    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-7.4-2.2.1>
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.3.1>
     InvalidClientAttestation,
 
     /// Client Attestation / WIA is valid but not fresh enough.
-    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-7.4-2.3.1>
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.2.1>
     UseFreshAttestation,
 }
 
@@ -146,15 +146,15 @@ pub enum VciTokenErrorCode {
     UseDpopNonce,
 
     /// The next WIA PoP must carry the challenge supplied in this response.
-    /// See <https://www.ietf.org/archive/id/draft-ietf-oauth-attestation-based-client-auth-12.html#section-6.1>.
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.1.1>.
     UseAttestationChallenge,
 
     /// Invalid Client Attestation / WIA.
-    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-7.4-2.2.1>
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.3.1>
     InvalidClientAttestation,
 
     /// Client Attestation / WIA is valid but not fresh enough.
-    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-7.4-2.3.1>
+    /// See <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-6.2-4.2.1>
     UseFreshAttestation,
 
     /// This can be returned in case of internal server errors, i.e. with HTTP status code 5xx.

@@ -205,7 +205,7 @@ where
         }
 
         // `verify_wia()` checks that the WIA's `sub` matches `client_id`.
-        // <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-7.1-2.7.1>
+        // <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-9-2.13.1>
         self.issuer
             .verify_wia(wia_disclosure, Some(&request.auth_request.oauth_request.client_id))
             .await

@@ -500,7 +500,7 @@ impl<K, L> IssuerData<K, L> {
         client_id: Option<&str>,
     ) -> Result<(WiaClaims, Option<Nonce>), WiaVerificationError> {
         // The RFC says we should use the Issuer Identifier of the Authorization for this (see
-        // https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-5.1-5.1.1.)
+        // <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-5.2-5.2.1>)
         // In this implementation, that coincides with the Issuer Identifier of the OpenID4VCI issuer.
         let expected_aud = self.metadata.credential_issuer.as_ref();
 
