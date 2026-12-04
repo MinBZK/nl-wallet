@@ -400,7 +400,7 @@ where
             // Open the database, if necessary.
             StorageState::Unopened => match storage.open().await {
                 Err(StorageError::KeyFile(error)) if error.is_device_locked() => {
-                    // Startup can race the OS making protected keys available during unlock.
+                    // During unlock, startup can try to open the database before the OS makes its key available.
                     tokio::time::sleep(DEVICE_UNLOCK_RETRY_DELAY).await;
                     storage.open().await?;
                 }
