@@ -1,7 +1,7 @@
 # All four real-device suites build PlatformSupport and use the same Mac BLE reader.
 .device-test-rules:
   rules:
-    - !reference [.default-or-full-merge-request, rules]
+    - !reference [.default-branch, rules]
     - &device-test-mr
       if: $CI_PIPELINE_SOURCE == "merge_request_event"
       interruptible: true

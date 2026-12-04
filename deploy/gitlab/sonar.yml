@@ -42,7 +42,7 @@ sonar-rust:
 
 sonar-flutter:
   extends: .default-sonar
-  rules: !reference [.rules-flutter, rules]
+  rules: !reference [test-flutter, rules]
   needs:
     - job: test-flutter
       artifacts: true

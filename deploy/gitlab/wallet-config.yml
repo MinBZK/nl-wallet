@@ -17,7 +17,7 @@ wallet-config-ont:
       artifacts: true
   rules:
     - !reference [.on-schedule-nightly-performance-test, rules]
-    - !reference [.default-or-full-merge-request, rules]
+    - !reference [.rules-rust, rules]
 
 wallet-config-demo:
   extends: .wallet-config

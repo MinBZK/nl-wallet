@@ -6,6 +6,7 @@ test-ios-platform-support-device:
     - job: automation-tests-load-device-config
       artifacts: true
   rules:
+    - !reference [.merge-request-full-override, rules]
     - !reference [.ios-device-rules, rules]
     - !reference [.platform-support-ci-rules, rules]
   before_script:
@@ -42,6 +43,7 @@ test-android-platform-support-device:
     - job: automation-tests-load-device-config
       artifacts: true
   rules:
+    - !reference [.merge-request-full-override, rules]
     - !reference [.android-device-rules, rules]
     - !reference [.platform-support-ci-rules, rules]
   before_script:

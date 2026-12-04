@@ -102,10 +102,7 @@ automation-tests-load-device-config:
   stage: init
   rules:
     - !reference [.on-schedule-automation, rules]
-    - !reference [test-ios-platform-support-device, rules]
-    - !reference [test-android-platform-support-device, rules]
-    - !reference [test-ios-wallet-device, rules]
-    - !reference [test-android-wallet-device, rules]
+    - !reference [.default-or-merge-request, rules]
   script:
     - |
       SECRET_JSON=$(kubectl get secret nl-wallet-macmini -o json)
