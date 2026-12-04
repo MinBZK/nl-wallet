@@ -6,11 +6,10 @@
         - .gradle/caches/build-cache-1
         # No cache for downloaded modules as these jobs download from Nexus
         - .gradle/wrapper
-        - uiautomation/.gradle/configuration-cache
       policy: $CACHE_POLICY
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-    GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.configuration-cache=true
+    GRADLE_OPTS: -Dorg.gradle.caching=true
 
 automation-compile-check:
   extends: .automation-cache
