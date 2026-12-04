@@ -301,15 +301,22 @@ mod example_constructors {
 
     impl TypeMetadataDocuments {
         /// Construct a [`TypeMetadataDocuments`] chain for transmission by JSON encoding an ordered sequence of
-        /// [`TypeMetadata`] values, starting at the root. Note that the `extends*` fields of these types will be
-        /// overwritten in order to construct this chain and have the resource integrity values match the encoded JSON.
+        /// [`TypeMetadata`] values. The sequence is ordered from leaf to root (the same order as
+        /// [`SortedTypeMetadataDocuments`](super::SortedTypeMetadataDocuments)). The `vct` and resource integrity of the
+        /// leaf document are returned alongside the chain.
+        ///
+        /// Note that the `extends*` fields of these types will be overwritten in order to construct this chain and have
+        /// the resource integrity values match the encoded JSON.
         pub fn new_metadata_chain(
             metadata: VecNonEmpty<TypeMetadata>,
         ) -> Result<(String, Integrity, Self), serde_json::Error> {
             let mut next_extends: Option<(String, Integrity)> = None;
 
-            let documents = metadata
+            // Encode from root to leaf, as each document references the resource integrity of the encoded document it
+            // extends. The result is reversed afterwards to restore the leaf to root order.
+            let mut documents = metadata
                 .into_nonempty_iter()
+                .rev()
                 .map(|metadata| {
                     let mut unchecked_metadata = metadata.into_inner();
                     if let Some((extends, extends_integrity)) = next_extends.take() {
@@ -326,6 +333,7 @@ mod example_constructors {
                     Ok(json)
                 })
                 .collect::<Result<VecNonEmpty<_>, serde_json::Error>>()?;
+            documents.reverse();
 
             let (vct, integrity) = next_extends.take().unwrap();
 
@@ -543,7 +551,7 @@ mod test {
         let example_metadata = TypeMetadata::try_new(example_metadata).unwrap();
 
         let (vct, _, documents) =
-            TypeMetadataDocuments::new_metadata_chain(vec_nonempty![TypeMetadata::example_v2(), example_metadata])
+            TypeMetadataDocuments::new_metadata_chain(vec_nonempty![example_metadata, TypeMetadata::example_v2()])
                 .unwrap();
 
         let error = documents
