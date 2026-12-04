@@ -260,24 +260,43 @@ impl ObjectClaims {
 
 #[derive(Debug, Error, PartialEq)]
 pub enum NonSelectivelyDisclosableClaimsError {
-    #[error("invalid disclosure")]
+    #[error("invalid disclosure: {0}")]
     Disclosure(#[source] ClaimError),
 }
 
-/// Plain claims grouped by the disclosure that reveals them. The empty path identifies the issuer-signed payload.
-/// Disclosure paths use indices in the decoded array so copies can be compared independently of salts and decoys.
+/// Plain claims grouped by where they are revealed.
 #[derive(Debug, PartialEq, Eq)]
-pub struct ClaimDisclosability(IndexMap<Vec<ClaimPath>, IndexSet<VecNonEmpty<ClaimPath>>>);
+pub struct ClaimDisclosability {
+    /// Plain claims in the issuer-signed payload.
+    payload: IndexSet<VecNonEmpty<ClaimPath>>,
+    /// Plain claims relative to each disclosure. Keys use decoded array indices so copies can be compared
+    /// independently of salts and decoys.
+    disclosures: IndexMap<VecNonEmpty<ClaimPath>, IndexSet<VecNonEmpty<ClaimPath>>>,
+}
 
 impl ClaimDisclosability {
     pub(crate) fn from_claims(
         claims: &ClaimValue,
         disclosures: &IndexMap<String, Disclosure>,
     ) -> Result<Self, NonSelectivelyDisclosableClaimsError> {
-        let mut result = Self(IndexMap::new());
-        let plain = result.collect_plain_claims(claims, disclosures, &mut Vec::new())?;
-        result.0.insert(Vec::new(), plain);
+        let mut result = Self {
+            payload: IndexSet::new(),
+            disclosures: IndexMap::new(),
+        };
+        result.payload = result.collect_plain_claims(claims, disclosures, &mut Vec::new())?;
         Ok(result)
+    }
+
+    fn record_disclosure(&mut self, parent: &[ClaimPath], step: ClaimPath, children: IndexSet<VecNonEmpty<ClaimPath>>) {
+        let path = match parent.split_first() {
+            Some((first, rest)) => {
+                let mut path = vec_nonempty![first.clone()];
+                path.extend(rest.iter().cloned().chain([step]));
+                path
+            }
+            None => vec_nonempty![step],
+        };
+        self.disclosures.entry(path).or_default().extend(children);
     }
 
     /// Return the plain paths relative to this value. Each nested disclosure starts its own group at its
@@ -305,10 +324,11 @@ impl ClaimDisclosability {
                         .content
                         .try_as_object_property(digest)
                         .map_err(NonSelectivelyDisclosableClaimsError::Disclosure)?;
-                    path.push(ClaimPath::SelectByKey(name.to_string()));
+                    let key = ClaimPath::SelectByKey(name.to_string());
+                    path.push(key.clone());
                     let children = self.collect_plain_claims(child, disclosures, path)?;
-                    self.0.entry(path.clone()).or_default().extend(children);
                     path.pop();
+                    self.record_disclosure(path, key, children);
                 }
             }
             ClaimValue::Array(array) => {
@@ -322,13 +342,13 @@ impl ClaimDisclosability {
                     };
                     path.push(ClaimPath::SelectByIndex(index));
                     let children = self.collect_plain_claims(child, disclosures, path)?;
+                    path.pop();
                     match element {
                         ArrayClaim::Hash { .. } => {
-                            self.0.entry(path.clone()).or_default().extend(children);
+                            self.record_disclosure(path, ClaimPath::SelectByIndex(index), children);
                         }
                         ArrayClaim::Value(_) => plain.extend(prefix_all(children, ClaimPath::SelectAll)),
                     }
-                    path.pop();
                     index += 1;
                 }
             }
@@ -339,7 +359,7 @@ impl ClaimDisclosability {
 
     /// Collect the plain paths visible with this set of disclosures, using `SelectAll` for array elements.
     pub fn non_selectively_disclosable_claims(self) -> IndexSet<VecNonEmpty<ClaimPath>> {
-        self.0
+        self.disclosures
             .into_iter()
             .flat_map(|(prefix, claims)| {
                 let prefix = prefix
@@ -356,6 +376,7 @@ impl ClaimDisclosability {
                     claim
                 })
             })
+            .chain(self.payload)
             .collect()
     }
 }
@@ -954,7 +975,7 @@ mod tests {
         let (digest, element) = array_disclosure(json!({"city": "Utrecht"}));
         let analyze = |addresses| {
             let (parent_digest, parent) = object_disclosure("addresses", addresses);
-            let claims = serde_json::from_value(json!({"_sd": [parent_digest]})).unwrap();
+            let claims = serde_json::from_value(json!({"country": "NL", "_sd": [parent_digest]})).unwrap();
             let disclosures = IndexMap::from([(parent_digest, parent), (digest.clone(), element.clone())]);
             ClaimDisclosability::from_claims(&claims, &disclosures).unwrap()
         };
@@ -962,10 +983,27 @@ mod tests {
         let with_decoys = analyze(json!([{"...": "decoy"}, {"...": digest}, {"...": "another decoy"}]));
 
         assert_eq!(with_decoys, plain);
+        assert_eq!(plain.payload, IndexSet::from([ClaimPath::select_by_keys(&["country"])]));
+        assert!(plain.disclosures[&ClaimPath::select_by_keys(&["addresses"])].is_empty());
         assert_eq!(
             plain.non_selectively_disclosable_claims(),
-            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(json!([["addresses", null, "city"]])).unwrap()
+            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(json!([
+                ["addresses", null, "city"],
+                ["country"]
+            ]))
+            .unwrap()
         );
+    }
+
+    #[test]
+    fn test_invalid_disclosure_includes_source_in_message() {
+        let (digest, element) = array_disclosure(json!("NL"));
+        let claims = serde_json::from_value(json!({"_sd": [digest]})).unwrap();
+        let error = ClaimDisclosability::from_claims(&claims, &IndexMap::from([(digest, element)])).unwrap_err();
+
+        let NonSelectivelyDisclosableClaimsError::Disclosure(source) = &error;
+        assert_matches!(source, ClaimError::DisclosureTypeMismatch { .. });
+        assert_eq!(error.to_string(), format!("invalid disclosure: {source}"));
     }
 
     #[rstest]
