@@ -1426,37 +1426,29 @@ mod test {
     }
 
     #[rstest]
-    #[case::authorization_code_by_value(IssuanceDiscoveryScenario::AuthorizationCode, CredentialOfferType::ByValue)]
-    #[case::authorization_code_by_reference_dutch(
-        IssuanceDiscoveryScenario::AuthorizationCode,
-        CredentialOfferType::ByReference("nl".parse().unwrap())
-    )]
-    #[case::pre_authorized_code_by_value(IssuanceDiscoveryScenario::PreAuthorizedCode, CredentialOfferType::ByValue)]
-    #[case::pre_authorized_code_by_reference_english(
-        IssuanceDiscoveryScenario::PreAuthorizedCode,
-        CredentialOfferType::ByReference("en".parse().unwrap())
-    )]
-    #[case::no_grants(
-        IssuanceDiscoveryScenario::NoGrants { has_grant_types_supported: true },
-        CredentialOfferType::ByValue
-    )]
-    #[case::no_grants_no_grant_types(
-        IssuanceDiscoveryScenario::NoGrants { has_grant_types_supported: false },
-        CredentialOfferType::ByValue
-    )]
-    #[case::empty_grants(
-        IssuanceDiscoveryScenario::EmptyGrants { has_grant_types_supported: true },
-        CredentialOfferType::ByValue
-    )]
-    #[case::empty_grants_no_grant_types(
-        IssuanceDiscoveryScenario::EmptyGrants { has_grant_types_supported: false },
-        CredentialOfferType::ByValue
-    )]
+    #[case::authorization_code(IssuanceDiscoveryScenario::AuthorizationCode)]
+    #[case::pre_authorized_code(IssuanceDiscoveryScenario::PreAuthorizedCode)]
+    #[case::no_grants(IssuanceDiscoveryScenario::NoGrants { has_grant_types_supported: true })]
+    #[case::no_grants_no_grant_types(IssuanceDiscoveryScenario::NoGrants { has_grant_types_supported: false })]
+    #[case::empty_grants(IssuanceDiscoveryScenario::EmptyGrants { has_grant_types_supported: true })]
+    #[case::empty_grants_no_grant_types(IssuanceDiscoveryScenario::EmptyGrants { has_grant_types_supported: false })]
     #[tokio::test]
     async fn http_issuance_discovery_start(
         #[case] scenario: IssuanceDiscoveryScenario,
-        #[case] credential_offer_type: CredentialOfferType,
-        #[values(true, false)] has_credential_preview_endpoint: bool,
+        #[values(
+            /// by_value
+            CredentialOfferType::ByValue,
+            /// by_reference
+            CredentialOfferType::ByReference("nl".parse().unwrap()),
+        )]
+        credential_offer_type: CredentialOfferType,
+        #[values(
+            /// with_credential_preview_endpoint
+            true,
+            /// without_credential_preview_endpoint
+            false,
+        )]
+        has_credential_preview_endpoint: bool,
     ) {
         // Start a mock issuance server, which may or may not have a "grant_types_supported" field.
         let has_grant_types_supported = match &scenario {
