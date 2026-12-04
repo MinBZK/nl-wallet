@@ -171,13 +171,19 @@ IOS_DEVICE_UDID=<device-udid> bundle exec fastlane ios test_wallet_device
 ANDROID_SERIAL=<adb-serial> bundle exec fastlane android test_wallet_device
 ```
 
-`deploy/gitlab/wallet-device-tests.yml` runs `test-ios-wallet-device` and `test-android-wallet-device`
-on the Mac mini in regular default-branch pipelines. On merge requests, changes to the Mac reader,
-the Rust proximity disclosure implementation or the shared Rust scenario runner select both jobs.
-Each platform also runs for changes to its native `CloseProximityDisclosureTests` file. For other changes,
-select **Run** next to the desired job in the MR pipeline to start it manually. Both jobs share
-`real-device-automation-tests` with the PlatformSupport and other device jobs to prevent
-simultaneous access to the phones and Mac BLE reader.
+The Mac mini runs `test-ios-wallet-device` and `test-android-wallet-device` in regular pipelines on
+the default branch. They share the `real-device-automation-tests` resource group with PlatformSupport
+and the other device jobs so only one suite uses the phones and Mac BLE reader at a time.
+
+On a merge request, CI runs both jobs when you change any of these files.
+
+- The Mac reader (`disclosure_mac_reader.swift`) or the wallet's `close_proximity_disclosure.rs`
+- Any Rust file under `hardware_test/`, where the shared scenarios and fixtures live
+- This crate's `Cargo.toml` or anything under `src/`
+- The job definitions in `deploy/gitlab/wallet-device-tests.yml`
+
+If you only change one platform's `CloseProximityDisclosureTests` file, CI runs that platform's job.
+For other changes, open the merge request pipeline and select **Run** next to the job you want.
 
 The iOS job publishes `fastlane/test_output/wallet-device.junit`, `wallet-device.log`, and
 `WalletDevice.xcresult`. Coverage is enabled in its test plan and retained in the result bundle.
