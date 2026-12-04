@@ -7,6 +7,7 @@ use chrono::Utc;
 use derive_more::AsRef;
 use derive_more::From;
 use hsm::model::encrypted::Encrypted;
+use hsm::model::encrypted::SivEncrypted;
 use hsm::model::wrapped_key::WrappedKey;
 use measure::measure;
 use p256::ecdsa::VerifyingKey;
@@ -14,6 +15,7 @@ use semver::Version;
 use utils::vec_at_least::VecNonEmptyUnique;
 use uuid;
 use uuid::Uuid;
+use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
 use wallet_account::messages::transfer::TransferSessionState;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
@@ -245,9 +247,9 @@ impl WalletUserRepository for Repositories {
     async fn find_wallet_user_by_revocation_code(
         &self,
         transaction: &Self::TransactionType,
-        revocation_code_hmac: &[u8],
+        candidates: &[WithKid<SivEncrypted<RevocationCode>>],
     ) -> Result<WalletUserQueryResult, PersistenceError> {
-        wallet_user::find_wallet_user_by_revocation_code(transaction, revocation_code_hmac).await
+        wallet_user::find_wallet_user_by_revocation_code(transaction, candidates).await
     }
 
     #[measure(name = "nlwallet_db_operations", "service" => "database")]
@@ -727,6 +729,7 @@ pub mod mock {
     use crypto::kid::Kid;
     use dashmap::DashMap;
     use hsm::model::encrypted::Encrypted;
+    use hsm::model::encrypted::SivEncrypted;
     use hsm::model::wrapped_key::WrappedKey;
     use mockall;
     use p256::ecdsa::SigningKey;
@@ -736,6 +739,7 @@ pub mod mock {
     use utils::vec_at_least::VecNonEmptyUnique;
     use uuid::Uuid;
     use uuid::uuid;
+    use wallet_account::RevocationCode;
     use wallet_account::messages::errors::RevocationReason;
     use wallet_provider_domain::model::QueryResult;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
@@ -894,7 +898,7 @@ pub mod mock {
             async fn find_wallet_user_by_revocation_code(
                 &self,
                 transaction: &MockTransaction,
-                revocation_code_hmac: &[u8],
+                candidates: &[WithKid<SivEncrypted<RevocationCode>>],
             ) -> Result<WalletUserQueryResult, PersistenceError>;
 
             async fn find_wallet_user_ids_by_recovery_codes(
@@ -1174,7 +1178,7 @@ pub mod mock {
         pub instruction_sequence_number: u64,
         pub apple_assertion_counter: Option<AssertionCounter>,
         pub state: WalletUserState,
-        pub revocation_code_hmac: Vec<u8>,
+        pub encrypted_revocation_code: WithKid<SivEncrypted<RevocationCode>>,
         pub revocation_registration: Option<RevocationRegistration>,
         pub flags: DashMap<WalletFlag, bool>,
     }
@@ -1241,7 +1245,7 @@ pub mod mock {
                     },
                 },
                 state: self.state,
-                revocation_code_hmac: self.revocation_code_hmac.clone(),
+                encrypted_revocation_code: self.encrypted_revocation_code.clone(),
                 revocation_registration: self.revocation_registration,
                 recovery_code: None,
                 recovery_code_is_denied: false,
@@ -1271,7 +1275,7 @@ pub mod mock {
         async fn find_wallet_user_by_revocation_code(
             &self,
             _transaction: &Self::TransactionType,
-            _revocation_code_hmac: &[u8],
+            _candidates: &[WithKid<SivEncrypted<RevocationCode>>],
         ) -> Result<WalletUserQueryResult, PersistenceError> {
             Ok(QueryResult::Found(Box::new(WalletUser {
                 id: uuid!("d944f36e-ffbd-402f-b6f3-418cf4c49e08"),
@@ -1299,7 +1303,7 @@ pub mod mock {
                     },
                 },
                 state: self.state,
-                revocation_code_hmac: self.revocation_code_hmac.clone(),
+                encrypted_revocation_code: self.encrypted_revocation_code.clone(),
                 revocation_registration: self.revocation_registration,
                 recovery_code: None,
                 recovery_code_is_denied: false,

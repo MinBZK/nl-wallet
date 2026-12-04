@@ -3754,6 +3754,7 @@ dependencies = [
  "tokio",
  "tracing",
  "utils",
+ "zeroize",
 ]
 
 [[package]]

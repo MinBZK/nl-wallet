@@ -164,6 +164,7 @@ platform :android do
     show_debug_options = options[:show_debug_options] || false
     enable_wrprc_strict_mode_toggle = options[:enable_wrprc_strict_mode_toggle] || false
     show_error_details = options[:show_error_details] || false
+    show_share_app = options[:show_share_app] || false
     allow_insecure_url = options[:allow_insecure_url] || (build_mode == "debug")
     allow_release_logs = options[:allow_release_logs] || false
 
@@ -195,6 +196,7 @@ platform :android do
             "--dart-define=SHOW_DEBUG_OPTIONS=#{show_debug_options}",
             "--dart-define=ENABLE_WRPRC_STRICT_MODE_TOGGLE=#{enable_wrprc_strict_mode_toggle}",
             "--dart-define=SHOW_ERROR_DETAILS=#{show_error_details}",
+            "--dart-define=SHOW_SHARE_APP=#{show_share_app}",
             "--dart-define=ALLOW_INSECURE_URL=#{allow_insecure_url}",
       )
 
@@ -388,6 +390,7 @@ platform :ios do
     show_debug_options = options[:show_debug_options] || false
     enable_wrprc_strict_mode_toggle = options[:enable_wrprc_strict_mode_toggle] || false
     show_error_details = options[:show_error_details] || false
+    show_share_app = options[:show_share_app] || false
     allow_insecure_url = options[:allow_insecure_url] || (build_mode == "debug")
     allow_release_logs = options[:allow_release_logs] || false
 
@@ -431,6 +434,7 @@ platform :ios do
             "--dart-define=SHOW_DEBUG_OPTIONS=#{show_debug_options}",
             "--dart-define=ENABLE_WRPRC_STRICT_MODE_TOGGLE=#{enable_wrprc_strict_mode_toggle}",
             "--dart-define=SHOW_ERROR_DETAILS=#{show_error_details}",
+            "--dart-define=SHOW_SHARE_APP=#{show_share_app}",
             "--dart-define=ALLOW_INSECURE_URL=#{allow_insecure_url}",
       )
 
@@ -466,6 +470,7 @@ platform :ios do
     show_debug_options = options[:show_debug_options] || false
     enable_wrprc_strict_mode_toggle = options[:enable_wrprc_strict_mode_toggle] || false
     show_error_details = options[:show_error_details] || false
+    show_share_app = options[:show_share_app] || false
     allow_insecure_url = options[:allow_insecure_url] || (build_mode == "debug")
     allow_release_logs = options[:allow_release_logs] || false
 
@@ -501,6 +506,7 @@ platform :ios do
             "--dart-define=SHOW_DEBUG_OPTIONS=#{show_debug_options}",
             "--dart-define=ENABLE_WRPRC_STRICT_MODE_TOGGLE=#{enable_wrprc_strict_mode_toggle}",
             "--dart-define=SHOW_ERROR_DETAILS=#{show_error_details}",
+            "--dart-define=SHOW_SHARE_APP=#{show_share_app}",
             "--dart-define=ALLOW_INSECURE_URL=#{allow_insecure_url}",
       )
 

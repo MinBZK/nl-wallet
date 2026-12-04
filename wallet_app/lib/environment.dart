@@ -31,6 +31,11 @@ class Environment {
   static bool get enableWrprcStrictModeToggle =>
       const bool.fromEnvironment('ENABLE_WRPRC_STRICT_MODE_TOGGLE', defaultValue: false);
 
+  /// Includes the menu item that shares a link to the public demo page of the app, meant for the Pub build only.
+  ///
+  /// Set using: `flutter build --dart-define=SHOW_SHARE_APP=true`
+  static bool get showShareApp => const bool.fromEnvironment('SHOW_SHARE_APP', defaultValue: false);
+
   /// Indicates whether the application is currently running in a test environment.
   static bool get isTest => Platform.environment.containsKey('FLUTTER_TEST');
 
