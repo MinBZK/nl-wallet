@@ -1,14 +1,27 @@
 # MR pipelines select component checks from the diff against the target branch.
 
+.merge-request:
+  rules:
+    - &mr-rule
+      if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      interruptible: true
+      variables:
+        CACHE_POLICY: pull
+
+.merge-request-manual:
+  rules:
+    - <<: *mr-rule
+      when: manual
+      # Manual jobs declared in rules block the pipeline by default.
+      allow_failure: true
+
 .merge-request-full-override:
   # For a full run, set MR_FULL_PIPELINE=true or add the ci:full label
   # and start a new pipeline from the MR's Pipelines tab.
   rules:
     - &full-mr
+      <<: *mr-rule
       if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($MR_FULL_PIPELINE == "true" || $CI_MERGE_REQUEST_LABELS =~ /(^|,)ci:full(,|$)/)'
-      interruptible: true
-      variables:
-        CACHE_POLICY: pull
 
 .merge-request-full:
   rules:
@@ -16,10 +29,7 @@
     # Shared tooling can affect every component. Device suites use the explicit
     # override above and the paths in device-test-rules.yml.
     - &shared-mr
-      if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
-      variables:
-        CACHE_POLICY: pull
+      <<: *mr-rule
       changes:
         - ".*" # Root tooling configuration, including .gitlab-ci.yml
         - deploy/{gitlab,gitlab-templates}/*.yml
@@ -59,39 +69,35 @@
     - !reference [.merge-request-full-manual, rules]
 
 # Shared crates, Cargo features and test fixtures can affect the whole Rust workspace.
+.rules-rust-mr-only:
+  rules:
+    - !reference [.merge-request-full, rules]
+    - <<: *mr-rule
+      changes: [wallet_core/**/*]
+
 .rules-rust:
   rules:
-    - !reference [.default-or-full-merge-request, rules]
-    - &rust-mr
-      if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
-      variables:
-        CACHE_POLICY: pull
-      changes: [wallet_core/**/*]
+    - !reference [.default-branch, rules]
+    - !reference [.rules-rust-mr-only, rules]
 
 .rules-rust-integration:
   rules:
     - !reference [.rules-rust, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       # The integration tests read the app version when generating wallet-provider settings.
       changes: [wallet_app/pubspec.yaml]
-
-.rules-rust-mr-only:
-  rules:
-    - !reference [.merge-request-full, rules]
-    - *rust-mr
 
 .rules-flutter:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       # Rust API changes must also validate the checked-in Flutter bindings.
       changes: [wallet_app/**/*, wallet_core/**/*]
 
 .rules-rust-compilation:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       # Both mobile platforms cross-compile flutter_api.
       changes:
         - wallet_core/**/*
@@ -103,25 +109,25 @@
 .rules-web:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [wallet_web/**/*, wallet_core/**/*]
 
 .rules-web-bindings:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [wallet_core/**/*, wallet_web/lib/models/**/*]
 
 .rules-admin:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [wallet_admin_portal/**/*]
 
 .rules-documentation:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes:
         - wallet_docs/**/*
         - "**/*.md"
@@ -136,17 +142,17 @@
 .rules-browser-tests:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [browsertests/**/*]
 
 .rules-ui-automation:
   rules:
     - !reference [.merge-request-full, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [uiautomation/**/*]
 
 .rules-testreporting:
   rules:
     - !reference [.default-or-full-merge-request, rules]
-    - <<: *rust-mr
+    - <<: *mr-rule
       changes: [testreporting/**/*]
