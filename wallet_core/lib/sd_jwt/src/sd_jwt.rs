@@ -51,6 +51,7 @@ use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 
+use crate::claims::ClaimDisclosability;
 use crate::claims::ClaimType;
 use crate::claims::ClaimValue;
 use crate::claims::NonSelectivelyDisclosableClaimsError;
@@ -383,10 +384,15 @@ impl VerifiedSdJwt {
             .verify_selective_disclosability(claim_path, 0, &self.disclosures, sd_metadata)
     }
 
+    /// Determine which claims are revealed together, following the disclosures present in this SD-JWT.
+    pub fn claim_disclosability(&self) -> Result<ClaimDisclosability, NonSelectivelyDisclosableClaimsError> {
+        ClaimDisclosability::from_claims(&self.claims().claims, &self.disclosures)
+    }
+
     pub fn non_selectively_disclosable_claims(
         &self,
     ) -> Result<IndexSet<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
-        self.issuer_signed.payload().claims.non_selectively_disclosable_claims()
+        Ok(self.claim_disclosability()?.non_selectively_disclosable_claims())
     }
 }
 
