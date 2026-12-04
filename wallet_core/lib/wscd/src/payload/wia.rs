@@ -255,6 +255,7 @@ mod mock {
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
+    use std::fmt::Debug;
 
     use chrono::DateTime;
     use chrono::Duration;
@@ -276,6 +277,9 @@ mod tests {
     use p256::elliptic_curve::Generate;
     use rstest::fixture;
     use rstest::rstest;
+    use serde::Serialize;
+    use serde::de::DeserializeOwned;
+    use serde_json::Value;
     use utils::generator::Generator;
     use utils::generator::TimeGenerator;
     use utils::generator::mock::MockTimeGenerator;
@@ -369,6 +373,58 @@ mod tests {
             payload.get("challenge"),
             challenge.map(serde_json::Value::from).as_ref()
         );
+    }
+
+    /// Asserts that `claim` is omitted from the serialization when absent and rejected when `null`.
+    fn assert_optional_claim<T: Debug + Serialize + DeserializeOwned>(claims: &T, claim: &str) {
+        let Value::Object(mut payload) = serde_json::to_value(claims).unwrap() else {
+            panic!("claims should serialize to a JSON object");
+        };
+        assert!(payload.contains_key(claim), "claims should contain {claim}");
+
+        payload.remove(claim);
+        let without_claim: T = serde_json::from_value(Value::from(payload.clone())).unwrap();
+        assert_eq!(
+            serde_json::to_value(without_claim).unwrap(),
+            Value::from(payload.clone())
+        );
+
+        payload.insert(claim.to_owned(), Value::Null);
+        let error = serde_json::from_value::<T>(Value::from(payload)).unwrap_err();
+        assert!(
+            error.to_string().starts_with("invalid type: null"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[rstest]
+    fn wia_claims_optional_claim(holder_key: SigningKey, #[values("iat", "nbf", "wallet_link")] claim: &str) {
+        let mut claims = WiaClaims::new(
+            &PublicKeyRef::from(holder_key.verifying_key()),
+            ISS.to_owned(),
+            WALLET_CLIENT_ID.to_owned(),
+            (Utc::now() + Duration::hours(1)).into(),
+            WiaWalletInfo::new_mock(),
+            TimeBoundedStatusClaim::new_mock(),
+            &MockTimeGenerator::default(),
+        )
+        .unwrap();
+        claims.wallet_info.wallet_link = Some("https://wallet.example.com/".parse().unwrap());
+
+        assert_optional_claim(&claims, claim);
+    }
+
+    #[test]
+    fn wia_pop_claims_optional_claim() {
+        let claims = WiaPopClaims {
+            iss: WALLET_CLIENT_ID.to_owned(),
+            aud: AUD.to_owned(),
+            iat: Utc::now().into(),
+            jti: "jti".to_owned(),
+            challenge: Some(Nonce::new_random()),
+        };
+
+        assert_optional_claim(&claims, "challenge");
     }
 
     #[rstest]
