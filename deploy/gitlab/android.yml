@@ -55,7 +55,10 @@ test-android:
 ### Android building
 .build-android-app:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
-  extends: [.sentry-env, .android-cache, .ruby-cache]
+  extends: .sentry-env
+  cache:
+    - !reference [.android-cache, cache]
+    - !reference [.ruby-cache, cache]
   tags:
     - linux
   stage: build
