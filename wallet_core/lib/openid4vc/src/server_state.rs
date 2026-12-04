@@ -332,14 +332,23 @@ pub mod test {
         // Get the mock time.
         let t1 = *mock_time.read();
 
-        // Create new session state, this should be present in the store after cleanup, as the time has not advanced.
+        // Create new active session state and update it to the requested progress, so that the cleanup is tested on
+        // updated session state. This should be present in the store after cleanup, as the time has not advanced.
+        let session = SessionState {
+            data: T::from(Progress::Active),
+            token: token.clone(),
+            last_active: t1,
+        };
+
+        session_store.write(session, true).await.unwrap();
+
         let session = SessionState {
             data: T::from(session_progress),
             token: token.clone(),
             last_active: t1,
         };
 
-        session_store.write(session, true).await.unwrap();
+        session_store.write(session, false).await.unwrap();
         session_store.cleanup().await.unwrap();
 
         let _ = session_store.get(&token).await.expect("should succeed");
