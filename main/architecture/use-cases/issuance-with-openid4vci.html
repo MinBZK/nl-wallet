@@ -580,7 +580,7 @@ inside an <a class="reference external" href="https://openid.net/specs/openid-4-
 issuer’s <code class="docutils literal notranslate"><span class="pre">/token</span></code> endpoint with
 <code class="docutils literal notranslate"><span class="pre">grant_type=urn:ietf:params:oauth:grant-type:pre-authorized_code</span></code>,
 authenticating itself with a Wallet Instance Attestation (WIA) sent in HTTP
-headers (<a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09">OAuth 2.0 Attestation-Based Client Authentication</a>); the issuer
+headers (<a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07">OAuth 2.0 Attestation-Based Client Authentication</a>); the issuer
 verifies the WIA and loads the session keyed by the code to find the attributes
 to issue (this grant carries no PKCE). The wallet then obtains a <code class="docutils literal notranslate"><span class="pre">c_nonce</span></code> from
 the issuer’s <a class="reference external" href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#name-nonce-endpoint">nonce endpoint</a> and exchanges proofs of possession for
@@ -645,7 +645,7 @@ parameters are sent server-to-server and the browser only carries a
 <li><p><a class="reference external" href="https://www.rfc-editor.org/rfc/rfc7636">PKCE</a> with <code class="docutils literal notranslate"><span class="pre">S256</span></code> is required;</p></li>
 <li><p>The wallet authenticates itself at both <code class="docutils literal notranslate"><span class="pre">/par</span></code> and <code class="docutils literal notranslate"><span class="pre">/token</span></code> with a Wallet
 Instance Attestation (WIA), carried in <code class="docutils literal notranslate"><span class="pre">OAuth-Client-Attestation</span></code> and
-<code class="docutils literal notranslate"><span class="pre">OAuth-Client-Attestation-PoP</span></code> headers (<a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09">OAuth 2.0 Attestation-Based Client
+<code class="docutils literal notranslate"><span class="pre">OAuth-Client-Attestation-PoP</span></code> headers (<a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07">OAuth 2.0 Attestation-Based Client
 Authentication</a>);</p></li>
 <li><p>Access tokens are sender-constrained with <a class="reference external" href="https://www.rfc-editor.org/rfc/rfc9449">DPoP</a>. The <code class="docutils literal notranslate"><span class="pre">/token</span></code> response has
 <code class="docutils literal notranslate"><span class="pre">token_type=DPoP</span></code>, and every subsequent request at the credential issuer

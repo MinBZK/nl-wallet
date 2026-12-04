@@ -300,7 +300,7 @@ sequenceDiagram
 [6]: https://www.rfc-editor.org/rfc/rfc9126
 [7]: https://www.rfc-editor.org/rfc/rfc7636
 [8]:
-    https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09
+    https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07
 [9]: https://www.rfc-editor.org/rfc/rfc9449
 [10]:
     https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#name-nonce-endpoint
