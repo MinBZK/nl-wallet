@@ -101,15 +101,24 @@
 
 .rules-rust-compilation:
   rules:
-    - !reference [.default-or-full-merge-request, rules]
+    - !reference [.rules-rust, rules]
     - <<: *mr-rule
       # Both mobile platforms cross-compile flutter_api.
       changes:
-        - wallet_core/**/*
-        - wallet_app/android/**/*
-        - wallet_app/ios/**/*
         - wallet_app/packages/wallet_core/**/*
         - wallet_app/flutter_rust_bridge.yaml
+
+.rules-rust-compilation-android:
+  rules:
+    - !reference [.rules-rust-compilation, rules]
+    - <<: *mr-rule
+      changes: [wallet_app/android/**/*]
+
+.rules-rust-compilation-ios:
+  rules:
+    - !reference [.rules-rust-compilation, rules]
+    - <<: *mr-rule
+      changes: [wallet_app/ios/**/*]
 
 .rules-web:
   rules:

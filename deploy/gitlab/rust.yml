@@ -129,7 +129,6 @@ test-rust-doctest:
     - RUST_BACKTRACE=1 cargo test --doc --locked
 
 .test-rust-compilation:
-  rules: !reference [.rules-rust-compilation, rules]
   stage: test
   needs: []
   variables:
@@ -139,6 +138,7 @@ test-rust-doctest:
     - cd wallet_core
 
 test-rust-compilation-android:
+  rules: !reference [.rules-rust-compilation-android, rules]
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
   tags:
     - linux
@@ -148,6 +148,7 @@ test-rust-compilation-android:
 
 test-rust-compilation-ios:
   extends: [.test-rust-compilation, .env-macos-runner]
+  rules: !reference [.rules-rust-compilation-ios, rules]
   script:
     - cargo check --locked --release --package flutter_api --target aarch64-apple-ios
 
