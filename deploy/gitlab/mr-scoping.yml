@@ -12,7 +12,7 @@
 
 .merge-request-full:
   rules:
-    - *full-mr
+    - !reference [.merge-request-full-override, rules]
     # Shared tooling can affect every component. Device suites use the explicit
     # override above and the paths in device-test-rules.yml.
     - &shared-mr
