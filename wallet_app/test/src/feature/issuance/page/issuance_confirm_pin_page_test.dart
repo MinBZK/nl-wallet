@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wallet/src/domain/model/issuance/disclose_for_issuance_result.dart';
+import 'package:wallet/src/domain/model/card/wallet_card.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/feature/issuance/page/issuance_confirm_pin_for_disclosure_page.dart';
 import 'package:wallet/src/feature/pin/bloc/pin_bloc.dart';
@@ -75,8 +75,8 @@ void main() {
       expect(find.text(l10n.issuanceConfirmPinPageTitle, findRichText: true), findsNothing);
     });
 
-    testWidgets('invokes onPinValidated with the DiscloseForIssuanceResult when the pin is validated', (tester) async {
-      final expected = DiscloseForIssuanceResult.previews([WalletMockData.card]);
+    testWidgets('invokes onPinValidated with the issued cards when the pin is validated', (tester) async {
+      final expected = [WalletMockData.card];
       final bloc = _MockPinBloc();
       whenListen(
         bloc,
@@ -84,7 +84,7 @@ void main() {
         initialState: const PinEntryInProgress(0),
       );
 
-      DiscloseForIssuanceResult? result;
+      List<WalletCard>? result;
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
           bloc: bloc,

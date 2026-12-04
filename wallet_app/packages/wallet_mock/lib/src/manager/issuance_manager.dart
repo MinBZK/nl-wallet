@@ -92,6 +92,7 @@ class IssuanceManager {
             const LocalizedString(language: 'en', value: 'Uitgave'),
           ],
         );
+        _issuedForReview = true;
         return _activeIssuanceResponse!.attestations.map(_assignIdIfAlreadyInWallet).toList();
       case WalletInstructionResult_InstructionError():
         throw result.error;
@@ -103,26 +104,6 @@ class IssuanceManager {
   AttestationPresentation _assignIdIfAlreadyInWallet(AttestationPresentation attestation) {
     if (_wallet.containsAttestationType(attestation.attestationType)) return attestation.fixed();
     return attestation;
-  }
-
-  Future<WalletInstructionResult> acceptIssuance(String pin, Iterable<String> cardDocTypes /* empty = all */) async {
-    assert(_activeIssuanceResponse != null, 'Can not accept when no issuance is active');
-    final result = _pinManager.checkPin(pin);
-    switch (result) {
-      case WalletInstructionResult_Ok():
-        final selectedCards = cardDocTypes.isEmpty
-            ? _activeIssuanceResponse!.attestations
-            : _activeIssuanceResponse!.attestations
-                  .where((card) => cardDocTypes.contains(card.attestationType))
-                  .toList();
-        _wallet.add(selectedCards);
-        selectedCards.forEach(_eventLog.logIssuance);
-        _activeIssuanceResponse = null;
-        _itemsHaveBeenDisclosed = false;
-        return result;
-      case WalletInstructionResult_InstructionError():
-        throw result.error;
-    }
   }
 
   Future<IssueCredentialsResult> issueCredentialsForReview(String pin) async {
@@ -171,10 +152,7 @@ class IssuanceManager {
     switch (offerId) {
       case 'PRE_AUTH':
         _activeIssuanceResponse = kIssuanceResponses.firstWhere((it) => it.id == 'PRE-AUTH-FLOW');
-        return IssuanceStartResult.previews(_activeIssuanceResponse!.attestations);
-      case 'NO_PREVIEW':
-        _activeIssuanceResponse = kIssuanceResponses.firstWhere((it) => it.id == 'NO_PREVIEW');
-        return IssuanceStartResult.noPreviews(issuer: _activeIssuanceResponse!.attestations.first.issuer);
+        return IssuanceStartResult.authorized(issuer: _activeIssuanceResponse!.attestations.first.issuer);
       case 'AUTH':
         _activeIssuanceResponse = kIssuanceResponses.firstWhere((it) => it.id == 'AUTH-FLOW');
         return const IssuanceStartResult.authorizationUrl('mock://auth_url');

@@ -302,27 +302,6 @@ impl ErrorWithCode for TokenRequestError {
     }
 }
 
-/// Error codes for the credential preview endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, strum::Display, EnumString)]
-#[strum(serialize_all = "snake_case")]
-pub enum CredentialPreviewErrorCode {
-    InvalidRequest,
-    InvalidToken,
-    ServerError,
-}
-
-impl ErrorStatusCode for CredentialPreviewErrorCode {
-    fn status_code(&self) -> StatusCode {
-        match self {
-            Self::InvalidRequest => StatusCode::BAD_REQUEST,
-
-            Self::InvalidToken => StatusCode::UNAUTHORIZED,
-
-            Self::ServerError => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-}
-
 /// See <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-8.3.1>.
 #[derive(Debug, Clone, PartialEq, Eq, strum::Display, EnumString)]
 #[strum(serialize_all = "snake_case")]
@@ -378,9 +357,8 @@ impl ErrorWithCode for CredentialRequestError {
         match self {
             // The session backing the access token is gone (cleaned up) or in a terminal/wrong state:
             // the token is no longer valid, which per RFC 6750 is `invalid_token`. This is hit when the
-            // session expires during issuance (e.g. the holder dwells on the preview or PIN screen past the
-            // session timeout), so the wallet can translate this to a "session expired" error instead of a
-            // generic one.
+            // session expires during issuance (e.g. the holder dwells on the PIN screen past the session timeout), so
+            // the wallet can translate this to a "session expired" error instead of a generic one.
             Self::IssuanceError(IssuanceError::UnexpectedState)
             | Self::IssuanceError(IssuanceError::UnknownSession(_)) => CredentialErrorCode::InvalidToken,
 

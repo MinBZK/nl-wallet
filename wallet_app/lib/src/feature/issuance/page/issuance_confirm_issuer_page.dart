@@ -10,7 +10,7 @@ import '../../common/widget/button/secondary_button.dart';
 const kConfirmIssuerAcceptButtonKey = Key('confirmIssuerAcceptButton');
 const kConfirmIssuerDeclineButtonKey = Key('confirmIssuerDeclineButton');
 
-/// Asks the user to confirm receiving cards from an issuer that does not provide previews.
+/// Asks the user to confirm receiving cards from the issuer.
 class IssuanceConfirmIssuerPage extends StatelessWidget {
   final Organization organization;
   final VoidCallback onAccept;

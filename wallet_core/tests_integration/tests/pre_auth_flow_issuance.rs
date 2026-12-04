@@ -47,7 +47,7 @@ async fn test_pre_authorized_code_issuance() {
         .unwrap();
 
     // The wallet should resolve the offer without an authorization redirect.
-    let IssuanceStartResult::NoPreviews { .. } = wallet
+    let IssuanceStartResult::Authorized { .. } = wallet
         .start_issuance_from_offer(offer_response.credential_offer_url, "nl".parse().unwrap())
         .await
         .expect("should start issuance from offer")

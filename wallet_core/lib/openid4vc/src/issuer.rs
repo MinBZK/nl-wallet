@@ -514,8 +514,8 @@ impl<K, L> IssuerData<K, L> {
 }
 
 impl PreparedCredential {
-    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to both serve
-    /// previews and actually issue credentials by adding the required timestamps. This will return the passed
+    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to issue
+    /// credentials by adding the required timestamps. This will return the passed
     /// [`CredentialConfigurationId`] as the `Err` variant if the corresponding [`CredentialConfiguration`] cannot
     /// be found.
     fn try_new<K, L>(
@@ -670,7 +670,7 @@ where
 
         let metadata = IssuerMetadata::new(
             issuer_identifier,
-            IssuerEndpoints::new(credential_endpoint, nonce_endpoint, None),
+            IssuerEndpoints::new(credential_endpoint, nonce_endpoint),
             credential_request_public_key,
             AtLeastTwoU64::try_new(batch_size.into()).ok(),
             registration_certificate,
@@ -1633,7 +1633,7 @@ impl Credentials {
     async fn sign_batch<K, L>(
         batch_id: Uuid,
         format: Format,
-        preview_credential_payload: CredentialContents,
+        credential_contents: CredentialContents,
         issued_at: DateTime<Utc>,
         holder_public_keys: VecNonEmpty<&PublicKey>,
         type_metadata: Option<&CredentialConfigurationTypeMetadata>,
@@ -1654,7 +1654,7 @@ impl Credentials {
 
         // Obtain a status claim for each holder public key, i.e. for each credential copy.
         let status_claims = status_list
-            .obtain_status_claims(batch_id, preview_credential_payload.expires, copy_count)
+            .obtain_status_claims(batch_id, credential_contents.expires, copy_count)
             .await
             .map_err(|error| match error {
                 // Identify the claims batch_id already existing in the database as a separate error, as this is the
@@ -1676,15 +1676,15 @@ impl Credentials {
         let payloads = holder_public_keys
             .into_nonempty_iter()
             .zip(utils::vec_at_least::repeat_n(
-                (preview_credential_payload, metadata_integrity),
+                (credential_contents, metadata_integrity),
                 copy_count,
             ))
             .zip(status_claims)
             .map(
-                |((public_key, (preview_credential_payload, metadata_integrity)), status_claim)| {
+                |((public_key, (credential_contents, metadata_integrity)), status_claim)| {
                     let StatusClaim::StatusList(status_claim) = status_claim;
                     CredentialPayload::from_contents(
-                        preview_credential_payload,
+                        credential_contents,
                         issued_at,
                         public_key,
                         metadata_integrity,
@@ -1822,7 +1822,6 @@ mod tests {
     use crate::nonce::memory_store::MemoryNonceStore;
     use crate::nonce::response::NonceResponse;
     use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
-    use crate::preview::CredentialPreviewResponse;
     use crate::server_state::MemorySessionStore;
     use crate::server_state::test::memory_session_store_with_mock_time;
     use crate::server_state::test::test_memory_store_with_cleanup_task;
@@ -1972,7 +1971,7 @@ mod tests {
     async fn test_validate_issuable_documents_sd_jwt_credential_metadata_missing_mandatory_claim() {
         let attestation_type = MOCK_ATTESTATION_TYPES[0];
 
-        let credential_metadata = serde_json::from_value(serde_json::json!({
+        let credential_metadata = serde_json::from_value(json!({
             "claims": [
                 { "path": ["first_name"] },
                 { "path": ["family_name"], "mandatory": true },
@@ -2191,14 +2190,6 @@ mod tests {
 
         async fn request_challenge(&self, _url: Url) -> Result<Nonce, WalletIssuanceError> {
             Ok(self.issuer().generate_nonce().await.unwrap())
-        }
-
-        async fn request_credential_preview(
-            &self,
-            _url: Url,
-            _access_token: &AccessToken,
-        ) -> Result<CredentialPreviewResponse, WalletIssuanceError> {
-            unreachable!("the issuer does not offer credential previews")
         }
 
         async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {

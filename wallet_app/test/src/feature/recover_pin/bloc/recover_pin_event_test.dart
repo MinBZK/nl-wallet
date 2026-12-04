@@ -25,6 +25,14 @@ void main() {
       );
     });
 
+    test('RecoverPinContinueToPinPressed equality', () {
+      expect(
+        const RecoverPinContinueToPinPressed(),
+        equals(const RecoverPinContinueToPinPressed()),
+        reason: 'Instances with no fields should be equal',
+      );
+    });
+
     test('RecoverPinDigitPressed equality', () {
       expect(
         const RecoverPinDigitPressed(1),

@@ -7,7 +7,6 @@ import 'package:wallet_core/core.dart';
 import '../../../../domain/model/attribute/attribute.dart';
 import '../../../../domain/model/card/wallet_card.dart';
 import '../../../../domain/model/configuration/flutter_app_configuration.dart';
-import '../../../../domain/model/issuance/continue_pid_issuance_result.dart';
 import '../../../../util/mapper/mapper.dart';
 import '../../../../util/mixin/pid_filter_mixin.dart';
 import '../../../../wallet_core/typed/typed_wallet_core.dart';
@@ -35,18 +34,10 @@ class CorePidRepository extends PidRepository with PidFilterMixin {
   Future<String> getPidRenewalUrl() => _walletCore.createPidRenewalRedirectUri();
 
   @override
-  Future<ContinuePidIssuanceResult> continuePidIssuance(String uri) async {
-    final result = await _walletCore.continueIssuance(uri);
-    switch (result) {
-      case core.IssuanceContinueResult_Previews(field0: final attestations):
-        return ContinuePidIssuanceResult.previews(await _mapToAttributes(attestations));
-      case core.IssuanceContinueResult_NoPreviews():
-        return const ContinuePidIssuanceResult.noPreviews();
-    }
+  Future<void> continuePidIssuance(String uri) async {
+    // The returned issuer is ignored, as the PID screens do not show it.
+    await _walletCore.continueIssuance(uri);
   }
-
-  @override
-  Future<TransferState> acceptIssuance(String pin) async => _mapTransferState(await _walletCore.acceptPidIssuance(pin));
 
   @override
   Future<List<DataAttribute>> issuePidForReview(String pin) async {

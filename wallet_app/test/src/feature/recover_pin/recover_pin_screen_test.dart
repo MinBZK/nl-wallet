@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +14,13 @@ import '../../mocks/wallet_mocks.mocks.dart';
 import '../../test_util/golden_utils.dart';
 
 class MockRecoverPinBloc extends MockBloc<RecoverPinEvent, RecoverPinState> implements RecoverPinBloc {}
+
+class RecordingRecoverPinBloc extends MockRecoverPinBloc {
+  final events = <RecoverPinEvent>[];
+
+  @override
+  void add(RecoverPinEvent event) => events.add(event);
+}
 
 void main() {
   const String mockAuthUrl = 'https://mock.auth.url';
@@ -102,6 +107,30 @@ void main() {
         providers: [RepositoryProvider<ObserveWalletLockedUseCase>.value(value: MockObserveWalletLockedUseCase())],
       );
       await screenMatchesGolden('stopped.light');
+    });
+
+    testGoldens('RecoverPinDigidVerified', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
+          MockRecoverPinBloc(),
+          const RecoverPinDigidVerified(authUrl: mockAuthUrl),
+        ),
+        providers: [RepositoryProvider<ObserveWalletLockedUseCase>.value(value: MockObserveWalletLockedUseCase())],
+      );
+      await screenMatchesGolden('digid_verified.light');
+    });
+
+    testGoldens('RecoverPinDigidVerified - dark & landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
+          MockRecoverPinBloc(),
+          const RecoverPinDigidVerified(authUrl: mockAuthUrl),
+        ),
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+        providers: [RepositoryProvider<ObserveWalletLockedUseCase>.value(value: MockObserveWalletLockedUseCase())],
+      );
+      await screenMatchesGolden('digid_verified.landscape.dark');
     });
 
     testGoldens('ltc41 RecoverPinChooseNewPin', (tester) async {

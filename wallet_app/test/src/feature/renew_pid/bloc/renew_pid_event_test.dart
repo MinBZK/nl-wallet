@@ -26,6 +26,14 @@ void main() {
       );
     });
 
+    test('enewPidContinueToPinPressed equality', () {
+      expect(
+        const RenewPidContinueToPinPressed(),
+        equals(const RenewPidContinueToPinPressed()),
+        reason: 'Instances with no fields should be equal',
+      );
+    });
+
     test('ltc66 RenewPidAttributesRejected equality', () {
       expect(
         const RenewPidAttributesRejected(),
