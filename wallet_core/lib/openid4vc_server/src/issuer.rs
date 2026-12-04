@@ -246,7 +246,7 @@ where
     })?;
 
     // Including this header is mandatory.
-    // See: <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-10#section-6.1>
+    // See: <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-8-8>
     let header = TypedHeader(CacheControl::new().with_no_store());
     let body = Json(AttestationChallenge { attestation_challenge });
 

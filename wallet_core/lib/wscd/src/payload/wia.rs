@@ -1,3 +1,12 @@
+//! The Wallet Instance Attestation (WIA) and its proof of possession, used for
+//! [OAuth 2.0 Attestation-Based Client Authentication](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07).
+//!
+//! We implement draft -07 of that specification, the version that
+//! [OpenID4VCI 1.0, section 14.7](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-14.7)
+//! references. As a client, the wallet is also compatible with Authorization Servers that implement later drafts, up
+//! to and including -12: the WIA includes `iss` (required in -07) and `iat` (required in -12), and the PoP includes
+//! `iss` (required in -07, allowed in later drafts).
+
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -21,6 +30,7 @@ use jwt::jades_b_b::JadesbbHeader;
 use jwt::nonce::Nonce;
 use serde::Deserialize;
 use serde::Serialize;
+use serde_with::rust::unwrap_or_skip;
 use serde_with::skip_serializing_none;
 use url::Url;
 use utils::date_time_seconds::DateTimeSeconds;
@@ -39,7 +49,7 @@ pub const WIA_POP_JWT_TYP: &str = "oauth-client-attestation-pop+jwt";
 
 /// The `token_endpoint_auth_methods_supported` value for Attestation-Based Client Authentication using a client
 /// attestation PoP JWT, as defined by
-/// [draft-ietf-oauth-attestation-based-client-auth](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-10#name-authorization-server-and-re).
+/// [draft-ietf-oauth-attestation-based-client-auth-07](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-10.1).
 pub const WIA_CLIENT_AUTH_METHOD: &str = "attest_jwt_client_auth";
 
 // Returns the JWS validation for WIA verification.
@@ -76,6 +86,8 @@ pub enum WiaVerificationError {
     Expired,
 }
 
+// Optional claims are omitted when absent and rejected when `null`
+#[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WiaClaims {
     pub cnf: ConfirmationClaim,
@@ -84,7 +96,9 @@ pub struct WiaClaims {
     pub iss: String,
     pub sub: String,
     pub exp: DateTimeSeconds,
+    #[serde(default, with = "unwrap_or_skip")]
     pub iat: Option<DateTimeSeconds>,
+    #[serde(default, with = "unwrap_or_skip")]
     pub nbf: Option<DateTimeSeconds>,
 
     #[serde(flatten)]
@@ -98,7 +112,7 @@ pub struct WiaClaims {
 pub struct WiaWalletInfo {
     pub wallet_name: String,
     pub wallet_version: String,
-    #[serde(default)]
+    #[serde(default, with = "unwrap_or_skip")]
     pub wallet_link: Option<Url>,
 
     // The structure (and therefore) type of this field is not yet defined, but the example in TS3 shows a string.
@@ -135,13 +149,15 @@ impl WiaClaims {
     }
 }
 
+#[skip_serializing_none]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WiaPopClaims {
     pub iss: String,
     pub aud: String,
     pub iat: DateTimeSeconds,
     pub jti: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Omitted when absent and rejected when `null`
+    #[serde(default, with = "unwrap_or_skip")]
     pub challenge: Option<Nonce>,
 }
 
@@ -239,6 +255,7 @@ mod mock {
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
+    use std::fmt::Debug;
 
     use chrono::DateTime;
     use chrono::Duration;
@@ -260,6 +277,9 @@ mod tests {
     use p256::elliptic_curve::Generate;
     use rstest::fixture;
     use rstest::rstest;
+    use serde::Serialize;
+    use serde::de::DeserializeOwned;
+    use serde_json::Value;
     use utils::generator::Generator;
     use utils::generator::TimeGenerator;
     use utils::generator::mock::MockTimeGenerator;
@@ -353,6 +373,58 @@ mod tests {
             payload.get("challenge"),
             challenge.map(serde_json::Value::from).as_ref()
         );
+    }
+
+    /// Asserts that `claim` is omitted from the serialization when absent and rejected when `null`.
+    fn assert_optional_claim<T: Debug + Serialize + DeserializeOwned>(claims: &T, claim: &str) {
+        let Value::Object(mut payload) = serde_json::to_value(claims).unwrap() else {
+            panic!("claims should serialize to a JSON object");
+        };
+        assert!(payload.contains_key(claim), "claims should contain {claim}");
+
+        payload.remove(claim);
+        let without_claim: T = serde_json::from_value(Value::from(payload.clone())).unwrap();
+        assert_eq!(
+            serde_json::to_value(without_claim).unwrap(),
+            Value::from(payload.clone())
+        );
+
+        payload.insert(claim.to_owned(), Value::Null);
+        let error = serde_json::from_value::<T>(Value::from(payload)).unwrap_err();
+        assert!(
+            error.to_string().starts_with("invalid type: null"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[rstest]
+    fn wia_claims_optional_claim(holder_key: SigningKey, #[values("iat", "nbf", "wallet_link")] claim: &str) {
+        let mut claims = WiaClaims::new(
+            &PublicKeyRef::from(holder_key.verifying_key()),
+            ISS.to_owned(),
+            WALLET_CLIENT_ID.to_owned(),
+            (Utc::now() + Duration::hours(1)).into(),
+            WiaWalletInfo::new_mock(),
+            TimeBoundedStatusClaim::new_mock(),
+            &MockTimeGenerator::default(),
+        )
+        .unwrap();
+        claims.wallet_info.wallet_link = Some("https://wallet.example.com/".parse().unwrap());
+
+        assert_optional_claim(&claims, claim);
+    }
+
+    #[test]
+    fn wia_pop_claims_optional_claim() {
+        let claims = WiaPopClaims {
+            iss: WALLET_CLIENT_ID.to_owned(),
+            aud: AUD.to_owned(),
+            iat: Utc::now().into(),
+            jti: "jti".to_owned(),
+            challenge: Some(Nonce::new_random()),
+        };
+
+        assert_optional_claim(&claims, "challenge");
     }
 
     #[rstest]

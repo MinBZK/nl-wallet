@@ -117,7 +117,7 @@ impl ClientAttestationChallengeMechanism {
     /// A response header supplies the challenge for the next WIA PoP, even when the server advertises an endpoint.
     /// After using that header, fetch from the endpoint again unless the server sends a replacement.
     /// With header-only delivery, the last value is the only one available for a retry.
-    /// See [Attestation-Based Client Authentication §6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-10#section-6).
+    /// See [Attestation-Based Client Authentication §8.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-8.1).
     pub(crate) fn after_response(self, header: Option<Nonce>) -> Self {
         match (self, header) {
             (Self::ChallengeEndpoint(endpoint) | Self::HeaderWithEndpoint { endpoint, .. }, Some(header)) => {
