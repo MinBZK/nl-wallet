@@ -182,7 +182,7 @@ metrics-exporter-prometheus = { version = "0.18.1", default-features = false, fe
 mime = "0.3.17"
 mockall = "0.14.0"
 moka = "0.12.11"
-nonempty-collections = "1.2.1"
+nonempty-collections = "1.5.0"
 num-bigint = "0.4.6"
 num-traits = "0.2.19"
 nutype = "0.8.0"
