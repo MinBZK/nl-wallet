@@ -603,6 +603,7 @@ fn wire__crate__api__full__continue_disclosure_based_issuance_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     selected_indices: impl CstDecode<Vec<u16>>,
     pin: impl CstDecode<String>,
+    ui_language: impl CstDecode<String>,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
@@ -613,11 +614,16 @@ fn wire__crate__api__full__continue_disclosure_based_issuance_impl(
         move || {
             let api_selected_indices = selected_indices.cst_decode();
             let api_pin = pin.cst_decode();
+            let api_ui_language = ui_language.cst_decode();
             move |context| async move {
                 transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
-                        let output_ok =
-                            crate::api::full::continue_disclosure_based_issuance(api_selected_indices, api_pin).await?;
+                        let output_ok = crate::api::full::continue_disclosure_based_issuance(
+                            api_selected_indices,
+                            api_pin,
+                            api_ui_language,
+                        )
+                        .await?;
                         Ok(output_ok)
                     })()
                     .await,
@@ -1555,6 +1561,7 @@ fn wire__crate__api__full__start_disclosure_impl(
 fn wire__crate__api__full__start_issuance_from_offer_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     offer_uri: impl CstDecode<String>,
+    ui_language: impl CstDecode<String>,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
@@ -1564,10 +1571,12 @@ fn wire__crate__api__full__start_issuance_from_offer_impl(
         },
         move || {
             let api_offer_uri = offer_uri.cst_decode();
+            let api_ui_language = ui_language.cst_decode();
             move |context| async move {
                 transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
-                        let output_ok = crate::api::full::start_issuance_from_offer(api_offer_uri).await?;
+                        let output_ok =
+                            crate::api::full::start_issuance_from_offer(api_offer_uri, api_ui_language).await?;
                         Ok(output_ok)
                     })()
                     .await,
@@ -7776,8 +7785,9 @@ mod io {
         port_: i64,
         selected_indices: *mut wire_cst_list_prim_u_16_loose,
         pin: *mut wire_cst_list_prim_u_8_strict,
+        ui_language: *mut wire_cst_list_prim_u_8_strict,
     ) {
-        wire__crate__api__full__continue_disclosure_based_issuance_impl(port_, selected_indices, pin)
+        wire__crate__api__full__continue_disclosure_based_issuance_impl(port_, selected_indices, pin, ui_language)
     }
 
     #[unsafe(no_mangle)]
@@ -8050,8 +8060,9 @@ mod io {
     pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__start_issuance_from_offer(
         port_: i64,
         offer_uri: *mut wire_cst_list_prim_u_8_strict,
+        ui_language: *mut wire_cst_list_prim_u_8_strict,
     ) {
-        wire__crate__api__full__start_issuance_from_offer_impl(port_, offer_uri)
+        wire__crate__api__full__start_issuance_from_offer_impl(port_, offer_uri, ui_language)
     }
 
     #[unsafe(no_mangle)]

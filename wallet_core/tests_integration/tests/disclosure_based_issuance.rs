@@ -248,7 +248,10 @@ async fn ltc10_test_disclosure_based_issuance_error_no_attributes(
         .await
         .unwrap();
 
-    let result = wallet.continue_disclosure_based_issuance(&[0], pin).await.unwrap();
+    let result = wallet
+        .continue_disclosure_based_issuance(&[0], pin, "nl".parse().unwrap())
+        .await
+        .unwrap();
     assert_matches!(result, DisclosureBasedIssuanceResult::NoIssuableAttestations);
 }
 
@@ -300,8 +303,10 @@ async fn test_disclosure_based_issuance_review(#[values(Format::MsoMdoc, Format:
         .await
         .unwrap();
 
-    let DisclosureBasedIssuanceResult::IssuedForReview(reviewed_attestations) =
-        wallet.continue_disclosure_based_issuance(&[0], pin).await.unwrap()
+    let DisclosureBasedIssuanceResult::IssuedForReview(reviewed_attestations) = wallet
+        .continue_disclosure_based_issuance(&[0], pin, "nl".parse().unwrap())
+        .await
+        .unwrap()
     else {
         panic!("expected attestations issued for review");
     };
@@ -388,7 +393,7 @@ async fn issue_degrees(wallet: &mut WalletWithStorage, pin: &Pin, issuance_urls:
         .unwrap();
 
     let DisclosureBasedIssuanceResult::IssuedForReview(_) = wallet
-        .continue_disclosure_based_issuance(&[0], pin.clone())
+        .continue_disclosure_based_issuance(&[0], pin.clone(), "nl".parse().unwrap())
         .await
         .unwrap()
     else {

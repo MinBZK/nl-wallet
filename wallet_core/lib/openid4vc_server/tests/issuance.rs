@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::num::NonZeroU8;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
+use std::sync::LazyLock;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -32,6 +33,7 @@ use jwe::decryption::JweEcdhSecretKey;
 use jwe::encryption::JweEncrypter;
 use jwe::encryption::JwePublicKey;
 use jwt::VerifiedJwt;
+use language_tags::LanguageTag;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::dpop::DPOP_HEADER_NAME;
 use oauth::dpop::DPOP_NONCE_HEADER_NAME;
@@ -122,6 +124,7 @@ use wscd::wia::WiaClient;
 use wscd::wia::mock::MockWiaClient;
 
 const REDIRECT_URI: &str = "https://wallet.example.com/callback";
+static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
 
 fn generate_localhost_tls() -> (TlsServerConfig, ReqwestTrustAnchor) {
     let ca = Ca::generate_mock();
@@ -329,6 +332,7 @@ async fn start_issuance_session(server: &AuthCodeFlowServer) -> HttpIssuanceSess
                 &server.issuer_trust_anchors,
                 &server.registration_certificate.trust_anchors,
             ),
+            DEFAULT_UI_LANGUAGE.clone(),
             MOCK_WALLET_CLIENT_ID.to_string(),
             redirect_uri.clone(),
         )
@@ -523,6 +527,7 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
                 &issuer_trust_anchors,
                 &registration_certificate.trust_anchors,
             ),
+            DEFAULT_UI_LANGUAGE.clone(),
             MOCK_WALLET_CLIENT_ID.to_string(),
             REDIRECT_URI.parse().unwrap(),
         )
@@ -617,6 +622,7 @@ async fn pre_authorized_code_flow_rejects_unknown_client_id() {
                 &issuer_trust_anchors,
                 &registration_certificate.trust_anchors,
             ),
+            DEFAULT_UI_LANGUAGE.clone(),
             MOCK_WALLET_CLIENT_ID.to_string(),
             REDIRECT_URI.parse().unwrap(),
         )
