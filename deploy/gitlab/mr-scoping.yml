@@ -32,7 +32,7 @@
       <<: *mr-rule
       changes:
         - ".*" # Root tooling configuration, including .gitlab-ci.yml
-        - deploy/{gitlab,gitlab-templates}/*.yml
+        - deploy/gitlab/*.yml
         - deploy/docker-images/{ci,postgres}/**/*
         - deploy/{docker-images,macos-image}/*.{Dockerfile,hcl,sh,yml}
         - deploy/bin/store-*.sh
@@ -67,6 +67,12 @@
   rules:
     - !reference [.default-branch-manual, rules]
     - !reference [.merge-request-full-manual, rules]
+
+.rules-deployment-template:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [deploy/gitlab-templates/deploy-template.yml]
 
 # Shared crates, Cargo features and test fixtures can affect the whole Rust workspace.
 .rules-rust-mr-only:

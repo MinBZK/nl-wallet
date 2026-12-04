@@ -20,7 +20,7 @@
 
 create-deployment-ont:
   extends: .create-deployment
-  rules: !reference [.default-or-full-merge-request, rules]
+  rules: !reference [.rules-deployment-template, rules]
   variables:
     DEPLOY_ENV: ont
 
