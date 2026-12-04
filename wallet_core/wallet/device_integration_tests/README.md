@@ -174,10 +174,10 @@ ANDROID_SERIAL=<adb-serial> bundle exec fastlane android test_wallet_device
 `deploy/gitlab/wallet-device-tests.yml` runs `test-ios-wallet-device` and `test-android-wallet-device`
 on the Mac mini in regular default-branch pipelines. On merge requests, changes to the Mac reader,
 the Rust proximity disclosure implementation or the shared Rust scenario runner select both jobs.
-Each platform also runs for changes to its native `CloseProximityDisclosureTests` file. Both share
+Each platform also runs for changes to its native `CloseProximityDisclosureTests` file. For other changes,
+select **Run** next to the desired job in the MR pipeline to start it manually. Both jobs share
 `real-device-automation-tests` with the PlatformSupport and other device jobs to prevent
 simultaneous access to the phones and Mac BLE reader.
-Run `ruby deploy/gitlab/tests/wallet_device_rules_test.rb` from the repository root to check the file filters.
 
 The iOS job publishes `fastlane/test_output/wallet-device.junit`, `wallet-device.log`, and
 `WalletDevice.xcresult`. Coverage is enabled in its test plan and retained in the result bundle.

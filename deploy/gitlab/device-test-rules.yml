@@ -62,6 +62,7 @@
     - <<: *device-test-mr
       changes:
         - wallet_app/ios/Wallet Integration Tests/CloseProximityDisclosureTests.swift
+    - !reference [.merge-request-manual, rules]
 
 .android-wallet-device-rules:
   rules:
@@ -69,3 +70,4 @@
     - <<: *device-test-mr
       changes:
         - wallet_app/android/wallet-integration-tests/src/androidTest/kotlin/nl/rijksoverheid/edi/wallet/integration_tests/CloseProximityDisclosureTests.kt
+    - !reference [.merge-request-manual, rules]
