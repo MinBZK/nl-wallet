@@ -2726,11 +2726,13 @@ class WalletCoreWire implements BaseWire {
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_16_loose> selected_indices,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> ui_language,
   ) {
     return _wire__crate__api__full__continue_disclosure_based_issuance(
       port_,
       selected_indices,
       pin,
+      ui_language,
     );
   }
 
@@ -2740,6 +2742,7 @@ class WalletCoreWire implements BaseWire {
           ffi.Void Function(
             ffi.Int64,
             ffi.Pointer<wire_cst_list_prim_u_16_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
@@ -2752,6 +2755,7 @@ class WalletCoreWire implements BaseWire {
             void Function(
               int,
               ffi.Pointer<wire_cst_list_prim_u_16_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             )
           >();
@@ -3381,8 +3385,13 @@ class WalletCoreWire implements BaseWire {
   void wire__crate__api__full__start_issuance_from_offer(
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> offer_uri,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> ui_language,
   ) {
-    return _wire__crate__api__full__start_issuance_from_offer(port_, offer_uri);
+    return _wire__crate__api__full__start_issuance_from_offer(
+      port_,
+      offer_uri,
+      ui_language,
+    );
   }
 
   late final _wire__crate__api__full__start_issuance_from_offerPtr =
@@ -3391,11 +3400,18 @@ class WalletCoreWire implements BaseWire {
           ffi.Void Function(
             ffi.Int64,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
       >('frbgen_wallet_core_wire__crate__api__full__start_issuance_from_offer');
   late final _wire__crate__api__full__start_issuance_from_offer = _wire__crate__api__full__start_issuance_from_offerPtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+      .asFunction<
+        void Function(
+          int,
+          ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+        )
+      >();
 
   void wire__crate__api__full__transfer_wallet(int port_) {
     return _wire__crate__api__full__transfer_wallet(port_);

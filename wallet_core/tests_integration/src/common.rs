@@ -1523,7 +1523,10 @@ pub async fn do_degree_issuance(
         .await
         .unwrap();
 
-    let result = wallet.continue_disclosure_based_issuance(&[0], pin).await.unwrap();
+    let result = wallet
+        .continue_disclosure_based_issuance(&[0], pin, "nl".parse().unwrap())
+        .await
+        .unwrap();
 
     let DisclosureBasedIssuanceResult::IssuedForReview(attestations) = result else {
         panic!("expected attestations for review");

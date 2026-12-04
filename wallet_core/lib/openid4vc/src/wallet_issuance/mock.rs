@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::num::NonZeroU8;
 
 use jwt::nonce::Nonce;
+use language_tags::LanguageTag;
 use serde::Deserialize;
 use serde::Serialize;
 use url::Url;
@@ -66,6 +67,7 @@ impl IssuanceDiscovery for MockIssuanceDiscovery {
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        _ui_language: LanguageTag,
         _client_id: String,
         _redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
@@ -90,6 +92,7 @@ impl IssuanceDiscovery for MockIssuanceDiscovery {
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        _ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient,

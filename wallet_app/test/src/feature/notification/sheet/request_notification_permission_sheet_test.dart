@@ -29,7 +29,7 @@ void main() {
           const RequestNotificationPermissionSheet().withDependency<RequestPermissionUseCase>(
             (c) => requestPermissionUseCase,
           ),
-          surfaceSize: const Size(350, 423),
+          surfaceSize: const Size(350, 445),
         );
         await tester.pumpAndSettle();
         await screenMatchesGolden('request_notification_permission_sheet/light');
@@ -43,7 +43,7 @@ void main() {
           const RequestNotificationPermissionSheet().withDependency<RequestPermissionUseCase>(
             (c) => requestPermissionUseCase,
           ),
-          surfaceSize: const Size(450, 305),
+          surfaceSize: const Size(450, 343),
           brightness: Brightness.dark,
         );
         await tester.pumpAndSettle();

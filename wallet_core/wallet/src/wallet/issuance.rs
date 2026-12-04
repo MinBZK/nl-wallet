@@ -18,6 +18,7 @@ use http_utils::client::TlsPinningConfig;
 use http_utils::urls;
 use itertools::Either;
 use jwt::error::JwtVerifyError;
+use language_tags::LanguageTag;
 use openid4vc::disclosure_session::DisclosureClient;
 use openid4vc::wallet_issuance::AuthorizationSession;
 use openid4vc::wallet_issuance::CredentialSelection;
@@ -407,7 +408,11 @@ where
 
     #[instrument(skip_all)]
     #[sentry_capture_error]
-    pub async fn start_issuance_from_offer(&mut self, offer_uri: Url) -> Result<IssuanceStartResult, IssuanceError>
+    pub async fn start_issuance_from_offer(
+        &mut self,
+        offer_uri: Url,
+        ui_language: LanguageTag,
+    ) -> Result<IssuanceStartResult, IssuanceError>
     where
         UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
     {
@@ -436,6 +441,7 @@ where
                     config.wrpac_trust_anchors(),
                     config.wrprc_trust_anchors(),
                 ),
+                ui_language,
                 String::from(NL_WALLET_CLIENT_ID),
                 redirect_uri,
             )
@@ -1093,6 +1099,8 @@ mod tests {
     use crate::wallet::test::example_stored_attestation_copy;
     use crate::wallet::test::mock_issuance_session;
 
+    static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
+
     #[rstest]
     #[case(PidIssuancePurpose::Enrollment, false)]
     #[case(PidIssuancePurpose::Renewal, true)]
@@ -1731,7 +1739,7 @@ mod tests {
             });
 
         let result = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("Could not start issuance from offer");
 
@@ -1756,7 +1764,7 @@ mod tests {
             });
 
         let result = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("Could not start issuance from offer");
 
@@ -1783,7 +1791,7 @@ mod tests {
         wallet.lock();
 
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer on a locked wallet should have resulted in an error");
 
@@ -1798,7 +1806,7 @@ mod tests {
         let mut wallet = TestWalletMockStorage::new_unregistered(WalletDeviceVendor::Apple).await;
 
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer on an unregistered wallet should have resulted in an error");
 
@@ -1821,7 +1829,7 @@ mod tests {
 
         // Starting issuance from offer with an active session should result in an error.
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer with an active session should have resulted in an error");
 

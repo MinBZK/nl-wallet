@@ -27,22 +27,30 @@ dependencies {
 
     implementation(kotlin("stdlib"))
 
-    implementation("com.codeborne:selenide-appium:7.9.4")
+    implementation("com.codeborne:selenide-appium:7.18.2") // 7.19.0 and newer require java-client 11
     implementation("com.squareup.moshi:moshi-kotlin:1.15.2")
     implementation("io.appium:java-client:10.1.1")
-    implementation("io.rest-assured:rest-assured:5.5.5")
+    implementation("io.rest-assured:rest-assured:5.5.7")
     implementation("org.junit.jupiter:junit-jupiter:5.13.4")
     implementation("org.junit-pioneer:junit-pioneer:2.3.0")
     implementation("org.junit.platform:junit-platform-suite-engine:1.13.4")
     implementation("org.slf4j:slf4j-simple:2.0.17")
 
-    implementation(platform("io.qameta.allure:allure-bom:2.29.1"))
+    implementation(platform("io.qameta.allure:allure-bom:2.35.6"))
     implementation("io.qameta.allure:allure-junit5")
     implementation("org.json:json:20260719")
     implementation("org.tomlj:tomlj:1.1.1")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.zxing:javase:3.5.3")
     implementation("com.upokecenter:cbor:4.5.4")
+
+    // Transitive dependencies of Selenium, upgraded past known vulnerabilities
+    implementation(platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
+    constraints {
+        implementation("com.google.guava:guava:33.8.0-jre") {
+            because("Guava before 33.7.2 is affected by CVE-2026-102554")
+        }
+    }
 }
 
 tasks.test {

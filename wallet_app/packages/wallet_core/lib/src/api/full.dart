@@ -112,8 +112,8 @@ Future<void> completePinRecovery({required String pin}) =>
 
 Future<void> cancelPinRecovery() => WalletCore.instance.api.crateApiFullCancelPinRecovery();
 
-Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri}) =>
-    WalletCore.instance.api.crateApiFullStartIssuanceFromOffer(offerUri: offerUri);
+Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri, required String uiLanguage}) =>
+    WalletCore.instance.api.crateApiFullStartIssuanceFromOffer(offerUri: offerUri, uiLanguage: uiLanguage);
 
 Future<Organization> continueIssuance({required String uri}) =>
     WalletCore.instance.api.crateApiFullContinueIssuance(uri: uri);
@@ -148,7 +148,12 @@ Future<AcceptDisclosureResult> acceptDisclosure({required List<int> selectedIndi
 Future<DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance({
   required List<int> selectedIndices,
   required String pin,
-}) => WalletCore.instance.api.crateApiFullContinueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin);
+  required String uiLanguage,
+}) => WalletCore.instance.api.crateApiFullContinueDisclosureBasedIssuance(
+  selectedIndices: selectedIndices,
+  pin: pin,
+  uiLanguage: uiLanguage,
+);
 
 Future<bool> isBiometricUnlockEnabled() => WalletCore.instance.api.crateApiFullIsBiometricUnlockEnabled();
 

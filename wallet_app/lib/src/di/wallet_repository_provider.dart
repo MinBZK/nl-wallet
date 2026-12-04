@@ -89,6 +89,7 @@ class WalletRepositoryProvider extends StatelessWidget {
             context.read(),
             context.read(),
             context.read(),
+            context.read(),
           ),
         ),
         RepositoryProvider<ConfigurationRepository>(

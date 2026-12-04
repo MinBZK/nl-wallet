@@ -80,6 +80,9 @@ void _setupMockitoDummies() {
   // Core wallet instruction result dummies
   provideDummy<core.WalletInstructionResult>(const core.WalletInstructionResult.ok());
 
+  // Core issuance result dummies
+  provideDummy<core.IssuanceStartResult>(const core.IssuanceStartResult.authorizationUrl('https://example.org/auth'));
+
   // Disclosure-related dummies
   provideDummy<StartDisclosureResult>(
     StartDisclosureReadyToDisclose(

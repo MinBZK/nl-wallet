@@ -6,11 +6,13 @@ use chrono::Utc;
 use crypto::kid::Kid;
 use hsm::model::encrypted::Encrypted;
 use hsm::model::encrypted::InitializationVector;
+use hsm::model::encrypted::SivEncrypted;
 use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::DecodePublicKey;
 use p256::pkcs8::EncodePublicKey;
 use sea_orm::ActiveModelTrait;
 use sea_orm::ColumnTrait;
+use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::FromQueryResult;
@@ -22,6 +24,7 @@ use sea_orm::RelationTrait;
 use sea_orm::Set;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use sea_orm::prelude::Expr;
+use sea_orm::sea_query::IntoCondition;
 use sea_orm::sea_query::IntoIden;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::sea_query::Query;
@@ -29,6 +32,7 @@ use sea_orm::sea_query::SelectStatement;
 use sea_orm::sea_query::SimpleExpr;
 use utils::vec_at_least::VecNonEmptyUnique;
 use uuid::Uuid;
+use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
 use wallet_provider_domain::model::QueryResult;
 use wallet_provider_domain::model::wallet_user::AndroidHardwareIdentifiers;
@@ -231,7 +235,8 @@ where
         attestation_date_time: Set(user.attestation_date_time.into()),
         apple_attestation_id: Set(apple_attestation_id),
         android_attestation_id: Set(android_attestation_id),
-        revocation_code_hmac: Set(user.revocation_code_hmac),
+        encrypted_revocation_code: Set(user.encrypted_revocation_code.value.into()),
+        revocation_code_kid: Set(user.encrypted_revocation_code.kid.into_inner()),
         recovery_code: Set(None),
     }
     .insert(connection)
@@ -263,14 +268,15 @@ struct WalletUserJoinedModel {
     android_device: Option<String>,
     android_os_version: Option<i32>,
     android_os_patch_level: Option<i32>,
-    revocation_code_hmac: Vec<u8>,
+    encrypted_revocation_code: Vec<u8>,
+    revocation_code_kid: String,
     revocation_reason: Option<String>,
     revocation_date_time: Option<DateTimeWithTimeZone>,
     recovery_code: Option<String>,
     recovery_code_is_denied: bool,
 }
 
-async fn find_wallet_user_by_condition<S, T>(db: &T, filter: SimpleExpr) -> Result<WalletUserQueryResult>
+async fn find_wallet_user_by_condition<S, T>(db: &T, filter: impl IntoCondition) -> Result<WalletUserQueryResult>
 where
     S: ConnectionTrait,
     T: PersistenceConnection<S>,
@@ -289,7 +295,8 @@ where
         .column(wallet_user::Column::PreviousPinPubkeyKid)
         .column(wallet_user::Column::PinEntries)
         .column(wallet_user::Column::LastUnsuccessfulPin)
-        .column(wallet_user::Column::RevocationCodeHmac)
+        .column(wallet_user::Column::EncryptedRevocationCode)
+        .column(wallet_user::Column::RevocationCodeKid)
         .column(wallet_user::Column::RevocationReason)
         .column(wallet_user::Column::RevocationDateTime)
         .column(wallet_user::Column::RecoveryCode)
@@ -358,6 +365,10 @@ where
         }),
         _ => None,
     };
+    let encrypted_revocation_code = WithKid {
+        value: SivEncrypted::dangerous_from_storage(model.encrypted_revocation_code),
+        kid: Kid::try_from(model.revocation_code_kid).map_err(PersistenceError::KidConversion)?,
+    };
     let instruction_challenge = match (
         model.instruction_challenge,
         model.instruction_challenge_expiration_date_time,
@@ -417,7 +428,7 @@ where
         instruction_sequence_number: u64::try_from(model.instruction_sequence_number).unwrap(),
         attestation,
         state,
-        revocation_code_hmac: model.revocation_code_hmac,
+        encrypted_revocation_code,
         revocation_registration,
         recovery_code: model.recovery_code.map(Into::into),
         recovery_code_is_denied: model.recovery_code_is_denied,
@@ -488,13 +499,23 @@ where
 
 pub async fn find_wallet_user_by_revocation_code<S, T>(
     db: &T,
-    revocation_code_hmac: &[u8],
+    candidates: &[WithKid<SivEncrypted<RevocationCode>>],
 ) -> Result<WalletUserQueryResult>
 where
     S: ConnectionTrait,
     T: PersistenceConnection<S>,
 {
-    find_wallet_user_by_condition(db, wallet_user::Column::RevocationCodeHmac.eq(revocation_code_hmac)).await
+    // A ciphertext only matches together with the kid of the key it was encrypted with. An empty `any` condition
+    // matches nothing.
+    let condition = candidates.iter().fold(Condition::any(), |condition, candidate| {
+        condition.add(
+            Condition::all()
+                .add(wallet_user::Column::EncryptedRevocationCode.eq(candidate.value.as_ref().to_vec()))
+                .add(wallet_user::Column::RevocationCodeKid.eq(candidate.kid.as_ref())),
+        )
+    });
+
+    find_wallet_user_by_condition(db, condition).await
 }
 
 /// Returns the wallet user IDs per recovery code. The map contains an entry for every requested recovery code, with an

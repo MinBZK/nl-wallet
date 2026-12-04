@@ -9,6 +9,7 @@ import '../../../../domain/model/issuance/start_issuance_result.dart';
 import '../../../../domain/model/organization.dart';
 import '../../../../util/mapper/mapper.dart';
 import '../../../../wallet_core/typed/typed_wallet_core.dart';
+import '../../../store/active_locale_provider.dart';
 import '../issuance_repository.dart';
 
 class CoreIssuanceRepository implements IssuanceRepository {
@@ -19,6 +20,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
   final Mapper<core.Organization, Organization> _relyingPartyMapper;
   final Mapper<List<core.LocalizedString>, LocalizedText> _localizedStringMapper;
   final Mapper<core.DisclosureSessionType, DisclosureSessionType> _disclosureSessionTypeMapper;
+  final ActiveLocaleProvider _activeLocaleProvider;
 
   CoreIssuanceRepository(
     this._walletCore,
@@ -27,7 +29,10 @@ class CoreIssuanceRepository implements IssuanceRepository {
     this._missingAttributeMapper,
     this._localizedStringMapper,
     this._disclosureSessionTypeMapper,
+    this._activeLocaleProvider,
   );
+
+  String get _uiLanguage => _activeLocaleProvider.activeLocale.languageCode;
 
   @override
   Future<StartIssuanceResult> startIssuance(String issuanceUri, {bool isQrCode = false}) async {
@@ -59,7 +64,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
 
   @override
   Future<StartIssuanceResult> startIssuanceFromOffer(String issuanceUri, {bool isQrCode = false}) async {
-    final result = await _walletCore.startIssuanceFromOffer(issuanceUri);
+    final result = await _walletCore.startIssuanceFromOffer(issuanceUri, _uiLanguage);
     switch (result) {
       case core.IssuanceStartResult_AuthorizationUrl(field0: final authUrl):
         return StartIssuanceAuthorizationRequired(authUrl);
@@ -70,7 +75,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
 
   @override
   Future<List<WalletCard>> discloseForIssuance(String pin, List<int> selectedIndices) async {
-    final result = await _walletCore.continueDisclosureBasedIssuance(pin, selectedIndices);
+    final result = await _walletCore.continueDisclosureBasedIssuance(pin, selectedIndices, _uiLanguage);
     switch (result) {
       case core.DisclosureBasedIssuanceInstructionResult_Ok(field0: final result):
         switch (result) {

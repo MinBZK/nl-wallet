@@ -162,11 +162,7 @@ pub trait AesSivBackend {
     ///
     /// Every call has to be a complete MAC in itself: no state may carry over from one call to the
     /// next.
-    async fn aes_cmac(
-        &self,
-        key: &Self::MacKey,
-        input: impl AsRef<[u8]> + Send + 'static,
-    ) -> Result<[u8; AES_CMAC_SIZE], Self::Error>;
+    fn aes_cmac(&self, key: &Self::MacKey, input: &[u8]) -> Result<[u8; AES_CMAC_SIZE], Self::Error>;
 
     /// AES-CTR over `input`, keyed with K2, starting from `counter_block`.
     ///
@@ -178,11 +174,11 @@ pub trait AesSivBackend {
     /// derives the counter from the plaintext precisely so that no separate IV exists.
     ///
     /// [RFC 5297, section 2.5]: https://datatracker.ietf.org/doc/html/rfc5297#section-2.5
-    async fn aes_ctr(
+    fn aes_ctr(
         &self,
         key: &Self::EncryptionKey,
         counter_block: [u8; AES_BLOCK_SIZE],
-        input: impl AsRef<[u8]> + Send + 'static,
+        input: &[u8],
     ) -> Result<Vec<u8>, Self::Error>;
 }
 
@@ -206,7 +202,7 @@ pub trait AesSivBackend {
 ///   [`AesSivError::ShortPlaintextsUnsupported`].
 ///
 /// [RFC 5297, section 2.6]: https://datatracker.ietf.org/doc/html/rfc5297#section-2.6
-pub async fn aes_siv_encrypt<K: AesSivBackend>(
+pub fn aes_siv_encrypt<K: AesSivBackend>(
     backend: &K,
     key: &AesSivKey<K::MacKey, K::EncryptionKey>,
     plaintext: Vec<u8>,
@@ -220,7 +216,7 @@ pub async fn aes_siv_encrypt<K: AesSivBackend>(
 
     // V = S2V(K1, AD1, ..., ADn, P), with n = 0.
     // This acts as the integrity tag.
-    let v = s2v(backend, &key.mac_key, &plaintext).await?;
+    let v = s2v(backend, &key.mac_key, &plaintext)?;
 
     // Q = V bitand (1^64 || 0^1 || 1^31 || 0^1 || 1^31)
     // The AES-CTR counter block.
@@ -229,8 +225,7 @@ pub async fn aes_siv_encrypt<K: AesSivBackend>(
     // C = CTR(K2, Q, P), and the return value is Z = V || C, so V goes in front and only the
     // plaintext following it is run through the keystream.
     let ciphertext = backend
-        .aes_ctr(&key.encryption_key, q, plaintext)
-        .await
+        .aes_ctr(&key.encryption_key, q, &plaintext)
         .map_err(|e| AesSivError::BackendError(e.into()))?;
 
     Ok([&v, ciphertext.as_slice()].concat())
@@ -253,7 +248,7 @@ pub async fn aes_siv_encrypt<K: AesSivBackend>(
 ///   [`AesSivError::ShortCiphertextsUnsupported`].
 ///
 /// [RFC 5297, section 2.7]: https://datatracker.ietf.org/doc/html/rfc5297#section-2.7
-pub async fn aes_siv_decrypt<K: AesSivBackend>(
+pub fn aes_siv_decrypt<K: AesSivBackend>(
     backend: &K,
     key: &AesSivKey<K::MacKey, K::EncryptionKey>,
     mut ciphertext: Vec<u8>,
@@ -281,8 +276,7 @@ pub async fn aes_siv_decrypt<K: AesSivBackend>(
     // around in memory.
     let plaintext = Zeroizing::new(
         backend
-            .aes_ctr(&key.encryption_key, q, c)
-            .await
+            .aes_ctr(&key.encryption_key, q, &c)
             .map_err(|e| AesSivError::BackendError(e.into()))?,
     );
 
@@ -292,7 +286,7 @@ pub async fn aes_siv_decrypt<K: AesSivBackend>(
     // comparison has to be constant time: a byte-at-a-time one would let an attacker who can submit
     // ciphertexts and time the rejection forge a V one byte at a time. Hence subtle's ConstantTimeEq
     // below, whereas the natural `t != v` on two [u8; 16] is not constant time.
-    let tag_matches: bool = s2v(backend, &key.mac_key, plaintext.as_slice()).await?.ct_eq(&v).into();
+    let tag_matches: bool = s2v(backend, &key.mac_key, plaintext.as_slice())?.ct_eq(&v).into();
     if !tag_matches {
         return Err(AesSivError::AuthenticationFailed);
     }
@@ -310,13 +304,12 @@ pub async fn aes_siv_decrypt<K: AesSivBackend>(
 /// nothing, and what remains is the two AES-CMAC calls below.
 ///
 /// [RFC 5297, section 2.4]: https://datatracker.ietf.org/doc/html/rfc5297#section-2.4
-async fn s2v<K: AesSivBackend>(backend: &K, key: &K::MacKey, s1: &[u8]) -> Result<[u8; AES_CMAC_SIZE], AesSivError> {
+fn s2v<K: AesSivBackend>(backend: &K, key: &K::MacKey, s1: &[u8]) -> Result<[u8; AES_CMAC_SIZE], AesSivError> {
     // D = AES-CMAC(K, <zero>)
     // The all-zero block is on purpose: it is the fixed starting value the RFC specifies for D.
     // With n = 1 the loop over S1..Sn-1 does not run, so D is not doubled and S1 is also Sn.
     let d = backend
-        .aes_cmac(key, vec![0; AES_BLOCK_SIZE])
-        .await
+        .aes_cmac(key, &[0; AES_BLOCK_SIZE])
         .map_err(|e| AesSivError::BackendError(e.into()))?;
 
     // T = Sn xorend D
@@ -326,8 +319,7 @@ async fn s2v<K: AesSivBackend>(backend: &K, key: &K::MacKey, s1: &[u8]) -> Resul
 
     // return V = AES-CMAC(K, T)
     backend
-        .aes_cmac(key, t)
-        .await
+        .aes_cmac(key, &t)
         .map_err(|e| AesSivError::BackendError(e.into()))
 }
 
@@ -365,9 +357,6 @@ pub mod test {
     use crate::aes_siv::AES_BLOCK_SIZE;
     use crate::aes_siv::AES_CMAC_SIZE;
     use crate::aes_siv::AesSivBackend;
-    use crate::aes_siv::AesSivKey;
-    use crate::aes_siv::aes_siv_decrypt;
-    use crate::aes_siv::aes_siv_encrypt;
 
     /// A 512-bit AES-SIV key `K = K1 || K2`, to be taken apart with [`split_key()`].
     pub const KEY_A: [u8; 64] = hex!(
@@ -452,14 +441,14 @@ pub mod test {
     /// their own defining documents instead, leaving only the glue resting on a cross-check.
     ///
     /// `key_generator` turns the raw key bytes into whatever the backend uses to refer to keys.
-    pub async fn test_aes_cmac<K, B>(backend: &B, key_generator: impl AsyncFn([u8; 32]) -> K)
+    pub fn test_aes_cmac<K, B>(backend: &B, key_generator: impl Fn([u8; 32]) -> K)
     where
         B: AesSivBackend<MacKey = K>,
     {
-        let key = key_generator(NIST_KEY).await;
+        let key = key_generator(NIST_KEY);
 
         for (index, (message, expected)) in AES_CMAC_TEST_CASES.iter().enumerate() {
-            let tag = backend.aes_cmac(&key, message.to_vec()).await.unwrap();
+            let tag = backend.aes_cmac(&key, message).unwrap();
 
             assert_eq!(tag, *expected, "case {index}");
         }
@@ -467,41 +456,35 @@ pub mod test {
 
     /// Holds a backend's [`aes_ctr()`](AesSivBackend::aes_ctr) to [`AES_CTR_TEST_CASE`]; see
     /// [`test_aes_cmac`] for why.
-    pub async fn test_aes_ctr<K, B>(backend: &B, key_generator: impl AsyncFn([u8; 32]) -> K)
+    pub fn test_aes_ctr<K, B>(backend: &B, key_generator: impl Fn([u8; 32]) -> K)
     where
         B: AesSivBackend<EncryptionKey = K>,
     {
-        let key = key_generator(NIST_KEY).await;
+        let key = key_generator(NIST_KEY);
 
         let case = AES_CTR_TEST_CASE;
 
         // F.5.5, encrypting.
-        let ciphertext = backend
-            .aes_ctr(&key, case.counter_block, case.plaintext.to_vec())
-            .await
-            .unwrap();
+        let ciphertext = backend.aes_ctr(&key, case.counter_block, case.plaintext).unwrap();
         assert_eq!(ciphertext, case.ciphertext);
 
         // F.5.6, decrypting: the same case read the other way round. This is the same operation as
         // above, CTR being symmetric, but both directions are worth running because AES-SIV uses
         // this one function for both.
-        let plaintext = backend
-            .aes_ctr(&key, case.counter_block, case.ciphertext.to_vec())
-            .await
-            .unwrap();
+        let plaintext = backend.aes_ctr(&key, case.counter_block, case.ciphertext).unwrap();
         assert_eq!(plaintext, case.plaintext);
     }
 
-    struct TestCase {
+    pub struct AesSivTestCase {
         pub key: [u8; 64],
         pub plaintext: &'static [u8],
         /// The full `Z = V || C`.
         pub expected: &'static [u8],
     }
 
-    impl TestCase {
+    impl AesSivTestCase {
         /// The (K1, K2) pair of this case's key, as [`split_key()`] returns it.
-        fn keys(&self) -> ([u8; 32], [u8; 32]) {
+        pub fn keys(&self) -> ([u8; 32], [u8; 32]) {
             split_key(self.key)
         }
     }
@@ -510,25 +493,25 @@ pub mod test {
     /// against the RustCrypto "aes-siv" crate (RFC 5297 has no vectors for this).
     ///
     /// The leading 16 bytes of each `Z` below are the `V` values already pinned by `test_s2v`.
-    const AES_SIV_TEST_CASES: [TestCase; 8] = [
-        TestCase {
+    pub const AES_SIV_TEST_CASES: [AesSivTestCase; 8] = [
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("112233445566778899aabbccddeeff00"),
             expected: &hex!("dfcd1b3b363f913fec392c3a9ef711dfa1f4fe6c9986e37ea6b5e75e03d478b2"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("101112131415161718191a1b1c1d1e1f2021222324252627"),
             expected: &hex!("92f11ff1abf542c53342e2757de0098ec912ac7c551799cefe24283143ce945ce2b35f42c2c90e37"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("00000000000000000000000000000000000000000000000000000000000000000000"),
             expected: &hex!(
                 "1cd2b878630b7bbccfccf7602045f15a3937abc2000c6989a79fe5e36adb54c7fc46564b349df399fbb6acf63bc6eb1cbba7"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_A,
             plaintext: &hex!("74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67"),
             expected: &hex!(
@@ -536,24 +519,24 @@ pub mod test {
                 "4adcb246ff83778d64570f6d7ef936b42a17e513f9326566639449"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("112233445566778899aabbccddeeff00"),
             expected: &hex!("b7e6dd3032146cc7e9868aec583f62e8c7407883d7523ddfa1e047ef40331b9c"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("101112131415161718191a1b1c1d1e1f2021222324252627"),
             expected: &hex!("fc2261a9c2d144063301ce5898e9efc06752ab4877c38c47575b5c97e6b263236dd41247051049b9"),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("00000000000000000000000000000000000000000000000000000000000000000000"),
             expected: &hex!(
                 "cf85b6c330dc2c219a34e95192a87be7a4b081f9ace4294ccd128e2cdc2ff0f9d02694252ce5fc031725db3ca10f85a62ea3"
             ),
         },
-        TestCase {
+        AesSivTestCase {
             key: KEY_B,
             plaintext: &hex!("74686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67"),
             expected: &hex!(
@@ -562,58 +545,12 @@ pub mod test {
             ),
         },
     ];
-
-    /// Runs [`AES_SIV_TEST_CASES`] against `backend`, so that any [`AesSivBackend`] implementation
-    /// can be held to the same known answers.
-    ///
-    /// `key_generator` turns the raw (K1, K2) bytes of a case into whatever the backend uses to refer to keys.
-    pub async fn test_aes_siv_encrypt<K, B>(backend: &B, key_generator: impl AsyncFn(([u8; 32], [u8; 32])) -> (K, K))
-    where
-        K: Eq,
-        B: AesSivBackend<MacKey = K, EncryptionKey = K>,
-    {
-        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
-            let (cmac_key, ctr_key) = key_generator(case.keys()).await;
-
-            let z = aes_siv_encrypt(
-                backend,
-                &AesSivKey::try_new(cmac_key, ctr_key).unwrap(),
-                case.plaintext.to_vec(),
-            )
-            .await
-            .unwrap();
-
-            assert_eq!(z, case.expected, "case {index}");
-            assert_eq!(z.len(), AES_CMAC_SIZE + case.plaintext.len(), "case {index}");
-        }
-    }
-
-    /// The same pinned vectors as [`test_aes_siv_encrypt`], read in the other direction. Testing decrypt
-    /// against a round trip alone would pass even if both directions shared a compensating error, so
-    /// the ciphertexts here are the externally generated ones rather than whatever encrypt produced.
-    pub async fn test_aes_siv_decrypt<K, B>(backend: &B, key_generator: impl AsyncFn(([u8; 32], [u8; 32])) -> (K, K))
-    where
-        K: Eq,
-        B: AesSivBackend<MacKey = K, EncryptionKey = K>,
-    {
-        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
-            let (cmac_key, ctr_key) = key_generator(case.keys()).await;
-
-            let plaintext = aes_siv_decrypt(
-                backend,
-                &AesSivKey::try_new(cmac_key, ctr_key).unwrap(),
-                case.expected.to_vec(),
-            )
-            .await
-            .unwrap();
-
-            assert_eq!(plaintext.as_slice(), case.plaintext, "case {index}");
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::convert;
+
     use aes::Aes256;
     use aes::cipher::KeyIvInit;
     use aes::cipher::StreamCipher;
@@ -634,6 +571,7 @@ mod tests {
     use super::aes_siv_encrypt;
     use super::ctr_iv;
     use super::s2v;
+    use super::test::AES_SIV_TEST_CASES;
     use super::test::KEY_A;
     use super::test::KEY_B;
     use super::test::split_key;
@@ -650,25 +588,20 @@ mod tests {
         type MacKey = [u8; 32];
         type EncryptionKey = [u8; 32];
 
-        async fn aes_cmac(
-            &self,
-            key: &Self::MacKey,
-            value: impl AsRef<[u8]> + Send + 'static,
-        ) -> Result<[u8; AES_CMAC_SIZE], Self::Error> {
+        fn aes_cmac(&self, key: &Self::MacKey, value: &[u8]) -> Result<[u8; AES_CMAC_SIZE], Self::Error> {
             let mut mac = Cmac::<Aes256>::new(key.into());
-            mac.update(value.as_ref());
+            mac.update(value);
             let result = mac.finalize().into_bytes().into();
             Ok(result)
         }
 
-        async fn aes_ctr(
+        fn aes_ctr(
             &self,
             key: &Self::EncryptionKey,
             counter_block: [u8; AES_BLOCK_SIZE],
-            input: impl AsRef<[u8]> + Send + 'static,
+            input: &[u8],
         ) -> Result<Vec<u8>, Self::Error> {
             let mut cipher = Ctr128BE::<Aes256>::new(key.into(), &counter_block.into());
-            let input = input.as_ref();
             let mut output = vec![0; input.len()];
             cipher.apply_keystream_b2b(input, output.as_mut_slice());
 
@@ -745,9 +678,8 @@ mod tests {
         &hex!("00000000000000000000000000000000000000000000000000000000000000000000"),
         hex!("cf85b6c330dc2c219a34e95192a87be7")
     )]
-    #[tokio::test]
-    async fn test_s2v(#[case] key: [u8; 32], #[case] s1: &[u8], #[case] expected: [u8; AES_CMAC_SIZE]) {
-        assert_eq!(s2v(&MemoryAesSivBackend, &key, s1).await.unwrap(), expected);
+    fn test_s2v(#[case] key: [u8; 32], #[case] s1: &[u8], #[case] expected: [u8; AES_CMAC_SIZE]) {
+        assert_eq!(s2v(&MemoryAesSivBackend, &key, s1).unwrap(), expected);
     }
 
     #[rstest]
@@ -766,59 +698,67 @@ mod tests {
     #[case(0)]
     #[case(1)]
     #[case(AES_BLOCK_SIZE - 1)]
-    #[tokio::test]
-    async fn test_aes_siv_rejects_short_plaintext(#[case] len: usize) {
+    fn test_aes_siv_rejects_short_plaintext(#[case] len: usize) {
         let error = aes_siv_encrypt(
             &MemoryAesSivBackend,
             &AesSivKey::try_new([0; 32], [1; 32]).unwrap(),
             vec![0; len],
         )
-        .await
         .unwrap_err();
 
         assert!(matches!(error, AesSivError::ShortPlaintextsUnsupported));
     }
 
-    /// Async version of [`std::convert::identity`].
-    async fn identity<T>(val: T) -> T {
-        val
+    // In these tests the in-memory backend takes and uses the raw key bytes directly.
+    #[test]
+    fn test_aes_cmac() {
+        super::test::test_aes_cmac(&MemoryAesSivBackend, convert::identity)
+    }
+    #[test]
+    fn test_aes_ctr() {
+        super::test::test_aes_ctr(&MemoryAesSivBackend, convert::identity)
+    }
+    #[test]
+    fn test_aes_siv_encrypt() {
+        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
+            let (cmac_key, ctr_key) = case.keys();
+            let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
+
+            let z = aes_siv_encrypt(&MemoryAesSivBackend, &key, case.plaintext.to_vec()).unwrap();
+
+            assert_eq!(z, case.expected, "case {index}");
+            assert_eq!(z.len(), AES_CMAC_SIZE + case.plaintext.len(), "case {index}");
+        }
     }
 
-    // In these tests the in-memory backend takes and uses the raw key bytes directly.
-    #[tokio::test]
-    async fn test_aes_cmac() {
-        super::test::test_aes_cmac(&MemoryAesSivBackend, identity).await
-    }
-    #[tokio::test]
-    async fn test_aes_ctr() {
-        super::test::test_aes_ctr(&MemoryAesSivBackend, identity).await
-    }
-    #[tokio::test]
-    async fn test_aes_siv_encrypt() {
-        super::test::test_aes_siv_encrypt(&MemoryAesSivBackend, identity).await
-    }
-    #[tokio::test]
-    async fn test_aes_siv_decrypt() {
-        super::test::test_aes_siv_decrypt(&MemoryAesSivBackend, identity).await
+    /// The same pinned vectors as [`test_aes_siv_encrypt`], read in the other direction. Testing decrypt
+    /// against a round trip alone would pass even if both directions shared a compensating error, so
+    /// the ciphertexts here are the externally generated ones rather than whatever encrypt produced.
+    #[test]
+    fn test_aes_siv_decrypt() {
+        for (index, case) in AES_SIV_TEST_CASES.iter().enumerate() {
+            let (cmac_key, ctr_key) = case.keys();
+            let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
+
+            let plaintext = aes_siv_decrypt(&MemoryAesSivBackend, &key, case.expected.to_vec()).unwrap();
+
+            assert_eq!(plaintext.as_slice(), case.plaintext, "case {index}");
+        }
     }
 
     #[rstest]
     #[case(AES_BLOCK_SIZE)]
     #[case(AES_BLOCK_SIZE + 3)]
     #[case(AES_BLOCK_SIZE * 3)]
-    #[tokio::test]
-    async fn test_aes_siv_round_trip(#[case] len: usize) {
+    fn test_aes_siv_round_trip(#[case] len: usize) {
         let (cmac_key, ctr_key) = split_key(KEY_A);
         let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
         let plaintext: Vec<u8> = (0..len).map(|i| i as u8).collect();
 
-        let ciphertext = aes_siv_encrypt(&MemoryAesSivBackend, &key, plaintext.clone())
-            .await
-            .unwrap();
+        let ciphertext = aes_siv_encrypt(&MemoryAesSivBackend, &key, plaintext.clone()).unwrap();
 
         assert_eq!(
             aes_siv_decrypt(&MemoryAesSivBackend, &key, ciphertext)
-                .await
                 .unwrap()
                 .as_slice(),
             plaintext
@@ -831,19 +771,14 @@ mod tests {
     #[case(AES_CMAC_SIZE - 1)]
     #[case(AES_CMAC_SIZE)]
     #[case(AES_CMAC_SIZE + AES_BLOCK_SIZE * 2 - 1)]
-    #[tokio::test]
-    async fn test_aes_siv_decrypt_rejects_tampering(#[case] index: usize) {
+    fn test_aes_siv_decrypt_rejects_tampering(#[case] index: usize) {
         let (cmac_key, ctr_key) = split_key(KEY_A);
         let key = AesSivKey::try_new(cmac_key, ctr_key).unwrap();
 
-        let mut ciphertext = aes_siv_encrypt(&MemoryAesSivBackend, &key, vec![0; AES_BLOCK_SIZE * 2])
-            .await
-            .unwrap();
+        let mut ciphertext = aes_siv_encrypt(&MemoryAesSivBackend, &key, vec![0; AES_BLOCK_SIZE * 2]).unwrap();
         ciphertext[index] ^= 1;
 
-        let error = aes_siv_decrypt(&MemoryAesSivBackend, &key, ciphertext)
-            .await
-            .unwrap_err();
+        let error = aes_siv_decrypt(&MemoryAesSivBackend, &key, ciphertext).unwrap_err();
 
         assert!(matches!(error, AesSivError::AuthenticationFailed));
     }
@@ -855,8 +790,7 @@ mod tests {
     #[case(true, false)]
     #[case(false, true)]
     #[case(true, true)]
-    #[tokio::test]
-    async fn test_aes_siv_decrypt_rejects_wrong_key(#[case] wrong_cmac_key: bool, #[case] wrong_ctr_key: bool) {
+    fn test_aes_siv_decrypt_rejects_wrong_key(#[case] wrong_cmac_key: bool, #[case] wrong_ctr_key: bool) {
         let (cmac_key, ctr_key) = split_key(KEY_A);
         let (other_cmac_key, other_ctr_key) = split_key(KEY_B);
 
@@ -865,7 +799,6 @@ mod tests {
             &AesSivKey::try_new(cmac_key, ctr_key).unwrap(),
             vec![0; AES_BLOCK_SIZE * 2],
         )
-        .await
         .unwrap();
 
         let wrong_key = AesSivKey::try_new(
@@ -874,9 +807,7 @@ mod tests {
         )
         .unwrap();
 
-        let error = aes_siv_decrypt(&MemoryAesSivBackend, &wrong_key, ciphertext)
-            .await
-            .unwrap_err();
+        let error = aes_siv_decrypt(&MemoryAesSivBackend, &wrong_key, ciphertext).unwrap_err();
 
         assert!(matches!(error, AesSivError::AuthenticationFailed));
     }
@@ -885,14 +816,12 @@ mod tests {
     #[case(0)]
     #[case(AES_CMAC_SIZE)]
     #[case(AES_CMAC_SIZE + AES_BLOCK_SIZE - 1)]
-    #[tokio::test]
-    async fn test_aes_siv_decrypt_rejects_short_ciphertext(#[case] len: usize) {
+    fn test_aes_siv_decrypt_rejects_short_ciphertext(#[case] len: usize) {
         let error = aes_siv_decrypt(
             &MemoryAesSivBackend,
             &AesSivKey::try_new([0; 32], [1; 32]).unwrap(),
             vec![0; len],
         )
-        .await
         .unwrap_err();
 
         assert!(matches!(error, AesSivError::ShortCiphertextsUnsupported));

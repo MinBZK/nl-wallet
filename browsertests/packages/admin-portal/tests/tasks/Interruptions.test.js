@@ -1,16 +1,6 @@
 import { expect } from "@playwright/test"
 import { USERS } from "../../data/users.js"
-import {
-  aTask,
-  BLOCKED_RECOVERY_CODE,
-  mockBlockedUser,
-  openAndGoToReasonStep,
-  mockTaskLists,
-  openTaskToReview,
-  ownTask,
-  recordWrites,
-  test,
-} from "./helpers.js"
+import { openAndGoToReasonStep, openTaskToReview, recordWrites, test } from "./helpers.js"
 
 test.describe("Admin portal tasks", () => {
   test.describe("When an action fails", () => {
@@ -18,8 +8,9 @@ test.describe("Admin portal tasks", () => {
       page,
       adminPortal,
       accessibilityCheck,
+      reviewableTask,
     }) => {
-      const reviewUrl = await openTaskToReview(page, adminPortal)
+      const reviewUrl = await openTaskToReview(adminPortal, reviewableTask)
       await page.route(reviewUrl, (route) => route.fulfill({ status: 500, json: {} }), { times: 1 })
 
       await adminPortal.approveButton.click()
@@ -32,11 +23,15 @@ test.describe("Admin portal tasks", () => {
       await expect(page).toHaveURL(/\/tasks$/)
     })
 
-    test("A failed create can be retried", async ({ page, adminPortal, accessibilityCheck }) => {
-      const createUrl = "**/admin-portal/tasks"
-      await page.route(createUrl, (route) => route.fulfill({ status: 201, json: aTask() }))
-      await page.route(createUrl, (route) => route.fulfill({ status: 500, json: {} }), { times: 1 })
-      await openAndGoToReasonStep(page, adminPortal)
+    test("A failed create can be retried", async ({
+      page,
+      adminPortal,
+      accessibilityCheck,
+      operatorApi,
+      blockedRecoveryCode,
+    }) => {
+      await page.route("**/admin-portal/tasks", (route) => route.fulfill({ status: 500, json: {} }), { times: 1 })
+      await openAndGoToReasonStep(adminPortal, blockedRecoveryCode)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
       await adminPortal.submitTask()
       await expect(adminPortal.retryButton).toBeVisible()
@@ -44,7 +39,7 @@ test.describe("Admin portal tasks", () => {
 
       await adminPortal.retryButton.click()
 
-      await expect(adminPortal.taskCreatedHeading).toBeVisible()
+      operatorApi.withdrawAfterTest(await adminPortal.createdTaskId())
     })
   })
 
@@ -59,20 +54,23 @@ test.describe("Admin portal tasks", () => {
       await expect(page).toHaveURL(/\/tasks$/)
     })
 
-    test("The wizard returns to the list without creating a task, from every step", async ({ page, adminPortal }) => {
+    test("The wizard returns to the list without creating a task, from every step", async ({
+      page,
+      adminPortal,
+      blockedRecoveryCode,
+    }) => {
       const writes = recordWrites(page)
-      await mockBlockedUser(page)
 
       await adminPortal.openAs(USERS.operator)
       await adminPortal.startCreateTask("Gebruiker deblokkeren")
       await adminPortal.wizardCancelButton.click()
       await expect(page).toHaveURL(/\/tasks$/)
 
-      await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
+      await adminPortal.startUnblockUserTask(blockedRecoveryCode)
       await adminPortal.wizardCancelButton.click()
       await expect(page).toHaveURL(/\/tasks$/)
 
-      await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
+      await adminPortal.startUnblockUserTask(blockedRecoveryCode)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
       await adminPortal.wizardCancelButton.click()
       await expect(page).toHaveURL(/\/tasks$/)
@@ -80,8 +78,8 @@ test.describe("Admin portal tasks", () => {
       expect(writes).toEqual([])
     })
 
-    test("Going back in the wizard keeps the reason", async ({ page, adminPortal }) => {
-      await openAndGoToReasonStep(page, adminPortal)
+    test("Going back in the wizard keeps the reason", async ({ adminPortal, blockedRecoveryCode }) => {
+      await openAndGoToReasonStep(adminPortal, blockedRecoveryCode)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
 
       await adminPortal.previousStepButton.click()
@@ -93,9 +91,13 @@ test.describe("Admin portal tasks", () => {
       ["approving", (portal) => portal.approveButton],
       ["rejecting", (portal) => portal.rejectButton],
     ]) {
-      test(`The modal for ${action} closes without reviewing the task`, async ({ page, adminPortal }) => {
+      test(`The modal for ${action} closes without reviewing the task`, async ({
+        page,
+        adminPortal,
+        reviewableTask,
+      }) => {
         const writes = recordWrites(page)
-        await openTaskToReview(page, adminPortal)
+        await openTaskToReview(adminPortal, reviewableTask)
 
         await actionButton(adminPortal).click()
         await adminPortal.modalCancelButton.click()
@@ -109,13 +111,12 @@ test.describe("Admin portal tasks", () => {
     test("The modal for withdrawing closes without withdrawing and forgets the reason", async ({
       page,
       adminPortal,
+      operatorTask,
     }) => {
-      const task = ownTask()
       const writes = recordWrites(page)
-      await mockTaskLists(page, { open: [task] })
       await adminPortal.openAs(USERS.operator)
       await adminPortal.navMyTasks.click()
-      await adminPortal.openTaskDetails(task.taskId)
+      await adminPortal.openTaskDetails(operatorTask.taskId)
 
       await adminPortal.withdrawButton.click()
       await adminPortal.reasonInput.fill("Toch niet")

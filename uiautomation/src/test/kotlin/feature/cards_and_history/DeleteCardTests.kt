@@ -73,8 +73,9 @@ class DeleteCardTests : TestBase() {
         issuerWebPage.acceptOpenWalletDialog()
 
         cardIssuanceScreen.switchToNativeContext()
-        cardIssuanceScreen.clickAddCardButton()
+        cardIssuanceScreen.continueIssuance()
         pinScreen.enterPin(DEFAULT_PIN)
+        cardIssuanceScreen.clickAddCardButton()
         cardIssuanceScreen.clickToDashboardButton();
 
         dashboardScreen.scrollToEndOfScreen()

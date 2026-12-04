@@ -11,7 +11,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.extension.ExtendWith
 import util.TestInfoHandler.Companion.processTestInfo
 
-@ExtendWith(ServiceHelper::class)
+@ExtendWith(ServiceHelper::class, AllureReportExtension::class, IosFailureReportExtension::class)
 open class TestBase {
 
     fun startDriver(testInfo: TestInfo) {

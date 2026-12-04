@@ -702,7 +702,8 @@ void frbgen_wallet_core_wire__crate__api__full__continue_close_proximity_disclos
 
 void frbgen_wallet_core_wire__crate__api__full__continue_disclosure_based_issuance(int64_t port_,
                                                                                    struct wire_cst_list_prim_u_16_loose *selected_indices,
-                                                                                   struct wire_cst_list_prim_u_8_strict *pin);
+                                                                                   struct wire_cst_list_prim_u_8_strict *pin,
+                                                                                   struct wire_cst_list_prim_u_8_strict *ui_language);
 
 void frbgen_wallet_core_wire__crate__api__full__continue_issuance(int64_t port_,
                                                                   struct wire_cst_list_prim_u_8_strict *uri);
@@ -811,7 +812,8 @@ void frbgen_wallet_core_wire__crate__api__full__start_disclosure(int64_t port_,
                                                                  bool is_qr_code);
 
 void frbgen_wallet_core_wire__crate__api__full__start_issuance_from_offer(int64_t port_,
-                                                                          struct wire_cst_list_prim_u_8_strict *offer_uri);
+                                                                          struct wire_cst_list_prim_u_8_strict *offer_uri,
+                                                                          struct wire_cst_list_prim_u_8_strict *ui_language);
 
 void frbgen_wallet_core_wire__crate__api__full__transfer_wallet(int64_t port_);
 

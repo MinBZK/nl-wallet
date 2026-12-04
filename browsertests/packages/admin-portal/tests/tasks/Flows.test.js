@@ -1,27 +1,17 @@
 import { expect } from "@playwright/test"
 import { USERS } from "../../data/users.js"
-import {
-  aTask,
-  BLOCKED_RECOVERY_CODE,
-  expectReviewActions,
-  mockBlockedUser,
-  mockTaskBackend,
-  mockTaskLists,
-  ownTask,
-  test,
-} from "./helpers.js"
+import { aTask, expectReviewActions, mockTaskLists, test } from "./helpers.js"
 
 test.describe("Admin portal tasks", () => {
   test("The create-task wizard requires a reason and shows an overview", async ({
-    page,
     adminPortal,
     accessibilityCheck,
+    blockedRecoveryCode,
   }) => {
-    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
 
     await adminPortal.startCreateTask("Gebruiker deblokkeren")
-    await adminPortal.addRecoveryCode(BLOCKED_RECOVERY_CODE)
+    await adminPortal.addRecoveryCode(blockedRecoveryCode)
     await accessibilityCheck()
 
     await adminPortal.goToReasonStep()
@@ -38,16 +28,17 @@ test.describe("Admin portal tasks", () => {
     page,
     adminPortal,
     accessibilityCheck,
+    operatorApi,
+    blockedRecoveryCode,
   }) => {
-    const attachBackend = mockTaskBackend()
-    await attachBackend(page, USERS.operator)
-    await mockBlockedUser(page)
     await adminPortal.openAs(USERS.operator)
 
     let taskId
 
     await test.step("The wizard creates the task", async () => {
-      taskId = await adminPortal.createUnblockUserTask(BLOCKED_RECOVERY_CODE, "Browsertest")
+      taskId = await adminPortal.createUnblockUserTask(blockedRecoveryCode, "Browsertest")
+      operatorApi.withdrawAfterTest(taskId)
+      await accessibilityCheck()
     })
 
     await test.step("The task is in 'my open tasks', not in 'open tasks' or the history", async () => {
@@ -90,29 +81,6 @@ test.describe("Admin portal tasks", () => {
     })
   })
 
-  // This mock only proves that the wizard calls the API; it cannot detect a request that the real backend rejects.
-  test("Completing the wizard calls the create task API and shows the created task", async ({
-    page,
-    adminPortal,
-    accessibilityCheck,
-  }) => {
-    const task = ownTask()
-    const createUrl = "**/admin-portal/tasks"
-    await page.route(createUrl, (route) => route.fulfill({ status: 201, json: task }))
-    await mockBlockedUser(page)
-    await adminPortal.openAs(USERS.operator)
-
-    await adminPortal.startUnblockUserTask(BLOCKED_RECOVERY_CODE)
-    await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
-    const createRequest = page.waitForRequest(createUrl)
-    await adminPortal.submitTask()
-
-    expect((await createRequest).postDataJSON()).toMatchObject({ taskType: "unblock_user", taskReason: "Browsertest" })
-    await expect(adminPortal.taskCreatedHeading).toBeVisible()
-    await expect(adminPortal.detailRow("Taak ID")).toContainText(task.taskId)
-    await accessibilityCheck()
-  })
-
   for (const [listName, navLink, view, status] of [
     ["open tasks", (portal) => portal.navOpenTasks, "reviewable", "created"],
     ["my open tasks", (portal) => portal.navMyTasks, "open", "created"],
@@ -138,24 +106,27 @@ test.describe("Admin portal tasks", () => {
     })
   }
 
-  test('A task that is not in any list shows "not found"', async ({
-    page,
-    adminPortal,
+  // TODO PVW-6444: enable once the backend answers 404 instead of 403 for a task the user may not see
+  test.skip('A task that the user may not see shows "not found", without revealing that it exists', async ({
     teamleadSession,
     accessibilityCheck,
+    operatorTask,
   }) => {
-    const attachBackend = mockTaskBackend()
-    await attachBackend(page, USERS.operator)
-    await attachBackend(teamleadSession.page, USERS.teamlead)
-    await mockBlockedUser(page)
-    await adminPortal.openAs(USERS.operator)
-    const taskId = await adminPortal.createUnblockUserTask(BLOCKED_RECOVERY_CODE, "Browsertest")
-
     await teamleadSession.openAs(USERS.teamlead)
-    await teamleadSession.page.goto(`/tasks/${taskId}`)
+    const response = await teamleadSession.openTaskByUrl(operatorTask.taskId)
 
+    expect(response.status()).toBe(404)
     await expect(teamleadSession.taskNotFoundMessage).toBeVisible()
     await expectReviewActions(teamleadSession, { visible: false })
     await accessibilityCheck(teamleadSession.page)
+  })
+
+  test('A task that does not exist shows "not found"', async ({ adminPortal }) => {
+    await adminPortal.openAs(USERS.operator)
+    const response = await adminPortal.openTaskByUrl(crypto.randomUUID())
+
+    expect(response.status()).toBe(404)
+    await expect(adminPortal.taskNotFoundMessage).toBeVisible()
+    await expectReviewActions(adminPortal, { visible: false })
   })
 })

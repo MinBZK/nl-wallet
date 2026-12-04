@@ -160,17 +160,20 @@ class TypedWalletCore {
   Future<core.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(
     String pin,
     List<int> selectedIndices,
+    String uiLanguage,
   ) => _callWithFlowBreadcrumb(
     'issuance.disclosure_based.continue',
     failureCode: 'issuance.disclosure_based.fail.continue',
-    runnable: () => core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin),
+    runnable: () =>
+        core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin, uiLanguage: uiLanguage),
   );
 
-  Future<core.IssuanceStartResult> startIssuanceFromOffer(String offerUri) => _callWithFlowBreadcrumb(
-    'issuance.start',
-    failureCode: 'issuance.fail.start',
-    runnable: () => core.startIssuanceFromOffer(offerUri: offerUri),
-  );
+  Future<core.IssuanceStartResult> startIssuanceFromOffer(String offerUri, String uiLanguage) =>
+      _callWithFlowBreadcrumb(
+        'issuance.start',
+        failureCode: 'issuance.fail.start',
+        runnable: () => core.startIssuanceFromOffer(offerUri: offerUri, uiLanguage: uiLanguage),
+      );
 
   /// Issue the credentials, so they can be reviewed before being stored
   Future<core.IssueCredentialsResult> issueCredentialsForReview(String pin) => _callWithFlowBreadcrumb(

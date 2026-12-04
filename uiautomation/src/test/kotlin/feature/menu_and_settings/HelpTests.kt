@@ -58,10 +58,12 @@ class HelpTests : TestBase() {
         activitiesHelpScreen.clickBottomBackButton()
         Thread.sleep(SCREEN_TRANSITION_MILLIS)
         activitiesHelpScreen.clickBottomBackButton()
+        Thread.sleep(SCREEN_TRANSITION_MILLIS)
         assertTrue(activitiesHelpScreen.cardActivitiesButtonVisible(), "cardActivitiesButton not visible")
         helpAndInfoScreen.clickBottomBackButton()
         assertTrue(helpAndInfoScreen.visible(), "Help buttons are not visible")
         helpAndInfoScreen.clickBottomBackButton()
+        Thread.sleep(SCREEN_TRANSITION_MILLIS)
         assertTrue(menuScreen.menuVisible(), "Menu screen not visible")
     }
 }

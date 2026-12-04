@@ -32,9 +32,14 @@
 
             fvm
             android-tools
+
+            jdk25
           ];
 
           shellHook = ''
+            # `uiautomation` requires a JDK 25 toolchain; Gradle picks it up through `JAVA_HOME`.
+            export JAVA_HOME="${pkgs.jdk25.home}"
+
             # Tools installed through `cargo install`, such as `flutter_rust_bridge_codegen` and `sea-orm-cli`, end up
             # here. Cargo locates its own subcommands (`cargo nextest`) in this directory regardless of `PATH`, but
             # standalone binaries are only found when it is actually on `PATH`.

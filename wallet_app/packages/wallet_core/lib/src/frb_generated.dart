@@ -143,6 +143,7 @@ abstract class WalletCoreApi extends BaseApi {
   Future<DisclosureBasedIssuanceInstructionResult> crateApiFullContinueDisclosureBasedIssuance({
     required List<int> selectedIndices,
     required String pin,
+    required String uiLanguage,
   });
 
   Future<Organization> crateApiFullContinueIssuance({required String uri});
@@ -230,7 +231,10 @@ abstract class WalletCoreApi extends BaseApi {
 
   Future<StartDisclosureResult> crateApiFullStartDisclosure({required String uri, required bool isQrCode});
 
-  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({required String offerUri});
+  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
+    required String offerUri,
+    required String uiLanguage,
+  });
 
   Future<void> crateApiFullTransferWallet();
 
@@ -778,20 +782,22 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   Future<DisclosureBasedIssuanceInstructionResult> crateApiFullContinueDisclosureBasedIssuance({
     required List<int> selectedIndices,
     required String pin,
+    required String uiLanguage,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           var arg0 = cst_encode_list_prim_u_16_loose(selectedIndices);
           var arg1 = cst_encode_String(pin);
-          return wire.wire__crate__api__full__continue_disclosure_based_issuance(port_, arg0, arg1);
+          var arg2 = cst_encode_String(uiLanguage);
+          return wire.wire__crate__api__full__continue_disclosure_based_issuance(port_, arg0, arg1, arg2);
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_disclosure_based_issuance_instruction_result,
           decodeErrorData: dco_decode_AnyhowException,
         ),
         constMeta: kCrateApiFullContinueDisclosureBasedIssuanceConstMeta,
-        argValues: [selectedIndices, pin],
+        argValues: [selectedIndices, pin, uiLanguage],
         apiImpl: this,
       ),
     );
@@ -799,7 +805,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
 
   TaskConstMeta get kCrateApiFullContinueDisclosureBasedIssuanceConstMeta => const TaskConstMeta(
     debugName: "continue_disclosure_based_issuance",
-    argNames: ["selectedIndices", "pin"],
+    argNames: ["selectedIndices", "pin", "uiLanguage"],
   );
 
   @override
@@ -1785,19 +1791,23 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   );
 
   @override
-  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({required String offerUri}) {
+  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
+    required String offerUri,
+    required String uiLanguage,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           var arg0 = cst_encode_String(offerUri);
-          return wire.wire__crate__api__full__start_issuance_from_offer(port_, arg0);
+          var arg1 = cst_encode_String(uiLanguage);
+          return wire.wire__crate__api__full__start_issuance_from_offer(port_, arg0, arg1);
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_issuance_start_result,
           decodeErrorData: dco_decode_AnyhowException,
         ),
         constMeta: kCrateApiFullStartIssuanceFromOfferConstMeta,
-        argValues: [offerUri],
+        argValues: [offerUri, uiLanguage],
         apiImpl: this,
       ),
     );
@@ -1805,7 +1815,7 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
 
   TaskConstMeta get kCrateApiFullStartIssuanceFromOfferConstMeta => const TaskConstMeta(
     debugName: "start_issuance_from_offer",
-    argNames: ["offerUri"],
+    argNames: ["offerUri", "uiLanguage"],
   );
 
   @override
