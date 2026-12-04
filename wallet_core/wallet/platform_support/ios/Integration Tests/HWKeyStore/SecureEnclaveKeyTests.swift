@@ -79,7 +79,8 @@ final class SecureEnclaveKeyTests: XCTestCase {
         let otherDomain = NSError(domain: NSPOSIXErrorDomain, code: Int(errSecInteractionNotAllowed))
         let ordinaryFailures: [(SecureEnclaveKeyError, Bool)] = [
             (fetch, false), (.fetch(status: errSecAuthFailed), true),
-            (.decrypt(keyChainError: otherDomain), true)
+            (.decrypt(keyChainError: otherDomain), true),
+            (.derivePublicKey(keyChainError: denial), true), (.sign(keyChainError: denial), true)
         ]
         for (error, locked) in ordinaryFailures {
             guard case let .KeyError(reason) = KeyStoreError.from(error, protectionEnabledAndLocked: locked) else {

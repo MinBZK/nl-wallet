@@ -32,7 +32,8 @@ enum SecureEnclaveKeyError: Error {
         case let .create(error), let .encrypt(error), let .decrypt(error):
             let underlying = error as NSError?
             return underlying?.domain == NSOSStatusErrorDomain && underlying?.code == Int(errSecInteractionNotAllowed)
-        default:
+        case .derivePublicKey, .sign, .delete:
+            // Opening the database key file only requires key lookup, creation, encryption, and decryption.
             return false
         }
     }
