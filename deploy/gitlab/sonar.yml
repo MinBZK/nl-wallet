@@ -108,7 +108,7 @@ sonar-wallet-web:
 
 sonar-ios:
   extends: .default-sonar
-  rules: !reference [test-ios-platform-support-device, rules]
+  rules: !reference [.default-or-mr-ios-platform-support, rules]
   needs:
     - job: test-ios-platform-support-device
       artifacts: true
@@ -129,7 +129,7 @@ sonar-ios:
 
 sonar-android:
   extends: .default-sonar
-  rules: !reference [test-android, rules]
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   needs:
     - job: test-android
       artifacts: true

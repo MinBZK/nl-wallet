@@ -2,7 +2,7 @@ test-android:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android-emulator:${BUILD_TAG}"
   tags:
     - linux
-  rules: !reference [test-android-platform-support-device, rules]
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   stage: test
   needs: []
   artifacts:

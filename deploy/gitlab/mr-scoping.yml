@@ -120,6 +120,18 @@
     - <<: *mr-rule
       changes: [wallet_app/ios/**/*]
 
+.default-or-mr-android-platform-support:
+  rules:
+    - !reference [.merge-request-full-override, rules]
+    - !reference [.android-device-rules, rules]
+    - !reference [.platform-support-ci-rules, rules]
+
+.default-or-mr-ios-platform-support:
+  rules:
+    - !reference [.merge-request-full-override, rules]
+    - !reference [.ios-device-rules, rules]
+    - !reference [.platform-support-ci-rules, rules]
+
 .default-or-mr-web:
   rules:
     - !reference [.default-or-full-merge-request, rules]
