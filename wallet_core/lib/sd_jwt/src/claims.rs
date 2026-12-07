@@ -340,12 +340,12 @@ impl ClaimDisclosability {
                     else {
                         continue;
                     };
-                    path.push(ClaimPath::SelectByIndex(index));
+                    path.push(ClaimPath::SelectByInteger(index));
                     let children = self.collect_plain_claims(child, disclosures, path)?;
                     path.pop();
                     match element {
                         ArrayClaim::Hash { .. } => {
-                            self.record_disclosure(path, ClaimPath::SelectByIndex(index), children);
+                            self.record_disclosure(path, ClaimPath::SelectByInteger(index), children);
                         }
                         ArrayClaim::Value(_) => plain.extend(prefix_all(children, ClaimPath::SelectAll)),
                     }
@@ -365,7 +365,7 @@ impl ClaimDisclosability {
                 let prefix = prefix
                     .into_iter()
                     .map(|element| match element {
-                        ClaimPath::SelectByIndex(_) => ClaimPath::SelectAll,
+                        ClaimPath::SelectByInteger(_) => ClaimPath::SelectAll,
                         element => element,
                     })
                     .collect_vec();
@@ -435,11 +435,13 @@ impl ClaimValue {
 
     fn traverse<'a>(&'a mut self, claim_path: &ClaimPath) -> Result<Option<&'a mut ClaimValue>, ClaimError> {
         match (self, claim_path) {
-            (ClaimValue::Array(array), ClaimPath::SelectByIndex(index)) => match array.get_mut(*index) {
-                Some(ArrayClaim::Value(value)) => Ok(Some(value)),
-                Some(ArrayClaim::Hash { .. }) => Err(ClaimError::ExpectedArrayElement(claim_path.to_owned())),
-                None => Ok(None),
-            },
+            (ClaimValue::Array(array), ClaimPath::SelectByInteger(index)) => {
+                match array.get_mut(usize::try_from(*index).map_err(|_| ClaimError::NegativeArrayIndex(*index))?) {
+                    Some(ArrayClaim::Value(value)) => Ok(Some(value)),
+                    Some(ArrayClaim::Hash { .. }) => Err(ClaimError::ExpectedArrayElement(claim_path.to_owned())),
+                    None => Ok(None),
+                }
+            }
             (ClaimValue::Object(object), ClaimPath::SelectByKey(key)) => {
                 Ok(object.claims.get_mut(&key.parse::<ClaimName>()?))
             }
@@ -478,7 +480,7 @@ impl ClaimValue {
                 };
                 object.conceal(key.parse().map_err(ClaimError::ReservedClaimName)?, salt, hasher)
             }
-            ClaimPath::SelectByIndex(index) => {
+            ClaimPath::SelectByInteger(index) => {
                 let Self::Array(array) = self else {
                     return Err(ClaimError::ClaimTypeMismatch {
                         expected: ClaimType::Array,
@@ -486,8 +488,9 @@ impl ClaimValue {
                         path: path.to_owned(),
                     })?;
                 };
+                let index = usize::try_from(*index).map_err(|_| EncoderError::NegativeArrayIndex(*index))?;
                 array
-                    .get_mut(*index)
+                    .get_mut(index)
                     .map(|value| {
                         let element = std::mem::take(value);
                         let disclosure = Disclosure::try_new(DisclosureContent::ArrayElement(salt, element)).map_err(
@@ -504,7 +507,7 @@ impl ClaimValue {
                         *value = ArrayClaim::Hash { digest };
                         Ok(disclosure)
                     })
-                    .unwrap_or_else(|| Err(ClaimError::IndexOutOfBounds(*index, array.clone()))?)
+                    .unwrap_or_else(|| Err(ClaimError::IndexOutOfBounds(index, array.clone()))?)
             }
             ClaimPath::SelectAll => Err(ClaimError::UnsupportedTraversalPath(path.clone()))?,
         }
@@ -561,9 +564,9 @@ impl ClaimValue {
             (ClaimValue::Object(object_claims), _) => {
                 object_claims.digests_to_disclose(path, disclosures, element_key, has_next)
             }
-            (ClaimValue::Array(array_claims), ClaimPath::SelectByIndex(index)) if has_next => {
+            (ClaimValue::Array(array_claims), ClaimPath::SelectByInteger(index)) if has_next => {
                 let entry = array_claims
-                    .get(*index)
+                    .get(usize::try_from(*index).map_err(|_| ClaimError::NegativeArrayIndex(*index))?)
                     .ok_or_else(|| ClaimError::ElementNotFoundInArray(element_key.clone()))?;
 
                 if let Some(next_object) = entry.process_digests_to_disclose(disclosures, &mut digests)? {
@@ -574,9 +577,9 @@ impl ClaimValue {
 
                 Ok(digests)
             }
-            (ClaimValue::Array(array_claims), ClaimPath::SelectByIndex(index)) => {
+            (ClaimValue::Array(array_claims), ClaimPath::SelectByInteger(index)) => {
                 let entry = array_claims
-                    .get(*index)
+                    .get(usize::try_from(*index).map_err(|_| ClaimError::NegativeArrayIndex(*index))?)
                     .ok_or_else(|| ClaimError::ElementNotFoundInArray(element_key.clone()))?;
 
                 // If the array entry is an array-selective-disclosure object, then we'll add the digest to the
@@ -625,8 +628,8 @@ impl ClaimValue {
         let path_item = &claim_path[claim_path_index];
 
         match (path_item, self) {
-            (ClaimPath::SelectByIndex(index), _) => {
-                Err(ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByIndex(*index)))
+            (ClaimPath::SelectByInteger(index), _) => {
+                Err(ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByInteger(*index)))
             }
             (ClaimPath::SelectByKey(key), ClaimValue::Object(object_claims)) => object_claims
                 .verify_selective_disclosability(claim_path, claim_path_index, disclosures, sd_metadata, key),
@@ -870,7 +873,7 @@ mod tests {
 
         let hasher = Sha256Hasher;
         let disclosure = array_claims
-            .conceal(&ClaimPath::SelectByIndex(1), "salt123".to_string(), &hasher)
+            .conceal(&ClaimPath::SelectByInteger(1), "salt123".to_string(), &hasher)
             .unwrap();
 
         // First conceal should result in an Array element disclosure with a value array claim.
@@ -892,7 +895,7 @@ mod tests {
         }
 
         let disclosure = array_claims
-            .conceal(&ClaimPath::SelectByIndex(1), "salt123".to_string(), &hasher)
+            .conceal(&ClaimPath::SelectByInteger(1), "salt123".to_string(), &hasher)
             .unwrap();
 
         // Second conceal should result in an Array element disclosure with a hash array claim.
@@ -911,16 +914,16 @@ mod tests {
 
     #[rstest]
     #[case(json!("John Doe"), "name".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Object, actual: ClaimType::String, path: "name".parse().unwrap() })]
-    #[case(json!("John Doe"), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::String, path: ClaimPath::SelectByIndex(0) })]
+    #[case(json!("John Doe"), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::String, path: ClaimPath::SelectByInteger(0) })]
     #[case(json!("John Doe"), ClaimPath::SelectAll, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectAll))]
     #[case(json!(30), "name".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Object, actual: ClaimType::Number, path: "name".parse().unwrap() })]
-    #[case(json!(30), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Number, path: ClaimPath::SelectByIndex(0) })]
+    #[case(json!(30), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Number, path: ClaimPath::SelectByInteger(0) })]
     #[case(json!(30), ClaimPath::SelectAll, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectAll))]
     #[case(json!(false), "name".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Object, actual: ClaimType::Bool, path: "name".parse().unwrap() })]
-    #[case(json!(false), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Bool, path: ClaimPath::SelectByIndex(0) })]
+    #[case(json!(false), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Bool, path: ClaimPath::SelectByInteger(0) })]
     #[case(json!(false), ClaimPath::SelectAll, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectAll))]
     #[case(json!(null), "name".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Object, actual: ClaimType::Null, path: "name".parse().unwrap() })]
-    #[case(json!(null), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Null, path: ClaimPath::SelectByIndex(0) })]
+    #[case(json!(null), "0".parse().unwrap(), ClaimError::ClaimTypeMismatch { expected: ClaimType::Array, actual: ClaimType::Null, path: ClaimPath::SelectByInteger(0) })]
     #[case(json!(null), ClaimPath::SelectAll, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectAll))]
     fn test_claim_value_conceal_primitives(
         #[case] value: serde_json::Value,
@@ -936,6 +939,31 @@ mod tests {
             panic!("assertion failed: expected `EncoderError::ClaimsStructure(_)`");
         };
         assert_eq!(claims_error, expected);
+    }
+
+    #[test]
+    fn test_claim_value_negative_index() {
+        let mut array_claims: ClaimValue = serde_json::from_value(json!([{"name": "John Doe"}])).unwrap();
+        let path = [
+            ClaimPath::SelectByInteger(-1),
+            ClaimPath::SelectByKey(String::from("name")),
+        ];
+
+        let error = array_claims.traverse_by_claim_paths(path.iter()).unwrap_err();
+        assert_matches!(error, ClaimError::NegativeArrayIndex(-1));
+
+        let error = array_claims
+            .conceal(&path[0], "salt123".to_string(), &Sha256Hasher)
+            .unwrap_err();
+        assert_matches!(error, EncoderError::NegativeArrayIndex(-1));
+
+        let disclosures = IndexMap::new();
+        for path in [&path[..1], &path[..]] {
+            let error = array_claims
+                .digests_to_disclose(&mut path.iter().peekable(), &disclosures, false)
+                .unwrap_err();
+            assert_matches!(error, ClaimError::NegativeArrayIndex(-1));
+        }
     }
 
     #[test]

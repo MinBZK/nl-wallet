@@ -199,7 +199,7 @@ impl<H: Hasher> SdJwtBuilder<H> {
     /// // conceals "Dutch"
     /// .make_concealable(vec_nonempty![
     ///     ClaimPath::SelectByKey(String::from("nationalities")),
-    ///     ClaimPath::SelectByIndex(0)
+    ///     ClaimPath::SelectByInteger(0)
     /// ])?;
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -338,7 +338,7 @@ mod test {
                     .make_concealable(vec_nonempty![
                         ClaimPath::SelectByKey(String::from("address")),
                         ClaimPath::SelectByKey(String::from("contact_person")),
-                        ClaimPath::SelectByIndex(0),
+                        ClaimPath::SelectByInteger(0),
                     ]);
 
                     assert!(result.is_ok());
@@ -367,7 +367,7 @@ mod test {
                 fn returns_an_error_for_nonexistant_array_paths() {
                     let result = builder_from_json(json!({})).make_concealable(vec_nonempty![
                         ClaimPath::SelectByKey(String::from("nationalities")),
-                        ClaimPath::SelectByIndex(0),
+                        ClaimPath::SelectByInteger(0),
                     ]);
 
                     assert_matches!(result, Err(EncoderError::ClaimStructure(ClaimError::ParentNotFound(_))));
@@ -380,7 +380,7 @@ mod test {
                     }))
                     .make_concealable(vec_nonempty![
                         ClaimPath::SelectByKey(String::from("nationalities")),
-                        ClaimPath::SelectByIndex(2),
+                        ClaimPath::SelectByInteger(2),
                     ]);
 
                     assert_matches!(
@@ -417,7 +417,7 @@ mod test {
                     .make_concealable(vec_nonempty![
                         ClaimPath::SelectByKey(String::from("address")),
                         ClaimPath::SelectByKey(String::from("contact_person")),
-                        ClaimPath::SelectByIndex(2),
+                        ClaimPath::SelectByInteger(2),
                     ]);
 
                     assert_matches!(result, Err(EncoderError::ClaimStructure(ClaimError::ParentNotFound(_))));
@@ -431,7 +431,7 @@ mod test {
                     .make_concealable(vec_nonempty![
                         ClaimPath::SelectByKey(String::from("address")),
                         ClaimPath::SelectByKey(String::from("contact_person")),
-                        ClaimPath::SelectByIndex(2),
+                        ClaimPath::SelectByInteger(2),
                     ]);
 
                     assert_matches!(

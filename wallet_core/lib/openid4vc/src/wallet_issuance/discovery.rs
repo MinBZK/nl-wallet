@@ -1148,7 +1148,7 @@ mod test {
                     "credential_metadata": {
                         "display": [{ "name": "PID", "locale": "en" }],
                         "claims": [{
-                            "path": ["family_name"],
+                            "path": [PID_ATTESTATION_TYPE, "family_name"],
                             "display": [{ "name": "Family name", "locale": "en" }],
                         }],
                     },

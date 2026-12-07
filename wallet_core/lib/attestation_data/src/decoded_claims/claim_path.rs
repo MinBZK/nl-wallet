@@ -34,11 +34,12 @@ pub(crate) fn select<'a, T: ClaimNode>(
                     Ok(None) => {}
                     Err(()) => return Vec::new(),
                 },
-                ClaimPath::SelectByIndex(index) => {
-                    let Some(elements) = value.elements() else {
+                ClaimPath::SelectByInteger(index) => {
+                    // A negative index is invalid in JSON claim paths.
+                    let (Some(elements), Ok(index)) = (value.elements(), usize::try_from(*index)) else {
                         return Vec::new();
                     };
-                    if let Some(child) = elements.get(*index) {
+                    if let Some(child) = elements.get(index) {
                         prefix.push(step.clone());
                         next.push((prefix, child));
                     }
@@ -47,9 +48,9 @@ pub(crate) fn select<'a, T: ClaimNode>(
                     let Some(elements) = value.elements() else {
                         return Vec::new();
                     };
-                    next.extend(elements.iter().enumerate().map(|(index, child)| {
+                    next.extend((0..).zip(elements).map(|(index, child)| {
                         let mut path = prefix.clone();
-                        path.push(ClaimPath::SelectByIndex(index));
+                        path.push(ClaimPath::SelectByInteger(index));
                         (path, child)
                     }));
                 }

@@ -112,7 +112,7 @@ async fn concealing_property_of_concealable_value_works() {
             vec_nonempty![
                 ClaimPath::SelectByKey(String::from("parent")),
                 ClaimPath::SelectByKey(String::from("property2")),
-                ClaimPath::SelectByIndex(0),
+                ClaimPath::SelectByInteger(0),
             ],
             vec_nonempty![ClaimPath::SelectByKey(String::from("parent"))],
         ],
@@ -219,7 +219,7 @@ async fn sd_jwt_sd_hash() {
             vec_nonempty![
                 ClaimPath::SelectByKey(String::from("parent")),
                 ClaimPath::SelectByKey(String::from("property2")),
-                ClaimPath::SelectByIndex(0),
+                ClaimPath::SelectByInteger(0),
             ],
             vec_nonempty![ClaimPath::SelectByKey(String::from("parent"))],
         ],
@@ -314,7 +314,7 @@ async fn test_presentation() {
         .unwrap()
         .make_concealable(vec_nonempty![
             ClaimPath::SelectByKey(String::from("nationalities")),
-            ClaimPath::SelectByIndex(0),
+            ClaimPath::SelectByInteger(0),
         ])
         .unwrap()
         .add_decoys(&[ClaimPath::SelectByKey(String::from("nationalities"))], 1)
