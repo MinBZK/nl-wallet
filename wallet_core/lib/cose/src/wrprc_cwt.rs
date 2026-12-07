@@ -361,10 +361,9 @@ mod tests {
             .to_vec()
             .unwrap();
         UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tagged).unwrap();
-        let payload = parsed
+        let (header, payload) = parsed
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
-        let header = parsed.dangerous_protected_header();
 
         assert_eq!(payload, ToyMessage::default());
         assert_eq!(
@@ -387,6 +386,7 @@ mod tests {
             .into_unverified()
             .unwrap()
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &time, None)
+            .map(|(_, claims)| claims)
     }
 
     #[rstest]
@@ -449,10 +449,9 @@ mod tests {
             .build();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
 
-        let payload = parsed
+        let (header, payload) = parsed
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
-        let header = parsed.dangerous_protected_header();
 
         assert_eq!(payload, ToyMessage::default());
         assert_eq!(header.x5chain().len().get(), 2);
@@ -488,10 +487,9 @@ mod tests {
         let cose = sign_with_header(valid_wrprc_protected_header(&key_pair, None), &key_pair).await;
         let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
 
-        let payload = cwt
+        let (header, payload) = cwt
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
-        let header = cwt.dangerous_protected_header();
 
         assert_eq!(header.header().issued_at(), None);
         assert_eq!(payload, ToyMessage::default());

@@ -195,7 +195,7 @@ pub mod verification {
                 return Err(StatusListCwtVerificationError::AlgorithmNotAccepted(algorithm));
             }
 
-            let claims = self
+            let (_, claims) = self
                 .0
                 .0
                 .verify_against_trust_anchors(trust_anchors, time, None)

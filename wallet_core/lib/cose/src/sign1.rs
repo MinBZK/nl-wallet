@@ -268,7 +268,8 @@ impl<T> UnverifiedCose<CoseSign1, T, HeaderWithAlg, HeaderWithX5chain> {
 
 impl<T, H> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<H>, NoHeader> {
     /// Verify the certificate path of the protected `x5chain` header and the COSE signature, then deserialize the
-    /// authenticated payload and check its [`Validity`]. Any other protected header parameters are those of `H`.
+    /// authenticated payload and check its [`Validity`]. Returns the protected header, which the signature covers,
+    /// together with the payload. Any other protected header parameters are those of `H`.
     ///
     /// Requires `x5chain` in the protected header, as the working draft ISO 18013-5 second edition v4 (12.3.6.3)
     /// requires for the MSO revocation list; the 2021 edition does not define revocation lists. Note that this differs
@@ -281,15 +282,15 @@ impl<T, H> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<H>, NoHeader> {
         trust_anchors: &TrustAnchors,
         time: &impl Generator<DateTime<Utc>>,
         certificate_usage: Option<CertificateExtendedKeyUsage>,
-    ) -> Result<T, CoseError>
+    ) -> Result<(&HeaderWithX5chain<H>, T), CoseError>
     where
         T: DeserializeOwned + Validity,
     {
-        let x5chain = self.dangerous_protected_header().x5chain();
-        let claims = self.verify_with_x5chain(x5chain, trust_anchors, time, certificate_usage)?;
+        let header = self.dangerous_protected_header();
+        let claims = self.verify_with_x5chain(header.x5chain(), trust_anchors, time, certificate_usage)?;
         verify_validity(&claims, time.generate())?;
 
-        Ok(claims)
+        Ok((header, claims))
     }
 }
 
@@ -454,6 +455,7 @@ mod tests {
             .into_unverified()
             .unwrap()
             .verify_against_trust_anchors(&ca.to_trust_anchors(), time, None)
+            .map(|(_, claims)| claims)
     }
 
     /// The claims hold whole seconds, so the current time has to as well for the cases at the leeway boundary.
@@ -564,10 +566,11 @@ mod tests {
             .unwrap()
             .into_unverified()
             .unwrap();
-        let payload = cose
+        let (header, payload) = cose
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
+        assert_eq!(header.x5chain().first(), key_pair.certificate());
         assert_eq!(payload, toy_message());
     }
 

@@ -159,9 +159,12 @@ pub fn verify_registration_certificate_envelope(
                 .map_err(RegistrationCertificateEnvelopeError::Jwt)?;
             payload
         }
-        RegistrationCertificateEnvelope::Cwt(unverified) => unverified
-            .verify_against_trust_anchors(trust_anchors, time, None)
-            .map_err(RegistrationCertificateEnvelopeError::Cwt)?,
+        RegistrationCertificateEnvelope::Cwt(unverified) => {
+            let (_, payload) = unverified
+                .verify_against_trust_anchors(trust_anchors, time, None)
+                .map_err(RegistrationCertificateEnvelopeError::Cwt)?;
+            payload
+        }
     };
 
     Ok(VerifiedRegistrationCertificateEnvelope { payload })
