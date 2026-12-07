@@ -78,6 +78,12 @@ impl<'a> AsPublicKeyRef for PublicKeyRef<'a> {
     }
 }
 
+impl AsPublicKeyRef for p256::ecdsa::VerifyingKey {
+    fn as_public_key_ref<'a>(&'a self) -> PublicKeyRef<'a> {
+        self.into()
+    }
+}
+
 impl Hash for PublicKey {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);

@@ -18,6 +18,7 @@ test = [
     "attestation_types/test",
     "dep:futures",
     "dep:rand_core",
+    "jwt/test",
     "token_status_list/test",
     "utils/test",
 ]
@@ -61,5 +62,6 @@ tokio = { workspace = true, features = ["rt-multi-thread", "fs", "macros"] }
 tokio-test.workspace = true
 
 crypto = { path = "../crypto", features = ["generate", "test"] }
+jwt = { path = "../jwt", features = ["test"] }
 token_status_list = { path = "../token_status_list", features = ["test"] }
 utils = { path = "../utils", features = ["test"] }

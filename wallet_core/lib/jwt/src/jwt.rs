@@ -26,7 +26,6 @@ use crypto::x509::crl::CrlFetcher;
 use derive_more::AsRef;
 use derive_more::Display;
 use derive_more::From;
-use derive_more::Into;
 use ecdsa::elliptic_curve::AffinePoint;
 use ecdsa::elliptic_curve::CurveArithmetic;
 use ecdsa::elliptic_curve::FieldBytesSize;
@@ -55,6 +54,7 @@ use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 
+use crate::confirmation::ConfirmationClaim;
 use crate::error::JwkConversionError;
 use crate::error::JwtParseError;
 use crate::error::JwtSignError;
@@ -72,11 +72,13 @@ use crate::jwk::jwk_to_public_key;
 /// Implements `Serialize` and `Deserialize` via `Display` and `FromStr`. To be used to receive a JWT over an untrusted
 /// channel.
 ///
-/// - Use [`UnverifiedJwt::parse_and_verify`] to cryptographically verify the signature and parse the header and
-///   payload, yielding a payload `T` and header `H`. For specific cases like X.509 certificate verification or
-///   JWK-based verification, see the methods [`UnverifiedJwt::parse_and_verify_against_trust_anchors`] and
-///   [`UnverifiedJwt::parse_and_verify_against_jwk`].
-/// - Use [`UnverifiedJwt::into_verified`] to verify the signature and parse the JWT and obtain a [`VerifiedJwt<T, H>`].
+/// - Use one of the `parse_and_verify_*` methods to cryptographically verify the signature and parse the header and
+///   payload, yielding a payload `T` and header `H`. Which one to use depends on where the public key comes from, e.g.
+///   [`UnverifiedJwt::parse_and_verify_against_trust_anchors`] for an X.509 certificate in the header,
+///   [`UnverifiedJwt::parse_and_verify_with_jwk`] for a JWK in the header, [`UnverifiedJwt::parse_and_verify_by_kid`]
+///   for a key looked up by `kid` or [`UnverifiedJwt::parse_and_verify_with_cnf`] for a key from a `cnf` claim.
+/// - Use the corresponding `into_verified_*` methods to verify the signature, parse the JWT and obtain a
+///   [`VerifiedJwt<T, H>`].
 /// - Use [`UnverifiedJwt::dangerous_parse_unverified`] only when reading from a trusted source (e.g., a database or
 ///   config) where signature verification has already been performed earlier.
 ///
@@ -233,7 +235,10 @@ where
     ///
     /// - Enforces `JwtTyp::TYP` on the header `typ` value.
     /// - Returns `(header, payload)` on success.
-    pub fn parse_and_verify(
+    ///
+    /// This is deliberately private: callers outside of this module should use one of the public methods that
+    /// establish where the public key comes from.
+    fn parse_and_verify(
         &self,
         pubkey: impl AsRef<DecodingKey>,
         validation: impl AsRef<Validation>,
@@ -251,14 +256,61 @@ where
             token_data.claims,
         ))
     }
+}
 
-    /// Calls `parse_and_verify` and returns a `VerifiedJwt<T, H>`.
+#[cfg(any(test, feature = "test"))]
+impl<T, H, E> UnverifiedJwt<T, H>
+where
+    T: DeserializeOwned + JwtTyp,
+    H: TryFrom<Header, Error = E>,
+    E: std::error::Error + Send + Sync + 'static,
+{
+    /// Verify the JWT using a bare public key and return a `VerifiedJwt<T, H>`, for use in tests and examples.
     pub fn into_verified(
         self,
-        pubkey: impl AsRef<DecodingKey>,
-        validation: impl AsRef<Validation>,
+        pubkey: &impl AsPublicKeyRef,
+        validation: JwtValidation,
     ) -> Result<VerifiedJwt<T, H>, JwtVerifyError> {
-        let (header, payload) = self.parse_and_verify(pubkey, validation)?;
+        let validation = validation.into_validation(pubkey);
+        let (header, payload) = self.parse_and_verify(JwtDecodingKey::from(pubkey.as_public_key_ref()), validation)?;
+
+        Ok(VerifiedJwt {
+            header,
+            payload,
+            jwt: self,
+        })
+    }
+}
+
+impl<T, H, E> UnverifiedJwt<T, H>
+where
+    T: DeserializeOwned + JwtTyp,
+    H: TryFrom<Header, Error = E>,
+    E: std::error::Error + Send + Sync + 'static,
+{
+    /// Verify the JWT using the public key contained in the provided `cnf` claim, e.g. to verify proof of possession
+    /// of the key that an earlier verified JWT was bound to.
+    pub fn parse_and_verify_with_cnf(
+        &self,
+        cnf: &ConfirmationClaim,
+        validation: JwtValidation,
+    ) -> Result<(H, T), JwtVerifyError> {
+        let pubkey = cnf
+            .try_to_public_key()
+            .map_err(JwtParseError::Jwk)
+            .map_err(JwtVerifyError::ParseError)?;
+
+        let validation = validation.into_validation(&pubkey);
+        self.parse_and_verify(JwtDecodingKey::from(&pubkey), validation)
+    }
+
+    /// Calls `parse_and_verify_with_cnf` and returns a `VerifiedJwt<T, H>`.
+    pub fn into_verified_with_cnf(
+        self,
+        cnf: &ConfirmationClaim,
+        validation: JwtValidation,
+    ) -> Result<VerifiedJwt<T, H>, JwtVerifyError> {
+        let (header, payload) = self.parse_and_verify_with_cnf(cnf, validation)?;
 
         Ok(VerifiedJwt {
             header,
@@ -507,9 +559,7 @@ where
 ///
 /// # Example
 /// ```
-/// # use crypto::keys::PublicKeyRef;
-/// # use jwt::ESP256_ONLY_VALIDATION;
-/// # use jwt::JwtDecodingKey;
+/// # use jwt::DEFAULT_VALIDATION;
 /// # use jwt::JwtTyp;
 /// # use jwt::SignedJwt;
 /// # use p256::ecdsa::SigningKey;
@@ -528,11 +578,9 @@ where
 /// let signed = SignedJwt::sign(&Claims { name: "alice".into() }, &key).await?;
 ///
 /// let unverified = signed.into_unverified();
-/// let (_, payload) = unverified.parse_and_verify(
-///     JwtDecodingKey::from(PublicKeyRef::from(key.verifying_key())),
-///     &*ESP256_ONLY_VALIDATION,
-/// )?;
-/// assert_eq!(payload.name, "alice");
+/// // Verifying with a bare public key requires the "test" feature.
+/// let verified = unverified.into_verified(key.verifying_key(), DEFAULT_VALIDATION.to_owned())?;
+/// assert_eq!(verified.payload().name, "alice");
 /// # Ok::<(), anyhow::Error>(())
 /// # });
 /// ```
@@ -745,9 +793,7 @@ impl<T: DeserializeOwned, H: DeserializeOwned> From<SignedJwt<T, H>> for Verifie
 /// # Examples
 /// From an `UnverifiedJwt`:
 /// ```
-/// # use crypto::keys::PublicKeyRef;
-/// # use jwt::ESP256_ONLY_VALIDATION;
-/// # use jwt::JwtDecodingKey;
+/// # use jwt::DEFAULT_VALIDATION;
 /// # use jwt::JwtTyp;
 /// # use jwt::SignedJwt;
 /// # use p256::ecdsa::SigningKey;
@@ -766,10 +812,8 @@ impl<T: DeserializeOwned, H: DeserializeOwned> From<SignedJwt<T, H>> for Verifie
 /// let signed = SignedJwt::sign(&Claims { name: "alice".into() }, &key).await?;
 ///
 /// let unverified = signed.into_unverified();
-/// let verified = unverified.into_verified(
-///     &JwtDecodingKey::from(PublicKeyRef::from(key.verifying_key())),
-///     &*ESP256_ONLY_VALIDATION,
-/// )?;
+/// // Verifying with a bare public key requires the "test" feature.
+/// let verified = unverified.into_verified(key.verifying_key(), DEFAULT_VALIDATION.to_owned())?;
 /// assert_eq!(verified.payload().name, "alice");
 /// # Ok::<(), anyhow::Error>(())
 /// # });
@@ -778,7 +822,6 @@ impl<T: DeserializeOwned, H: DeserializeOwned> From<SignedJwt<T, H>> for Verifie
 /// Or directly from a `SignedJwt`:
 /// ```
 /// # use jwt::DEFAULT_VALIDATION;
-/// # use jwt::JwtDecodingKey;
 /// # use jwt::JwtTyp;
 /// # use jwt::SignedJwt;
 /// # use p256::ecdsa::SigningKey;
@@ -849,18 +892,10 @@ impl<T, H> VerifiedJwt<T, H> {
 
 /// `JwtDecodingKey` is a public key to be used to verify JWTs.
 ///
-/// It wraps [`jsonwebtoken::DecodingKey`] and mainly serves as a conversion type between [`crypto::PublicKey`] and
-/// [`JwtDecodingKey`]. It is used to verify JWTs using the `jwt` crate.
-#[derive(Debug, Clone, AsRef, From, Into)]
-pub struct JwtDecodingKey(DecodingKey);
-
-impl TryFrom<&Jwk> for JwtDecodingKey {
-    type Error = jsonwebtoken::errors::Error;
-
-    fn try_from(value: &Jwk) -> Result<Self, Self::Error> {
-        Ok(JwtDecodingKey(DecodingKey::from_jwk(value)?))
-    }
-}
+/// It wraps [`jsonwebtoken::DecodingKey`] and serves as a conversion type between [`crypto::keys::PublicKey`] and
+/// [`jsonwebtoken::DecodingKey`].
+#[derive(Debug, Clone, AsRef, From)]
+struct JwtDecodingKey(DecodingKey);
 
 impl<'a> From<PublicKeyRef<'a>> for JwtDecodingKey {
     fn from(value: PublicKeyRef<'a>) -> Self {
@@ -1114,9 +1149,9 @@ where
     E: std::error::Error + Send + Sync + 'static,
 {
     /// Verify the JWT, and parse and return its payload.
-    pub fn parse_and_verify_with_sub(&self, pubkey: &JwtDecodingKey) -> Result<(H, T), JwtVerifyError> {
+    pub fn parse_and_verify_with_sub(&self, pubkey: &impl AsPublicKeyRef) -> Result<(H, T), JwtVerifyError> {
         let validation = default_sub_validation::<T>();
-        self.parse_and_verify(pubkey, &*validation)
+        self.parse_and_verify(JwtDecodingKey::from(pubkey.as_public_key_ref()), &*validation)
     }
 }
 
@@ -1459,9 +1494,7 @@ mod tests {
         );
 
         // the JWT can be verified and parsed back into an identical value
-        let (_, parsed) = jwt
-            .parse_and_verify_with_sub(&PublicKeyRef::from(private_key.verifying_key()).into())
-            .unwrap();
+        let (_, parsed) = jwt.parse_and_verify_with_sub(private_key.verifying_key()).unwrap();
 
         assert_eq!(t, parsed);
     }
@@ -1638,9 +1671,9 @@ mod tests {
 
         let verified_jwt = unverified_jwt
             .clone()
-            .into_verified(
-                JwtDecodingKey::from(PublicKeyRef::from(private_key.verifying_key())),
-                &*ESP256_ONLY_VALIDATION,
+            .into_verified_with_cnf(
+                &ConfirmationClaim::try_from_public_key(private_key.verifying_key()).unwrap(),
+                DEFAULT_VALIDATION.to_owned(),
             )
             .unwrap();
 
@@ -1726,8 +1759,7 @@ mod tests {
         assert!(!jwt_message.contains_key("sub"));
 
         // verification fails because `sub` is required
-        jwt.parse_and_verify_with_sub(&PublicKeyRef::from(private_key.verifying_key()).into())
-            .unwrap_err();
+        jwt.parse_and_verify_with_sub(private_key.verifying_key()).unwrap_err();
 
         // we can parse and verify the JWT if we don't require the `sub` field to be present
         let (_, parsed) = jwt
@@ -1895,6 +1927,32 @@ mod tests {
             error,
             JwtX5cVerifyError::CertificateCrlValidation(CertificateCrlVerificationError::NoCrlDistributionPoint)
         );
+    }
+
+    #[tokio::test]
+    async fn test_parse_and_verify_with_cnf() {
+        let private_key = SigningKey::generate();
+        let payload = ToyMessage::default();
+        let jwt = SignedJwt::sign(&payload, &private_key).await.unwrap().into_unverified();
+
+        let cnf = ConfirmationClaim::try_from_public_key(private_key.verifying_key()).unwrap();
+        let (_, parsed) = jwt
+            .parse_and_verify_with_cnf(&cnf, DEFAULT_VALIDATION.to_owned())
+            .unwrap();
+        assert_eq!(parsed, payload);
+
+        let verified = jwt
+            .clone()
+            .into_verified_with_cnf(&cnf, DEFAULT_VALIDATION.to_owned())
+            .unwrap();
+        assert_eq!(*verified.payload(), payload);
+
+        // The JWT should not verify against the key in another `cnf` claim.
+        let other_cnf = ConfirmationClaim::try_from_public_key(SigningKey::generate().verifying_key()).unwrap();
+        let error = jwt
+            .parse_and_verify_with_cnf(&other_cnf, DEFAULT_VALIDATION.to_owned())
+            .expect_err("JWT should not verify against another key");
+        assert_matches!(error, JwtVerifyError::Validation(e) if *e.kind() == ErrorKind::InvalidSignature);
     }
 
     #[tokio::test]
@@ -2326,9 +2384,9 @@ mod tests {
         let verified_jwt = text_jwt
             .parse::<UnverifiedJwt<_>>()
             .unwrap()
-            .into_verified(
-                JwtDecodingKey::from(PublicKeyRef::from(private_key.verifying_key())),
-                &*ESP256_ONLY_VALIDATION,
+            .into_verified_with_cnf(
+                &ConfirmationClaim::try_from_public_key(private_key.verifying_key()).unwrap(),
+                DEFAULT_VALIDATION.to_owned(),
             )
             .unwrap();
 

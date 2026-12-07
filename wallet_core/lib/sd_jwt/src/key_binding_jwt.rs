@@ -10,13 +10,12 @@ use crypto::wscd::DisclosureWscd;
 use derive_more::Display;
 use derive_more::FromStr;
 use jwt::Algorithm;
-use jwt::JwtDecodingKey;
 use jwt::JwtTyp;
 use jwt::JwtValidation;
 use jwt::SignedJwt;
 use jwt::UnverifiedJwt;
-use jwt::ValidationWrapper;
 use jwt::VerifiedJwt;
+use jwt::confirmation::ConfirmationClaim;
 use jwt::nonce::Nonce;
 use serde::Deserialize;
 use serde::Serialize;
@@ -74,12 +73,12 @@ impl UnverifiedKeyBindingJwt {
     /// <https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-12.html#section-8.3-4.5.1>
     pub fn into_verified(
         self,
-        pubkey: &JwtDecodingKey,
+        cnf: &ConfirmationClaim,
         kb_verification_options: &KbVerificationOptions,
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<VerifiedKeyBindingJwt, KeyBindingError> {
         let validation = kb_jwt_validation(kb_verification_options.expected_aud);
-        let verified = self.0.into_verified(pubkey, validation)?;
+        let verified = self.0.into_verified_with_cnf(cnf, validation)?;
 
         let payload = verified.payload();
         if payload.nonce != *kb_verification_options.expected_nonce {
@@ -106,12 +105,10 @@ impl UnverifiedKeyBindingJwt {
     }
 }
 
-fn kb_jwt_validation(expected_aud: &str) -> ValidationWrapper {
+fn kb_jwt_validation(expected_aud: &str) -> JwtValidation {
     let mut validation = BASE_KB_JWT_VALIDATION.to_owned();
     validation.require_aud(expected_aud);
     validation
-        .try_into_validation()
-        .expect("should be a single algorithm family")
 }
 
 static BASE_KB_JWT_VALIDATION: LazyLock<JwtValidation> = LazyLock::new(|| {
@@ -224,7 +221,6 @@ mod test {
     use base64::prelude::*;
     use chrono::TimeZone;
     use chrono::Utc;
-    use crypto::keys::PublicKeyRef;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
     use crypto::server_keys::generate::Ca;
@@ -398,7 +394,7 @@ mod test {
             .parse::<UnverifiedKeyBindingJwt>()
             .unwrap()
             .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
+                &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )
@@ -443,7 +439,7 @@ mod test {
         };
 
         let result = jwt_str.parse::<UnverifiedKeyBindingJwt>().unwrap().into_verified(
-            &PublicKeyRef::from(signing_key.verifying_key()).into(),
+            &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
             &kb_verification_options,
             &now_generator,
         );
@@ -474,7 +470,7 @@ mod test {
             .parse::<UnverifiedKeyBindingJwt>()
             .unwrap()
             .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
+                &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )
@@ -501,7 +497,7 @@ mod test {
             .parse::<UnverifiedKeyBindingJwt>()
             .unwrap()
             .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
+                &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )
