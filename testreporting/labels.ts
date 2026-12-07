@@ -38,6 +38,7 @@ export function groupTestResult(group: string, result: RawTestResult) {
 
   return {
     ...result,
+    parameters: [...(result.parameters ?? []), { name: "Group", value: group }],
     labels: [
       ...result.labels.filter((l) => l.name && !(l.name in suiteNames)),
       ...suiteKeys.map((key) => ({ name: key, value: suiteNames[key] })).filter((label) => label.value),

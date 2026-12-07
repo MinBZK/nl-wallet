@@ -1,7 +1,6 @@
 package helper
 
 import com.codeborne.selenide.WebDriverRunner
-import data.TestConfigRepository.Companion.testConfig
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.remote.SupportsContextSwitching
 import io.qameta.allure.Allure
@@ -17,31 +16,30 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.imageio.ImageIO
 
-// On a failed attempt of a local test, attaches a screenshot, the page source and the app log of every iOS device.
+// On a failed attempt, attaches a screenshot, the page source and the app log of every device.
 // Runs before @AfterEach closes the drivers. Every capture is best-effort and never hides the failure.
-class IosFailureReportExtension : AfterTestExecutionCallback {
+class FailureReportExtension : AfterTestExecutionCallback {
 
     override fun afterTestExecution(context: ExtensionContext) {
         val error = context.executionException.orElse(null) ?: return
         // A failed assumption skips the test on purpose; junit-pioneer's retry aborts carry the failure as cause.
         if (error is TestAbortedException && error.cause == null) return
-        val testInstance = context.testInstance.orElse(null)
-        if (testInstance !is TwoDeviceTestBase && testConfig.remote) return
-        drivers(testInstance)
-            .filterValues { it.capabilities.platformName?.`is`(Platform.IOS) == true }
+        drivers(context.testInstance.orElse(null))
             .forEach { (role, driver) ->
                 try {
                     attach(if (role.isEmpty()) "" else "$role: ", driver)
                 } catch (e: InterruptedException) {
                     throw e
                 } catch (e: Exception) {
-                    println("iOS failure report for ${role.ifEmpty { "device" }} stopped: ${e.message}")
+                    println("Failure report for ${role.ifEmpty { "device" }} stopped: ${e.message}")
                 }
             }
     }
 
     private fun attach(prefix: String, driver: AppiumDriver) {
         val contexts = driver as SupportsContextSwitching
+        val ios = driver.capabilities.platformName?.`is`(Platform.IOS) == true
+        val appProcess = if (ios) iosApp else androidApp
         val capture = timed {
             val webPage = if (attempt { contexts.context }?.startsWith("WEBVIEW") == true) {
                 attempt { driver.pageSource }.also { attempt { contexts.context("NATIVE_APP") } }
@@ -51,7 +49,9 @@ class IosFailureReportExtension : AfterTestExecutionCallback {
                 screenshot = attempt { driver.getScreenshotAs(OutputType.BYTES) },
                 pageSource = attempt { driver.pageSource },
                 appLog = attempt {
-                    driver.manage().logs().get("syslog").all.map { it.message }.filter(appProcess::containsMatchIn)
+                    driver.manage().logs().get(if (ios) "syslog" else "logcat").all
+                        .map { it.message }
+                        .filter(appProcess::containsMatchIn)
                 },
             )
         }
@@ -107,7 +107,7 @@ class IosFailureReportExtension : AfterTestExecutionCallback {
         } catch (e: InterruptedException) {
             throw e
         } catch (e: Exception) {
-            println("iOS failure report: capture failed: ${e.message}")
+            println("Failure report: capture failed: ${e.message}")
             null
         }
     }
@@ -115,7 +115,8 @@ class IosFailureReportExtension : AfterTestExecutionCallback {
     companion object {
         private const val CAPTURE_BUDGET_SECONDS = 30L
         private const val MAX_LOG_LINES = 1500
-        private val appProcess = Regex("""(?<![\w-])Runner[(\[]""")
+        private val iosApp = Regex("""(?<![\w-])Runner[(\[]""")
+        private val androidApp = Regex("""\s[VDIWEF]\s+(flutter|core|AndroidRuntime)\s*:""")
         private val executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
     }
 }
