@@ -9,6 +9,7 @@ use utils::vec_nonempty;
 use super::ArrayIndex;
 use super::ClaimPath;
 use super::NegativeArrayIndexError;
+use super::display_path;
 
 /// Claims path pointer into the claims of an SD-JWT, following [OpenID4VCI App. C.1]: a top-level claim name, followed
 /// by nested path components.
@@ -34,13 +35,13 @@ pub enum SdJwtPathComponent {
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SdJwtClaimsPathPointerError {
-    #[error("claims path pointer does not start with a claim name")]
-    NoLeadingClaimName,
+    #[error("claims path pointer does not start with a claim name: {}", display_path(.0.as_slice()))]
+    NoLeadingClaimName(VecNonEmpty<ClaimPath>),
 
-    #[error("negative array index: {0}")]
-    NegativeArrayIndex(i64),
+    #[error("negative array index in claims path pointer: {}", display_path(.0.as_slice()))]
+    NegativeArrayIndex(VecNonEmpty<ClaimPath>),
 }
 
 impl SdJwtClaimsPathPointer {
@@ -77,15 +78,7 @@ impl Display for SdJwtClaimsPathPointer {
     /// Formats the pointer as a comma-separated list in brackets, e.g. `[claim, key, 0, null]`, for error reporting
     /// only. Keys are not quoted, so a key containing `, ` or `]`, or a key such as `null` or `0`, is ambiguous.
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "[{}", self.claim)?;
-        for component in &self.components {
-            match component {
-                SdJwtPathComponent::Key(key) => write!(f, ", {key}")?,
-                SdJwtPathComponent::Index(index) => write!(f, ", {index}")?,
-                SdJwtPathComponent::All => f.write_str(", null")?,
-            }
-        }
-        f.write_str("]")
+        f.write_str(&display_path(self.to_vec_nonempty().as_slice()))
     }
 }
 
@@ -108,26 +101,31 @@ impl TryFrom<VecNonEmpty<ClaimPath>> for SdJwtClaimsPathPointer {
     type Error = SdJwtClaimsPathPointerError;
 
     fn try_from(value: VecNonEmpty<ClaimPath>) -> Result<Self, Self::Error> {
-        let mut path = value.into_iter();
-        let Some(ClaimPath::SelectByKey(claim)) = path.next() else {
-            return Err(SdJwtClaimsPathPointerError::NoLeadingClaimName);
+        let [ClaimPath::SelectByKey(claim), components @ ..] = value.as_slice() else {
+            return Err(SdJwtClaimsPathPointerError::NoLeadingClaimName(value));
         };
-        let components = path.map(SdJwtPathComponent::try_from).collect::<Result<_, _>>()?;
+        let components = components
+            .iter()
+            .cloned()
+            .map(SdJwtPathComponent::try_from)
+            .collect::<Result<_, _>>()
+            .map_err(|NegativeArrayIndexError(_)| SdJwtClaimsPathPointerError::NegativeArrayIndex(value.clone()))?;
 
-        Ok(Self { claim, components })
+        Ok(Self {
+            claim: claim.clone(),
+            components,
+        })
     }
 }
 
 impl TryFrom<ClaimPath> for SdJwtPathComponent {
-    type Error = SdJwtClaimsPathPointerError;
+    type Error = NegativeArrayIndexError;
 
     fn try_from(value: ClaimPath) -> Result<Self, Self::Error> {
         match value {
             ClaimPath::SelectByKey(key) => Ok(Self::Key(key)),
             ClaimPath::SelectAll => Ok(Self::All),
-            ClaimPath::SelectByInteger(index) => ArrayIndex::try_from(index)
-                .map(Self::Index)
-                .map_err(|NegativeArrayIndexError(index)| SdJwtClaimsPathPointerError::NegativeArrayIndex(index)),
+            ClaimPath::SelectByInteger(index) => ArrayIndex::try_from(index).map(Self::Index),
         }
     }
 }
@@ -182,17 +180,35 @@ mod test {
     }
 
     #[rstest]
-    #[case::index_at_root(json!([0]), SdJwtClaimsPathPointerError::NoLeadingClaimName)]
-    #[case::wildcard_at_root(json!([null]), SdJwtClaimsPathPointerError::NoLeadingClaimName)]
-    #[case::negative_index(json!(["claim", -1]), SdJwtClaimsPathPointerError::NegativeArrayIndex(-1))]
-    #[case::nested_negative_index(json!(["claim", null, -2]), SdJwtClaimsPathPointerError::NegativeArrayIndex(-2))]
+    #[case::index_at_root(
+        json!([0]),
+        SdJwtClaimsPathPointerError::NoLeadingClaimName,
+        "claims path pointer does not start with a claim name: [0]"
+    )]
+    #[case::wildcard_at_root(
+        json!([null, "key"]),
+        SdJwtClaimsPathPointerError::NoLeadingClaimName,
+        "claims path pointer does not start with a claim name: [null, key]"
+    )]
+    #[case::negative_index(
+        json!(["claim", -1]),
+        SdJwtClaimsPathPointerError::NegativeArrayIndex,
+        "negative array index in claims path pointer: [claim, -1]"
+    )]
+    #[case::nested_negative_index(
+        json!(["claim", null, -2, "key"]),
+        SdJwtClaimsPathPointerError::NegativeArrayIndex,
+        "negative array index in claims path pointer: [claim, null, -2, key]"
+    )]
     fn test_sd_jwt_claims_path_pointer_try_from_error(
         #[case] json: Value,
-        #[case] expected: SdJwtClaimsPathPointerError,
+        #[case] expected: fn(VecNonEmpty<ClaimPath>) -> SdJwtClaimsPathPointerError,
+        #[case] expected_message: &str,
     ) {
-        let error = SdJwtClaimsPathPointer::try_from(serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap())
-            .unwrap_err();
-        assert_eq!(error, expected);
+        let path = serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap();
+        let error = SdJwtClaimsPathPointer::try_from(path.clone()).unwrap_err();
+        assert_eq!(error, expected(path));
+        assert_eq!(error.to_string(), expected_message);
     }
 
     #[rstest]

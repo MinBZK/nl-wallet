@@ -7,6 +7,7 @@ use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 
 use super::ClaimPath;
+use super::display_path;
 
 /// Claims path pointer into an mdoc, following [OpenID4VCI App. C.2]: a namespace and a data element identifier,
 /// followed by nested path components.
@@ -33,13 +34,16 @@ pub enum MdocPathComponent {
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MdocClaimsPathPointerError {
-    #[error("claims path pointer does not start with a namespace")]
-    NoLeadingNamespace,
+    #[error("claims path pointer does not start with a namespace: {}", display_path(.0.as_slice()))]
+    NoLeadingNamespace(VecNonEmpty<ClaimPath>),
 
-    #[error("claims path pointer does not have a data element identifier after the namespace")]
-    NoDataElement,
+    #[error(
+        "claims path pointer does not have a data element identifier after the namespace: {}",
+        display_path(.0.as_slice())
+    )]
+    NoDataElement(VecNonEmpty<ClaimPath>),
 }
 
 impl MdocClaimsPathPointer {
@@ -88,15 +92,7 @@ impl Display for MdocClaimsPathPointer {
     /// error reporting only. Keys are not quoted, so a key containing `, ` or `]`, or a key such as `null` or `0`, is
     /// ambiguous.
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "[{}, {}", self.namespace, self.data_element)?;
-        for component in &self.components {
-            match component {
-                MdocPathComponent::Key(key) => write!(f, ", {key}")?,
-                MdocPathComponent::Integer(integer) => write!(f, ", {integer}")?,
-                MdocPathComponent::All => f.write_str(", null")?,
-            }
-        }
-        f.write_str("]")
+        f.write_str(&display_path(self.to_vec_nonempty().as_slice()))
     }
 }
 
@@ -104,20 +100,19 @@ impl TryFrom<VecNonEmpty<ClaimPath>> for MdocClaimsPathPointer {
     type Error = MdocClaimsPathPointerError;
 
     fn try_from(value: VecNonEmpty<ClaimPath>) -> Result<Self, Self::Error> {
-        let mut path = value.into_iter();
-        let Some(ClaimPath::SelectByKey(namespace)) = path.next() else {
-            return Err(MdocClaimsPathPointerError::NoLeadingNamespace);
-        };
-        let Some(ClaimPath::SelectByKey(data_element)) = path.next() else {
-            return Err(MdocClaimsPathPointerError::NoDataElement);
-        };
-        let components = path.map(MdocPathComponent::from).collect();
-
-        Ok(Self {
-            namespace,
-            data_element,
-            components,
-        })
+        match value.as_slice() {
+            [
+                ClaimPath::SelectByKey(namespace),
+                ClaimPath::SelectByKey(data_element),
+                components @ ..,
+            ] => Ok(Self {
+                namespace: namespace.clone(),
+                data_element: data_element.clone(),
+                components: components.iter().cloned().map(MdocPathComponent::from).collect(),
+            }),
+            [ClaimPath::SelectByKey(_), ..] => Err(MdocClaimsPathPointerError::NoDataElement(value)),
+            _ => Err(MdocClaimsPathPointerError::NoLeadingNamespace(value)),
+        }
     }
 }
 
@@ -194,10 +189,25 @@ mod test {
     #[case::namespace_only(json!(["namespace"]), MdocClaimsPathPointerError::NoDataElement)]
     #[case::integer_data_element(json!(["namespace", 0]), MdocClaimsPathPointerError::NoDataElement)]
     #[case::wildcard_data_element(json!(["namespace", null, "key"]), MdocClaimsPathPointerError::NoDataElement)]
-    fn test_mdoc_claims_path_pointer_try_from_error(#[case] json: Value, #[case] expected: MdocClaimsPathPointerError) {
-        let error = MdocClaimsPathPointer::try_from(serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap())
-            .unwrap_err();
-        assert_eq!(error, expected);
+    fn test_mdoc_claims_path_pointer_try_from_error(
+        #[case] json: Value,
+        #[case] expected: fn(VecNonEmpty<ClaimPath>) -> MdocClaimsPathPointerError,
+    ) {
+        let path = serde_json::from_value::<VecNonEmpty<ClaimPath>>(json).unwrap();
+        let error = MdocClaimsPathPointer::try_from(path.clone()).unwrap_err();
+        assert_eq!(error, expected(path));
+    }
+
+    #[test]
+    fn test_mdoc_claims_path_pointer_error_display() {
+        let error = MdocClaimsPathPointer::try_from(
+            serde_json::from_value::<VecNonEmpty<ClaimPath>>(json!(["namespace", 0])).unwrap(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "claims path pointer does not have a data element identifier after the namespace: [namespace, 0]"
+        );
     }
 
     #[rstest]

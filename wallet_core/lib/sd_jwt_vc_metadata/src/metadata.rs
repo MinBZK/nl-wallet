@@ -851,9 +851,15 @@ mod test {
     }
 
     #[rstest]
-    #[case::negative_index(json!(["nationalities", -1]), "negative array index: -1")]
-    #[case::nested_negative_index(json!(["degrees", -2, "type"]), "negative array index: -2")]
-    #[case::no_leading_claim_name(json!([0]), "claims path pointer does not start with a claim name")]
+    #[case::negative_index(
+        json!(["nationalities", -1]),
+        "negative array index in claims path pointer: [nationalities, -1]"
+    )]
+    #[case::nested_negative_index(
+        json!(["degrees", -2, "type"]),
+        "negative array index in claims path pointer: [degrees, -2, type]"
+    )]
+    #[case::no_leading_claim_name(json!([0]), "claims path pointer does not start with a claim name: [0]")]
     fn should_reject_invalid_claim_path_for_deserializing_typemetadata(
         #[case] path: serde_json::Value,
         #[case] expected_error: &str,

@@ -72,6 +72,12 @@ impl Display for ClaimPath {
     }
 }
 
+/// Formats a claims path pointer as a comma-separated list in brackets, e.g. `[claim, key, 0, null]`.
+fn display_path(path: &[ClaimPath]) -> String {
+    let components = path.iter().map(ToString::to_string).collect::<Vec<_>>();
+    format!("[{}]", components.join(", "))
+}
+
 /// Non-negative index of an array element in a claim path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, derive_more::Display)]
 pub struct ArrayIndex(i64);
