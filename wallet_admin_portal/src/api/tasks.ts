@@ -31,7 +31,7 @@ function toTask(response: TaskResponse): Task {
   }
 }
 
-/** Resolves the result of a task; `executionDetails` is not shown, as it is untranslated backend output. */
+/** Resolves the result of a task. */
 function resolveResult(response: TaskResponse): string {
   if (response.executionSuccessful === null) return '—'
   return response.executionSuccessful ? 'Succesvol' : 'Mislukt'
