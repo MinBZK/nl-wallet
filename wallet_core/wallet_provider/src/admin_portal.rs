@@ -483,7 +483,6 @@ pub struct TaskResponse {
     pub review_comment: Option<String>,
     pub executed_at: Option<DateTime<Utc>>,
     pub execution_successful: Option<bool>,
-    pub execution_details: Option<String>,
 }
 
 impl From<(&LoggedInUser, AdminTask)> for TaskResponse {
@@ -503,7 +502,6 @@ impl From<(&LoggedInUser, AdminTask)> for TaskResponse {
             review_comment: task.review_comment,
             executed_at: task.executed_at,
             execution_successful: task.execution_successful,
-            execution_details: task.execution_details,
         }
     }
 }
@@ -785,7 +783,6 @@ mod tests {
             review_comment: None,
             executed_at: None,
             execution_successful: None,
-            execution_details: None,
         };
 
         let response = TaskResponse::from((&user, task));

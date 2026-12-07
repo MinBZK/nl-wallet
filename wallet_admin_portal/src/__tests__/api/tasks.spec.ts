@@ -29,7 +29,6 @@ const createdTask: TaskResponse = {
   reviewComment: null,
   executedAt: null,
   executionSuccessful: null,
-  executionDetails: null,
 }
 
 const approvedTask: TaskResponse = {
@@ -205,11 +204,9 @@ describe('tasks api', () => {
       expect(entry?.executedAt).toEqual(new Date('2026-08-02T12:01:00Z'))
     })
 
-    it('maps a successful execution to its result without the backend details', async () => {
+    it('maps a successful execution to its result', async () => {
       stubFetch({
-        history: [
-          { ...approvedTask, executionSuccessful: true, executionDetails: 'revoked 2 wallet(s)' },
-        ],
+        history: [{ ...approvedTask, executionSuccessful: true }],
       })
 
       const [entry] = await fetchTaskHistory()
@@ -217,11 +214,9 @@ describe('tasks api', () => {
       expect(entry).toMatchObject({ verdict: 'Goedgekeurd', result: 'Succesvol' })
     })
 
-    it('maps a failed execution to its result without the backend details', async () => {
+    it('maps a failed execution to its result', async () => {
       stubFetch({
-        history: [
-          { ...approvedTask, executionSuccessful: false, executionDetails: 'some internal error' },
-        ],
+        history: [{ ...approvedTask, executionSuccessful: false }],
       })
 
       const [entry] = await fetchTaskHistory()

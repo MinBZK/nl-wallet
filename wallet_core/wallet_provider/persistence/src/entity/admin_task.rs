@@ -23,7 +23,6 @@ pub struct Model {
     pub review_comment: Option<String>,
     pub executed_at: Option<DateTimeWithTimeZone>,
     pub execution_successful: Option<bool>,
-    pub execution_details: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
