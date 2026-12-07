@@ -16,6 +16,7 @@ use jwt::nonce::Nonce;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;
+use rstest::rstest;
 use sd_jwt::builder::SdJwtBuilder;
 use sd_jwt::builder::SignedSdJwt;
 use sd_jwt::disclosure::DisclosureContent;
@@ -55,6 +56,65 @@ async fn make_sd_jwt(
         .unwrap();
 
     (sd_jwt, ca.to_trust_anchors(), issuer_keypair)
+}
+
+#[tokio::test]
+async fn wildcard_disclosure_skips_array_elements_without_the_requested_claim() {
+    let holder_key = SigningKey::generate();
+    let concealable: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(json!([
+        ["rows", 0, "city"],
+        ["rows", 2, "city"],
+        ["rows", 0],
+        ["rows", 1],
+        ["rows", 2],
+        ["rows"]
+    ]))
+    .unwrap();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({"rows": [{"city": "Utrecht"}, {"country": "NL"}, {"city": "Den Haag"}]}),
+        concealable,
+        holder_key.verifying_key(),
+    )
+    .await;
+    let path = serde_json::from_value(json!(["rows", null, "city"])).unwrap();
+    let presentation = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&path)
+        .unwrap()
+        .finish();
+
+    assert_eq!(
+        Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
+        json!({"rows": [{"city": "Utrecht"}, {"city": "Den Haag"}]})
+    );
+}
+
+#[rstest]
+#[case::missing_key(json!(["missing"]))]
+#[case::missing_index(json!(["arrays", 3]))]
+#[case::large_index(json!(["arrays", i64::MAX]))]
+#[case::empty_wildcard(json!(["empty", null]))]
+#[case::key_type_mismatch_after_match(json!(["rows", null, "city"]))]
+#[case::index_type_mismatch_after_match(json!(["arrays", null, 0]))]
+#[case::wildcard_type_mismatch_after_match(json!(["arrays", null, null]))]
+#[tokio::test]
+async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value) {
+    let holder_key = SigningKey::generate();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({"rows": [{"city": "Utrecht"}, false], "arrays": [[1], false], "empty": []}),
+        [],
+        holder_key.verifying_key(),
+    )
+    .await;
+
+    assert!(
+        sd_jwt
+            .into_verified()
+            .into_presentation_builder()
+            .disclose(&serde_json::from_value(path).unwrap())
+            .is_err()
+    );
 }
 
 #[test]

@@ -673,9 +673,11 @@ pub struct SdJwtPresentationBuilder {
 
     /// Digests to be disclosed.
     digests_to_be_disclosed: HashSet<String>,
+    /// Earlier array elements whose absence would move a requested explicit index.
+    index_prefixes: HashSet<String>,
 
     /// A helper object containing both non-selectively disclosable JWT claims and the `_sd` digests,
-    /// used by `digests_to_disclose()`.
+    /// used to select disclosures.
     full_payload: SdJwtVcClaims,
 }
 
@@ -691,23 +693,29 @@ impl SdJwtPresentationBuilder {
             sd_jwt,
             nondisclosed,
             digests_to_be_disclosed: HashSet::new(),
+            index_prefixes: HashSet::new(),
             full_payload,
         }
     }
 
     /// Select a path to disclose in the presentation. Should be called for each path to disclose.
     pub fn disclose(mut self, path: &VecNonEmpty<ClaimPath>) -> Result<Self, ClaimError> {
-        // Gather all digests to be disclosed into a set. This can include intermediary attributes as well
-        self.digests_to_be_disclosed.extend({
-            let mut path_segments = path.as_ref().iter().peekable();
-            self.full_payload
-                .claims
-                .digests_to_disclose(&mut path_segments, &self.nondisclosed, false)?
-                .into_iter()
-                .map(String::from)
-        });
+        let matched = self.full_payload.claims.collect_digests_to_disclose(
+            path.as_slice(),
+            &self.nondisclosed,
+            &mut self.digests_to_be_disclosed,
+            &mut self.index_prefixes,
+        )?;
+        if !matched {
+            return Err(ClaimError::NoMatchingClaim(path.as_slice().to_vec()));
+        }
 
         Ok(self)
+    }
+
+    /// Whether all explicit indices will still refer to the same elements after undisclosed entries are removed.
+    pub fn preserves_requested_indices(&self) -> bool {
+        self.index_prefixes.is_subset(&self.digests_to_be_disclosed)
     }
 
     /// Returns an [`UnsignedSdJwtPresentation`] containing the original issuer signed JWT and a list of disclosures to

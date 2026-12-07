@@ -62,6 +62,9 @@ pub enum ClaimError {
     #[error("the array element for path: '{0}' cannot be found")]
     ElementNotFoundInArray(ClaimPath),
 
+    #[error("claim path selects no values: {0:?}")]
+    NoMatchingClaim(Vec<ClaimPath>),
+
     #[error("cannot disclose empty path")]
     EmptyPath,
 
