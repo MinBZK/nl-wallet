@@ -6,16 +6,12 @@ SCRIPTS_DIR="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd -
 
 . "$SCRIPTS_DIR/configuration.sh"
 
-# Registry mirrors such as Nexus do not implement the npm audit endpoint, so fetch advisories from the public registry,
-# while packages are still installed from the configured registry
-NPM_AUDIT_REGISTRY="https://registry.npmjs.org/"
-
 while IFS= read -r -d '' lockfile; do
     echo "Fixing $lockfile..."
     cd "$(dirname "$lockfile")"
     # pnpm audit exits with non-zero if vulnerabilities are found, so ignore its exit code, but do fail on pnpm errors
     # such as an unavailable audit endpoint, which would otherwise go unnoticed
-    audit_output=$(pnpm audit --fix --registry="$NPM_AUDIT_REGISTRY" 2>&1) || true
+    audit_output=$(pnpm audit --fix 2>&1) || true
     echo "$audit_output"
     if grep --quiet "ERR_PNPM_" <<< "$audit_output"; then
         echo "pnpm audit failed for $lockfile" >&2
