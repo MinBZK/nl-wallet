@@ -29,6 +29,8 @@ pub fn jwk_alg_from_public_key(value: &impl AsPublicKeyRef) -> Result<jwk::Algor
     match value.as_public_key_ref() {
         PublicKeyRef::ESP256(key) => jwk_alg_from_ecdsa(key),
         PublicKeyRef::ESP384(key) => jwk_alg_from_ecdsa(key),
+        // jsonwebtoken cannot represent Brainpool curves in a JWK
+        PublicKeyRef::ESB256(_) | PublicKeyRef::ESB384(_) => Err(JwkConversionError::UnsupportedPublicKey),
         PublicKeyRef::RSA(key) => Ok(jwk_alg_from_rsa(key.as_ref())),
     }
 }
@@ -130,19 +132,33 @@ fn base64url_decode(s: &str) -> Result<Vec<u8>, JwkConversionError> {
 
 #[cfg(test)]
 mod tests {
-    use p256::ecdsa::SigningKey;
+    use std::assert_matches;
+
     use p256::elliptic_curve::Generate;
+    use rsa::pkcs8::DecodePrivateKey;
+    use rstest::rstest;
 
     use super::*;
 
-    #[test]
-    fn jwk_p256_roundtrip() {
-        let signing_key = SigningKey::generate();
-        let verifying_key = *signing_key.verifying_key();
+    #[rstest]
+    #[case::p256(PublicKey::ESP256(*p256::ecdsa::SigningKey::generate().verifying_key()))]
+    #[case::p384(PublicKey::ESP384(*p384::ecdsa::SigningKey::generate().verifying_key()))]
+    #[case::rsa2048(PublicKey::try_from(rsa::PrivateKey::from_pkcs8_pem(include_str!("../test/rsa2048.pem")).unwrap().to_public_key()).unwrap())]
+    fn jwk_roundtrip(#[case] public_key: PublicKey) {
+        let jwk = jwk_from_public_key(&public_key).unwrap();
+        let roundtripped = jwk_to_public_key(&jwk).unwrap();
 
-        let jwk = jwk_from_public_key(&PublicKeyRef::from(&verifying_key)).unwrap();
-        let public_key = jwk_to_public_key(&jwk).unwrap();
+        assert_eq!(roundtripped, public_key);
+    }
 
-        assert_eq!(public_key, PublicKey::ESP256(verifying_key));
+    #[rstest]
+    #[case::brainpool_p256(PublicKey::ESB256(*ecdsa::SigningKey::<bp256::BrainpoolP256r1>::generate().verifying_key()))]
+    #[case::brainpool_p384(PublicKey::ESB384(*ecdsa::SigningKey::<bp384::BrainpoolP384r1>::generate().verifying_key()))]
+    fn jwk_from_brainpool_key_is_unsupported(#[case] public_key: PublicKey) {
+        // jsonwebtoken cannot represent Brainpool curves in a JWK
+        assert_matches!(
+            jwk_from_public_key(&public_key),
+            Err(JwkConversionError::UnsupportedPublicKey)
+        );
     }
 }
