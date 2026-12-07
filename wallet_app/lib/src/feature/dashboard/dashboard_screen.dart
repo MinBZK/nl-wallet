@@ -125,6 +125,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       leading: _buildLeadingMenuButton(context),
       fadeInTitleOnScroll: false,
       leadingWidth: double.infinity,
+      toolbarHeight: _appBarHeight(context),
       actions: [
         const FadeInAtOffset(
           visibleOffset: 150,
@@ -136,6 +137,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ],
     );
+  }
+
+  /// Unlike the icon buttons the default height is designed for, the menu label scales with the font size.
+  double _appBarHeight(BuildContext context) {
+    final labelStyle = context.textTheme.labelLarge!;
+    final labelHeight = context.textScaler.scale(labelStyle.fontSize!) * labelStyle.height!;
+    return max(kWalletAppBarHeight, labelHeight);
   }
 
   /// Builds the menu button, wrapped in [Align] and [Semantics] to make sure the
