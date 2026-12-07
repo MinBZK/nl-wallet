@@ -76,5 +76,5 @@ indexmap = { workspace = true, features = ["serde"] }
 p256 = { workspace = true, features = ["ecdsa"] }
 tokio = { workspace = true, features = ["macros"] }
 
-openid4vc = { path = "../../lib/openid4vc", features = ["mock", "test"] }
-token_status_list = { path = "../../lib/token_status_list", features = ["mock"] }
+openid4vc = { path = "../../lib/openid4vc", features = ["test"] }
+token_status_list = { path = "../../lib/token_status_list", features = ["test"] }

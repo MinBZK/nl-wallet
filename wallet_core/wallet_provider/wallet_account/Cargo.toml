@@ -19,7 +19,7 @@ required-features = ["integration_test"]
 client = ["dep:error_category", "dep:futures", "dep:platform_support", "p256/pem"]
 server = ["dep:apple_app_attest", "p256/pem"]
 integration_test = ["client", "dep:rustls-pki-types", "server"]
-mock = []
+test = []
 utoipa = ["dep:utoipa"]
 
 [dependencies]
@@ -57,5 +57,5 @@ rstest.workspace = true
 
 android_attest = { path = "../../lib/android_attest", features = ["mock"] }
 apple_app_attest = { path = "../../lib/apple_app_attest", features = ["mock"] }
-crypto = { path = "../../lib/crypto", features = ["mock_secure_keys"] }
+crypto = { path = "../../lib/crypto", features = ["test"] }
 platform_support = { path = "../../wallet/platform_support", features = ["mock_attested_key_apple"] }

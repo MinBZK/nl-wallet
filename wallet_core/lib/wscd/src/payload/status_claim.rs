@@ -19,7 +19,7 @@ pub struct TimeBoundedStatusClaim {
     pub exp: DateTimeSeconds,
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod mock {
     use attestation_types::status_claim::StatusClaim;
     use chrono::Duration;

@@ -42,10 +42,8 @@ mockall = { workspace = true, optional = true }
 # Include implementations of the axum IntoResponse trait.
 axum = ["dep:axum", "axum/json"]
 allow_insecure_url = ["http_utils/allow_insecure_url"]
-# Include mock implementations for testing
-mock = ["dep:mockall"]
-# Include miscellaneous test utilities
-test = []
+# Include mock implementations and miscellaneous test utilities
+test = ["dep:mockall"]
 
 [dev-dependencies]
 httpmock.workspace = true

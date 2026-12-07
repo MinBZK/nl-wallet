@@ -281,7 +281,7 @@ impl From<VerifiedTypeMetadataDocuments> for TypeMetadataDocuments {
     }
 }
 
-#[cfg(any(test, feature = "example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use ssri::Integrity;
     use utils::vec_at_least::IntoNonEmptyIterator;

@@ -11,8 +11,8 @@ workspace = true
 doctest = false
 
 [features]
-mock = ["dep:utils"]
-test_pid_constants = []
+# Include mock constructors and PID constants for testing
+test = ["dep:utils"]
 
 [dependencies]
 base64.workspace = true

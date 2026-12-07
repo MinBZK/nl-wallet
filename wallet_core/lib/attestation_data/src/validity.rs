@@ -44,7 +44,7 @@ impl TryFrom<&mdoc::iso::ValidityInfo> for IssuanceValidity {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod mock {
     use std::ops::Add;
 

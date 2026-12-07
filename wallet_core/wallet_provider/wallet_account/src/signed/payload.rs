@@ -464,7 +464,7 @@ pub mod server {
     }
 }
 
-#[cfg(all(feature = "mock", feature = "server"))]
+#[cfg(all(feature = "test", feature = "server"))]
 pub mod mock {
     use serde::de::DeserializeOwned;
 

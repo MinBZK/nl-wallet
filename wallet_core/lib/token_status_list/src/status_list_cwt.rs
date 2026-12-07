@@ -157,7 +157,7 @@ pub mod verification {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use chrono::DateTime;
     use chrono::Utc;

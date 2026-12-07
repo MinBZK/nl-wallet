@@ -649,7 +649,7 @@ pub mod generate {
         SerialNumber::from(serial_number)
     }
 
-    #[cfg(any(test, feature = "mock"))]
+    #[cfg(any(test, feature = "test"))]
     pub mod mock {
 
         use std::sync::LazyLock;

@@ -380,7 +380,7 @@ impl From<SdJwtAttributeRequest> for ClaimsQuery {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;

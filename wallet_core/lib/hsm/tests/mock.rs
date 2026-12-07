@@ -1,4 +1,4 @@
-use hsm::model::mock::MockHsm;
+use hsm::model::test::MockHsm;
 use hsm::service::HsmError;
 use hsm::test::TestCase;
 use rstest::Context;

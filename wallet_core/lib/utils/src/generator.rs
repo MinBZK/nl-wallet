@@ -30,7 +30,7 @@ impl Generator<Uuid> for UuidV4AndTimeGenerator {
     }
 }
 
-#[cfg(any(test, feature = "mock_time"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::sync::Arc;
 

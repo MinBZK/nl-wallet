@@ -62,7 +62,7 @@ where
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use attestation_types::status_claim::StatusListClaim;
     use mockall::mock;

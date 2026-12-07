@@ -11,5 +11,5 @@ pub mod scope;
 pub mod token;
 pub mod userinfo;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock;

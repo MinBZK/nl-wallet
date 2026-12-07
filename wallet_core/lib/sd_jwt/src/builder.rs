@@ -234,7 +234,7 @@ impl<H: Hasher> SdJwtBuilder<H> {
     }
 }
 
-#[cfg(feature = "examples")]
+#[cfg(feature = "test")]
 mod examples {
     use attestation_types::claim_path::ClaimPath;
     use crypto::keys::AsPublicKeyRef;

@@ -62,7 +62,7 @@ pub type DeviceAuthenticationBytes<'a> = TaggedBytes<DeviceAuthentication<'a>>;
 
 /// See [`DeviceAuthentication`].
 // In production code, this struct is never deserialized.
-#[cfg_attr(any(test, feature = "examples"), derive(Deserialize))]
+#[cfg_attr(any(test, feature = "test"), derive(Deserialize))]
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceAuthenticationKeyed<'a> {
     pub device_authentication: RequiredValue<DeviceAuthenticationString>,
@@ -235,7 +235,7 @@ impl OID4VPHandover {
 ///     jwkThumbprint,
 ///     responseUri
 /// ]
-#[cfg_attr(any(test, feature = "examples"), derive(Deserialize))]
+#[cfg_attr(any(test, feature = "test"), derive(Deserialize))]
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct OID4VPHandoverInfo<'a> {
     pub client_id: Cow<'a, str>,
@@ -437,7 +437,7 @@ pub enum CipherSuiteIdentifier {
 pub type EDeviceKeyBytes = TaggedBytes<CoseKey>;
 pub type EReaderKeyBytes = TaggedBytes<CoseKey>;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod test {
     use super::SessionTranscript;
 

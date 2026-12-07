@@ -9,5 +9,5 @@ pub mod registration_certificate;
 pub mod validity;
 pub mod x509;
 
-#[cfg(feature = "test_credential")]
+#[cfg(feature = "test")]
 pub mod test_credential;

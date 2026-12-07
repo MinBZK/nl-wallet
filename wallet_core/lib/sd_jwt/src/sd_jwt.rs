@@ -23,7 +23,7 @@ use indexmap::IndexMap;
 use indexmap::IndexSet;
 use itertools::Itertools;
 use jwt::Algorithm;
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 use jwt::JwtDecodingKey;
 use jwt::JwtTyp;
 use jwt::JwtValidation;
@@ -789,7 +789,7 @@ static SD_JWT_VALIDATION: LazyLock<ValidationWrapper> = LazyLock::new(|| {
         .expect("should only be defined with one family")
 });
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 impl<C, H, E> UnverifiedSdJwt<C, H>
 where
     C: SdJwtClaims + DeserializeOwned + JwtTyp,
@@ -806,7 +806,7 @@ where
     }
 }
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 impl<C, H, E> UnverifiedSdJwtPresentation<C, H>
 where
     C: SdJwtClaims + DeserializeOwned + JwtTyp,
@@ -855,7 +855,7 @@ where
     }
 }
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::status_claim::StatusClaim;

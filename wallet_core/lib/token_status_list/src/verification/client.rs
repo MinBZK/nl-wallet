@@ -25,7 +25,7 @@ pub trait StatusListClient {
     async fn fetch(&self, url: Url, format: StatusListFormat) -> Result<StatusListToken, StatusListClientError>;
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::collections::HashMap;
     use std::ops::Add;

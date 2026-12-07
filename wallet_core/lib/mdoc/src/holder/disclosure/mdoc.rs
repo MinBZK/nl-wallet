@@ -51,7 +51,7 @@ impl PartialMdoc {
     }
 }
 
-#[cfg(any(test, feature = "mock_example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
 
     use std::sync::LazyLock;

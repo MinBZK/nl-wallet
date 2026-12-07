@@ -522,7 +522,7 @@ impl TryFrom<CredentialPayload> for SdJwtVcClaims {
     }
 }
 
-#[cfg(any(test, feature = "example_credential_payloads"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use chrono::DateTime;
@@ -630,7 +630,7 @@ mod examples {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
