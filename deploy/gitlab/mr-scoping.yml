@@ -1,0 +1,196 @@
+# MR pipelines select component checks from the diff against the target branch.
+
+.merge-request:
+  rules:
+    - &mr-rule
+      if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      interruptible: true
+
+.merge-request-manual:
+  rules:
+    - <<: *mr-rule
+      when: manual
+      # Manual jobs declared in rules block the pipeline by default.
+      allow_failure: true
+
+Run full CI:
+  stage: init
+  needs: []
+  rules: !reference [.merge-request-manual, rules]
+  inherit:
+    variables: false
+  trigger:
+    include:
+      - local: .gitlab-ci.yml
+    strategy: mirror
+  variables:
+    # A nested trigger such as the Rust feature check runs its own selection of jobs.
+    FULL_MR_PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+
+.full-mr-child:
+  rules:
+    - &full-mr
+      <<: *mr-rule
+      if:
+        $CI_PIPELINE_SOURCE == "parent_pipeline" && $CI_MERGE_REQUEST_ID &&
+        $FULL_MR_PARENT_PIPELINE_ID && $CI_UPSTREAM_PIPELINE_ID == $FULL_MR_PARENT_PIPELINE_ID
+
+.full-mr-child-manual:
+  rules:
+    - <<: *full-mr
+      when: manual
+      allow_failure: true
+
+.merge-request-full:
+  rules:
+    - !reference [.full-mr-child, rules]
+    # Device suites use the paths in device-test-rules.yml for ordinary MRs.
+    - &shared-mr
+      <<: *mr-rule
+      changes:
+        - .gitlab-ci.yml
+        - .prettierrc
+        - deploy/gitlab/*.yml
+        - deploy/bin/store-*.sh
+        - scripts/**/*
+        - fastlane/**/*
+        - .{cargo,bundle}/**/*
+        - Gemfile*
+        - pubspec.{yaml,lock}
+        - rust-toolchain.toml
+
+.merge-request-full-manual:
+  rules:
+    - !reference [.full-mr-child-manual, rules]
+    - <<: *shared-mr
+      when: manual
+      allow_failure: true
+
+.default-or-full-merge-request:
+  rules:
+    - !reference [.default-branch, rules]
+    - !reference [.merge-request-full, rules]
+
+.default-or-full-merge-request-manual:
+  rules:
+    - !reference [.default-branch, rules]
+    - !reference [.merge-request-full-manual, rules]
+
+.default-manual-or-full-merge-request-manual:
+  rules:
+    - !reference [.default-branch-manual, rules]
+    - !reference [.merge-request-full-manual, rules]
+
+.default-or-mr-deployment-template:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [deploy/gitlab-templates/deploy-template.yml]
+
+# Shared crates, Cargo features and test fixtures can affect the whole Rust workspace.
+.merge-request-rust:
+  rules:
+    - !reference [.merge-request-full, rules]
+    - <<: *mr-rule
+      changes: [wallet_core/**/*]
+
+.default-or-mr-rust:
+  rules:
+    - !reference [.default-branch, rules]
+    - !reference [.merge-request-rust, rules]
+
+.default-or-mr-rust-integration:
+  rules:
+    - !reference [.default-or-mr-rust, rules]
+    - <<: *mr-rule
+      # The integration tests read the app version when generating wallet-provider settings.
+      changes: [wallet_app/pubspec.yaml]
+
+.default-or-mr-flutter:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      # Rust API changes must also validate the checked-in Flutter bindings.
+      changes: [wallet_app/**/*, wallet_core/**/*]
+
+.default-or-mr-rust-compilation:
+  rules:
+    - !reference [.default-or-mr-rust, rules]
+    - <<: *mr-rule
+      # Both mobile platforms cross-compile flutter_api.
+      changes:
+        - wallet_app/packages/wallet_core/**/*
+        - wallet_app/flutter_rust_bridge.yaml
+
+.default-or-mr-rust-compilation-android:
+  rules:
+    - !reference [.default-or-mr-rust-compilation, rules]
+    - <<: *mr-rule
+      changes: [wallet_app/android/**/*]
+
+.default-or-mr-rust-compilation-ios:
+  rules:
+    - !reference [.default-or-mr-rust-compilation, rules]
+    - <<: *mr-rule
+      changes: [wallet_app/ios/**/*]
+
+.default-or-mr-android-platform-support:
+  rules:
+    - !reference [.full-mr-child, rules]
+    - !reference [.android-device-rules, rules]
+    - !reference [.platform-support-ci-rules, rules]
+
+.default-or-mr-ios-platform-support:
+  rules:
+    - !reference [.full-mr-child, rules]
+    - !reference [.ios-device-rules, rules]
+    - !reference [.platform-support-ci-rules, rules]
+
+.default-or-mr-web:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [wallet_web/**/*, wallet_core/**/*]
+
+.default-or-mr-web-bindings:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [wallet_core/**/*, wallet_web/lib/models/**/*]
+
+.default-or-mr-admin:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [wallet_admin_portal/**/*]
+
+.default-or-mr-documentation:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes:
+        - wallet_docs/**/*
+        - LICENSES/**/*
+        # Sphinx scans these test sources for logical test case IDs (wallet_docs/conf.py).
+        - wallet_app/test/**/*.{kt,dart,rs,js,ts}
+        - wallet_core/tests_integration/**/*.{kt,dart,rs,js,ts}
+        - uiautomation/**/*.{kt,dart,rs,js,ts}
+        - browsertests/**/*.{kt,dart,rs,js,ts}
+
+.default-or-mr-browser-tests:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [browsertests/**/*]
+
+.merge-request-ui-automation:
+  rules:
+    - !reference [.merge-request-full, rules]
+    - <<: *mr-rule
+      changes: [uiautomation/**/*]
+
+.default-or-mr-testreporting:
+  rules:
+    - !reference [.default-or-full-merge-request, rules]
+    - <<: *mr-rule
+      changes: [testreporting/**/*]

@@ -1,6 +1,6 @@
 build-wallet-web:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-web, rules]
   stage: build
   needs: []
   variables:
@@ -37,7 +37,7 @@ build-wallet-web:
 
 test-generate-web-bindings:
   extends: .rust
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-web-bindings, rules]
   stage: test
   needs: []
   script:
@@ -47,7 +47,7 @@ test-generate-web-bindings:
 
 test-revocation-portal-js:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-rust, rules]
   stage: test
   needs: []
   script:
@@ -72,7 +72,7 @@ test-revocation-portal-js:
 
 build-admin-portal:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-node:${BUILD_TAG}"
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-admin, rules]
   stage: build
   needs: []
   script:

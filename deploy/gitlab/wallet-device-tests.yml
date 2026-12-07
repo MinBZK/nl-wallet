@@ -5,7 +5,9 @@ test-ios-wallet-device:
   needs:
     - job: automation-tests-load-device-config
       artifacts: true
-  rules: !reference [.ios-wallet-device-rules, rules]
+  rules:
+    - !reference [.full-mr-child, rules]
+    - !reference [.ios-wallet-device-rules, rules]
   before_script:
     - !reference [.install-ios-signing, before_script]
   script:
@@ -34,7 +36,9 @@ test-android-wallet-device:
   needs:
     - job: automation-tests-load-device-config
       artifacts: true
-  rules: !reference [.android-wallet-device-rules, rules]
+  rules:
+    - !reference [.full-mr-child, rules]
+    - !reference [.android-wallet-device-rules, rules]
   before_script:
     - export PATH="$ANDROID_HOME/platform-tools:$HOME/.cargo/bin:$HOME/.rbenv/shims:$HOME/.rbenv/bin:$PATH"
     - bundle install

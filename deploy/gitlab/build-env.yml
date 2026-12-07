@@ -22,7 +22,7 @@ build-env-ont:
     - !reference [.on-schedule-automation, rules]
     - !reference [.on-schedule-trigger-scan, rules]
     - !reference [.on-schedule-nightly-performance-test, rules]
-    - !reference [.default-or-merge-request, rules]
+    - !reference [.default-or-mr-rust, rules]
 
 # Keep in sync with wallet-config-*, scripts/run-*-env.sh read both from the same pipeline
 build-env-demo:
