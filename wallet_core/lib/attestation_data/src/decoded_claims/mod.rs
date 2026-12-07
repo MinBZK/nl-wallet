@@ -1,4 +1,3 @@
-pub(crate) mod claim_path;
 mod mdoc_claims;
 mod sd_jwt_claims;
 

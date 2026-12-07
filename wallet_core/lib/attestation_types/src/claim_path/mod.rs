@@ -3,6 +3,17 @@ use std::fmt::Formatter;
 
 use serde::Deserialize;
 use serde::Serialize;
+use utils::vec_at_least::VecNonEmpty;
+
+mod mdoc;
+mod sd_jwt;
+
+pub use mdoc::MdocClaimsPathPointer;
+pub use mdoc::MdocClaimsPathPointerError;
+pub use mdoc::MdocPathComponent;
+pub use sd_jwt::SdJwtClaimsPathPointer;
+pub use sd_jwt::SdJwtClaimsPathPointerError;
+pub use sd_jwt::SdJwtPathComponent;
 
 /// Element of a claims path pointer.
 ///
@@ -59,6 +70,56 @@ impl Display for ClaimPath {
             ClaimPath::SelectAll => f.write_str("null"),
             ClaimPath::SelectByInteger(index) => write!(f, "{index}"),
         }
+    }
+}
+
+/// Wire format of the per-format claims path pointers, so that converting them into a generic claim path is explicit.
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+struct ClaimsPathPointerWire(VecNonEmpty<ClaimPath>);
+
+/// Formats a claims path pointer as a comma-separated list in brackets, e.g. `[claim, key, 0, null]`.
+fn display_path(path: &[ClaimPath]) -> String {
+    let components = path.iter().map(ToString::to_string).collect::<Vec<_>>();
+    format!("[{}]", components.join(", "))
+}
+
+/// Non-negative index of an array element in a claim path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, derive_more::Display)]
+pub struct ArrayIndex(i64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("negative array index: {0}")]
+pub struct NegativeArrayIndexError(pub i64);
+
+impl ArrayIndex {
+    /// Select the element at this index, if the array has one.
+    pub fn get<T>(self, array: &[T]) -> Option<&T> {
+        usize::try_from(self.0).ok().and_then(|index| array.get(index))
+    }
+
+    /// Pair each element of an array with its index.
+    pub fn enumerate<T>(array: &[T]) -> impl Iterator<Item = (Self, &T)> {
+        // An array never has more than `isize::MAX` elements, so the index does not overflow.
+        (0..).map(Self).zip(array)
+    }
+}
+
+impl TryFrom<i64> for ArrayIndex {
+    type Error = NegativeArrayIndexError;
+
+    fn try_from(value: i64) -> Result<Self, Self::Error> {
+        if value < 0 {
+            return Err(NegativeArrayIndexError(value));
+        }
+
+        Ok(Self(value))
+    }
+}
+
+impl From<ArrayIndex> for i64 {
+    fn from(value: ArrayIndex) -> Self {
+        value.0
     }
 }
 

@@ -1321,7 +1321,7 @@ impl Credentials {
         let sd_metadata = metadata
             .claims()
             .iter()
-            .map(|claim| (claim.path.as_ref().to_vec(), claim.sd))
+            .map(|claim| (claim.path.to_vec(), claim.sd))
             .collect();
 
         // Iterate over the issued_claims, validating each element in the path against the metadata.

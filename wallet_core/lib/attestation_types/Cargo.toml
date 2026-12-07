@@ -12,7 +12,7 @@ doctest = false
 
 [features]
 # Include mock constructors and PID constants for testing
-test = ["dep:utils"]
+test = []
 
 [dependencies]
 base64.workspace = true
@@ -24,7 +24,7 @@ strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 url = { workspace = true, features = ["serde"] }
 
-utils = { path = "../utils", optional = true }
+utils.path = "../utils"
 
 [dev-dependencies]
 hex.workspace = true

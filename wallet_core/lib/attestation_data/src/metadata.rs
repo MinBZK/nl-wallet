@@ -1,21 +1,24 @@
+use std::borrow::Cow;
+
 use attestation_types::claim_path::ClaimPath;
 use sd_jwt_vc_metadata::NormalizedTypeMetadata;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 
 /// Describes the constraints of a single attestation claim.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimConstraint<'a> {
-    /// The path to the claim within the attestation.
-    pub path: &'a VecNonEmpty<ClaimPath>,
+    /// The path to the claim within the attestation. This is owned when the metadata holds a typed claims path
+    /// pointer.
+    pub path: Cow<'a, VecNonEmpty<ClaimPath>>,
 
     /// Whether the issuer is required to include this claim in the attestation.
     pub mandatory: bool,
 }
 
-impl<'a> ClaimConstraint<'a> {
+impl ClaimConstraint<'_> {
     /// The `SelectByKey` path components of this claim as keys.
-    pub fn key_path(&self) -> Option<VecNonEmpty<&'a str>> {
+    pub fn key_path(&self) -> Option<VecNonEmpty<&str>> {
         self.path
             .nonempty_iter()
             .map(|path| path.try_key_path().ok_or(()))
@@ -34,7 +37,7 @@ pub trait AttestationClaims {
 impl AttestationClaims for NormalizedTypeMetadata {
     fn claim_constraints(&self) -> impl Iterator<Item = ClaimConstraint<'_>> {
         self.claims().iter().map(|claim| ClaimConstraint {
-            path: &claim.path,
+            path: Cow::Owned(claim.path.to_vec_nonempty()),
             mandatory: claim.mandatory,
         })
     }
@@ -42,6 +45,8 @@ impl AttestationClaims for NormalizedTypeMetadata {
 
 #[cfg(test)]
 mod test {
+    use std::borrow::Cow;
+
     use attestation_types::claim_path::ClaimPath;
     use utils::vec_nonempty;
 
@@ -54,11 +59,11 @@ mod test {
 
         let claims = vec_nonempty![
             ClaimConstraint {
-                path: &birth_date_paths,
+                path: Cow::Borrowed(&birth_date_paths),
                 mandatory: true,
             },
             ClaimConstraint {
-                path: &locality_paths,
+                path: Cow::Borrowed(&locality_paths),
                 mandatory: false,
             }
         ];
@@ -66,7 +71,7 @@ mod test {
         assert_eq!(
             claims
                 .iter()
-                .map(|claim| (claim.path.clone(), claim.mandatory))
+                .map(|claim| (claim.path.clone().into_owned(), claim.mandatory))
                 .collect::<Vec<_>>(),
             vec![
                 (ClaimPath::select_by_keys(&["birth_date"]), true),
