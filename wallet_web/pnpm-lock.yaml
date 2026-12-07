@@ -6,13 +6,14 @@ settings:
 
 overrides:
   '@vitest/mocker@>=4.1.11 <4.1.12': 4.1.12
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   follow-redirects@>=1.16.0 <=1.16.1: ^1.16.2
   glob@>=13.0.5 <=14.0.5: 14.0.6
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   happy-dom@>=17.0.0 <=21.0.3: 21.0.4
-  minimatch@<11.0.1: ^11.0.1
+  minimatch@<11.0.1: ^11.0.10
+  minimatch@>=11.0.6 <=11.0.9: ^11.0.10
   vite@>=8.3.0 <=8.3.2: 8.3.3
   ws@<8.23.0: ^8.23.0
 
@@ -770,8 +771,8 @@ packages:
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypt@0.0.2:
@@ -1320,8 +1321,8 @@ packages:
     resolution: {integrity: sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==}
     engines: {node: '>= 0.6'}
 
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minipass@7.1.3:
@@ -1872,7 +1873,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.9
+      minimatch: 11.0.10
     transitivePeerDependencies:
       - supports-color
 
@@ -1954,7 +1955,7 @@ snapshots:
       '@rushstack/terminal': 0.24.6(@types/node@26.6.3)
       '@rushstack/ts-command-line': 5.3.16(@types/node@26.6.3)
       diff: 8.0.4
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       resolve: 1.22.12
       semver: 7.7.4
       source-map: 0.6.1
@@ -2177,7 +2178,7 @@ snapshots:
       '@typescript-eslint/types': 8.71.0
       '@typescript-eslint/visitor-keys': 8.71.0
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -2536,7 +2537,7 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -2574,7 +2575,7 @@ snapshots:
     dependencies:
       '@one-ini/wasm': 0.2.1
       commander: 14.0.3
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.5
 
   electron-to-chromium@1.5.442: {}
@@ -2657,7 +2658,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@8.1.1)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -2673,7 +2674,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       natural-compare: 1.4.0
       optionator: 0.9.4
     transitivePeerDependencies:
@@ -2809,7 +2810,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -3044,7 +3045,7 @@ snapshots:
     dependencies:
       mime-db: 1.52.0
 
-  minimatch@11.0.9:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -3081,7 +3082,7 @@ snapshots:
   npm-run-all2@9.0.3:
     dependencies:
       ansi-styles: 7.0.0
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.2
       memorystream: 0.3.1
       picomatch: 4.0.7
       pidtree: 1.0.0

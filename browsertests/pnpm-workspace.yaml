@@ -2,13 +2,12 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
-  - minimatch@11.0.1 || 11.0.4
+  - minimatch@11.0.1 || 11.0.4 || 11.0.10
   - glob@14.0.3
   - path-scurry@3.0.0
   - '@isaacs/nonrecursive-glob-match@1.0.3'
-  - cross-spawn@7.1.0
 packages:
   - packages/*
 overrides:
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
-  minimatch@<11.0.1: ^11.0.1
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  minimatch@<11.0.1: ^11.0.10
