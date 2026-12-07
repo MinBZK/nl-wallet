@@ -4,17 +4,11 @@ import AddReasonStep from '../../../components/create-task/AddReasonStep.vue'
 
 function mountStep(modelValue = '') {
   return mount(AddReasonStep, {
-    props: { stepNumber: 2, totalSteps: 4, modelValue },
+    props: { modelValue },
   })
 }
 
 describe('AddReasonStep', () => {
-  it('passes the step number and total steps through to the header', () => {
-    const wrapper = mountStep()
-
-    expect(wrapper.text()).toContain('Stap 2 van 4')
-  })
-
   it('renders the current modelValue in the textarea', () => {
     const wrapper = mountStep('Lorem Ipsum')
 

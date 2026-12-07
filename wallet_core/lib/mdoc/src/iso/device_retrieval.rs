@@ -120,7 +120,7 @@ pub type ReaderAuthenticationBytes<'a> = TaggedBytes<ReaderAuthentication<'a>>;
 
 /// See [`ReaderAuthentication`].
 // In production code, this struct is never deserialized.
-#[cfg_attr(any(test, feature = "examples"), derive(Deserialize))]
+#[cfg_attr(any(test, feature = "test"), derive(Deserialize))]
 #[derive(Serialize, Debug, Clone)]
 pub struct ReaderAuthenticationKeyed<'a> {
     pub reader_auth_string: RequiredValue<ReaderAuthenticationString>,

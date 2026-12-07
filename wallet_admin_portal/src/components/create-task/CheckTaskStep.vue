@@ -1,7 +1,5 @@
 <template>
   <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
     title="Controleer en maak taak aan"
     description="Controleer de taak voordat je die aanmaakt."
   />
@@ -23,8 +21,6 @@ import TaskCard from '@/components/tasks/TaskCard.vue'
 import type { TaskDetailRow } from '@/types/task-detail-row.ts'
 
 defineProps<{
-  stepNumber: number
-  totalSteps: number
   details: TaskDetailRow[]
   consequences: string[]
 }>()

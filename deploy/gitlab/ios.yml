@@ -1,6 +1,6 @@
 ### iOS Building
 .build-ios-app:
-  extends: [.sentry-env, .env-k8s, .env-macos-runner, .ruby-cache-macos]
+  extends: [.sentry-env, .env-k8s, .env-macos-runner, .ruby-cache]
   stage: build
   needs:
     - job: test-flutter
@@ -164,7 +164,7 @@ build-ios-app-pub:
 
 ## iOS Deploying
 .deploy-ios-app:
-  extends: [.env-k8s, .env-macos-runner, .ruby-cache-macos]
+  extends: [.env-k8s, .env-macos-runner, .ruby-cache]
   stage: deploy
   script:
     - APP_STORE_CONNECT_SECRETS_BASE64_JSON="$(kubectl get secret nl-wallet-app-store-api-key -o jsonpath='{.data}')"

@@ -1,7 +1,21 @@
+.android-cache:
+  cache:
+    - key: android-gradle
+      when: always
+      paths:
+        - .gradle/caches/build-cache-1
+        - .gradle/caches/modules-2
+        - .gradle/wrapper
+      policy: $CACHE_POLICY
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    GRADLE_OPTS: -Dorg.gradle.caching=true
+
 test-android:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android-emulator:${BUILD_TAG}"
   tags:
     - linux
+  extends: .android-cache
   rules: !reference [.default-or-mr-android-platform-support, rules]
   stage: test
   needs: []
@@ -41,7 +55,10 @@ test-android:
 ### Android building
 .build-android-app:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
-  extends: [.sentry-env, .ruby-cache]
+  extends: .sentry-env
+  cache:
+    - !reference [.android-cache, cache]
+    - !reference [.ruby-cache, cache]
   tags:
     - linux
   stage: build

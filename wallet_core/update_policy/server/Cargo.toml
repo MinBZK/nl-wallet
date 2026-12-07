@@ -39,4 +39,4 @@ indexmap.workspace = true
 rstest.workspace = true
 serde_json.workspace = true
 
-utils = { path = "../../lib/utils", features = ["mock_time"] }
+utils = { path = "../../lib/utils", features = ["test"] }

@@ -1,10 +1,5 @@
 <template>
-  <TaskStepHeader
-    :step-number="stepNumber"
-    :total-steps="totalSteps"
-    :title="title"
-    :description="description"
-  />
+  <TaskStepHeader :title="title" :description="description" />
 
   <TaskCard>
     <form class="search-form" @submit.prevent="search">
@@ -41,26 +36,24 @@
 
     <section v-if="foundWallet" class="found" :aria-labelledby="foundTitleId">
       <h3 :id="foundTitleId">Wallet gevonden</h3>
-      <WalletRow :wallet="foundWallet" action-label="Voeg toe aan de lijst" @action="add" />
+      <WalletRow
+        :wallet="foundWallet"
+        :action-label="canAdd(foundWallet) ? 'Kies deze wallet' : undefined"
+        @action="add"
+      />
     </section>
   </TaskCard>
 
-  <WalletNotActiveModal v-if="showNotActiveModal" @close="showNotActiveModal = false" />
-
   <TaskCard>
     <template v-if="wallets.length === 0">
-      <h3>Er staat nog geen wallet in de lijst</h3>
-      <p class="hint">Zoek op een Wallet-ID om een wallet toe te voegen aan de lijst.</p>
+      <h3>Nog geen wallets gekozen</h3>
+      <p class="hint">De wallets die je kiest, verschijnen hier.</p>
     </template>
     <template v-else>
-      <h3>{{ wallets.length }} {{ wallets.length === 1 ? 'wallet' : 'wallets' }} in de lijst</h3>
+      <h3>{{ wallets.length }} {{ wallets.length === 1 ? 'wallet' : 'wallets' }} gekozen</h3>
       <ul class="wallet-list">
         <li v-for="wallet in wallets" :key="wallet.id">
-          <WalletRow
-            :wallet="wallet"
-            action-label="Verwijder uit de lijst"
-            @action="remove(wallet)"
-          />
+          <WalletRow :wallet="wallet" action-label="Verwijder" @action="remove(wallet)" />
         </li>
       </ul>
     </template>
@@ -70,7 +63,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import TaskStepHeader from './TaskStepHeader.vue'
-import WalletNotActiveModal from './WalletNotActiveModal.vue'
 import WalletRow from './WalletRow.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import TaskCard from '@/components/tasks/TaskCard.vue'
@@ -78,8 +70,6 @@ import { findWallet } from '@/api/wallets.ts'
 import type { Wallet } from '@/types/wallet.ts'
 
 const props = defineProps<{
-  stepNumber: number
-  totalSteps: number
   title: string
   description: string
   /** Set by the wizard when the user tries to continue without a valid selection. */
@@ -101,7 +91,6 @@ const foundWallet = ref<Wallet | null>(null)
 const notFound = ref(false)
 const searchFailed = ref(false)
 const isSearching = ref(false)
-const showNotActiveModal = ref(false)
 
 const errorMessage = computed(() => {
   if (notFound.value)
@@ -141,13 +130,14 @@ async function search() {
   }
 }
 
+/** Whether [wallet] can be added to the list: a wallet that is already revoked cannot be revoked again. */
+function canAdd(wallet: Wallet): boolean {
+  return wallet.status !== 'revoked'
+}
+
 function add() {
   const wallet = foundWallet.value
-  if (!wallet) return
-  if (wallet.status === 'revoked') {
-    showNotActiveModal.value = true
-    return
-  }
+  if (!wallet || !canAdd(wallet)) return
   if (!wallets.value.some((selected) => selected.id === wallet.id)) {
     wallets.value = [...wallets.value, wallet]
   }

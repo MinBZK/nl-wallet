@@ -10,7 +10,7 @@ pub trait WiaClient {
     async fn issue_wia(&self, aud: String, nonce: Option<Nonce>) -> Result<WiaDisclosure, Self::Error>;
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use std::time::Duration;
 

@@ -13,7 +13,7 @@ use db_test::DbSetup;
 use hsm::model::encrypted::Encrypted;
 use hsm::model::encrypted::SivEncrypted;
 use hsm::model::encrypter::Encrypter;
-use hsm::model::mock::MockHsm;
+use hsm::model::test::MockHsm;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;

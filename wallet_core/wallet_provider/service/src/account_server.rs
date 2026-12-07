@@ -1911,7 +1911,7 @@ pub mod mock_play_integrity {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::collections::HashSet;
     use std::sync::LazyLock;
@@ -1923,7 +1923,7 @@ pub mod mock {
     use crypto::keys::PublicKey;
     use crypto::kid::Kid;
     use crypto::server_keys::generate::Ca;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use platform_support::attested_key::mock::MockAppleAttestedKey;
@@ -2243,7 +2243,7 @@ mod tests {
     use hsm::model::encrypted::Encrypted;
     use hsm::model::encrypted::SivEncrypted;
     use hsm::model::encrypter::Encrypter;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::service::HsmError;
     use jwt::KeyWithKid;
     use jwt::nonce::Nonce;

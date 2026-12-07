@@ -14,7 +14,7 @@ pub mod utils;
 pub mod errors;
 pub use errors::*;
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples;
 #[cfg(any(test, feature = "test"))]
 pub mod test;

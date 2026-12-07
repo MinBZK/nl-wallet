@@ -11,7 +11,7 @@ lint-rust:
   variables:
     CARGO_BUILD_WARNINGS: "deny"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
   script:
     # Check Rust formatting
     - find wallet_core -mindepth 2 -type f -name Cargo.toml -print0 | xargs -0 -n1 -I {} cargo +nightly fmt
@@ -40,7 +40,7 @@ scheduled-check-rust-feature-powerset:
     - !reference [.on-schedule-rust-features-check, rules]
   needs: []
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
   script:
     # Run cargo check for every combination of features which includes default features and --no-default-features
@@ -65,7 +65,7 @@ manual-check-rust-feature-powerset:
   variables:
     NEXTEST_PROFILE: "ci"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
 
 test-rust:
   extends: .test-rust
@@ -123,7 +123,7 @@ test-rust-doctest:
   stage: test
   needs: []
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
   script:
     - RUST_BACKTRACE=1 cargo test --doc --locked
@@ -190,7 +190,7 @@ test-sea-orm-generate-entity:
   variables:
     CARGO_BUILD_WARNINGS: "deny"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
 
 test-static-server-compilation:

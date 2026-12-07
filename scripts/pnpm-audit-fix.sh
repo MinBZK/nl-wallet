@@ -9,7 +9,14 @@ SCRIPTS_DIR="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd -
 while IFS= read -r -d '' lockfile; do
     echo "Fixing $lockfile..."
     cd "$(dirname "$lockfile")"
-    pnpm audit --fix || true
+    # pnpm audit exits with non-zero if vulnerabilities are found, so ignore its exit code, but do fail on pnpm errors
+    # such as an unavailable audit endpoint, which would otherwise go unnoticed
+    audit_output=$(pnpm audit --fix 2>&1) || true
+    echo "$audit_output"
+    if grep --quiet "ERR_PNPM_" <<< "$audit_output"; then
+        echo "pnpm audit failed for $lockfile" >&2
+        exit 1
+    fi
     pnpm install --no-frozen-lockfile
 done < <(find "$BASE_DIR" -name pnpm-lock.yaml -not -path '*/node_modules/*' -print0)
 

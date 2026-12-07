@@ -168,7 +168,7 @@ pub mod key_binding_jwt;
 mod sd_alg;
 pub mod sd_jwt;
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples;
 
 #[cfg(any(test, feature = "test"))]

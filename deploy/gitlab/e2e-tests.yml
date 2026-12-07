@@ -1,4 +1,18 @@
+.automation-cache:
+  cache:
+    - key: uiautomation-gradle
+      when: always
+      paths:
+        - .gradle/caches/build-cache-1
+        # No cache for downloaded modules as these jobs download from Nexus
+        - .gradle/wrapper
+      policy: $CACHE_POLICY
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    GRADLE_OPTS: -Dorg.gradle.caching=true
+
 automation-compile-check:
+  extends: .automation-cache
   stage: test
   needs: []
   rules: !reference [.merge-request-ui-automation, rules]
@@ -22,7 +36,7 @@ scheduled-automation-tests-trigger:
     SCHEDULED: automation
 
 .run-automation-tests-base:
-  extends: .env-k8s
+  extends: [.env-k8s, .automation-cache]
   stage: qa
   before_script:
     - BROWSERSTACK_USER=$(kubectl get secret nl-wallet-browserstack -o jsonpath='{.data.user}' | base64 --decode)
@@ -31,7 +45,7 @@ scheduled-automation-tests-trigger:
     - export BROWSERSTACK_KEY
     - java -version
     - cd uiautomation
-    - set -euxo pipefail
+    - set -euo pipefail
     - !reference [.extract-xyz-bank-registration-certificate, before_script]
   variables:
     APP_IDENTIFIER: "nl.ictu.edi.wallet.latest"

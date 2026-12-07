@@ -562,7 +562,7 @@ pub enum AttributesHandlingError {
     ClaimAlreadyExists,
 }
 
-#[cfg(any(test, feature = "example_credential_payloads"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::claim_path::ClaimPath;
     use indexmap::IndexMap;
@@ -614,7 +614,7 @@ mod examples {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ADDRESS_GROUP;

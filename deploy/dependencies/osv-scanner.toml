@@ -47,8 +47,3 @@ reason = "`activesupport` is only used by fastlane, cocoapods and slather during
 id = "RUSTSEC-2026-0543"
 effectiveUntil = 2027-01-01
 reason = "`chrono` is unmaintained, but has no known vulnerability. We use it directly in many crates, and `sea-orm`, `sqlx`, `rasn` and `serde_with` depend on it. The move to `jiff` is planned in PVW-6537."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0620"
-effectiveUntil = 2027-01-01
-reason = "Only the AVX-512 backend of `curve25519-dalek` is affected, which we never build: version 5.0.0 only selects it with an explicit cfg or `avx512ifma`/`avx512vl` target features. The fixed version 5.1.0 is younger than our 7-day minimum publish age until 2026-12-06."

@@ -371,7 +371,7 @@ impl Deref for SvgId {
     }
 }
 
-#[cfg(any(test, feature = "example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
 
     use attestation_types::claim_path::ClaimPath;

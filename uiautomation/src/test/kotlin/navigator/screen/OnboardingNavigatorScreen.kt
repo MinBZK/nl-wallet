@@ -12,6 +12,7 @@ enum class OnboardingNavigatorScreen {
     PersonalizeInform,
     DigidLoginStartWebPage,
     DigidLoginMockWebPage,
+    PersonalizeDigidVerified,
     PersonalizePidPreview,
     PersonalizeConfirmIssuance,
     PersonalizeTransferWallet,

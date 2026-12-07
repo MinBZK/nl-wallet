@@ -108,7 +108,7 @@ pub struct TrustAnchors {
 }
 
 impl TrustAnchors {
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "test")]
     pub fn empty() -> Self {
         Self {
             certificates: Default::default(),
@@ -175,7 +175,7 @@ impl TryFrom<IndexSet<BorrowingCertificate>> for TrustAnchors {
     }
 }
 
-#[cfg(any(test, feature = "examples", feature = "generate"))]
+#[cfg(any(test, feature = "test", feature = "generate"))]
 impl TrustAnchors {
     pub fn try_from_trust_anchors(
         trust_anchors: impl IntoIterator<Item = BorrowingTrustAnchor>,

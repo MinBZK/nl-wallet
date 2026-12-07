@@ -111,12 +111,12 @@ required-features = ["integration_test"]
 [features]
 # Test credentials for integration tests
 test_credentials = [
-    "attestation_data/test_credential",
-    "dcql/mock",
+    "attestation_data/test",
+    "dcql/test",
     "dep:attestation_types",
     "dep:sd_jwt_vc_metadata",
     "dep:utils",
-    "pid_issuer/mock",
+    "pid_issuer/test",
 ]
 
 # Allow the disclosure return URL to use http://
@@ -128,8 +128,7 @@ logging = ["dep:tracing", "tracing-subscriber/ansi", "tracing-subscriber/env-fil
 # Include the common submodule, which includes code all integration tests use.
 test_common = [
     "apple_app_attest/mock",
-    "attestation_data/example_credential_payloads",
-    "attestation_data/mock",
+    "attestation_data/test",
     "axum/json",
     "dep:acf_demo_issuer",
     "dep:android_attest",
@@ -182,8 +181,8 @@ test_common = [
     "tokio/time",
     "wallet/test",
     "wallet_configuration/test",
-    "wallet_provider_service/mock",
-    "wscd/mock",
+    "wallet_provider_service/test",
+    "wscd/test",
 ]
 
 # Include the fake_auth submodule
@@ -228,14 +227,14 @@ integration_test = [
     "tokio/rt-multi-thread",
     "tokio/sync",
     "tokio/time",
-    "utils?/mock_time",
+    "utils?/test",
     "wallet_account/client",
 ]
 
 # Should be enabled when building the performance_test binary
 performance_test = [
     "apple_app_attest/mock",
-    "dcql/mock",
+    "dcql/test",
     "dep:ctor",
     "dep:crypto",
     "dep:dotenvy",
@@ -333,11 +332,10 @@ serial_test.workspace = true
 # * hsm_test
 # * hsm_test_key_import
 # * db_test
-android_attest = { path = "../lib/android_attest", features = ["serialize_key_attestation"] }
 hsm = { path = "../lib/hsm", features = ["test"] }
 issuance_server = { path = "../wallet_server/issuance_server" }
 oauth.path = "../lib/oauth"
-openid4vc = { path = "../lib/openid4vc", features = ["integration"] }
+openid4vc = { path = "../lib/openid4vc", features = ["test"] }
 openid4vc_server = { path = "../lib/openid4vc_server", features = ["issuance"] }
 pacf_issuance_server = { path = "../wallet_server/pacf_issuance_server" }
 acf_demo_issuer = { path = "../wallet_server/acf_demo_issuer" }

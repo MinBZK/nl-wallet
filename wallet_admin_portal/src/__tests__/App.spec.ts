@@ -34,12 +34,12 @@ describe('App', () => {
   it('redirects the root route to the open tasks view', async () => {
     const wrapper = await mountAt('/')
     expect(router.currentRoute.value.name).toBe('open-tasks')
-    expect(wrapper.text()).toContain('Openstaande taken')
+    expect(wrapper.text()).toContain('Te beoordelen')
   })
 
   it('renders the open tasks view without a footer', async () => {
     const wrapper = await mountAt('/tasks')
-    expect(wrapper.text()).toContain('Openstaande taken')
+    expect(wrapper.text()).toContain('Te beoordelen')
     expect(wrapper.get('#page-footer-target').element.childNodes).toHaveLength(0)
   })
 

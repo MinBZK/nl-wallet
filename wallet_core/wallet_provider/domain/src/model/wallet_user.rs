@@ -17,6 +17,7 @@ use p256::ecdsa::VerifyingKey;
 use semver::Version;
 use serde::Deserialize;
 use serde::Serialize;
+use utoipa::ToSchema;
 use uuid::Uuid;
 use wallet_account::RevocationCode;
 use wallet_account::messages::errors::RevocationReason;
@@ -54,8 +55,7 @@ pub struct WalletUser {
     pub recovery_code_is_denied: bool,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
-#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema)]
 pub struct RevocationRegistration {
     pub reason: RevocationReason,
     pub date_time: DateTime<Utc>,
@@ -129,10 +129,9 @@ pub struct WalletUserCreate {
     pub encrypted_revocation_code: WithKid<SivEncrypted<RevocationCode>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, strum::Display, strum::EnumString)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, strum::Display, strum::EnumString, ToSchema)]
 #[strum(serialize_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub enum WalletUserState {
     Active,
     Blocked,
@@ -175,24 +174,17 @@ impl WalletUserKey {
     }
 }
 
-#[derive(Debug, Clone, AsRef, From, Into, Display, PartialEq, Eq, Hash, Deserialize, Serialize)]
-#[cfg_attr(
-    feature = "utoipa",
-    derive(utoipa::ToSchema),
-    schema(examples("dozCMuQOCEJPtuSNXtB2VkCdaEFNMhEZ"))
-)]
+#[derive(Debug, Clone, AsRef, From, Into, Display, PartialEq, Eq, Hash, Deserialize, Serialize, ToSchema)]
+#[schema(examples("dozCMuQOCEJPtuSNXtB2VkCdaEFNMhEZ"))]
 pub struct WalletId(String);
 
-#[derive(Debug, Clone, AsRef, From, Into, Display, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
-#[cfg_attr(
-    feature = "utoipa",
-    derive(utoipa::ToSchema),
-    schema(examples("54aa94af2afc4da286967253a33a61410f0d069c0d77ff748fd83e9fc82c7526"))
+#[derive(
+    Debug, Clone, AsRef, From, Into, Display, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize, ToSchema,
 )]
+#[schema(examples("54aa94af2afc4da286967253a33a61410f0d069c0d77ff748fd83e9fc82c7526"))]
 pub struct RecoveryCode(String);
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct WalletUserIsRevoked {
     pub wallet_id: WalletId,
     pub recovery_code: Option<RecoveryCode>,
@@ -213,7 +205,7 @@ impl From<WalletUser> for WalletUserIsRevoked {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use std::str::FromStr;
 

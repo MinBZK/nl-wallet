@@ -292,17 +292,17 @@ where
     Ok(())
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::sync::LazyLock;
 
     use crypto::kid::Kid;
-    use hsm::model::TestHsm;
     use hsm::model::encrypted::Encrypted;
     use hsm::model::encrypter::Encrypter;
-    use hsm::model::mock::MockHsm;
-    use hsm::service::AesKeyUsage;
+    use hsm::model::test::MockHsm;
+    use hsm::model::test::TestHsm;
     use hsm::service::HsmError;
+    use hsm::service::test::AesKeyUsage;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::VerifyingKey;
     use p256::elliptic_curve::Generate;
@@ -386,7 +386,7 @@ mod tests {
     use hsm::model::encrypted::Encrypted;
     use hsm::model::encrypted::SivEncrypted;
     use hsm::model::encrypter::Encrypter;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::service::HsmError;
     use jwt::KeyWithKid;
     use p256::ecdsa::SigningKey;

@@ -298,7 +298,7 @@ where
     extended_display
 }
 
-#[cfg(any(test, feature = "example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use utils::vec_nonempty;
 

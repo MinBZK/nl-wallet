@@ -21,6 +21,7 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/test_utils.dart';
 
 class MockDashboardBloc extends MockBloc<DashboardEvent, DashboardState> implements DashboardBloc {}
 
@@ -171,6 +172,15 @@ void main() {
         await screenMatchesGolden('success.ok.cards.light.scaled_2x');
       });
 
+      testGoldens('ltc24 DashboardLoadSuccess light - scaled 3x', (tester) async {
+        await _pumpSuccessWithVersionState(
+          tester,
+          state: VersionStateOk(),
+          textScaleSize: 3,
+        );
+        await screenMatchesGolden('success.ok.light.scaled_3x');
+      });
+
       testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateWarn (10 minutes)', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
@@ -220,6 +230,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(WalletRoutes.helpOverviewRoute), findsOneWidget);
+    });
+
+    testWidgets('ltc24 the menu label fits in the app bar when the text is scaled up', (tester) async {
+      await _pumpSuccessWithVersionState(tester, state: VersionStateOk(), textScaleSize: 3);
+
+      final l10n = await TestUtils.englishLocalizations;
+      final label = tester.renderObject<RenderBox>(find.text(l10n.dashboardScreenTitle));
+      expect(label.size, label.getDryLayout(const BoxConstraints()));
     });
   });
 

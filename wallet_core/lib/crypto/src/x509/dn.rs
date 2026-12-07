@@ -54,7 +54,6 @@ impl DistinguishedName {
     }
 }
 
-#[cfg(any(test, feature = "generate", feature = "mock"))]
 impl DistinguishedName {
     pub fn new(common_name: String, country_name: String) -> Self {
         Self {
@@ -101,6 +100,39 @@ impl DistinguishedName {
             surname: Some(surname),
             given_name: Some(given_name),
         }
+    }
+}
+
+#[cfg(any(test, feature = "test"))]
+impl DistinguishedName {
+    pub fn create_mock(common_name: &str) -> Self {
+        Self::new(common_name.to_string(), "NL".to_string())
+    }
+
+    pub fn create_legal_person_mock(common_name: &str) -> Self {
+        let hash = crate::utils::sha256(common_name.as_bytes());
+        let id = u64::from_be_bytes(hash[0..8].try_into().unwrap()) % 100_000_000;
+
+        Self::new_legal_person(
+            common_name.to_string(),
+            "NL".to_string(),
+            format!("{common_name} B.V."),
+            format!("NTRNL-{id:08}"),
+        )
+    }
+
+    pub fn create_natural_person_mock(given_name: &str, surname: &str) -> Self {
+        let common_name = format!("{given_name} {surname}");
+        let hash = crate::utils::sha256(common_name.as_bytes());
+        let id = u64::from_be_bytes(hash[0..8].try_into().unwrap()) % 100_000_000;
+
+        Self::new_natural_person(
+            common_name,
+            "NL".to_string(),
+            format!("{id:08}"),
+            surname.to_string(),
+            given_name.to_string(),
+        )
     }
 }
 
@@ -180,39 +212,6 @@ impl TryFrom<DistinguishedName> for rcgen::DistinguishedName {
             value.push(custom_dn_type(DN_TYPE_GIVEN_NAME_OID), given_name);
         }
         Ok(value)
-    }
-}
-
-#[cfg(any(test, all(feature = "generate", feature = "mock")))]
-impl DistinguishedName {
-    pub fn create_mock(common_name: &str) -> Self {
-        Self::new(common_name.to_string(), "NL".to_string())
-    }
-
-    pub fn create_legal_person_mock(common_name: &str) -> Self {
-        let hash = crate::utils::sha256(common_name.as_bytes());
-        let id = u64::from_be_bytes(hash[0..8].try_into().unwrap()) % 100_000_000;
-
-        Self::new_legal_person(
-            common_name.to_string(),
-            "NL".to_string(),
-            format!("{common_name} B.V."),
-            format!("NTRNL-{id:08}"),
-        )
-    }
-
-    pub fn create_natural_person_mock(given_name: &str, surname: &str) -> Self {
-        let common_name = format!("{given_name} {surname}");
-        let hash = crate::utils::sha256(common_name.as_bytes());
-        let id = u64::from_be_bytes(hash[0..8].try_into().unwrap()) % 100_000_000;
-
-        Self::new_natural_person(
-            common_name,
-            "NL".to_string(),
-            format!("{id:08}"),
-            surname.to_string(),
-            given_name.to_string(),
-        )
     }
 }
 

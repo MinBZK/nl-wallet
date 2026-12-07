@@ -80,7 +80,7 @@ pub enum HsmError {
     #[error("AES-SIV keys resolve to the same key: {0}")]
     AesSivKeysEqual(#[source] AesSivKeysEqualError),
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "test")]
     #[error("hmac error: {0}")]
     Hmac(#[from] hmac::digest::MacError),
 }
@@ -191,23 +191,6 @@ impl HandleType {
     }
 }
 
-#[cfg(any(feature = "test", feature = "mock"))]
-#[derive(Debug, Clone, Copy)]
-pub enum AesKeyUsage {
-    Encrypt,
-    Cmac,
-}
-
-#[cfg(feature = "test")]
-impl AesKeyUsage {
-    fn attribute(self) -> Attribute {
-        match self {
-            AesKeyUsage::Encrypt => Attribute::Encrypt(true),
-            AesKeyUsage::Cmac => Attribute::Sign(true),
-        }
-    }
-}
-
 pub(crate) trait Pkcs11Client {
     async fn get_secret_key_handle(&self, identifier: &str) -> Result<SecretKeyHandle>;
     async fn get_private_key_handle(&self, identifier: &str) -> Result<PrivateKeyHandle>;
@@ -226,10 +209,143 @@ pub(crate) trait Pkcs11Client {
 }
 
 #[cfg(feature = "test")]
-pub(crate) trait TestPkcs11Client: Pkcs11Client {
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle>;
-    async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle>;
-    async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)>;
+pub mod test {
+    use cryptoki::mechanism::Mechanism;
+    use cryptoki::object::Attribute;
+    use cryptoki::object::KeyType;
+    use utils::spawn;
+
+    use super::P256_EC_PARAMS;
+    use super::Pkcs11Client;
+    use super::Pkcs11Hsm;
+    use super::PrivateKeyHandle;
+    use super::PublicKeyHandle;
+    use super::Result;
+    use super::SecretKeyHandle;
+    use crate::model::test::TestHsm;
+
+    #[derive(Debug, Clone, Copy)]
+    pub enum AesKeyUsage {
+        Encrypt,
+        Cmac,
+    }
+
+    impl AesKeyUsage {
+        pub(super) fn attribute(self) -> Attribute {
+            match self {
+                AesKeyUsage::Encrypt => Attribute::Encrypt(true),
+                AesKeyUsage::Cmac => Attribute::Sign(true),
+            }
+        }
+    }
+
+    pub(crate) trait TestPkcs11Client: Pkcs11Client {
+        async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle>;
+        async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle>;
+        async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)>;
+    }
+
+    impl TestHsm for Pkcs11Hsm {
+        async fn generate_generic_secret_key(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
+            TestPkcs11Client::generate_generic_secret_key(self, identifier)
+                .await
+                .map(|_| ())
+        }
+
+        async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> std::result::Result<(), Self::Error> {
+            TestPkcs11Client::generate_aes_key(self, identifier, usage)
+                .await
+                .map(|_| ())
+        }
+
+        async fn generate_signing_key_pair(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
+            TestPkcs11Client::generate_signing_key_pair(self, identifier)
+                .await
+                .map(|_| ())
+        }
+    }
+
+    impl TestPkcs11Client for Pkcs11Hsm {
+        async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle> {
+            let pool = self.pool.clone();
+            let identifier = String::from(identifier);
+
+            spawn::blocking(move || {
+                let session = pool.get()?;
+
+                let key_template = &[
+                    Attribute::Token(false),
+                    Attribute::Private(true),
+                    Attribute::Sensitive(true),
+                    Attribute::Sign(true),
+                    Attribute::KeyType(KeyType::GENERIC_SECRET),
+                    Attribute::ValueLen(32.into()),
+                    Attribute::Label(identifier.clone().into()),
+                ];
+
+                let object_handle = session.generate_key(&Mechanism::GenericSecretKeyGen, key_template)?;
+
+                Ok(SecretKeyHandle(object_handle))
+            })
+            .await
+        }
+
+        async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle> {
+            let pool = self.pool.clone();
+            let identifier = String::from(identifier);
+
+            spawn::blocking(move || {
+                let session = pool.get()?;
+
+                let key_template = &[
+                    usage.attribute(),
+                    Attribute::Token(false),
+                    Attribute::Private(true),
+                    Attribute::Sensitive(true),
+                    Attribute::Extractable(false),
+                    Attribute::KeyType(KeyType::AES),
+                    Attribute::ValueLen(32.into()),
+                    Attribute::Label(identifier.clone().into()),
+                ];
+
+                let object_handle = session.generate_key(&Mechanism::AesKeyGen, key_template)?;
+
+                Ok(SecretKeyHandle(object_handle))
+            })
+            .await
+        }
+
+        async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
+            let pool = self.pool.clone();
+            let identifier = String::from(identifier);
+
+            spawn::blocking(move || {
+                let session = pool.get()?;
+
+                let pub_key_template = &[
+                    Attribute::EcParams(P256_EC_PARAMS.to_owned()),
+                    Attribute::Token(false),
+                    Attribute::Private(true),
+                    Attribute::Label(identifier.clone().into()),
+                ];
+                let priv_key_template = &[
+                    Attribute::Token(false),
+                    Attribute::Private(true),
+                    Attribute::Sensitive(true),
+                    Attribute::Extractable(false),
+                    Attribute::Derive(false),
+                    Attribute::Sign(true),
+                    Attribute::Label(identifier.into()),
+                ];
+
+                let (public_handle, private_handle) =
+                    session.generate_key_pair(&Mechanism::EccKeyPairGen, pub_key_template, priv_key_template)?;
+
+                Ok((PublicKeyHandle(public_handle), PrivateKeyHandle(private_handle)))
+            })
+            .await
+        }
+    }
 }
 
 #[derive(Clone, AsRef)]
@@ -566,110 +682,6 @@ impl Hsm for Pkcs11Hsm {
     }
 }
 
-#[cfg(feature = "test")]
-impl crate::model::TestHsm for Pkcs11Hsm {
-    async fn generate_generic_secret_key(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_generic_secret_key(self, identifier)
-            .await
-            .map(|_| ())
-    }
-
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_aes_key(self, identifier, usage)
-            .await
-            .map(|_| ())
-    }
-
-    async fn generate_signing_key_pair(&self, identifier: &str) -> std::result::Result<(), Self::Error> {
-        TestPkcs11Client::generate_signing_key_pair(self, identifier)
-            .await
-            .map(|_| ())
-    }
-}
-
-#[cfg(feature = "test")]
-impl TestPkcs11Client for Pkcs11Hsm {
-    async fn generate_generic_secret_key(&self, identifier: &str) -> Result<SecretKeyHandle> {
-        let pool = self.pool.clone();
-        let identifier = String::from(identifier);
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-
-            let key_template = &[
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Sensitive(true),
-                Attribute::Sign(true),
-                Attribute::KeyType(KeyType::GENERIC_SECRET),
-                Attribute::ValueLen(32.into()),
-                Attribute::Label(identifier.clone().into()),
-            ];
-
-            let object_handle = session.generate_key(&Mechanism::GenericSecretKeyGen, key_template)?;
-
-            Ok(SecretKeyHandle(object_handle))
-        })
-        .await
-    }
-
-    async fn generate_aes_key(&self, identifier: &str, usage: AesKeyUsage) -> Result<SecretKeyHandle> {
-        let pool = self.pool.clone();
-        let identifier = String::from(identifier);
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-
-            let key_template = &[
-                usage.attribute(),
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Sensitive(true),
-                Attribute::Extractable(false),
-                Attribute::KeyType(KeyType::AES),
-                Attribute::ValueLen(32.into()),
-                Attribute::Label(identifier.clone().into()),
-            ];
-
-            let object_handle = session.generate_key(&Mechanism::AesKeyGen, key_template)?;
-
-            Ok(SecretKeyHandle(object_handle))
-        })
-        .await
-    }
-
-    async fn generate_signing_key_pair(&self, identifier: &str) -> Result<(PublicKeyHandle, PrivateKeyHandle)> {
-        let pool = self.pool.clone();
-        let identifier = String::from(identifier);
-
-        spawn::blocking(move || {
-            let session = pool.get()?;
-
-            let pub_key_template = &[
-                Attribute::EcParams(P256_EC_PARAMS.to_owned()),
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Label(identifier.clone().into()),
-            ];
-            let priv_key_template = &[
-                Attribute::Token(false),
-                Attribute::Private(true),
-                Attribute::Sensitive(true),
-                Attribute::Extractable(false),
-                Attribute::Derive(false),
-                Attribute::Sign(true),
-                Attribute::Label(identifier.into()),
-            ];
-
-            let (public_handle, private_handle) =
-                session.generate_key_pair(&Mechanism::EccKeyPairGen, pub_key_template, priv_key_template)?;
-
-            Ok((PublicKeyHandle(public_handle), PrivateKeyHandle(private_handle)))
-        })
-        .await
-    }
-}
-
 impl Pkcs11Client for Pkcs11Hsm {
     #[measure(name = "nlwallet_pkcs11_operations", "service" => "pkcs11")]
     async fn get_secret_key_handle(&self, identifier: &str) -> Result<SecretKeyHandle> {
@@ -776,7 +788,12 @@ impl Pkcs11Hsm {
     ///
     /// Not all tokens allow this, and those that refuse do so by policy rather than because the
     /// call was wrong; see [`HsmError::is_key_import_unsupported()`].
-    pub async fn import_aes_key(&self, identifier: &str, usage: AesKeyUsage, key: [u8; 32]) -> Result<SecretKeyHandle> {
+    pub async fn import_aes_key(
+        &self,
+        identifier: &str,
+        usage: crate::service::test::AesKeyUsage,
+        key: [u8; 32],
+    ) -> Result<SecretKeyHandle> {
         let identifier = String::from(identifier);
 
         self.with_session(move |session| session.import_aes_key(&identifier, usage, key))
@@ -790,7 +807,7 @@ impl Pkcs11Session {
     pub(crate) fn import_aes_key(
         &self,
         identifier: &str,
-        usage: AesKeyUsage,
+        usage: crate::service::test::AesKeyUsage,
         key: [u8; 32],
     ) -> Result<SecretKeyHandle> {
         // The same template as `generate_aes_key()`, except that the key's value is supplied
