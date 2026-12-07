@@ -5,7 +5,7 @@
   "display": [
     {
       "locale": "nl-NL",
-      "name": "De ZorgIDentiteit",
+      "name": "De Zorgidentiteit",
       "description": "Dezi-verklaring uitgegeven aan zorgmedewerkers t.b.v. verificatie van de zorgidentiteit.",
       "rendering": {
         "simple": {
@@ -20,7 +20,7 @@
     },
     {
       "locale": "en-US",
-      "name": "De ZorgIDentiteit",
+      "name": "De Zorgidentiteit",
       "description": "Dezi statement issued to healthcare workers for verification of their healthcare identity.",
       "rendering": {
         "simple": {
