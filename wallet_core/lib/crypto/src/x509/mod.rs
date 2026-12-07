@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::convert::Into;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -5,6 +6,9 @@ use std::iter::Iterator;
 use std::sync::Arc;
 use std::time::Duration;
 
+use bp256::BrainpoolP256r1;
+use bp256::pkcs8::AssociatedOid;
+use bp384::BrainpoolP384r1;
 use chrono::DateTime;
 use chrono::Utc;
 use derive_more::Debug;
@@ -73,6 +77,10 @@ pub use san::SubjectAltNameUri;
 pub use usage::CertificateExtendedKeyUsage;
 pub use usage::CertificateExtendedKeyUsageError;
 
+// The OID registry of x509_parser does not contain the Brainpool curves, so take their OIDs from the curve types.
+const OID_EC_BRAINPOOL_P256R1: Oid<'static> = Oid::new(Cow::Borrowed(BrainpoolP256r1::OID.as_bytes()));
+const OID_EC_BRAINPOOL_P384R1: Oid<'static> = Oid::new(Cow::Borrowed(BrainpoolP384r1::OID.as_bytes()));
+
 #[derive(thiserror::Error, Debug, ErrorCategory)]
 pub enum CertificateVerifyError {
     #[error("certificate verification failed: {0}")]
@@ -107,6 +115,12 @@ pub enum CertificateParseError {
 
     #[error("EC P384 public key parse error: {0}")]
     EcP384PublicKeyParseError(#[source] p384::ecdsa::Error),
+
+    #[error("EC brainpoolP256r1 public key parse error: {0}")]
+    EcBrainpoolP256PublicKeyParseError(#[source] ecdsa::Error),
+
+    #[error("EC brainpoolP384r1 public key parse error: {0}")]
+    EcBrainpoolP384PublicKeyParseError(#[source] ecdsa::Error),
 
     #[error("Missing EC curve in public key")]
     MissingEcCurve,
@@ -451,6 +465,16 @@ fn public_key_from_certificate(x509_cert: &X509Certificate<'_>) -> Result<Public
                     .try_into()
                     .map(PublicKey::ESP384)
                     .map_err(CertificateParseError::EcP384PublicKeyParseError),
+                c if c == OID_EC_BRAINPOOL_P256R1 => point
+                    .data()
+                    .try_into()
+                    .map(PublicKey::ESB256)
+                    .map_err(CertificateParseError::EcBrainpoolP256PublicKeyParseError),
+                c if c == OID_EC_BRAINPOOL_P384R1 => point
+                    .data()
+                    .try_into()
+                    .map(PublicKey::ESB384)
+                    .map_err(CertificateParseError::EcBrainpoolP384PublicKeyParseError),
                 c => Err(CertificateParseError::UnsupportedEcCurve(c.to_owned()))?,
             }
         }
@@ -567,6 +591,24 @@ mod tests {
             .certificate()
             .verify(None, &[], &TimeGenerator, &ca.to_trust_anchors())
             .unwrap();
+    }
+
+    // brainpool_p256.pem was generated with:
+    //   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:brainpoolP256r1 -pkeyopt ec_param_enc:named_curve \
+    //     -sha256 -nodes -keyout /dev/null -subj "/CN=Brainpool P-256 test" -days 36500 -out brainpool_p256.pem
+    //
+    // rdw_iaca_nl_mdl.pem is the IACA certificate of the RDW mDL issuer ("IACA NL mDL"), which uses brainpoolP384r1.
+    // Source: the default IACAs of the mdoc web verifier, https://mdoc-web-verifier.stelau.com/js/iaca-defaults.js
+    #[rstest]
+    #[case::brainpool_p256(include_str!("../../test/brainpool_p256.pem"), |key: &PublicKey| matches!(key, PublicKey::ESB256(_)))]
+    #[case::brainpool_p384(include_str!("../../test/rdw_iaca_nl_mdl.pem"), |key: &PublicKey| matches!(key, PublicKey::ESB384(_)))]
+    fn borrowing_certificate_works_with_brainpool(
+        #[case] certificate_pem: &str,
+        #[case] is_expected_key_type: fn(&PublicKey) -> bool,
+    ) {
+        let certificate = BorrowingCertificate::from_pem(certificate_pem).unwrap();
+
+        assert!(is_expected_key_type(certificate.public_key()));
     }
 
     fn assert_ca_key_usage(certificate: &X509Certificate<'_>) {
