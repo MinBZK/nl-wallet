@@ -34,6 +34,7 @@ use uuid::Uuid;
 
 pub use self::attestation_copy::DisclosableAttestation;
 pub use self::attestation_copy::PartialAttestation;
+pub use self::attestation_copy::PartialAttestationError;
 pub use self::attestation_copy::StoredAttestation;
 pub use self::attestation_copy::StoredAttestationCopy;
 pub use self::attestation_copy::StoredAttestationMetadata;
@@ -108,6 +109,10 @@ pub enum StorageError {
     #[error("storage database SD-JWT error: {0}")]
     #[category(pd)]
     SdJwt(#[from] sd_jwt::error::DecoderError),
+
+    #[error("could not prepare a stored attestation for disclosure: {0}")]
+    #[category(pd)]
+    PartialAttestation(#[source] PartialAttestationError),
 
     #[error("cannot store attestation event having an ephemeral identity")]
     #[category(critical)]

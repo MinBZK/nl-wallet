@@ -1,8 +1,10 @@
 use attestation_data::attributes::Attributes;
 use attestation_data::credential_payload::CredentialContents;
+use attestation_data::decoded_claims::SdJwtClaims;
 use attestation_data::organization::Organization;
 use attestation_data::validity::ValidityWindow;
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKindRef;
 use crypto::x509::KeyIdentifier;
@@ -30,6 +32,8 @@ use crate::attestation::metadata::PresentationComponents;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PartialAttestationError {
+    #[error("withholding unrequested array elements would shift a requested index")]
+    ArrayIndexShifted,
     #[error("requested path not present in mdoc attestation: {0}")]
     MsoMdoc(#[from] MissingAttributesError),
 
@@ -209,15 +213,10 @@ impl StoredAttestationCopy {
         match &self.attestation.data {
             StoredAttestation::MsoMdoc(mdoc) => mdoc.issuer_signed().matches_requested_attributes(claim_paths).is_ok(),
             StoredAttestation::SdJwt(sd_jwt) => {
-                // TODO VerifiedSdJwt should have a way to directly check if paths are present (PVW-4998)
-                // Convert to Attributes to check if the paths are all present.
-                let attributes: Attributes = sd_jwt
-                    .decoded_claims()
-                    .clone()
-                    .try_into()
-                    .expect("a stored SD-JWT attestation should convert to Attributes without errors");
-
-                attributes.has_claim_paths(claim_paths)
+                let claims = SdJwtClaims::from_decoded_claims(sd_jwt.decoded_claims().clone());
+                claim_paths.into_iter().all(|path| {
+                    SdJwtClaimsPathPointer::try_from(path.clone()).is_ok_and(|path| !claims.select(&path).is_empty())
+                })
             }
         }
     }
@@ -307,15 +306,14 @@ impl PartialAttestation {
                 PartialAttestation::MsoMdoc(Box::new(partial_mdoc))
             }
             StoredAttestation::SdJwt(sd_jwt) => {
-                let unsigned_presentation = claim_paths
-                    .into_iter()
-                    .try_fold(
-                        sd_jwt.into_sd_jwt().into_presentation_builder(),
-                        |builder, claim_path| builder.disclose(claim_path),
-                    )?
-                    .finish();
-
-                PartialAttestation::SdJwt(Box::new(unsigned_presentation))
+                let builder = claim_paths.into_iter().try_fold(
+                    sd_jwt.into_sd_jwt().into_presentation_builder(),
+                    |builder, claim_path| builder.disclose(claim_path),
+                )?;
+                if !builder.preserves_requested_indices() {
+                    return Err(PartialAttestationError::ArrayIndexShifted);
+                }
+                PartialAttestation::SdJwt(Box::new(builder.finish()))
             }
         };
 

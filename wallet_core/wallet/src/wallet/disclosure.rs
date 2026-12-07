@@ -71,6 +71,7 @@ use crate::repository::Repository;
 use crate::repository::UpdateableRepository;
 use crate::storage::DisclosableAttestation;
 use crate::storage::PartialAttestation;
+use crate::storage::PartialAttestationError;
 use crate::storage::Storage;
 use crate::storage::StorageError;
 use crate::storage::WithKeyIdentifier;
@@ -504,29 +505,18 @@ where
             .fetch_valid_unique_attestations_by_credential_kinds(request.credential_kinds(), TimeGenerator)
             .await?;
 
+        let claim_paths = request.claim_paths().collect_vec();
         let candidate_attestations = stored_attestations
             .into_iter()
-            .filter_map(|attestation_copy| {
-                // Only select those attestations that contain all of the requested attributes, as well as any
-                // AKI, if specified.
-                // TODO (PVW-4537): Have this (or at least the attributes matching) be part of the database query
-                // using some index.
-                (attestation_copy.matches_requested_attributes(request.claim_paths().collect_vec().iter())
-                    && attestation_copy.matches_any_aki(request.aki()))
-                .then(|| {
-                    // Create a disclosure proposal by removing any attributes that were not requested from the
-                    // presentation attributes. Since the filtering above should remove any attestation in which the
-                    // requested claim paths are not present and this is the only error condition, no error should
-                    // occur.
-                    DisclosableAttestation::try_new(
-                        attestation_copy,
-                        request.claim_paths().collect_vec().iter(),
-                        presentation_config,
-                    )
-                    .expect("all claim paths should be present in attestation")
-                })
+            .filter(|copy| copy.matches_any_aki(request.aki()) && copy.matches_requested_attributes(&claim_paths))
+            .filter_map(|copy| {
+                // Array indices must also be satisfiable in the selectively disclosed presentation.
+                match DisclosableAttestation::try_new(copy, &claim_paths, presentation_config) {
+                    Err(PartialAttestationError::ArrayIndexShifted) => None,
+                    result => Some(result.map_err(StorageError::PartialAttestation)),
+                }
             })
-            .collect_vec();
+            .collect::<Result<Vec<_>, _>>()?;
 
         // Return `None` if the list of candidates is empty.
         Ok(VecNonEmpty::try_from(candidate_attestations).ok())
@@ -989,6 +979,7 @@ mod tests {
     use attestation_data::credential_payload::CredentialPayload;
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
+    use attestation_data::validity::ValidityWindow;
     use attestation_types::claim_path::ClaimPath;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
@@ -1034,11 +1025,13 @@ mod tests {
     use openid4vc::errors::GetAuthRequestErrorCode;
     use openid4vc::errors::PostAuthResponseErrorCode;
     use openid4vc::verifier::SessionType;
+    use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
     use openid4vc::wallet_issuance::mock::MockIssuanceSession;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
+    use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::test::conceal_and_sign;
     use sd_jwt::test::disclose_claims;
@@ -1051,6 +1044,7 @@ mod tests {
     use utils::generator::mock::MockTimeGenerator;
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
+    use uuid::Uuid;
     use wallet_account::messages::errors::AccountRevokedData;
     use wallet_account::messages::errors::RevocationReason;
     use wallet_configuration::wallet_config::MdocPath;
@@ -1080,8 +1074,11 @@ mod tests {
     use crate::pin::key::Pin;
     use crate::storage::ChangePinData;
     use crate::storage::DisclosableAttestation;
+    use crate::storage::PartialAttestation;
+    use crate::storage::StoredAttestation;
     use crate::storage::StoredAttestationCopy;
     use crate::storage::StoredAttestationMetadata;
+    use crate::storage::WithKeyIdentifier;
     use crate::wallet::state::CancelSessionError;
     use crate::wallet::state::CheckPreconditionsError;
     use crate::wallet::test::ISSUER_KEY;
@@ -3046,6 +3043,143 @@ mod tests {
         };
 
         assert_eq!(event_count.load(Ordering::Relaxed), expected_event_count);
+    }
+
+    #[rstest]
+    #[case::wildcard(json!([{"path":["nationalities", null]}]), true, &["NL", "BE"], false)]
+    #[case::first(json!([{"path":["nationalities", 0]}]), true, &["NL"], false)]
+    #[case::shifted(json!([{"path":["nationalities", 1]}]), true, &[], false)]
+    #[case::both_indices(json!([{"path":["nationalities", 1]}, {"path":["nationalities", 0]}]), true, &["NL","BE"], false)]
+    #[case::bundled_wildcard(json!([{"path":["nationalities", null]}]), false, &["NL","BE"], false)]
+    #[case::bundled_sibling(json!([{"path":["nationalities", 0]}]), false, &[], true)]
+    #[tokio::test]
+    async fn nationalities_disclosure(
+        #[case] claims_query: serde_json::Value,
+        #[case] conceal_elements: bool,
+        #[case] expected_values: &[&str],
+        #[case] unrequested_sibling: bool,
+    ) {
+        let claims = SdJwtVcClaims::example_from_json(
+            SigningKey::generate().verifying_key(),
+            json!({"nationalities": ["NL", "BE"], "other": "private"}),
+            &MockTimeGenerator::default(),
+        );
+        let mut builder = SdJwtBuilder::new(claims);
+        let nationalities = ClaimPath::select_by_keys(&["nationalities"]);
+        if conceal_elements {
+            for index in 0..2 {
+                let mut path = nationalities.clone();
+                path.push(ClaimPath::SelectByInteger(index));
+                builder = builder.make_concealable(path).unwrap();
+            }
+        }
+        let sd_jwt = builder
+            .make_concealable(nationalities)
+            .unwrap()
+            .make_concealable(ClaimPath::select_by_keys(&["other"]))
+            .unwrap()
+            .finish(&ISSUER_KEY.issuance_key)
+            .await
+            .unwrap()
+            .into_verified();
+        let copy = StoredAttestationCopy::new(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            ValidityWindow::new_valid_mock(),
+            WithKeyIdentifier {
+                key_identifier: "holder".to_string(),
+                data: StoredAttestation::SdJwt(sd_jwt.try_into().unwrap()),
+            },
+            StoredAttestationMetadata::TypeMetadata(NormalizedTypeMetadata::nl_pid_example()),
+            None,
+            IssuerRegistration::new_mock(),
+        );
+        let query: dcql::Query = serde_json::from_value(json!({"credentials":[{
+            "id":"pid", "format":"dc+sd-jwt", "meta":{"vct_values":[PID_ATTESTATION_TYPE]}, "claims": claims_query
+        }]}))
+        .unwrap();
+        let requests = NormalizedCredentialRequests::try_from(query).unwrap();
+        let request = &requests.as_ref()[0];
+        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
+        wallet
+            .mut_storage()
+            .expect_fetch_valid_unique_attestations_by_credential_kinds()
+            .once()
+            .return_once(move |_, _| Ok(vec![copy]));
+        let candidates = <TestWalletMockStorage>::fetch_candidate_attestations(
+            wallet.mut_storage(),
+            request,
+            &EmptyPresentationConfig,
+        )
+        .await
+        .unwrap();
+        let org = Organization::new_mock();
+        let result =
+            <TestWalletMockStorage>::verify_non_selectively_disclosable_claims([(candidates.clone(), request)], &org);
+        if unrequested_sibling {
+            let sibling: VecNonEmpty<ClaimPath> = serde_json::from_value(json!(["nationalities", 1])).unwrap();
+            assert_matches!(result, Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(_, paths, _)) if paths == [sibling]);
+            return;
+        }
+        result.unwrap();
+        if expected_values.is_empty() {
+            assert!(candidates.is_none());
+            return;
+        }
+        let candidates = candidates.unwrap();
+        let [attribute] = candidates.first().presentation().attributes.as_slice() else {
+            panic!("consent should show nationalities as one attribute");
+        };
+        assert_eq!(attribute.key.as_slice(), ["nationalities"]);
+        assert_eq!(
+            attribute.value,
+            AttributeValue::Array(
+                expected_values
+                    .iter()
+                    .map(|value| AttributeValue::Text(value.to_string()))
+                    .collect()
+            )
+        );
+        let PartialAttestation::SdJwt(presentation) = &candidates.first().partial_attestation().data else {
+            panic!("expected an SD-JWT presentation");
+        };
+        let disclosed = presentation
+            .as_ref()
+            .as_ref()
+            .decoded_claims()
+            .unwrap()
+            .into_bare_json();
+        assert_eq!(
+            serde_json::Value::Object(disclosed),
+            json!({"nationalities": expected_values})
+        );
+    }
+
+    #[test]
+    fn test_whole_address_disclosure() {
+        let (payload, metadata) = example_pid_address_payload_and_metadata(Format::SdJwt);
+        let expected = payload.contents.attributes.clone();
+        let copy = example_stored_attestation_copy(Format::SdJwt, payload, metadata, &SigningKey::generate());
+        let requests = NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(
+            &[ADDRESS_ATTESTATION_TYPE],
+            &[&[PID_ADDRESS_GROUP]],
+        )]);
+        let request = &requests.as_ref()[0];
+        assert!(copy.matches_requested_attributes(request.claim_paths()));
+
+        let candidate = DisclosableAttestation::try_new(copy, request.claim_paths(), &EmptyPresentationConfig).unwrap();
+        assert_eq!(candidate.presentation().attributes.len(), expected.flattened().len());
+        let PartialAttestation::SdJwt(presentation) = candidate.into_partial_attestation().data else {
+            panic!("expected an SD-JWT presentation");
+        };
+        <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
+            &presentation,
+            request,
+            &Organization::new_mock(),
+        )
+        .unwrap();
+        let disclosed = Attributes::try_from(presentation.as_ref().as_ref().decoded_claims().unwrap()).unwrap();
+        assert_eq!(disclosed, expected);
     }
 
     #[rstest]
