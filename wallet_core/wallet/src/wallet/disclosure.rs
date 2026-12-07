@@ -8,6 +8,7 @@ use attestation_data::disclosure::AttestationRequest;
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::credential_format::Format;
 use chrono::Utc;
 use dcql::CredentialQueryIdentifier;
 use dcql::normalized::NormalizedCredentialRequest;
@@ -382,15 +383,21 @@ pub(super) fn is_request_for_recovery_code(
     request: impl AttestationRequest,
     pid_attributes: &PidAttributesConfiguration,
 ) -> bool {
+    let format = request.format();
     request.credential_types().any(|attestation_type| {
         pid_attributes
-            .recovery_code_key_path(request.format(), &attestation_type)
+            .recovery_code_key_path(format, &attestation_type)
             .is_some_and(|key_path| {
                 let key_path = key_path.collect_vec();
 
-                request
-                    .claim_paths()
-                    .any(|claim| ClaimPath::matches_key_path(&claim, key_path.iter().copied()))
+                request.claim_paths().any(|requested| {
+                    let requested = requested.as_slice();
+                    let path = match format {
+                        Format::MsoMdoc => requested,
+                        Format::SdJwt => requested.strip_suffix(&[ClaimPath::SelectAll]).unwrap_or(requested),
+                    };
+                    ClaimPath::matches_key_path(path, key_path.iter().copied())
+                })
             })
     })
 }
@@ -697,20 +704,10 @@ where
         request: &NormalizedCredentialRequest,
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
-        let non_selectively_disclosable_claims = sd_jwt
+        let non_requested_claims = sd_jwt
             .as_ref()
-            .non_selectively_disclosable_claims()
+            .unrequested_plain_claims(request.claim_paths())
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
-        let non_requested_claims = non_selectively_disclosable_claims
-            .into_iter()
-            .filter(|path| {
-                // Selecting a value covers its descendants and the containers needed to reach it.
-                !request.claim_paths().any(|requested| {
-                    path.as_slice().starts_with(requested.as_slice())
-                        || requested.as_slice().starts_with(path.as_slice())
-                })
-            })
-            .collect_vec();
         if !non_requested_claims.is_empty() {
             Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(
                 Box::new(organization.clone()),
@@ -3066,7 +3063,7 @@ mod tests {
     #[case::unrequested_nested_array(
         &[["residence", "city"].as_slice()],
         false,
-        json!([["residence", "countries"], ["residence", "countries", null]]),
+        json!([["residence", "countries"], ["residence", "countries", 0], ["residence", "countries", 1]]),
     )]
     #[case::whole_array_of_objects(&[["jobs"].as_slice()], false, json!([]))]
     fn test_nested_non_sd_claims_in_presentation(
@@ -3397,6 +3394,12 @@ mod tests {
         vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned()), ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned())],
         true,
     )]
+    #[case::mdoc_namespace_only(
+        Format::MsoMdoc,
+        PID_MDOC_DOCTYPE,
+        vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned())],
+        false,
+    )]
     #[case::mdoc_not_reco(
         Format::MsoMdoc,
         PID_MDOC_DOCTYPE,
@@ -3414,6 +3417,18 @@ mod tests {
         PID_ATTESTATION_TYPE,
         vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned())],
         true,
+    )]
+    #[case::sdjwt_reco_wildcard(
+        Format::SdJwt,
+        PID_ATTESTATION_TYPE,
+        vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned()), ClaimPath::SelectAll],
+        true,
+    )]
+    #[case::sdjwt_root_wildcard(
+        Format::SdJwt,
+        PID_ATTESTATION_TYPE,
+        vec_nonempty![ClaimPath::SelectAll],
+        false,
     )]
     #[case::sdjwt_not_reco(
         Format::SdJwt,

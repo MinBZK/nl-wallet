@@ -389,6 +389,13 @@ impl VerifiedSdJwt {
         ClaimDisclosability::from_claims(&self.claims().claims, &self.disclosures)
     }
 
+    pub fn unrequested_plain_claims<'a>(
+        &self,
+        requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
+    ) -> Result<Vec<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
+        ClaimDisclosability::unrequested_plain_claims(&self.claims().claims, &self.disclosures, requests)
+    }
+
     pub fn non_selectively_disclosable_claims(
         &self,
     ) -> Result<IndexSet<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
