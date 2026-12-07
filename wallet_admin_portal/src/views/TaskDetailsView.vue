@@ -91,7 +91,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { usePageTitle } from '@/composables/pageTitle.ts'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 import { useNavigation } from '@/composables/navigation.ts'
 import { useAsyncData } from '@/composables/asyncData.ts'
 import { approveTask, fetchTaskDetail, rejectTask, withdrawTask } from '@/api/tasks.ts'
@@ -109,7 +109,7 @@ import LoadingState from '@/components/LoadingState.vue'
 import { TaskActionType } from '@/types/task-action'
 
 const route = useRoute()
-const { setPageTitle, resetPageTitle } = usePageTitle()
+const { setPageTitle, resetPageHeader } = usePageHeader()
 const { goBackOrHome } = useNavigation()
 
 const id = computed(() => route.params.id as string)
@@ -123,7 +123,7 @@ const submitting = ref(false)
 const actionFailed = ref(false)
 
 watchEffect(() => setPageTitle(`Taakdetails: ${id.value}`))
-onBeforeUnmount(resetPageTitle)
+onBeforeUnmount(resetPageHeader)
 watch(id, load)
 
 function closeModals() {

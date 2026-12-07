@@ -19,12 +19,12 @@ test.describe("Admin portal tasks", () => {
       }) => {
         await mockWallets(page, { [ACTIVE_WALLET]: "revokable" })
         await openAndStartRevokeWalletTask(adminPortal)
-        await expect(adminPortal.walletListHeading).toHaveText("Er staat nog geen wallet in de lijst")
+        await expect(adminPortal.createTaskButton).toBeEnabled()
+        await expect(adminPortal.createTaskButton).toHaveAttribute("aria-current", "page")
+        await expect(adminPortal.walletListHeading).toHaveText("Nog geen wallets gekozen")
 
         await adminPortal.nextStepButton.click()
-        await expect(adminPortal.walletStepError).toHaveText(
-          "Om verder te gaan, moet je minimaal één wallet toevoegen aan de lijst.",
-        )
+        await expect(adminPortal.walletStepError).toHaveText("Om verder te gaan, moet je minimaal één wallet kiezen.")
         await expect(adminPortal.reasonInput).toBeHidden()
         await accessibilityCheck()
 
@@ -45,21 +45,21 @@ test.describe("Admin portal tasks", () => {
         await expect(adminPortal.foundWallet).toContainText("Status: Actief")
         await accessibilityCheck()
 
-        await adminPortal.addToListButton(ACTIVE_WALLET).click()
+        await adminPortal.chooseWalletButton(ACTIVE_WALLET).click()
         // Adding clears the search, so the next wallet can be searched right away.
         await expect(adminPortal.walletSearchInput).toBeEmpty()
         await expect(adminPortal.foundWallet).toBeHidden()
 
         await adminPortal.addWallet(OTHER_ACTIVE_WALLET)
-        await expect(adminPortal.walletListHeading).toHaveText("2 wallets in de lijst")
+        await expect(adminPortal.walletListHeading).toHaveText("2 wallets gekozen")
         await accessibilityCheck()
 
-        await adminPortal.removeFromListButton(ACTIVE_WALLET).click()
-        await expect(adminPortal.walletListHeading).toHaveText("1 wallet in de lijst")
-        await expect(adminPortal.removeFromListButton(OTHER_ACTIVE_WALLET)).toBeVisible()
+        await adminPortal.removeWalletButton(ACTIVE_WALLET).click()
+        await expect(adminPortal.walletListHeading).toHaveText("1 wallet gekozen")
+        await expect(adminPortal.removeWalletButton(OTHER_ACTIVE_WALLET)).toBeVisible()
 
-        await adminPortal.removeFromListButton(OTHER_ACTIVE_WALLET).click()
-        await expect(adminPortal.walletListHeading).toHaveText("Er staat nog geen wallet in de lijst")
+        await adminPortal.removeWalletButton(OTHER_ACTIVE_WALLET).click()
+        await expect(adminPortal.walletListHeading).toHaveText("Nog geen wallets gekozen")
       })
 
       test("A wallet that is already in the list is not added twice", async ({ page, adminPortal }) => {
@@ -69,7 +69,7 @@ test.describe("Admin portal tasks", () => {
         await adminPortal.addWallet(ACTIVE_WALLET)
         await adminPortal.addWallet(ACTIVE_WALLET)
 
-        await expect(adminPortal.walletListHeading).toHaveText("1 wallet in de lijst")
+        await expect(adminPortal.walletListHeading).toHaveText("1 wallet gekozen")
       })
 
       test("A revoked wallet cannot be added to the list", async ({ page, adminPortal, accessibilityCheck }) => {
@@ -78,13 +78,13 @@ test.describe("Admin portal tasks", () => {
 
         await adminPortal.searchWallet(REVOKED_WALLET)
         await expect(adminPortal.foundWallet).toContainText("Status: Ingetrokken")
-        await adminPortal.addToListButton(REVOKED_WALLET).click()
+        await adminPortal.chooseWalletButton(REVOKED_WALLET).click()
         await expect(adminPortal.walletNotActiveDialog).toBeVisible()
         await accessibilityCheck()
 
         await adminPortal.walletNotActiveConfirmButton.click()
         await expect(adminPortal.walletNotActiveDialog).toBeHidden()
-        await expect(adminPortal.walletListHeading).toHaveText("Er staat nog geen wallet in de lijst")
+        await expect(adminPortal.walletListHeading).toHaveText("Nog geen wallets gekozen")
       })
 
       // Runs against the real backend: the devenv has no wallet with this ID.
@@ -152,8 +152,8 @@ test.describe("Admin portal tasks", () => {
 
         await adminPortal.previousStepButton.click()
 
-        await expect(adminPortal.walletListHeading).toHaveText("1 wallet in de lijst")
-        await expect(adminPortal.removeFromListButton(ACTIVE_WALLET)).toBeVisible()
+        await expect(adminPortal.walletListHeading).toHaveText("1 wallet gekozen")
+        await expect(adminPortal.removeWalletButton(ACTIVE_WALLET)).toBeVisible()
       })
     })
   })

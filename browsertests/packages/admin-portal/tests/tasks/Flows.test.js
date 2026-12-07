@@ -81,27 +81,28 @@ test.describe("Admin portal tasks", () => {
     })
   })
 
-  for (const [listName, navLink, view, status] of [
-    ["open tasks", (portal) => portal.navOpenTasks, "reviewable", "created"],
-    ["my open tasks", (portal) => portal.navMyTasks, "open", "created"],
-    ["task history", (portal) => portal.navHistory, "history", "withdrawn"],
+  // The open lists sort by creation date and the history by completion (e.g. withdrawnAt) date.
+  for (const [listName, navLink, view, status, sortDate] of [
+    ["open tasks", (portal) => portal.navOpenTasks, "reviewable", "created", "createdAt"],
+    ["my open tasks", (portal) => portal.navMyTasks, "open", "created", "createdAt"],
+    ["task history", (portal) => portal.navHistory, "history", "withdrawn", "withdrawnAt"],
   ]) {
-    test(`The ${listName} list shows the tasks in the order of the API`, async ({
-      page,
-      adminPortal,
-      accessibilityCheck,
-    }) => {
+    test(`The ${listName} list shows the newest tasks first`, async ({ page, adminPortal, accessibilityCheck }) => {
       const tasks = [
-        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000002", status, createdAt: "2026-01-16T10:00:00Z" }),
-        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000001", status, createdAt: "2026-01-15T10:00:00Z" }),
-        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000003", status, createdAt: "2026-01-17T10:00:00Z" }),
+        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000002", status, [sortDate]: "2026-01-16T10:00:00Z" }),
+        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000001", status, [sortDate]: "2026-01-15T10:00:00Z" }),
+        aTask({ taskId: "01a19bb9-0000-7000-8000-000000000003", status, [sortDate]: "2026-01-17T10:00:00Z" }),
       ]
       await mockTaskLists(page, { [view]: tasks })
       await adminPortal.openAs(USERS.operator)
 
       await navLink(adminPortal).click()
 
-      await expect(adminPortal.taskRows).toContainText(tasks.map((task) => task.taskId))
+      await expect(adminPortal.taskRows).toContainText([
+        "01a19bb9-0000-7000-8000-000000000003",
+        "01a19bb9-0000-7000-8000-000000000002",
+        "01a19bb9-0000-7000-8000-000000000001",
+      ])
       await accessibilityCheck()
     })
   }

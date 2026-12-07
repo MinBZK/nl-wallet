@@ -79,13 +79,11 @@ import '../domain/usecase/permission/check_permission_usecase.dart';
 import '../domain/usecase/permission/impl/check_permission_usecase_impl.dart';
 import '../domain/usecase/permission/impl/request_permission_usecase_impl.dart';
 import '../domain/usecase/permission/request_permission_usecase.dart';
-import '../domain/usecase/pid/accept_offered_pid_usecase.dart';
 import '../domain/usecase/pid/check_is_pid.dart';
 import '../domain/usecase/pid/commit_issued_pid_usecase.dart';
 import '../domain/usecase/pid/continue_pid_issuance_usecase.dart';
 import '../domain/usecase/pid/get_pid_issuance_url_usecase.dart';
 import '../domain/usecase/pid/get_pid_renewal_url_usecase.dart';
-import '../domain/usecase/pid/impl/accept_offered_pid_usecase_impl.dart';
 import '../domain/usecase/pid/impl/check_is_pid_impl.dart';
 import '../domain/usecase/pid/impl/commit_issued_pid_usecase_impl.dart';
 import '../domain/usecase/pid/impl/continue_pid_issuance_usecase_impl.dart';
@@ -320,9 +318,6 @@ class WalletUseCaseProvider extends StatelessWidget {
     ),
     RepositoryProvider<CommitIssuedCardsUseCase>(
       create: (context) => CommitIssuedCardsUseCaseImpl(context.read()),
-    ),
-    RepositoryProvider<AcceptOfferedPidUseCase>(
-      create: (context) => AcceptOfferedPidUseCaseImpl(context.read()),
     ),
     RepositoryProvider<CheckIsPidUseCase>(
       create: (context) => CheckIsPidUseCaseImpl(context.read()),

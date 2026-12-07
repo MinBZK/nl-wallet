@@ -4,8 +4,6 @@
       <SelectWalletsStep
         v-if="step === 'intro' && type === TaskActionType.RevokeWallet"
         v-model="selectedWallets"
-        :step-number="stepNumber"
-        :total-steps="totalSteps"
         :title="action.header"
         :description="action.description"
         :error="introError"
@@ -17,8 +15,6 @@
         ref="recoveryCodesStep"
         v-model="selectedRecoveryCodes"
         :task-type="type"
-        :step-number="stepNumber"
-        :total-steps="totalSteps"
         :title="action.header"
         :description="action.description"
         :error="introError"
@@ -28,8 +24,6 @@
       <RevokeSolutionIntroStep
         v-else-if="step === 'intro' && type === TaskActionType.RevokeSolution"
         v-model="acknowledged"
-        :step-number="stepNumber"
-        :total-steps="totalSteps"
         :title="action.header"
         :description="action.description"
         :consequences="action.consequences"
@@ -37,30 +31,18 @@
       />
 
       <template v-else-if="step === 'intro'">
-        <TaskStepHeader
-          :step-number="stepNumber"
-          :total-steps="totalSteps"
-          :title="action.header"
-          :description="action.description"
-        />
+        <TaskStepHeader :title="action.header" :description="action.description" />
         <TaskCard>
           <p class="placeholder-message">Deze stap is nog in ontwikkeling.</p>
         </TaskCard>
       </template>
 
-      <AddReasonStep
-        v-else-if="step === 'reason'"
-        v-model="reason"
-        :step-number="stepNumber"
-        :total-steps="totalSteps"
-      />
+      <AddReasonStep v-else-if="step === 'reason'" v-model="reason" />
 
       <ErrorState v-else-if="step === 'check' && taskCreationFailed" @retry="retryTaskCreation" />
 
       <CheckTaskStep
         v-else-if="step === 'check'"
-        :step-number="stepNumber"
-        :total-steps="totalSteps"
         :details="taskDetails"
         :consequences="action.consequences"
       />
@@ -87,8 +69,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
-import { usePageTitle } from '@/composables/pageTitle.ts'
+import { useRoute, useRouter } from 'vue-router'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 import { useNavigation } from '@/composables/navigation.ts'
 import TaskStepHeader from '@/components/create-task/TaskStepHeader.vue'
 import TaskWizardFooter from '@/components/create-task/TaskWizardFooter.vue'
@@ -123,7 +105,8 @@ const STEP_ORDER: WizardStep[] = ['intro', 'reason', 'check', 'done']
 const NUMBERED_STEPS: WizardStep[] = ['intro', 'reason', 'check']
 
 const route = useRoute()
-const { setPageTitle, resetPageTitle } = usePageTitle()
+const router = useRouter()
+const { setPageTitle, setPageDescription, setPageHeaderHidden, resetPageHeader } = usePageHeader()
 const { goBackOrHome, goHome } = useNavigation()
 
 const step = ref<WizardStep>('intro')
@@ -137,8 +120,10 @@ const taskId = ref<string | null>(null)
 const isCreatingTask = ref(false)
 const taskCreationFailed = ref(false)
 
-const stepNumber = computed(() => NUMBERED_STEPS.indexOf(step.value) + 1)
-const totalSteps = NUMBERED_STEPS.length
+const pageDescription = computed(() => {
+  const stepNumber = NUMBERED_STEPS.indexOf(step.value) + 1
+  return stepNumber > 0 ? `Stap ${stepNumber} van ${NUMBERED_STEPS.length}` : null
+})
 
 const type = computed(() => route.params.type as TaskActionType)
 const action = computed(() => TASK_ACTION_INFO[type.value] ?? null)
@@ -151,9 +136,7 @@ const taskDraft = computed((): TaskDraft => {
     return {
       payload: { taskType: TaskActionType.RevokeWallet, taskParameters: { walletIds } },
       introStepError:
-        walletIds.length === 0
-          ? 'Om verder te gaan, moet je minimaal één wallet toevoegen aan de lijst.'
-          : null,
+        walletIds.length === 0 ? 'Om verder te gaan, moet je minimaal één wallet kiezen.' : null,
     }
   }
   if (isRecoveryCodeTaskType(type.value)) {
@@ -202,11 +185,13 @@ const nextLabel = computed(() => {
 watchEffect(() => {
   if (!action.value) return
   setPageTitle(pageTitle.value)
+  setPageDescription(pageDescription.value)
+  setPageHeaderHidden(step.value === 'done')
 })
 watch([selectedWallets, selectedRecoveryCodes, acknowledged], () => {
   introError.value = null
 })
-onBeforeUnmount(resetPageTitle)
+onBeforeUnmount(resetPageHeader)
 
 function goToPreviousStep() {
   taskCreationFailed.value = false
@@ -230,7 +215,7 @@ async function handleNext() {
     return
   }
   if (step.value === 'done') {
-    goBackOrHome()
+    router.push({ name: 'my-open-tasks' })
     return
   }
   if (step.value === 'intro') {

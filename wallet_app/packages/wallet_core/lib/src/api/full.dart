@@ -115,14 +115,8 @@ Future<void> cancelPinRecovery() => WalletCore.instance.api.crateApiFullCancelPi
 Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri, required String uiLanguage}) =>
     WalletCore.instance.api.crateApiFullStartIssuanceFromOffer(offerUri: offerUri, uiLanguage: uiLanguage);
 
-Future<IssuanceContinueResult> continueIssuance({required String uri}) =>
+Future<Organization> continueIssuance({required String uri}) =>
     WalletCore.instance.api.crateApiFullContinueIssuance(uri: uri);
-
-Future<WalletInstructionResult> acceptIssuance({required String pin}) =>
-    WalletCore.instance.api.crateApiFullAcceptIssuance(pin: pin);
-
-Future<PidIssuanceResult> acceptPidIssuance({required String pin}) =>
-    WalletCore.instance.api.crateApiFullAcceptPidIssuance(pin: pin);
 
 Future<IssueCredentialsResult> issueCredentialsForReview({required String pin}) =>
     WalletCore.instance.api.crateApiFullIssueCredentialsForReview(pin: pin);

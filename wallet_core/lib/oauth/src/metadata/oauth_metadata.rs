@@ -207,7 +207,7 @@ pub struct ParMetadataExtension {
 }
 
 /// Metadata fields for Attestation-Based Client Authentication, as defined by
-/// [draft-ietf-oauth-attestation-based-client-auth](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-10).
+/// [draft-ietf-oauth-attestation-based-client-auth-07](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-10.1).
 #[skip_serializing_none]
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct ClientAttestationMetadataExtension {
@@ -223,7 +223,8 @@ pub struct ClientAttestationMetadataExtension {
 
     /// Endpoint for retrieving challenges for use in Attestation-Based Client Authentication.
     /// Empty if the Authorization Server does not have a challenge endpoint. If it is present, then the wallet
-    /// MUST invoke the endpoint to obtain a challenge which then MUST be used in its next PoP.
+    /// MUST invoke the endpoint to obtain a challenge which then MUST be used in its next PoP. See
+    /// [draft-ietf-oauth-attestation-based-client-auth-07](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-8)
     #[serde(default)]
     pub challenge_endpoint: Option<Url>,
 }

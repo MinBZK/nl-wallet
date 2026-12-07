@@ -103,7 +103,6 @@ use utils::vec_nonempty;
 use verification_server::settings::VerifierSettings;
 use wallet::AttestationPresentation;
 use wallet::DisclosureBasedIssuanceResult;
-use wallet::IssuanceContinueResult;
 use wallet::PidIssuancePurpose;
 use wallet::Pin;
 use wallet::Wallet;
@@ -1474,14 +1473,10 @@ pub async fn do_pid_issuance_with_purpose(
 
     let redirect_url = fake_pid_auth(redirect_uri, MOCK_PERSON.bsn.clone()).await;
 
-    let continue_result = wallet
+    wallet
         .continue_issuance(redirect_url)
         .await
         .expect("Could not continue pid issuance");
-
-    let IssuanceContinueResult::NoPreviews { .. } = continue_result else {
-        panic!("expected no previews");
-    };
 
     let _attestations = wallet
         .issue_credentials_for_review(pin.clone())

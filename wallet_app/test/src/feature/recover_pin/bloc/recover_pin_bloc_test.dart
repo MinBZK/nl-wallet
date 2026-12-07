@@ -56,7 +56,7 @@ void main() {
     });
 
     blocTest<RecoverPinBloc, RecoverPinState>(
-      'happy path: login with DigiD, continue recovery, choose PIN, confirm PIN, succeed',
+      'happy path: login with DigiD, continue recovery, DigiD verified, choose PIN, confirm PIN, succeed',
       build: () {
         when(
           createPinRecoveryRedirectUriUseCase.invoke(),
@@ -80,6 +80,8 @@ void main() {
         await Future.delayed(const Duration(milliseconds: 10));
         bloc.add(const RecoverPinContinuePinRecovery('mock_auth_url'));
         await Future.delayed(const Duration(milliseconds: 10));
+        bloc.add(const RecoverPinContinueToPinPressed());
+        await Future.delayed(const Duration(milliseconds: 10));
         // Enter 6 digits for selecting a new PIN
         for (final d in [1, 2, 3, 4, 5, 5]) {
           bloc.add(RecoverPinDigitPressed(d));
@@ -94,6 +96,7 @@ void main() {
         const RecoverPinLoadingDigidUrl(),
         const RecoverPinAwaitingDigidAuthentication('mock_auth_url'),
         const RecoverPinVerifyingDigidAuthentication(),
+        const RecoverPinDigidVerified(authUrl: 'mock_auth_url'),
         const RecoverPinChooseNewPin(authUrl: 'mock_auth_url'),
         const RecoverPinChooseNewPin(authUrl: 'mock_auth_url', pin: '1'),
         const RecoverPinChooseNewPin(authUrl: 'mock_auth_url', pin: '12'),
@@ -132,7 +135,7 @@ void main() {
     );
 
     blocTest<RecoverPinBloc, RecoverPinState>(
-      'handles back navigation from RecoverPinChooseNewPin to RecoverPinInitial with didGoBack',
+      'navigates back from RecoverPinChooseNewPin to RecoverPinDigidVerified, keeping the session',
       build: () => RecoverPinBloc(
         createPinRecoveryRedirectUriUseCase,
         checkIsValidPinUseCase,
@@ -144,7 +147,62 @@ void main() {
       ),
       seed: () => const RecoverPinChooseNewPin(authUrl: 'auth', pin: '12'),
       act: (bloc) => bloc.add(const RecoverPinBackPressed()),
-      expect: () => [const RecoverPinInitial(didGoBack: true)],
+      expect: () => [const RecoverPinDigidVerified(authUrl: 'auth', didGoBack: true)],
+      verify: (_) => verifyNever(cancelPinRecoveryUseCase.invoke()),
+    );
+
+    blocTest<RecoverPinBloc, RecoverPinState>(
+      'continues to an empty RecoverPinChooseNewPin after navigating back to RecoverPinDigidVerified',
+      build: () => RecoverPinBloc(
+        createPinRecoveryRedirectUriUseCase,
+        checkIsValidPinUseCase,
+        continuePinRecoveryUseCase,
+        cancelPinRecoveryUseCase,
+        moveToReadyStateUseCase,
+        completePinRecoveryUseCase,
+        continueFromDigiD: false,
+      ),
+      seed: () => const RecoverPinChooseNewPin(authUrl: 'auth', pin: '12'),
+      act: (bloc) => bloc
+        ..add(const RecoverPinBackPressed())
+        ..add(const RecoverPinContinueToPinPressed()),
+      expect: () => [
+        const RecoverPinDigidVerified(authUrl: 'auth', didGoBack: true),
+        const RecoverPinChooseNewPin(authUrl: 'auth'),
+      ],
+    );
+
+    blocTest<RecoverPinBloc, RecoverPinState>(
+      'ignores RecoverPinContinueToPinPressed when RecoverPinDigidVerified is not shown',
+      build: () => RecoverPinBloc(
+        createPinRecoveryRedirectUriUseCase,
+        checkIsValidPinUseCase,
+        continuePinRecoveryUseCase,
+        cancelPinRecoveryUseCase,
+        moveToReadyStateUseCase,
+        completePinRecoveryUseCase,
+        continueFromDigiD: false,
+      ),
+      seed: () => const RecoverPinUpdatingPin(),
+      act: (bloc) => bloc.add(const RecoverPinContinueToPinPressed()),
+      expect: () => [],
+    );
+
+    blocTest<RecoverPinBloc, RecoverPinState>(
+      'cancels the session and emits RecoverPinStopped when stopping from RecoverPinDigidVerified',
+      build: () => RecoverPinBloc(
+        createPinRecoveryRedirectUriUseCase,
+        checkIsValidPinUseCase,
+        continuePinRecoveryUseCase,
+        cancelPinRecoveryUseCase,
+        moveToReadyStateUseCase,
+        completePinRecoveryUseCase,
+        continueFromDigiD: false,
+      ),
+      seed: () => const RecoverPinDigidVerified(authUrl: 'auth'),
+      act: (bloc) => bloc.add(const RecoverPinStopPressed()),
+      expect: () => [const RecoverPinStopped()],
+      verify: (_) => verify(cancelPinRecoveryUseCase.invoke()).called(1),
     );
 
     blocTest<RecoverPinBloc, RecoverPinState>(

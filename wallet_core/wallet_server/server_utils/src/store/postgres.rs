@@ -117,11 +117,16 @@ where
                 }
 
                 // Otherwise, convert the remaining columns and return the session state.
-                let state = SessionState {
+                let mut state = SessionState {
                     data,
                     token: state.token.into(),
                     last_active: state.last_active_date_time.into(),
                 };
+
+                // Cleanup only runs periodically, so a session can time out before cleanup marks it as expired.
+                if state.is_timed_out(self.time.generate() - self.timeouts.expiration) {
+                    state.data.expire();
+                }
 
                 Ok(state)
             })
@@ -144,12 +149,17 @@ where
             last_active_date_time: ActiveValue::set(session.last_active.into()),
         });
 
-        // If this is an existing session, an update is allowed.
+        // If this is an existing session, an update is allowed. Since this also updates the status, a write overrides
+        // an expiry by `cleanup()` that happened after the session was retrieved.
         let final_query = match is_new {
             true => query,
             false => query.on_conflict(
                 OnConflict::columns([session_state::PrimaryKey::Type, session_state::PrimaryKey::Token])
-                    .update_columns([session_state::Column::Data, session_state::Column::LastActiveDateTime])
+                    .update_columns([
+                        session_state::Column::Data,
+                        session_state::Column::Status,
+                        session_state::Column::LastActiveDateTime,
+                    ])
                     .to_owned(),
             ),
         };

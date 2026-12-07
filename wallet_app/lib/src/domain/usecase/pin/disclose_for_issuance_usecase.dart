@@ -1,16 +1,13 @@
-import '../../model/issuance/disclose_for_issuance_result.dart';
-import '../issuance/accept_issuance_usecase.dart';
+import '../../model/card/wallet_card.dart';
 import '../issuance/commit_issued_cards_usecase.dart';
 import 'check_pin_usecase.dart';
 
 export 'check_pin_usecase.dart';
 
-/// Accept a 'disclosure based issuance' request, returns the card previews that are available for issuance based on
-/// this request. To add the cards to the user's wallet continue with [AcceptIssuanceUseCase].
-///
-/// When the issuer does not provide previews the cards are issued right away and returned for review,
-/// they are added to the wallet with [CommitIssuedCardsUseCase].
+/// Accept a 'disclosure based issuance' request, returns the cards that were issued based on this request for review.
+/// An empty list means the issuer has no cards to offer. The cards are added to the wallet with
+/// [CommitIssuedCardsUseCase].
 abstract class DiscloseForIssuanceUseCase extends CheckPinUseCase {
   @override
-  Future<Result<DiscloseForIssuanceResult>> invoke(String pin);
+  Future<Result<List<WalletCard>>> invoke(String pin);
 }

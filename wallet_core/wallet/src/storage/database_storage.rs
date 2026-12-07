@@ -2937,8 +2937,8 @@ pub(crate) mod tests {
         let renewed_attestation_type = "urn:example:pid:nl:2";
         let (renewed_metadata, expected_metadata, renewed_extended_types) = if with_optional_fields {
             let (vct, integrity, documents) = TypeMetadataDocuments::new_metadata_chain(vec_nonempty![
-                TypeMetadata::empty_example_with_attestation_type(renewed_parent_type),
                 TypeMetadata::example_with_claim_name(renewed_attestation_type, "family_name"),
+                TypeMetadata::empty_example_with_attestation_type(renewed_parent_type),
             ])
             .unwrap();
             let (normalized, documents) = documents.into_normalized(&vct).unwrap();

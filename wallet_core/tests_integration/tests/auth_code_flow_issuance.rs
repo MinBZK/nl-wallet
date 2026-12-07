@@ -31,7 +31,6 @@ use url::Url;
 use utils::generator::TimeGenerator;
 use utils::vec_at_least::VecNonEmptyUnique;
 use utils::vec_nonempty;
-use wallet::IssuanceContinueResult;
 use wallet::IssuanceStartResult;
 use wallet::Pin;
 use wscd::mock::MOCK_WALLET_CLIENT_ID;
@@ -179,13 +178,10 @@ async fn test_acf_demo_issuer_wallet_issuance() {
     };
 
     let redirect_uri = fake_consent_auth(authorization_url).await;
-    let IssuanceContinueResult::NoPreviews { issuer } = wallet
+    let issuer = wallet
         .continue_issuance(redirect_uri)
         .await
-        .expect("should continue issuance after consent")
-    else {
-        panic!("expected no previews");
-    };
+        .expect("should continue issuance after consent");
 
     let reviewed_attestations = wallet
         .issue_credentials_for_review(pin)
@@ -196,7 +192,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
         panic!("exactly one attestation should be presented for review");
     };
     assert_eq!(reviewed_attestation.attestation_type, "com.example.insurance");
-    assert_eq!(reviewed_attestation.issuer, issuer);
+    assert_eq!(*reviewed_attestation.issuer, issuer);
 
     wallet
         .commit_issued_credentials()
@@ -211,7 +207,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
     else {
         panic!("exactly one insurance attestation should be present in the wallet");
     };
-    assert_eq!(attestation.issuer, issuer);
+    assert_eq!(*attestation.issuer, issuer);
 }
 
 /// Full wallet-driven issuance for the loyalty card use case, which uses [`UsecaseKind::Immediate`]:
@@ -248,13 +244,10 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
 
     // For Immediate usecases, /authorize skips the consent page and redirects straight to the wallet.
     let redirect_uri = fake_direct_auth(authorization_url).await;
-    let IssuanceContinueResult::NoPreviews { .. } = wallet
+    wallet
         .continue_issuance(redirect_uri)
         .await
-        .expect("should continue issuance after immediate authorization")
-    else {
-        panic!("expected no previews");
-    };
+        .expect("should continue issuance after immediate authorization");
 
     let reviewed_attestations = wallet
         .issue_credentials_for_review(pin)

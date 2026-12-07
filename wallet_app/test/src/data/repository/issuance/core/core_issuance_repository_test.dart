@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/issuance/core/core_issuance_repository.dart';
 import 'package:wallet/src/domain/model/card/wallet_card.dart';
-import 'package:wallet/src/domain/model/issuance/disclose_for_issuance_result.dart';
 import 'package:wallet/src/util/mapper/mapper.dart';
 import 'package:wallet_core/core.dart';
 
@@ -57,30 +56,7 @@ void main() {
   });
 
   group('discloseForIssuance', () {
-    test('previews are returned as previews', () async {
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
-        (_) async => const DisclosureBasedIssuanceInstructionResult.ok(DisclosureBasedIssuanceResult.previews([])),
-      );
-
-      final result = await repository.discloseForIssuance('123123', [0]);
-
-      expect(result, const DiscloseForIssuanceResult.previews([]));
-    });
-
-    test('previews are mapped to wallet cards', () async {
-      when(mockAttestationMapper.mapList([CoreMockData.attestation])).thenReturn([WalletMockData.card]);
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
-        (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
-          DisclosureBasedIssuanceResult.previews([CoreMockData.attestation]),
-        ),
-      );
-
-      final result = await repository.discloseForIssuance('123123', [0]);
-
-      expect(result, DiscloseForIssuanceResult.previews([WalletMockData.card]));
-    });
-
-    test('no issuable attestations results in empty previews', () async {
+    test('no issuable attestations results in no cards', () async {
       when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.noIssuableAttestations(),
@@ -89,22 +65,10 @@ void main() {
 
       final result = await repository.discloseForIssuance('123123', [0]);
 
-      expect(result, const DiscloseForIssuanceResult.previews([]));
+      expect(result, isEmpty);
     });
 
-    test('cards issued without previews are returned for review', () async {
-      when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
-        (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
-          DisclosureBasedIssuanceResult.issuedForReview([]),
-        ),
-      );
-
-      final result = await repository.discloseForIssuance('123123', [0]);
-
-      expect(result, const DiscloseForIssuanceResult.issuedForReview([]));
-    });
-
-    test('cards issued without previews are mapped to wallet cards', () async {
+    test('cards issued for review are mapped to wallet cards', () async {
       when(mockAttestationMapper.mapList([CoreMockData.attestation])).thenReturn([WalletMockData.card]);
       when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
@@ -114,7 +78,7 @@ void main() {
 
       final result = await repository.discloseForIssuance('123123', [0]);
 
-      expect(result, DiscloseForIssuanceResult.issuedForReview([WalletMockData.card]));
+      expect(result, [WalletMockData.card]);
     });
   });
 
@@ -142,7 +106,9 @@ void main() {
       test('active language `$languageCode` is passed on when continuing disclosure based issuance', () async {
         when(mockActiveLocaleProvider.activeLocale).thenReturn(Locale(languageCode));
         when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
-          (_) async => const DisclosureBasedIssuanceInstructionResult.ok(DisclosureBasedIssuanceResult.previews([])),
+          (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
+            DisclosureBasedIssuanceResult.noIssuableAttestations(),
+          ),
         );
 
         await repository.discloseForIssuance('123123', [0]);

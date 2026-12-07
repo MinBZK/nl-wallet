@@ -10,7 +10,6 @@ import 'package:wallet/src/data/service/announcement_service.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/domain/model/flow_progress.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
-import 'package:wallet/src/domain/usecase/pid/accept_offered_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart';
@@ -230,12 +229,54 @@ void main() {
             ),
         providers: [
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-          RepositoryProvider<AcceptOfferedPidUseCase>(
-            create: (_) => Mocks.create<AcceptOfferedPidUseCase>(),
+          RepositoryProvider<CommitIssuedPidUseCase>(
+            create: (_) => Mocks.create<CommitIssuedPidUseCase>(),
           ),
         ],
       );
       await screenMatchesGolden('wallet_personalize/confirm_pin.light');
+    });
+
+    testGoldens('WalletPersonalizeDigidVerified Light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+      await screenMatchesGolden('wallet_personalize/digid_verified.light');
+    });
+
+    testGoldens('WalletPersonalizeDigidVerified Dark Landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+      );
+      await screenMatchesGolden('wallet_personalize/digid_verified.landscape.dark');
+    });
+
+    testGoldens('WalletPersonalizeConfirmPinToRetrieve Light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          MockWalletPersonalizeBloc(),
+          const WalletPersonalizeConfirmPinToRetrieve(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+          RepositoryProvider<IssuePidForReviewUseCase>(create: (_) => MockIssuePidForReviewUseCase()),
+        ],
+      );
+      await screenMatchesGolden('wallet_personalize/confirm_pin_to_retrieve.light');
     });
 
     testGoldens('ltc1 WalletPersonalizeCheckData Light', (tester) async {
@@ -362,6 +403,29 @@ void main() {
   });
 
   group('widgets', () {
+    testWidgets('continue and confirmed stop on the DigidVerified page are forwarded to the bloc', (tester) async {
+      final mockBloc = MockWalletPersonalizeBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          mockBloc,
+          const WalletPersonalizeDigidVerified(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+        ],
+      );
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.walletPersonalizeDigidVerifiedPageContinueCta));
+      mocktail.verify(() => mockBloc.add(const WalletPersonalizeContinueToPinPressed())).called(1);
+
+      await tester.tap(find.text(l10n.walletPersonalizeDigidVerifiedPageStopCta));
+      await tester.pumpAndSettle();
+      mocktail.verifyNever(() => mockBloc.add(const WalletPersonalizeStopPressed()));
+      await tester.tap(find.text(l10n.walletPersonalizeScreenExitSheetConfirmCta));
+      await tester.pumpAndSettle();
+      mocktail.verify(() => mockBloc.add(const WalletPersonalizeStopPressed())).called(1);
+    });
+
     testWidgets('ltc1 continue button is shown on the success page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -677,29 +741,10 @@ void main() {
         providers: [
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
           RepositoryProvider<PinBloc>(create: (_) => MockPinBloc()),
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (_) => MockAcceptOfferedPidUseCase()),
-        ],
-      );
-      expect(find.byType(WalletPersonalizeConfirmPinPage), findsOneWidget);
-    });
-
-    testWidgets('Verify WalletPersonalizeConfirmPin with issuedForReview commits the issued pid', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
-          MockWalletPersonalizeBloc(),
-          WalletPersonalizeConfirmPin(sampleMaleAttributes, issuedForReview: true),
-        ),
-        providers: [
-          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
           RepositoryProvider<CommitIssuedPidUseCase>(create: (_) => MockCommitIssuedPidUseCase()),
         ],
       );
-
       expect(find.byType(WalletPersonalizeConfirmPinPage), findsOneWidget);
-      expect(
-        tester.widget<WalletPersonalizeConfirmPinPage>(find.byType(WalletPersonalizeConfirmPinPage)).issuedForReview,
-        isTrue,
-      );
     });
 
     testWidgets('Verify WalletPersonalizeConfirmPinToRetrieve shows WalletPersonalizeConfirmPinToRetrievePage', (

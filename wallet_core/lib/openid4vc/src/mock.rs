@@ -98,9 +98,8 @@ impl IssuerEndpoints {
         let issuer_url = issuer_identifier.as_issuer_url();
         let credential_endpoint = issuer_url.join_issuer_url("/issuance/credential");
         let nonce_endpoint = issuer_url.join_issuer_url("/issuance/nonce");
-        let credential_preview_endpoint = issuer_url.join_issuer_url("/issuance/credential_preview");
 
-        Self::new(credential_endpoint, nonce_endpoint, Some(credential_preview_endpoint))
+        Self::new(credential_endpoint, nonce_endpoint)
     }
 }
 

@@ -1,6 +1,6 @@
 part of 'recover_pin_bloc.dart';
 
-const kRecoverPinSteps = 4;
+const kRecoverPinSteps = 5;
 
 sealed class RecoverPinState extends Equatable {
   FlowProgress? get stepperProgress => null;
@@ -17,12 +17,9 @@ sealed class RecoverPinState extends Equatable {
 
 class RecoverPinInitial extends RecoverPinState {
   @override
-  final bool didGoBack;
-
-  @override
   FlowProgress get stepperProgress => const FlowProgress(currentStep: 1, totalSteps: kRecoverPinSteps);
 
-  const RecoverPinInitial({this.didGoBack = false});
+  const RecoverPinInitial();
 }
 
 class RecoverPinLoadingDigidUrl extends RecoverPinState {
@@ -51,6 +48,21 @@ class RecoverPinStopped extends RecoverPinState {
   const RecoverPinStopped();
 }
 
+/// Confirms that the user successfully authenticated with DigiD.
+class RecoverPinDigidVerified extends RecoverPinState {
+  final String authUrl;
+  @override
+  final bool didGoBack;
+
+  @override
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 2, totalSteps: kRecoverPinSteps);
+
+  const RecoverPinDigidVerified({required this.authUrl, this.didGoBack = false});
+
+  @override
+  List<Object?> get props => [authUrl, ...super.props];
+}
+
 class RecoverPinChooseNewPin extends RecoverPinState {
   final String authUrl;
   final String pin;
@@ -68,7 +80,7 @@ class RecoverPinChooseNewPin extends RecoverPinState {
   int get enteredDigits => pin.length;
 
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 2, totalSteps: kRecoverPinSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 3, totalSteps: kRecoverPinSteps);
 
   const RecoverPinChooseNewPin({required this.authUrl, this.pin = '', this.didGoBack = false})
     : assert(pin.length <= kPinDigits, 'Pin length should never exceed $kPinDigits');
@@ -103,7 +115,7 @@ class RecoverPinConfirmNewPin extends RecoverPinState {
       'RecoverPinConfirmNewPin{authUrl: $authUrl, isRetrying: $isRetrying, enteredDigits: $enteredDigits}';
 
   @override
-  FlowProgress get stepperProgress => const FlowProgress(currentStep: 3, totalSteps: kRecoverPinSteps);
+  FlowProgress get stepperProgress => const FlowProgress(currentStep: 4, totalSteps: kRecoverPinSteps);
 
   @override
   bool get canGoBack => true;

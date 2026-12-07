@@ -20,6 +20,11 @@ class RecoverPinContinuePinRecovery extends RecoverPinEvent {
   List<Object?> get props => [authUrl];
 }
 
+/// The user chose to continue to selecting a new PIN after the DigiD authentication was verified.
+class RecoverPinContinueToPinPressed extends RecoverPinEvent {
+  const RecoverPinContinueToPinPressed();
+}
+
 class RecoverPinDigitPressed extends RecoverPinEvent {
   final int digit;
 

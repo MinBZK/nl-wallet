@@ -320,7 +320,6 @@ impl FlutterApiErrorFields for IssuanceError {
             }
 
             IssuanceError::IssuanceSession(WalletIssuanceError::VciTokenRequest(_))
-            | IssuanceError::IssuanceSession(WalletIssuanceError::CredentialPreview(_))
             | IssuanceError::IssuanceSession(WalletIssuanceError::CredentialRequest(_)) => FlutterApiErrorType::Server,
 
             IssuanceError::Attestation { .. } | IssuanceError::IssuerServer { .. } => FlutterApiErrorType::Issuer,

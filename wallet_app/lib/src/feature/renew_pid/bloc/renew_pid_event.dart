@@ -20,7 +20,12 @@ class RenewPidContinuePidRenewal extends RenewPidEvent {
   List<Object?> get props => [authUrl];
 }
 
-/// The PID was retrieved, after entering the PIN, from an issuer that does not provide previews.
+/// The user wants to continue from [RenewPidDigidVerified] to entering their PIN.
+class RenewPidContinueToPinPressed extends RenewPidEvent {
+  const RenewPidContinueToPinPressed();
+}
+
+/// The PID was retrieved after entering the PIN.
 class RenewPidPidRetrieved extends RenewPidEvent {
   final List<Attribute> attributes;
 
@@ -35,12 +40,12 @@ class RenewPidAttributesRejected extends RenewPidEvent {
 }
 
 class RenewPidAttributesConfirmed extends RenewPidEvent {
-  final List<Attribute> previewAttributes;
+  final List<Attribute> attributes;
 
-  const RenewPidAttributesConfirmed(this.previewAttributes);
+  const RenewPidAttributesConfirmed(this.attributes);
 
   @override
-  List<Object?> get props => [previewAttributes];
+  List<Object?> get props => [attributes];
 }
 
 class RenewPidPinConfirmed extends RenewPidEvent {}

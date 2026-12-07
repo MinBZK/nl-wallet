@@ -10,6 +10,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.TestMethodOrder
 import org.junitpioneer.jupiter.RetryingTest
 import screen.dashboard.DashboardScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.PersonalizeAuthenticatingWithDigidScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidPreviewScreen
@@ -33,6 +34,7 @@ class ViewRevocationCodeTests : TestBase() {
     private lateinit var revocationCodeSettingScreen: RevocationCodeSettingsScreen
     private lateinit var personalizeAuthenticatingWithDigidScreen: PersonalizeAuthenticatingWithDigidScreen
     private lateinit var digidLoginMockWebPage: DigidLoginMockWebPage
+    private lateinit var digidVerifiedScreen: DigidVerifiedScreen
     private lateinit var personalizePidPreviewScreen: PersonalizePidPreviewScreen
     private lateinit var startTransferWalletScreen: StartTransferWalletScreen
     private lateinit var personalizeSuccessScreen: PersonalizeSuccessScreen
@@ -48,6 +50,7 @@ class ViewRevocationCodeTests : TestBase() {
         revocationCodeSetupScreen = RevocationCodeSetupScreen()
         personalizeAuthenticatingWithDigidScreen = PersonalizeAuthenticatingWithDigidScreen()
         digidLoginMockWebPage = DigidLoginMockWebPage()
+        digidVerifiedScreen = DigidVerifiedScreen()
         personalizePidPreviewScreen = PersonalizePidPreviewScreen()
         startTransferWalletScreen = StartTransferWalletScreen()
         personalizeSuccessScreen = PersonalizeSuccessScreen()
@@ -68,6 +71,7 @@ class ViewRevocationCodeTests : TestBase() {
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
 
+        digidVerifiedScreen.clickContinueButton()
         pinScreen.enterPinToRetrievePid(DEFAULT_PIN)
         personalizePidPreviewScreen.clickAcceptButton()
         pinScreen.enterPin(DEFAULT_PIN)

@@ -154,13 +154,14 @@ sequenceDiagram
 
     App->>App: Parse Token Request from Credential Offer
     App->>+Issuer: Pre-authorized code [OpenID4VCI]
-    Issuer->>-App: Access Token + attestation previews [OpenID4VCI]
-
-    App->>-User: Request approval for attestations
-    User->>+App: Approve attestation issuance with PIN
+    Issuer->>-App: Access Token [OpenID4VCI]
 
     App->>+Issuer: Access token [OpenID4VCI]
     Issuer->>-App: Attestations [OpenID4VCI]
+
+    App->>-User: Request approval for received attestations
+    User->>+App: Approve storing the attestations
+    App->>App: Store attestations
     deactivate App
 ```
 

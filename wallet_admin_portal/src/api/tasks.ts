@@ -54,6 +54,11 @@ function toHistoryEntry(response: TaskResponse): TaskHistoryEntry {
   }
 }
 
+/** Orders [items] by the date [dateOf] returns, most recent first; sorts in place. */
+function sortNewestFirst<T>(items: T[], dateOf: (item: T) => Date): T[] {
+  return items.sort((a, b) => dateOf(b).getTime() - dateOf(a).getTime())
+}
+
 function fetchTasks(view: TaskListView): Promise<TaskResponse[]> {
   return request<TaskResponse[]>(`/tasks?view=${view}`)
 }
@@ -66,27 +71,32 @@ export async function createTask(payload: TaskPayload, reason: string): Promise<
 }
 
 /**
- * Backs the "Open tasks" grid.
- * Returns all open tasks that the logged in user is allowed to review.
+ * Backs the "Te beoordelen" grid.
+ * Returns all open tasks that the logged in user is allowed to review, most recently created first.
  */
 export async function fetchOpenTasks(): Promise<Task[]> {
-  return (await fetchTasks('reviewable')).map(toTask)
+  const tasks = (await fetchTasks('reviewable')).map(toTask)
+  return sortNewestFirst(tasks, (task) => task.createdAt)
 }
 
 /**
- * Backs the "My open tasks" grid.
- * Returns open tasks created by the logged in user that are still awaiting review by someone else.
+ * Backs the "Door mij aangemaakt" grid.
+ * Returns open tasks created by the logged in user that are still awaiting review by someone else,
+ * most recently created first.
  */
 export async function fetchMyOpenTasks(): Promise<Task[]> {
-  return (await fetchTasks('open')).map(toTask)
+  const tasks = (await fetchTasks('open')).map(toTask)
+  return sortNewestFirst(tasks, (task) => task.createdAt)
 }
 
 /**
- * Backs the "Task history" grid.
- * Returns completed tasks (approved, rejected or withdrawn) that the logged in user created or reviewed.
+ * Backs the "Taakgeschiedenis" grid.
+ * Returns completed tasks (approved, rejected or withdrawn) that the logged in user created or reviewed,
+ * most recently completed first.
  */
 export async function fetchTaskHistory(): Promise<TaskHistoryEntry[]> {
-  return (await fetchTasks('history')).map(toHistoryEntry)
+  const entries = (await fetchTasks('history')).map(toHistoryEntry)
+  return sortNewestFirst(entries, (entry) => entry.completedAt)
 }
 
 /**

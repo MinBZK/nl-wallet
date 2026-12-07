@@ -6,7 +6,7 @@
   needs: []
   before_script:
     - cd wallet_app
-    - set -euxo pipefail
+    - set -euo pipefail
 
 test-flutter:
   extends: .flutter

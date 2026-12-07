@@ -48,7 +48,7 @@ void main() {
       });
     });
 
-    group('WalletPersonalizeLoginWithDigidSucceeded', () {
+    group('WalletPersonalizePidRetrieved', () {
       test('supports value comparisons', () {
         final attributes = [
           DataAttribute.untranslated(
@@ -58,14 +58,14 @@ void main() {
           ),
         ];
         expect(
-          WalletPersonalizeLoginWithDigidSucceeded(attributes),
-          WalletPersonalizeLoginWithDigidSucceeded(attributes),
+          WalletPersonalizePidRetrieved(attributes),
+          WalletPersonalizePidRetrieved(attributes),
         );
       });
 
       test('is different when attributes are different', () {
         expect(
-          WalletPersonalizeLoginWithDigidSucceeded([
+          WalletPersonalizePidRetrieved([
             DataAttribute.untranslated(
               key: 'key',
               label: 'label',
@@ -73,7 +73,7 @@ void main() {
             ),
           ]),
           isNot(
-            WalletPersonalizeLoginWithDigidSucceeded([
+            WalletPersonalizePidRetrieved([
               DataAttribute.untranslated(
                 key: 'key',
                 label: 'label',

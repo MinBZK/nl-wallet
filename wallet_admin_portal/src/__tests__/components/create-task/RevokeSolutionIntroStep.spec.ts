@@ -9,8 +9,6 @@ const CONSEQUENCES = ['Gevolg een.', 'Gevolg twee.']
 function mountStep(modelValue = false, error: string | null = null) {
   return mount(RevokeSolutionIntroStep, {
     props: {
-      stepNumber: 1,
-      totalSteps: 3,
       title: 'Lees dit voordat je de taak aanmaakt',
       description: 'Lees eerst wanneer je deze actie gebruikt en wat het gevolg is.',
       consequences: CONSEQUENCES,
@@ -24,7 +22,6 @@ describe('RevokeSolutionIntroStep', () => {
   it('shows the step header', () => {
     const wrapper = mountStep()
 
-    expect(wrapper.text()).toContain('Stap 1 van 3')
     expect(wrapper.text()).toContain('Lees dit voordat je de taak aanmaakt')
   })
 

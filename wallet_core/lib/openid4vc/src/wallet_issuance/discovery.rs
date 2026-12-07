@@ -912,7 +912,6 @@ mod test {
     use std::sync::LazyLock;
     use std::time::Duration;
 
-    use attestation_data::credential_payload::CredentialContents;
     use attestation_data::registration_certificate::RegistrationCertificateAuthorizationError;
     use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
     use attestation_data::registration_certificate::RegistrationCertificateStatusValidationError;
@@ -957,7 +956,6 @@ mod test {
     use token_status_list::verification::client::mock::MockStatusListClient;
     use url::Url;
     use utils::date_time_seconds::DateTimeSeconds;
-    use utils::generator::mock::MockTimeGenerator;
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
     use wscd::payload::wia::WIA_CLIENT_AUTH_METHOD;
@@ -982,9 +980,7 @@ mod test {
     use crate::metadata::issuer_metadata::JoinCredentialConfigurationId;
     use crate::metadata::issuer_metadata::SignedIssuerMetadataPayload;
     use crate::mock::MOCK_WALLET_CLIENT_ID;
-    use crate::preview::CredentialPreviewResponse;
     use crate::registration_certificate::RegistrationCertificateError;
-    use crate::token::CredentialPreview;
     use crate::token::VciTokenResponse;
     use crate::wallet_issuance::AuthorizationSession;
     use crate::wallet_issuance::IssuanceFlow;
@@ -1202,9 +1198,6 @@ mod test {
         if options.has_nonce_endpoint {
             issuer_metadata_json["nonce_endpoint"] = json!(server.url("/issuance/nonce"));
         }
-        if options.has_credential_preview_endpoint {
-            issuer_metadata_json["credential_preview_endpoint"] = json!(server.url("/issuance/credential_preview"));
-        }
 
         let registration_certificate =
             mock_issuer_registration_certificate(wrpac_keypair.certificate(), options.registration_certificate);
@@ -1290,7 +1283,6 @@ mod test {
     #[derive(Debug, Clone, Copy)]
     struct IssuerMetadataOptions<'a> {
         has_nonce_endpoint: bool,
-        has_credential_preview_endpoint: bool,
         key_binding: KeyBinding,
         authorization_servers: Option<&'a VecNonEmpty<IssuerIdentifier>>,
         grant_types_supported: Option<&'a [&'a str]>,
@@ -1305,7 +1297,6 @@ mod test {
         fn default() -> Self {
             Self {
                 has_nonce_endpoint: true,
-                has_credential_preview_endpoint: true,
                 key_binding: KeyBinding::default(),
                 authorization_servers: None,
                 grant_types_supported: Some(DEFAULT_GRANT_TYPES_SUPPORTED),
@@ -1318,8 +1309,8 @@ mod test {
         }
     }
 
-    /// Start an httpmock server that serves the well-known metadata endpoints, a token endpoint, and, if enabled in the
-    /// options, a credential preview endpoint. Returns the server, issuer identifier, and trust anchor.
+    /// Start an httpmock server that serves the well-known metadata endpoints and a token endpoint. Returns the server,
+    /// issuer identifier, and trust anchor.
     async fn start_httpmock_issuer(
         metadata_options: IssuerMetadataOptions<'_>,
     ) -> (
@@ -1332,26 +1323,13 @@ mod test {
     ) {
         let server = MockServer::start_async().await;
 
-        // Create CA and issuer certificate for the credential preview.
+        // Create CA and issuer certificate.
         let issuer_ca = Ca::generate_issuer_mock_ca().unwrap();
 
-        // Create type metadata for the credential preview.
+        // Create type metadata for the PID.
         let (_, _, type_metadata_documents) = TypeMetadataDocuments::from_single_example(
             TypeMetadata::example_with_claim_name(PID_ATTESTATION_TYPE, "family_name"),
         );
-
-        let credential_payload = CredentialContents::example_family_name(&MockTimeGenerator::default());
-
-        let preview = CredentialPreview {
-            credential_id: CREDENTIAL_ID.to_string().into(),
-            config_id: CONFIG_ID_MDOC.clone(),
-            format: Format::MsoMdoc,
-            credential_payload,
-        };
-
-        let preview_response = CredentialPreviewResponse {
-            credential_previews: vec_nonempty![preview],
-        };
 
         let token_response = VciTokenResponse::new_vci(
             "mock_access_token".to_string().into(),
@@ -1396,21 +1374,6 @@ mod test {
             })
             .await;
 
-        // Only serve the credential preview if the issuer advertises the endpoint. Otherwise, a request to it results
-        // in an error response.
-        if metadata_options.has_credential_preview_endpoint {
-            server
-                .mock_async(|when, then| {
-                    when.method(POST).path("/issuance/credential_preview");
-
-                    then.status(200)
-                        .header(header::CONTENT_TYPE.as_str(), mime::APPLICATION_JSON.as_ref())
-                        .header("DPoP-Nonce", "mock_dpop_nonce")
-                        .json_body(serde_json::to_value(preview_response).unwrap());
-                })
-                .await;
-        }
-
         (
             server,
             issuer_identifier,
@@ -1454,13 +1417,6 @@ mod test {
             CredentialOfferType::ByReference("nl".parse().unwrap()),
         )]
         credential_offer_type: CredentialOfferType,
-        #[values(
-            /// with_credential_preview_endpoint
-            true,
-            /// without_credential_preview_endpoint
-            false,
-        )]
-        has_credential_preview_endpoint: bool,
     ) {
         // Start a mock issuance server, which may or may not have a "grant_types_supported" field.
         let has_grant_types_supported = match &scenario {
@@ -1482,7 +1438,6 @@ mod test {
             registration_certificate,
         ) = start_httpmock_issuer(IssuerMetadataOptions {
             grant_types_supported: has_grant_types_supported.then_some(DEFAULT_GRANT_TYPES_SUPPORTED),
-            has_credential_preview_endpoint,
             ..IssuerMetadataOptions::default()
         })
         .await;
@@ -1651,7 +1606,7 @@ mod test {
                             let mut received_redirect_uri = REDIRECT_URI.clone();
                             received_redirect_uri.set_query(Some(&format!("code=fake_auth_code&state={state}")));
 
-                            // Complete the flow — exchanges the code for a token and fetches credential previews.
+                            // Complete the flow — exchanges the code for a token.
                             auth_session
                                 .start_issuance(&received_redirect_uri, &MockWiaClient::new())
                                 .await
@@ -1726,20 +1681,6 @@ mod test {
                 Some(&context.organization().identifier),
                 subject.organization_identifier.as_ref()
             );
-
-            // Check that the issuance session contains the expected credential preview, if the issuer provides
-            // previews.
-            match issuance_session.credential_previews() {
-                Some(credential_previews) => {
-                    assert!(has_credential_preview_endpoint);
-
-                    let Ok(preview) = credential_previews.into_iter().exactly_one() else {
-                        panic!("issuance session should contain exactly one preview")
-                    };
-                    assert_eq!(preview.credential_payload.attestation_type, PID_ATTESTATION_TYPE);
-                }
-                None => assert!(!has_credential_preview_endpoint),
-            }
 
             // Check that the batch size from the Issuer Metadata was capped.
             assert_eq!(issuance_session.batch_size(), BATCH_SIZE_MAX);

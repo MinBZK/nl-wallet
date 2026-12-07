@@ -8,7 +8,7 @@ import '../../common/widget/pin_header.dart';
 import '../../pin/bloc/pin_bloc.dart';
 import '../../pin/pin_page.dart';
 
-/// Asks for the PIN to retrieve cards from an issuer that does not provide previews.
+/// Asks for the PIN to retrieve cards from the issuer.
 class IssuanceConfirmPinToRetrieveCardsPage extends StatelessWidget {
   final OnPinValidatedCallback<List<WalletCard>> onPinValidated;
   final OnPinErrorCallback onConfirmWithPinFailed;

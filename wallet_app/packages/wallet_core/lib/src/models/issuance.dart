@@ -19,24 +19,9 @@ sealed class DisclosureBasedIssuanceResult with _$DisclosureBasedIssuanceResult 
 
   const factory DisclosureBasedIssuanceResult.noIssuableAttestations() =
       DisclosureBasedIssuanceResult_NoIssuableAttestations;
-  const factory DisclosureBasedIssuanceResult.previews(
-    List<AttestationPresentation> field0,
-  ) = DisclosureBasedIssuanceResult_Previews;
   const factory DisclosureBasedIssuanceResult.issuedForReview(
     List<AttestationPresentation> field0,
   ) = DisclosureBasedIssuanceResult_IssuedForReview;
-}
-
-@freezed
-sealed class IssuanceContinueResult with _$IssuanceContinueResult {
-  const IssuanceContinueResult._();
-
-  const factory IssuanceContinueResult.previews(
-    List<AttestationPresentation> field0,
-  ) = IssuanceContinueResult_Previews;
-  const factory IssuanceContinueResult.noPreviews({
-    required Organization issuer,
-  }) = IssuanceContinueResult_NoPreviews;
 }
 
 @freezed
@@ -46,10 +31,7 @@ sealed class IssuanceStartResult with _$IssuanceStartResult {
   const factory IssuanceStartResult.authorizationUrl(
     String field0,
   ) = IssuanceStartResult_AuthorizationUrl;
-  const factory IssuanceStartResult.previews(
-    List<AttestationPresentation> field0,
-  ) = IssuanceStartResult_Previews;
-  const factory IssuanceStartResult.noPreviews({
+  const factory IssuanceStartResult.authorized({
     required Organization issuer,
-  }) = IssuanceStartResult_NoPreviews;
+  }) = IssuanceStartResult_Authorized;
 }

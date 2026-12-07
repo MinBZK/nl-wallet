@@ -11,6 +11,7 @@ use itertools::Itertools;
 use mdoc::iso::mdocs::Entry;
 use mdoc::iso::mdocs::NameSpace;
 use sd_jwt::claims::ObjectClaims;
+use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 
@@ -73,7 +74,7 @@ impl AttestationPresentation {
     }
 
     /// Creates an [`AttestationPresentation`] from the contents of a credential, taking its validity from those
-    /// contents. These are available both for a credential preview and for an issued credential.
+    /// contents.
     pub(crate) fn create_from_contents(
         identity: AttestationIdentity,
         format: Format,
@@ -126,14 +127,12 @@ impl AttestationPresentation {
         for claim in claims {
             let Some(claim_path) = claim
                 .path
-                .into_iter()
+                .into_nonempty_iter()
                 .map(ClaimPath::try_into_key_path)
-                .collect::<Option<Vec<_>>>()
+                .collect::<Option<VecNonEmpty<_>>>()
             else {
                 continue;
             };
-            // This is safe as `claim.path` is non-empty.
-            let claim_path = VecNonEmpty::try_from(claim_path).unwrap();
 
             // Get value of claim out of the nested attributes via flattened view
             // Cannot use swap_remove here to make the error checking easier

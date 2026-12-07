@@ -173,13 +173,6 @@ void main() {
     });
   });
 
-  group('acceptOfferedPid', () {
-    test('accept offered pid is passed on to core', () async {
-      await typedWalletCore.acceptIssuance(_kSamplePin);
-      verify(core.crateApiFullAcceptIssuance(pin: _kSamplePin)).called(1);
-    });
-  });
-
   group('issueCredentialsForReview', () {
     test('issue credentials for review is passed on to core', () async {
       await typedWalletCore.issueCredentialsForReview(_kSamplePin);
@@ -411,11 +404,6 @@ void main() {
       verify(core.crateApiFullStartIssuanceFromOffer(offerUri: 'uri', uiLanguage: 'en')).called(1);
     });
 
-    test('acceptPidIssuance is passed on to core', () async {
-      await typedWalletCore.acceptPidIssuance(_kSamplePin);
-      verify(core.crateApiFullAcceptPidIssuance(pin: _kSamplePin)).called(1);
-    });
-
     test('commitIssuedPid is passed on to core', () async {
       await typedWalletCore.commitIssuedPid(_kSamplePin);
       verify(core.crateApiFullCommitIssuedPid(pin: _kSamplePin)).called(1);
@@ -575,11 +563,6 @@ void main() {
     test('cancelSession', () async {
       when(core.crateApiFullCancelSession()).thenAnswer((_) async => throw ffiException);
       expect(() async => typedWalletCore.cancelSession(), throwsA(isA<CoreError>()));
-    });
-
-    test('acceptOfferedPid', () async {
-      when(core.crateApiFullAcceptIssuance(pin: _kSamplePin)).thenAnswer((_) async => throw ffiException);
-      expect(() async => typedWalletCore.acceptIssuance(_kSamplePin), throwsA(isA<CoreError>()));
     });
 
     test('issueCredentialsForReview', () async {
@@ -752,11 +735,6 @@ void main() {
     test('getWalletState', () async {
       when(core.crateApiFullGetWalletState()).thenThrow(ffiException);
       expect(() => typedWalletCore.getWalletState(), throwsA(isA<CoreError>()));
-    });
-
-    test('acceptPidIssuance', () async {
-      when(core.crateApiFullAcceptPidIssuance(pin: _kSamplePin)).thenThrow(ffiException);
-      expect(() => typedWalletCore.acceptPidIssuance(_kSamplePin), throwsA(isA<CoreError>()));
     });
 
     test('commitIssuedPid', () async {

@@ -1,18 +1,15 @@
 import '../../../domain/model/attribute/attribute.dart';
-import '../../../domain/model/issuance/continue_pid_issuance_result.dart';
 
 abstract class PidRepository {
   Future<String> getPidIssuanceUrl();
 
   Future<String> getPidRenewalUrl();
 
-  /// Continue the pidIssuance, returns a preview of all the attributes that will be added if the pid is accepted.
-  /// When the issuer does not provide previews, the pid has to be requested with [issuePidForReview] instead.
-  Future<ContinuePidIssuanceResult> continuePidIssuance(String uri);
+  /// Continue the pid issuance after the user authenticated with DigiD. The pid is then requested with
+  /// [issuePidForReview].
+  Future<void> continuePidIssuance(String uri);
 
-  Future<TransferState> acceptIssuance(String pin);
-
-  /// Requests the pid from an issuer that does not provide previews, returns its attributes for review.
+  /// Requests the pid, returns its attributes for review.
   /// The pid is not added to the wallet until [commitIssuedPid] is called.
   Future<List<DataAttribute>> issuePidForReview(String pin);
 

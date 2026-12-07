@@ -14,6 +14,7 @@ default:
 
 variables:
   CACHE_COMPRESSION_LEVEL: "fastest"
+  CACHE_POLICY: pull
   FF_USE_FASTZIP: "true"
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
@@ -63,15 +64,11 @@ variables:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       interruptible: true
-      variables:
-        CACHE_POLICY: pull
 
 .merge-request-manual:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       interruptible: true
-      variables:
-        CACHE_POLICY: pull
       when: manual
       # jobs that have "when: manual" in rules are non optional in Gitlab CI/CD
       allow_failure: true
@@ -117,9 +114,7 @@ variables:
 
 .on-schedule-rust-features-check:
   rules:
-    - if:
-        $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH ==
-        $CI_DEFAULT_BRANCH
+    - if: $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "parent_pipeline"
 
 .on-schedule-nightly-performance-test:
@@ -141,11 +136,7 @@ variables:
 
 .ruby-cache:
   cache:
-    key: ruby-${CI_COMMIT_REF_SLUG}
-    paths:
-      - "vendor/bundle"
-
-.ruby-cache-macos:
-  extends: .ruby-cache
-  cache:
-    key: ruby-macos-${CI_COMMIT_REF_SLUG}
+    - key: ruby
+      paths:
+        - "vendor/bundle"
+      policy: $CACHE_POLICY
