@@ -47,9 +47,12 @@ impl DisclosureType {
                                 // paths are different between the VCTs. Note that whether this is a login flow is in
                                 // this case dependent on the VCT of the response, which we do not know here yet.
                                 .is_some_and(|paths| {
-                                    paths
-                                        .into_iter()
-                                        .any(|path| ClaimPath::matches_key_path(&attribute_request.path, path))
+                                    paths.into_iter().any(|path| {
+                                        attribute_request
+                                            .path
+                                            .key_path()
+                                            .is_some_and(|key_path| key_path.iter().copied().eq(path))
+                                    })
                                 })
                         })
                     }

@@ -2,7 +2,7 @@ use std::assert_matches;
 
 use attestation_data::disclosure::DisclosedAttestations;
 use attestation_data::disclosure::DisclosedAttributes;
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use db_test::DbSetup;
 use dcql::normalized::NormalizedCredentialRequest;
@@ -72,7 +72,7 @@ async fn ltc5_test_disclosure_based_issuance_and_disclosure(
         id: "degree".parse().unwrap(),
         vct_values: vec_nonempty!["com.example.degree".to_string()],
         claims: vec_nonempty![SdJwtAttributeRequest {
-            path: vec_nonempty![ClaimPath::SelectByKey("education".to_string())],
+            path: SdJwtClaimsPathPointer::from_keys(&["education"]),
         }],
         aki: vec![],
     };

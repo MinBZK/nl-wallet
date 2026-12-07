@@ -259,7 +259,7 @@ impl AttestationRequest for NormalizedCredentialRequest {
     }
 
     fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.claim_paths().cloned()
+        self.claim_paths()
     }
 
     fn aki(&self) -> &[KeyIdentifier] {

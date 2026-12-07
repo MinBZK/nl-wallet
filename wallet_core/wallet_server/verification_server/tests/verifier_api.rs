@@ -944,7 +944,7 @@ async fn perform_full_disclosure(
             let attestations = match format {
                 Format::MsoMdoc => {
                     let (mdoc, holder_privkey_identifier) = prepare_example_mdoc_mock(&issuer_ca, &wscd);
-                    let partial_mdoc = PartialMdoc::try_new(mdoc, request.claim_paths()).unwrap();
+                    let partial_mdoc = PartialMdoc::try_new(mdoc, &request.claim_paths().collect_vec()).unwrap();
 
                     DisclosableAttestations::MsoMdoc(vec_nonempty![(partial_mdoc, holder_privkey_identifier)])
                 }
@@ -953,7 +953,7 @@ async fn perform_full_disclosure(
                     let presentation = request
                         .claim_paths()
                         .try_fold(sd_jwt.into_verified().into_presentation_builder(), |builder, path| {
-                            builder.disclose(path)
+                            builder.disclose(&path)
                         })
                         .and_then(|builder| builder.finish())
                         .expect("the verifier's test request should match the example credential");
@@ -1130,12 +1130,13 @@ async fn test_disclosed_attributes_failed_session() {
     assert_eq!(disclosure_session.credential_requests().as_ref().len(), 1);
     let partial_mdoc = PartialMdoc::try_new(
         mdoc,
-        disclosure_session
+        &disclosure_session
             .credential_requests()
             .as_ref()
             .first()
             .unwrap()
-            .claim_paths(),
+            .claim_paths()
+            .collect_vec(),
     )
     .unwrap();
 

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::ops::Add;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
 use attestation_types::pid_constants::PID_ADDRESS_GROUP;
@@ -297,8 +298,9 @@ impl TestCredential {
         let claims = self
             .sd_jwt_claim_paths
             .iter()
-            .cloned()
-            .map(|path| SdJwtAttributeRequest { path })
+            .map(|path| SdJwtAttributeRequest {
+                path: SdJwtClaimsPathPointer::try_from(path.clone()).expect("SD-JWT claim path should be valid"),
+            })
             .collect_vec()
             .try_into()
             .expect("TestCredential payload preview should have at least one attribute");
