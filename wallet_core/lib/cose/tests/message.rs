@@ -16,14 +16,17 @@ use cose::HeaderWithX5chain;
 use cose::SignedCose;
 use cose::TaggedCoseSign1;
 use cose::UnverifiedCose;
+use coset::CoseMac0;
 use coset::CoseSign1;
 use coset::CoseSign1Builder;
 use coset::Header;
 use coset::HeaderBuilder;
 use coset::Label;
+use coset::MacContext;
 use coset::ProtectedHeader;
 use coset::SignatureContext;
 use coset::iana;
+use coset::mac_structure_data;
 use coset::sig_structure_data;
 use crypto::keys::PublicKey;
 use crypto::keys::WithVerifyingKey;
@@ -37,6 +40,8 @@ use crypto::x509::DistinguishedName;
 use crypto::x509::crl::CertificateCrlVerificationError;
 use crypto::x509::crl::mock::MockCertificateCrlVerifier;
 use futures::future::FutureExt;
+use hex_literal::hex;
+use p256::ecdsa::Signature;
 use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::Generate;
 use ring::hmac;
@@ -186,6 +191,64 @@ async fn remove_add_payload() {
     let with_payload = without_payload.clone_with_payload(payload_bytes);
     let public_key = PublicKey::from(*key.verifying_key());
     assert_eq!(with_payload.verify_and_parse(&public_key).unwrap(), payload);
+}
+
+/// A protected header with a text label before `alg`, as in RFC 9052, appendix C.1.3. `coset` would write `alg`
+/// first, so the signature or MAC only verifies over the bytes as received.
+fn protected_header_as_received(bytes: &[u8]) -> ProtectedHeader {
+    ProtectedHeader::from_cbor_bstr(Value::Bytes(bytes.to_vec())).unwrap()
+}
+
+/// `{"reserved": false, 1: -7}`, in which -7 is ES256.
+const ES256_AFTER_TEXT_LABEL: [u8; 13] = hex!("a2 68 7265736572766564 f4 01 26");
+
+/// `{"reserved": false, 1: 5}`, in which 5 is HMAC 256/256.
+const HMAC_256_AFTER_TEXT_LABEL: [u8; 13] = hex!("a2 68 7265736572766564 f4 01 05");
+
+const DETACHED_PAYLOAD: &[u8] = b"payload";
+
+fn verify_with_detached_payload<C: Cose + ClonePayload>(without_payload: C, key: &C::Key) -> Result<(), CoseError> {
+    UnverifiedCose::<C, ToyMessage>::try_new(without_payload)
+        .unwrap()
+        .clone_with_payload(DETACHED_PAYLOAD.to_vec())
+        .verify(key)
+}
+
+#[test]
+fn with_payload_keeps_signed_header_intact() {
+    let key = SigningKey::generate();
+    let protected = protected_header_as_received(&ES256_AFTER_TEXT_LABEL);
+    let data = sig_structure_data(
+        SignatureContext::CoseSign1,
+        protected.clone(),
+        None,
+        &[],
+        DETACHED_PAYLOAD,
+    );
+    let signature: Signature = key.sign(&data);
+    let cose = CoseSign1 {
+        protected,
+        unprotected: Header::default(),
+        payload: None,
+        signature: signature.to_vec(),
+    };
+
+    verify_with_detached_payload(cose, &PublicKey::from(*key.verifying_key())).unwrap();
+}
+
+#[test]
+fn with_payload_keeps_authenticated_header_intact() {
+    let key = hmac::Key::generate(hmac::HMAC_SHA256, &SystemRandom::new()).unwrap();
+    let protected = protected_header_as_received(&HMAC_256_AFTER_TEXT_LABEL);
+    let data = mac_structure_data(MacContext::CoseMac0, protected.clone(), &[], DETACHED_PAYLOAD);
+    let cose = CoseMac0 {
+        protected,
+        unprotected: Header::default(),
+        payload: None,
+        tag: hmac::sign(&key, &data).as_ref().to_vec(),
+    };
+
+    verify_with_detached_payload(cose, &key).unwrap();
 }
 
 #[test]
