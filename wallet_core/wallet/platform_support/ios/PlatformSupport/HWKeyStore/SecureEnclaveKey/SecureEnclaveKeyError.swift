@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Security
 
 enum SecureEnclaveKeyError: Error {
     private static func format(message: String, with description: String?) -> String {
@@ -16,7 +17,7 @@ enum SecureEnclaveKeyError: Error {
         return "\(message): \(description)"
     }
 
-    case fetch(errorMessage: String?)
+    case fetch(status: OSStatus)
     case create(keyChainError: Error?)
     case derivePublicKey(keyChainError: Error?)
     case sign(keyChainError: Error?)
@@ -24,10 +25,23 @@ enum SecureEnclaveKeyError: Error {
     case decrypt(keyChainError: Error?)
     case delete(errorMessage: String?)
 
+    var isInteractionNotAllowed: Bool {
+        switch self {
+        case let .fetch(status):
+            return status == errSecInteractionNotAllowed
+        case let .create(error), let .encrypt(error), let .decrypt(error):
+            let underlying = error as NSError?
+            return underlying?.domain == NSOSStatusErrorDomain && underlying?.code == Int(errSecInteractionNotAllowed)
+        case .derivePublicKey, .sign, .delete:
+            // Opening the database key file only requires key lookup, creation, encryption, and decryption.
+            return false
+        }
+    }
+
     var localizedDescription: String {
         switch self {
-        case let .fetch(errorMessage: errorMessage):
-            return Self.format(message: "Could not fetch private key", with: errorMessage)
+        case let .fetch(status: status):
+            return Self.format(message: "Could not fetch private key", with: SecCopyErrorMessageString(status, nil) as String?)
         case let .create(keyChainError: keyChainError):
             return Self.format(message: "Could not create private key", with: keyChainError?.localizedDescription)
         case let .derivePublicKey(keyChainError: keyChainError):
