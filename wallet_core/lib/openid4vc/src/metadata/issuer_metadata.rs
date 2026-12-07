@@ -1005,7 +1005,7 @@ impl From<ClaimMetadata> for CredentialClaim {
             .ok();
 
         Self {
-            path: value.path.to_vec_nonempty(),
+            path: value.path.into_vec_nonempty(),
             mandatory: value.mandatory,
             display,
         }

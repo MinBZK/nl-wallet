@@ -8,6 +8,7 @@ use utils::vec_nonempty;
 
 use super::ArrayIndex;
 use super::ClaimPath;
+use super::ClaimsPathPointerWire;
 use super::NegativeArrayIndexError;
 use super::display_path;
 
@@ -16,7 +17,7 @@ use super::display_path;
 ///
 /// [OpenID4VCI App. C.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.1
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "VecNonEmpty<ClaimPath>", into = "VecNonEmpty<ClaimPath>")]
+#[serde(try_from = "ClaimsPathPointerWire", into = "ClaimsPathPointerWire")]
 pub struct SdJwtClaimsPathPointer {
     claim: String,
     components: Vec<SdJwtPathComponent>,
@@ -71,6 +72,13 @@ impl SdJwtClaimsPathPointer {
     /// Convert to the elements of a generic claim path.
     pub fn to_vec(&self) -> Vec<ClaimPath> {
         self.to_vec_nonempty().into_inner()
+    }
+
+    /// Convert into a generic claim path.
+    pub fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim)];
+        path.extend(self.components.into_iter().map(ClaimPath::from));
+        path
     }
 }
 
@@ -130,11 +138,17 @@ impl TryFrom<ClaimPath> for SdJwtPathComponent {
     }
 }
 
-impl From<SdJwtClaimsPathPointer> for VecNonEmpty<ClaimPath> {
+impl TryFrom<ClaimsPathPointerWire> for SdJwtClaimsPathPointer {
+    type Error = SdJwtClaimsPathPointerError;
+
+    fn try_from(ClaimsPathPointerWire(path): ClaimsPathPointerWire) -> Result<Self, Self::Error> {
+        Self::try_from(path)
+    }
+}
+
+impl From<SdJwtClaimsPathPointer> for ClaimsPathPointerWire {
     fn from(value: SdJwtClaimsPathPointer) -> Self {
-        let mut path = vec_nonempty![ClaimPath::SelectByKey(value.claim)];
-        path.extend(value.components.into_iter().map(ClaimPath::from));
-        path
+        Self(value.into_vec_nonempty())
     }
 }
 

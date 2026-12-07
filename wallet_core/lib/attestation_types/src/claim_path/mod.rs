@@ -3,6 +3,7 @@ use std::fmt::Formatter;
 
 use serde::Deserialize;
 use serde::Serialize;
+use utils::vec_at_least::VecNonEmpty;
 
 mod mdoc;
 mod sd_jwt;
@@ -71,6 +72,11 @@ impl Display for ClaimPath {
         }
     }
 }
+
+/// Wire format of the per-format claims path pointers, so that converting them into a generic claim path is explicit.
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+struct ClaimsPathPointerWire(VecNonEmpty<ClaimPath>);
 
 /// Formats a claims path pointer as a comma-separated list in brackets, e.g. `[claim, key, 0, null]`.
 fn display_path(path: &[ClaimPath]) -> String {

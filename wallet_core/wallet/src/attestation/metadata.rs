@@ -241,7 +241,7 @@ impl BackgroundImage {
 impl From<ClaimMetadata> for ClaimDescription {
     fn from(value: ClaimMetadata) -> Self {
         Self {
-            path: value.path.to_vec_nonempty(),
+            path: value.path.into_vec_nonempty(),
             display: value.display.into_iter().map(ClaimDisplay::from).collect(),
             svg_id: value.svg_id,
         }

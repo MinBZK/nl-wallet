@@ -7,6 +7,7 @@ use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 
 use super::ClaimPath;
+use super::ClaimsPathPointerWire;
 use super::display_path;
 
 /// Claims path pointer into an mdoc, following [OpenID4VCI App. C.2]: a namespace and a data element identifier,
@@ -14,7 +15,7 @@ use super::display_path;
 ///
 /// [OpenID4VCI App. C.2]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.2
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "VecNonEmpty<ClaimPath>", into = "VecNonEmpty<ClaimPath>")]
+#[serde(try_from = "ClaimsPathPointerWire", into = "ClaimsPathPointerWire")]
 pub struct MdocClaimsPathPointer {
     namespace: String,
     data_element: String,
@@ -85,6 +86,16 @@ impl MdocClaimsPathPointer {
     pub fn to_vec(&self) -> Vec<ClaimPath> {
         self.to_vec_nonempty().into_inner()
     }
+
+    /// Convert into a generic claim path.
+    pub fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        let mut path = vec_nonempty![
+            ClaimPath::SelectByKey(self.namespace),
+            ClaimPath::SelectByKey(self.data_element)
+        ];
+        path.extend(self.components.into_iter().map(ClaimPath::from));
+        path
+    }
 }
 
 impl Display for MdocClaimsPathPointer {
@@ -126,14 +137,17 @@ impl From<ClaimPath> for MdocPathComponent {
     }
 }
 
-impl From<MdocClaimsPathPointer> for VecNonEmpty<ClaimPath> {
+impl TryFrom<ClaimsPathPointerWire> for MdocClaimsPathPointer {
+    type Error = MdocClaimsPathPointerError;
+
+    fn try_from(ClaimsPathPointerWire(path): ClaimsPathPointerWire) -> Result<Self, Self::Error> {
+        Self::try_from(path)
+    }
+}
+
+impl From<MdocClaimsPathPointer> for ClaimsPathPointerWire {
     fn from(value: MdocClaimsPathPointer) -> Self {
-        let mut path = vec_nonempty![
-            ClaimPath::SelectByKey(value.namespace),
-            ClaimPath::SelectByKey(value.data_element)
-        ];
-        path.extend(value.components.into_iter().map(ClaimPath::from));
-        path
+        Self(value.into_vec_nonempty())
     }
 }
 
