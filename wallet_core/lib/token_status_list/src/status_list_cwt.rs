@@ -455,20 +455,15 @@ mod test {
 
     use ciborium::Value;
     use cose::COSE_TYP_HEADER_LABEL;
-    use cose::HeaderWithAlg;
-    use cose::NoHeader;
+    use cose::COSE_X5CHAIN_HEADER_LABEL;
     use cose::UnverifiedCose;
     use cose::cbor_serialize;
     use coset::CoseSign1;
     use coset::Label;
-    use coset::ProtectedHeader;
-    use coset::SignatureContext;
     use coset::TaggedCborSerializable;
-    use coset::sig_structure_data;
     use crypto::keys::PublicKey;
     use crypto::server_keys::generate::Ca;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_nonempty;
 
     use super::*;
     use crate::status_list_token::StatusListToken;
@@ -601,7 +596,9 @@ mod test {
         assert_matches!(result, Err(StatusListCwtSigningError::MissingExpiration));
     }
 
-    struct OtherTyp;
+    #[derive(Serialize)]
+    #[serde(transparent)]
+    struct OtherTyp(CborIntMap<StatusListCwtClaims>);
 
     impl CoseTyp for OtherTyp {
         const TYP: &'static str = "application/other+cwt";
@@ -618,31 +615,8 @@ mod test {
         CborIntMap(StatusListCwtClaims::try_from(claims).unwrap())
     }
 
-    async fn tagged_status_list_cwt_bytes<P, U>(
-        protected: P,
-        unprotected: U,
-        keypair: &KeyPair<impl EcdsaKey>,
-    ) -> Vec<u8>
-    where
-        P: Into<coset::Header>,
-        U: Into<coset::Header>,
-    {
-        let payload = cbor_serialize(&status_list_cwt_claims()).unwrap();
-        let protected = ProtectedHeader {
-            original_data: None,
-            header: protected.into(),
-        };
-        let signature_data = sig_structure_data(SignatureContext::CoseSign1, protected.clone(), None, &[], &payload);
-        let signature = keypair.try_sign(&signature_data).await.unwrap().to_vec();
-
-        CoseSign1 {
-            protected,
-            unprotected: unprotected.into(),
-            payload: Some(payload),
-            signature,
-        }
-        .to_tagged_vec()
-        .unwrap()
+    fn serialize_as_tagged_bytes(cose: impl Serialize) -> Vec<u8> {
+        cbor_serialize(&Required::<_, 18>(cose)).unwrap()
     }
 
     /// The `typ` header parameter is required to be `application/statuslist+cwt`.
@@ -651,22 +625,30 @@ mod test {
     #[tokio::test]
     async fn test_status_list_cwt_with_unexpected_typ_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
-        let x5chain = vec_nonempty![keypair.certificate().clone()];
-        let protected = HeaderWithX5chain::with_header(HeaderWithTyp::<OtherTyp>::new(HeaderWithAlg::es256()), x5chain);
+        let cose = SignedCose::sign_with_typ_and_certificate(&OtherTyp(status_list_cwt_claims()), &keypair)
+            .await
+            .unwrap();
 
-        let bytes = tagged_status_list_cwt_bytes(protected, NoHeader, &keypair).await;
+        let error = StatusListCwt::from_slice(&serialize_as_tagged_bytes(cose))
+            .expect_err("a status list CWT with another typ should not parse");
 
-        StatusListCwt::from_slice(&bytes).expect_err("a status list CWT with another typ should not parse");
+        assert!(error.to_string().contains("expected application/statuslist+cwt"));
     }
 
     #[tokio::test]
     async fn test_status_list_cwt_with_unprotected_x5chain_is_rejected_when_parsing() {
         let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
-        let protected = HeaderWithTyp::<CborIntMap<StatusListCwtClaims>>::new(HeaderWithAlg::es256());
-        let unprotected = HeaderWithX5chain::new(vec_nonempty![keypair.certificate().clone()]);
+        let cose = SignedCose::sign_with_certificate(&status_list_cwt_claims(), &keypair)
+            .await
+            .unwrap();
 
-        let bytes = tagged_status_list_cwt_bytes(protected, unprotected, &keypair).await;
+        let error = StatusListCwt::from_slice(&serialize_as_tagged_bytes(cose))
+            .expect_err("a status list CWT without protected x5chain should not parse");
 
-        StatusListCwt::from_slice(&bytes).expect_err("a status list CWT without protected x5chain should not parse");
+        assert!(
+            error
+                .to_string()
+                .contains(&CoseError::MissingLabel(Label::Int(COSE_X5CHAIN_HEADER_LABEL)).to_string())
+        );
     }
 }

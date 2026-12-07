@@ -106,11 +106,11 @@ pub struct HeaderWithAlg {
 }
 
 impl HeaderWithAlg {
-    pub fn new(algorithm: iana::Algorithm) -> Self {
+    pub(crate) fn new(algorithm: iana::Algorithm) -> Self {
         Self { algorithm }
     }
 
-    pub fn es256() -> Self {
+    pub(crate) fn es256() -> Self {
         Self::new(iana::Algorithm::ES256)
     }
 
@@ -152,7 +152,7 @@ pub struct HeaderWithTyp<T, H = HeaderWithAlg> {
 }
 
 impl<T, H> HeaderWithTyp<T, H> {
-    pub fn new(header: H) -> Self {
+    pub(crate) fn new(header: H) -> Self {
         Self {
             header,
             payload_type: PhantomData,
@@ -217,7 +217,7 @@ pub struct HeaderWithX5chain<H = NoHeader> {
 }
 
 impl HeaderWithX5chain {
-    pub fn new(x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
+    pub(crate) fn new(x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
         Self {
             header: NoHeader,
             x5chain,
@@ -226,7 +226,7 @@ impl HeaderWithX5chain {
 }
 
 impl<H> HeaderWithX5chain<H> {
-    pub fn with_header(header: H, x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
+    pub(crate) fn with_header(header: H, x5chain: VecNonEmpty<BorrowingCertificate>) -> Self {
         Self { header, x5chain }
     }
 
