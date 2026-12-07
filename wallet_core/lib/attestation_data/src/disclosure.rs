@@ -638,7 +638,6 @@ mod test {
         ],
         vec![
             claim_path(&vec_nonempty!["family_name", "something"]),
-            claim_path(&vec_nonempty!["address"]),
             claim_path(&vec_nonempty!["address", "house_number", "something"]),
         ],
     )]
