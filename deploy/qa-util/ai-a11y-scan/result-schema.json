@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "required": ["violations", "incomplete"],
+  "additionalProperties": false,
+  "properties": {
+    "violations": { "$ref": "#/$defs/rules" },
+    "incomplete": { "$ref": "#/$defs/rules" }
+  },
+  "$defs": {
+    "impact": { "enum": ["critical", "serious", "moderate", "minor"] },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "impact", "tags", "description", "help", "nodes"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "impact": { "$ref": "#/$defs/impact" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "description": { "type": "string" },
+          "help": { "type": "string" },
+          "nodes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["target", "html", "impact", "failureSummary"],
+              "additionalProperties": false,
+              "properties": {
+                "target": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 1 },
+                "html": { "type": "string" },
+                "impact": { "$ref": "#/$defs/impact" },
+                "failureSummary": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
