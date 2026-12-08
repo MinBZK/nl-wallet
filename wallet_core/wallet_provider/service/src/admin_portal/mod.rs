@@ -544,10 +544,9 @@ where
         }
     }
 
-    /// Reports the logged-in user and CSRF token for `session_id`, not extending the session's expiry.
+    /// Returns the logged-in user and CSRF token and renews the session for the configured idle timeout.
     ///
-    /// Returns `Ok(None)` if there is no matching session, and `Err` if the session store could
-    /// not be reached, so callers can distinguish "not logged in" from a backend failure.
+    /// Returns `Ok(None)` if the session is missing or expired, and `Err` if the lookup or renewal fails.
     pub async fn authenticated_session(
         &self,
         session_id: &str,
@@ -555,7 +554,7 @@ where
         self.cleanup_expired().await;
 
         let session = self
-            .fetch_user_session(session_id, false)
+            .fetch_user_session(session_id, true)
             .await
             .inspect_err(|error| warn!("failed to extend admin portal session: {error}"))?;
 
@@ -1361,6 +1360,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         repository
             .expect_fetch_user_session()
+            .withf(|_, now, new_expires_at| *new_expires_at == Some(*now + Duration::from_mins(60)))
             .returning(move |_, _, _| Ok(Some(user_session.clone())));
 
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
