@@ -184,8 +184,8 @@ where
                 .reviewed_by_user_id
                 .as_ref()
                 .is_some_and(|reviewer| *reviewer == user.user_id)
-            || user.is_authorized_to(&Privilege::from(&task.payload))
-            || user.is_authorized_to(&Privilege::ShowAllTasks)
+            || user.is_authorized_to(Privilege::from(&task.payload))
+            || user.is_authorized_to(Privilege::ShowAllTasks)
         {
             Ok(task)
         } else {

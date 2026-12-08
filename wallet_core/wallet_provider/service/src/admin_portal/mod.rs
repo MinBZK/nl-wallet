@@ -67,10 +67,6 @@ static ADMIN_SCOPES: LazyLock<HashSet<Scope>> = LazyLock::new(|| {
     ])
 });
 
-#[derive(Debug, thiserror::Error)]
-#[error("unknown privilege: privilege_{0}")]
-pub struct UnknownPrivilege(String);
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, Display)]
 #[strum(serialize_all = "snake_case")]
 pub enum Privilege {
@@ -81,8 +77,8 @@ pub enum Privilege {
     ShowAllTasks,
 }
 
-impl From<&TaskType> for Privilege {
-    fn from(task_type: &TaskType) -> Self {
+impl From<TaskType> for Privilege {
+    fn from(task_type: TaskType) -> Self {
         match &task_type {
             TaskType::RevokeWallet => Self::RevokeWallet,
             TaskType::BlockUser => Self::BlockUser,
@@ -94,12 +90,7 @@ impl From<&TaskType> for Privilege {
 
 impl From<&TaskPayload> for Privilege {
     fn from(payload: &TaskPayload) -> Self {
-        match &payload {
-            TaskPayload::RevokeWallet(_) => Self::RevokeWallet,
-            TaskPayload::BlockUser(_) => Self::BlockUser,
-            TaskPayload::UnblockUser(_) => Self::UnblockUser,
-            TaskPayload::RevokeSolution(_) => Self::RevokeSolution,
-        }
+        payload.task_type().into()
     }
 }
 
@@ -128,8 +119,8 @@ impl MissingPrivileges {
 }
 
 impl LoggedInUser {
-    pub fn is_authorized_to(&self, privilege: &Privilege) -> bool {
-        self.privileges.contains(privilege)
+    pub fn is_authorized_to(&self, privilege: Privilege) -> bool {
+        self.privileges.contains(&privilege)
     }
 
     pub fn verify_authorized_to(&self, privilege: Privilege) -> Result<(), MissingPrivileges> {
@@ -151,7 +142,7 @@ impl LoggedInUser {
 
     /// The task types this user may create and review.
     pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> + '_ {
-        TaskType::iter().filter(|task_type| self.is_authorized_to(&task_type.into()))
+        TaskType::iter().filter(|task_type| self.is_authorized_to((*task_type).into()))
     }
 }
 
