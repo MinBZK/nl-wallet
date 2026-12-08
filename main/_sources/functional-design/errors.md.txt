@@ -155,7 +155,6 @@ An error occurred while verifying card(s) which was likely caused by the verifyi
 **Possible causes:**
 
 - The verifier is unreachable.
-- The verifier certificates are invalid, expired or revoked.
 - The verifier did not properly implement their part of the interface.
 - The verifier has made a configuration error.
 
