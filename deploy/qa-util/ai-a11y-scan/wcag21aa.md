@@ -1,30 +1,25 @@
 # WCAG 2.1 AA ruleset (native mobile)
 
-The checks `/a11y-scan` applies to each screen capture. This ruleset covers
-**every WCAG 2.1 success criterion at level A and AA** (50 criteria — the
-authoritative list is `wcag21-AA-full.json` in this directory, the W3C spec
-export). Each criterion is either an **active rule** the scan evaluates from a
-static capture, a **best-practice** rule (off by default), or **out of scope**
-because it cannot be judged from a single static page-source + screenshot pair
-(it needs a live, interacting session, time-based media, multiple screens, or a
-device setting change). The [Coverage map](#coverage-map) below lists all 50
-with their status; nothing is silently dropped.
+The checks the scan applies to each screen capture. This ruleset covers
+**every WCAG 2.1 success criterion at level A and AA** (50 criteria). Each
+criterion is either an **active rule** the scan evaluates from a static capture,
+a **best-practice** rule, or **out of scope** because it cannot be judged from a
+single static page-source + screenshot pair (it needs a live, interacting
+session, time-based media, multiple screens, or a device setting change). The
+[Coverage map](#coverage-map) below lists all 50 with their status.
 
 Where an [axe-core](https://github.com/dequelabs/axe-core) rule id exists for a
 check, findings use it so the report reads like axe output. Each finding is
 emitted with `id` (the axe-analogous rule id), `impact`
 (`critical` | `serious` | `moderate` | `minor`), and `tags` — always including
 `wcag2a`/`wcag2aa` as appropriate, the specific `wcagNNN` tag, and `wcag21aa`.
-Rules tagged `best-practice` run **by default** and are excluded only with
-`--no-best-practice`.
+Rules tagged `best-practice` always run.
 
 ## Axe rule catalog
 
-Every rule object the report emits — in `violations`, `incomplete`, `passes`,
-or `inapplicable` — carries axe's `description` and `help` strings alongside the
-`id`/`tags`/`impact` from the rule's own section below. This table is the source
-of those two strings; `helpUrl` is always
-`https://dequeuniversity.com/rules/axe/4.12/<id>?application=axeAPI`.
+Every rule object the report emits carries axe's `description` and `help`
+strings alongside the `id`/`tags`/`impact` from the rule's own section below.
+This table is the source of those two strings.
 
 | id | description | help |
 |----|-------------|------|
@@ -85,27 +80,14 @@ label) and `label`; state from `value`. Relevant attributes: element type
 `label`, `value`, `enabled`, `visible`, `accessible`, `x`/`y`/`width`/`height`
 (points).
 
-**Device metadata (`<platform>.<environment>.device.json`).** Written by
-`MobileActions.captureA11ySnapshot` once per platform **per environment**, so a
-platform normally has two: `android.browserstack.device.json` and
-`android.local-device.device.json`.
-
-```json
-{ "platform": "android", "environment": "browserstack", "geometry_unit": "px",
-  "scale": 3.5, "density_dpi": 560, "screen_width": 1264, "screen_height": 2780,
-  "device_model": "OnePlus 12R", "platform_version": "14" }
-```
-
-`scale` converts the page source's raw geometry into density-independent units
+**Geometry scale.** Each capture comes with the `scale` of the device it was
+taken on. `scale` converts the page source's raw geometry into density-independent units
 (`dp` on Android, `pt` on iOS, where `scale` is 1): **`dp = px / scale`**. Any
 rule comparing a measured size against a dp/pt threshold — `target-size` — must
 apply it. Rules that compare geometry only against *other* geometry on the same
 screen (overlap, reading order, a zero gap) need no conversion.
 
-There are two files per platform because the captures come from two test runs
-on different hardware. If a platform's files disagree on `scale`, the scale is
-**unavailable** for that platform — report `target-size` as `incomplete` rather
-than picking one.
+When the scale is **unavailable**, report `target-size` as `incomplete`.
 
 An element is **interactive** if Android `clickable="true"`/`focusable="true"`
 or the iOS type is a control (Button, Cell, TextField, Switch, Link, …). An
@@ -132,9 +114,8 @@ element is **visible** if Android `displayed="true"` and inside the screen
 
 ## Coverage map
 
-Status legend: **active** = evaluated by the rule named; **best-practice** =
-also evaluated by default, excluded only with `--no-best-practice`; **out of
-scope** = not judgeable from a static capture (reason given).
+Status legend: **active** = evaluated by the rule named; **out of scope** = not
+judgeable from a static capture (reason given).
 
 | SC | Level | Name | Status |
 |----|-------|------|--------|
@@ -392,13 +373,12 @@ Grouped by WCAG principle. Apply all of these on every run.
 
 ---
 
-## Best-practice rules (run by default; excluded only with `--no-best-practice`)
+## Best-practice rules
 
 Common mobile-accessibility expectations that are **not** WCAG 2.1 level AA
-success criteria (they are AAA, WCAG 2.2, or platform guidance). They **run by
-default** alongside the AA rules — in line with the aggressive reporting bias,
-we surface them so a human can triage. Pass `--no-best-practice` to drop them
-and keep the report strictly WCAG 2.1 AA.
+success criteria (they are AAA, WCAG 2.2, or platform guidance). They run
+alongside the AA rules — in line with the aggressive reporting bias, we surface
+them so a human can triage.
 
 ### target-size — 2.5.5 Target Size (AAA, 2.1) / 2.5.8 (AA, 2.2)
 
@@ -423,9 +403,8 @@ and keep the report strictly WCAG 2.1 AA.
   `{"width": 40, "height": 40, "unit": "dp", "scale": 2.625, "rawWidth": 105,
   "rawHeight": 105, "minSize": 48}`.
 
-- **no `scale` available:** if the device metadata is missing, unreadable, or
-  has no usable `scale`, do **not** guess a density and do **not** compare raw
-  pixels against 48. Emit a single `status=incomplete` for the screen with
+- **no `scale` available:** do **not** guess a density and do **not** compare
+  raw pixels against 48. Emit a single `status=incomplete` for the screen with
   `failureSummary` starting `Needs manual verification:` and explaining that
   target size could not be measured without the display density.
 
