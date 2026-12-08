@@ -222,7 +222,7 @@ where
                     .add(admin_task::Column::CreatedByUserId.ne(user_id))
                     .add(admin_task::Column::TaskType.is_in(authorized_task_types.iter().map(ToString::to_string)))
             }
-            TaskListView::AllReviewable => {
+            TaskListView::AllOpen => {
                 Condition::all().add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
             }
             TaskListView::AllCompleted => Condition::all().add(admin_task::Column::Status.is_in(

@@ -550,7 +550,7 @@ async fn test_reviewable_with_no_authorized_task_types_returns_empty(#[future(aw
 
 #[rstest]
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-async fn test_all_reviewable_returns_created_tasks_across_users_and_types_oldest_first(
+async fn test_all_open_returns_created_tasks_across_users_and_types_oldest_first(
     #[future(awt)]
     #[from(clean_db)]
     db: TestDatabase,
@@ -562,7 +562,7 @@ async fn test_all_reviewable_returns_created_tasks_across_users_and_types_oldest
     db.task_in(State::Withdrawn).await;
 
     let reviewable = db
-        .list(TaskListView::AllReviewable)
+        .list(TaskListView::AllOpen)
         .await
         .expect("should list all reviewable tasks");
 

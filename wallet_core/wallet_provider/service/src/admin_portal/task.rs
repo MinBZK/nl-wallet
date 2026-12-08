@@ -139,7 +139,7 @@ pub enum TaskListViewKind {
     Open,
     History,
     Reviewable,
-    AllReviewable,
+    AllOpen,
     AllCompleted,
 }
 
@@ -373,10 +373,10 @@ where
                 user_id,
                 authorized_task_types: user.authorized_task_types().collect(),
             },
-            TaskListViewKind::AllReviewable => {
+            TaskListViewKind::AllOpen => {
                 user.verify_authorized_to(Privilege::ShowAllTasks)
                     .map_err(ListTasksError::MissingPrivilege)?;
-                TaskListView::AllReviewable
+                TaskListView::AllOpen
             }
             TaskListViewKind::AllCompleted => {
                 user.verify_authorized_to(Privilege::ShowAllTasks)
@@ -1413,7 +1413,7 @@ mod tests {
         vec![],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
-    #[case::open(TaskListViewKind::AllReviewable, vec![Privilege::ShowAllTasks], TaskListView::AllReviewable)]
+    #[case::open(TaskListViewKind::AllOpen, vec![Privilege::ShowAllTasks], TaskListView::AllOpen)]
     #[case::open(TaskListViewKind::AllCompleted, vec![Privilege::ShowAllTasks], TaskListView::AllCompleted)]
     #[tokio::test]
     async fn list_tasks_queries_view_for_the_caller(
@@ -1436,7 +1436,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case::all_reviewable(TaskListViewKind::AllReviewable)]
+    #[case::all_open(TaskListViewKind::AllOpen)]
     #[case::all_completed(TaskListViewKind::AllCompleted)]
     #[tokio::test]
     async fn list_tasks_rejects_missing_privilege_to_see_all_tasks(
