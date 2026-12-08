@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::mem;
 use std::num::NonZeroUsize;
 
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use itertools::Either;
 use itertools::Itertools;
 use utils::vec_at_least::VecNonEmpty;
@@ -19,23 +19,23 @@ pub enum NormalizedTypeMetadataError {
     #[error(
         "claim selective disclosure option is inconsistent for vct \"{}\" at path {}",
         .0,
-        ClaimMetadata::path_to_string(.1.as_ref())
+        .1
     )]
-    InconsistentSelectiveDisclosure(String, VecNonEmpty<ClaimPath>),
+    InconsistentSelectiveDisclosure(String, SdJwtClaimsPathPointer),
 
     #[error(
         "extending mandatory option is inconsistent for vct \"{}\" at path {}",
         .0,
-        ClaimMetadata::path_to_string(.1.as_ref())
+        .1
     )]
-    InconsistentMandatory(String, VecNonEmpty<ClaimPath>),
+    InconsistentMandatory(String, SdJwtClaimsPathPointer),
 
     #[error(
         "metadata extension for vct \"{}\" missing claim(s) at path(s) {}",
         .0,
-        .1.iter().map(|path| ClaimMetadata::path_to_string(path.as_ref())).join(", ")
+        .1.iter().join(", ")
     )]
-    ExtensionMissingClaims(String, Vec<VecNonEmpty<ClaimPath>>),
+    ExtensionMissingClaims(String, Vec<SdJwtClaimsPathPointer>),
 
     #[error("found missing `svg_id`s: {}", .0.join(", "))]
     MissingSvgIds(Vec<String>),
@@ -157,13 +157,13 @@ impl ClaimMetadata {
         // indirection through the indices so we can use a reference to the claim path as the key.
         let mut extended_index_by_path = extended_claims_by_index
             .iter()
-            .map(|(index, claim)| (claim.path.as_ref(), *index))
+            .map(|(index, claim)| (&claim.path, *index))
             .collect::<HashMap<_, _>>();
 
         // For each extending claim, find the index into the extended claims vector that match the path, if present.
         let found_extended_indices = extending_claims
             .iter()
-            .map(|extending_claim| extended_index_by_path.remove(extending_claim.path.as_ref()))
+            .map(|extending_claim| extended_index_by_path.remove(&extending_claim.path))
             .collect_vec();
 
         // Finally combine the extended claims vector with the found indices to create a new vector with the merged
@@ -298,7 +298,7 @@ where
     extended_display
 }
 
-#[cfg(any(test, feature = "example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use utils::vec_nonempty;
 
@@ -339,7 +339,7 @@ mod example_constructors {
 mod tests {
     use std::assert_matches;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use rstest::rstest;
     use utils::vec_at_least::IntoNonEmptyIterator;
     use utils::vec_at_least::NonEmptyIterator;
@@ -357,8 +357,8 @@ mod tests {
     use crate::metadata::TypeMetadata;
     use crate::metadata::UncheckedTypeMetadata;
 
-    fn all_claim_paths(claims: &[ClaimMetadata]) -> Vec<&[ClaimPath]> {
-        claims.iter().map(|claim| claim.path.as_ref()).collect()
+    fn all_claim_paths(claims: &[ClaimMetadata]) -> Vec<&SdJwtClaimsPathPointer> {
+        claims.iter().map(|claim| &claim.path).collect()
     }
 
     #[test]
@@ -411,7 +411,7 @@ mod tests {
             normalized
                 .claims
                 .iter()
-                .find(|claim| claim.path.as_ref() == vec![ClaimPath::SelectByKey("birth_date".to_string())])
+                .find(|claim| claim.path == SdJwtClaimsPathPointer::from_keys(&["birth_date"]))
                 .unwrap()
                 .svg_id
                 .is_none()
@@ -420,7 +420,7 @@ mod tests {
             normalized
                 .claims
                 .iter()
-                .find(|claim| claim.path.as_ref() == vec![ClaimPath::SelectByKey("nickname".to_string())])
+                .find(|claim| claim.path == SdJwtClaimsPathPointer::from_keys(&["nickname"]))
                 .unwrap()
                 .svg_id
                 .as_deref(),
@@ -430,7 +430,7 @@ mod tests {
 
     fn claim_with_sd(sd: ClaimSelectiveDisclosureMetadata) -> ClaimMetadata {
         ClaimMetadata {
-            path: vec_nonempty![ClaimPath::SelectByKey("path".to_string())],
+            path: SdJwtClaimsPathPointer::from_keys(&["path"]),
             display: vec![],
             sd,
             mandatory: false,
@@ -489,7 +489,7 @@ mod tests {
         )
         .expect_err("extending claims should not succeed");
 
-        let expected_path = vec_nonempty![ClaimPath::SelectByKey("path".to_string())];
+        let expected_path = SdJwtClaimsPathPointer::from_keys(&["path"]);
         assert_matches!(
             error,
             NormalizedTypeMetadataError::InconsistentSelectiveDisclosure(vct, path)
@@ -499,7 +499,7 @@ mod tests {
 
     fn claim_with_single_key_path(path: String) -> ClaimMetadata {
         ClaimMetadata {
-            path: vec_nonempty![ClaimPath::SelectByKey(path)],
+            path: SdJwtClaimsPathPointer::new(path, Vec::new()),
             display: vec![],
             sd: ClaimSelectiveDisclosureMetadata::default(),
             mandatory: false,
@@ -524,8 +524,8 @@ mod tests {
         .expect_err("extending claims should not succeed");
 
         let expected_paths = vec![
-            vec_nonempty![ClaimPath::SelectByKey("path1".to_string())],
-            vec_nonempty![ClaimPath::SelectByKey("path3".to_string())],
+            SdJwtClaimsPathPointer::from_keys(&["path1"]),
+            SdJwtClaimsPathPointer::from_keys(&["path3"]),
         ];
         assert_matches!(
             error,
@@ -578,7 +578,7 @@ mod tests {
     fn test_normalized_type_metadata_optional_claim_display_metadata() {
         let metadata = UncheckedTypeMetadata {
             claims: vec![ClaimMetadata {
-                path: vec_nonempty![ClaimPath::SelectByKey("path".to_string())],
+                path: SdJwtClaimsPathPointer::from_keys(&["path"]),
                 display: vec![],
                 sd: ClaimSelectiveDisclosureMetadata::Allowed,
                 mandatory: false,
@@ -596,7 +596,7 @@ mod tests {
         // Create a metadata chain where the extension overwrites the `svg_id`,
         // but does not update the summary template accordingly.
         let claim = ClaimMetadata {
-            path: vec_nonempty![ClaimPath::SelectByKey("path".to_string())],
+            path: SdJwtClaimsPathPointer::from_keys(&["path"]),
             display: vec![ClaimDisplayMetadata {
                 locale: "en".to_string(),
                 label: "claim".to_string(),

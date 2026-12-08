@@ -69,7 +69,7 @@ struct SecureEnclaveKey: ~Copyable {
         case errSecItemNotFound:
             return nil
         default:
-            throw SecureEnclaveKeyError.fetch(errorMessage: self.errorMessage(for: status))
+            throw SecureEnclaveKeyError.fetch(status: status)
         }
 
         // swiftformat:disable redundantParens

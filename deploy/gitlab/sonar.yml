@@ -5,7 +5,7 @@
   variables:
     GIT_STRATEGY: clone
   before_script: |
-    if [[ $CI_PIPELINE_SOURCE == "merge_request_event" ]]; then
+    if [[ -n ${CI_MERGE_REQUEST_ID:-} ]]; then
       QUALITY_GATE_WAIT="true"
     else
       QUALITY_GATE_WAIT="false"
@@ -13,6 +13,7 @@
 
 sonar-rust:
   extends: .default-sonar
+  rules: !reference [.default-or-mr-rust, rules]
   needs:
     - job: lint-rust
       artifacts: true
@@ -41,11 +42,13 @@ sonar-rust:
 
 sonar-flutter:
   extends: .default-sonar
+  rules: !reference [test-flutter, rules]
   needs:
     - job: test-flutter
       artifacts: true
     - job: test-flutter-ui
       artifacts: true
+      optional: true
     - job: dependency-check
       artifacts: true
       optional: true
@@ -68,6 +71,7 @@ sonar-flutter:
 
 sonar-admin-portal:
   extends: .default-sonar
+  rules: !reference [.default-or-mr-admin, rules]
   needs:
     - job: build-admin-portal
       artifacts: true
@@ -86,6 +90,7 @@ sonar-admin-portal:
 
 sonar-wallet-web:
   extends: .default-sonar
+  rules: !reference [.default-or-mr-web, rules]
   needs:
     - job: build-wallet-web
       artifacts: true
@@ -104,7 +109,7 @@ sonar-wallet-web:
 
 sonar-ios:
   extends: .default-sonar
-  rules: !reference [test-ios-platform-support-device, rules]
+  rules: !reference [.default-or-mr-ios-platform-support, rules]
   needs:
     - job: test-ios-platform-support-device
       artifacts: true
@@ -125,6 +130,7 @@ sonar-ios:
 
 sonar-android:
   extends: .default-sonar
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   needs:
     - job: test-android
       artifacts: true

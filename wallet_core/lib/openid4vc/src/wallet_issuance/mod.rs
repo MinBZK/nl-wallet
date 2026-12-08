@@ -7,7 +7,7 @@ mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock;
 
 use std::collections::HashMap;

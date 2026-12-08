@@ -5,9 +5,7 @@ test-ios-platform-support-device:
   needs:
     - job: automation-tests-load-device-config
       artifacts: true
-  rules:
-    - !reference [.ios-device-rules, rules]
-    - !reference [.platform-support-ci-rules, rules]
+  rules: !reference [.default-or-mr-ios-platform-support, rules]
   before_script:
     - !reference [.install-ios-signing, before_script]
   script:
@@ -41,9 +39,7 @@ test-android-platform-support-device:
   needs:
     - job: automation-tests-load-device-config
       artifacts: true
-  rules:
-    - !reference [.android-device-rules, rules]
-    - !reference [.platform-support-ci-rules, rules]
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   before_script:
     - export PATH="$ANDROID_HOME/platform-tools:$HOME/.cargo/bin:$HOME/.rbenv/shims:$HOME/.rbenv/bin:$PATH"
     - bundle install

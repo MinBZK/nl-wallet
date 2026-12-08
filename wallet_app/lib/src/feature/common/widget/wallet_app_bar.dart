@@ -17,6 +17,7 @@ class WalletAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
   final bool automaticallyImplyLeading;
+  final double toolbarHeight;
 
   const WalletAppBar({
     this.title,
@@ -27,6 +28,7 @@ class WalletAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.bottom,
     this.automaticallyImplyLeading = true,
     this.leadingWidth,
+    this.toolbarHeight = kWalletAppBarHeight,
     super.key,
   }) : assert(
          progress == null || bottom == null,
@@ -44,7 +46,7 @@ class WalletAppBar extends StatelessWidget implements PreferredSizeWidget {
     final showBackButton = Navigator.of(context).canPop() && automaticallyImplyLeading;
     return AppBar(
       title: fadeInTitleOnScroll ? FadeInAtOffset(appearOffset: 40, visibleOffset: 80, child: title!) : title,
-      toolbarHeight: kWalletAppBarHeight,
+      toolbarHeight: toolbarHeight,
       actions: actions,
       leading: leading ?? (showBackButton ? const BackIconButton() : null),
       leadingWidth: leadingWidth,
@@ -70,8 +72,8 @@ class WalletAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize {
-    if (bottom != null) return Size.fromHeight(kWalletAppBarHeight + bottom!.preferredSize.height);
-    if (progress != null) return const Size.fromHeight(kWalletAppBarHeight + kWalletAppBarStepperHeight);
-    return const Size.fromHeight(kWalletAppBarHeight);
+    if (bottom != null) return Size.fromHeight(toolbarHeight + bottom!.preferredSize.height);
+    if (progress != null) return Size.fromHeight(toolbarHeight + kWalletAppBarStepperHeight);
+    return Size.fromHeight(toolbarHeight);
   }
 }

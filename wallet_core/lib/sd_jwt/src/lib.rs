@@ -168,7 +168,7 @@ pub mod key_binding_jwt;
 mod sd_alg;
 pub mod sd_jwt;
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples;
 
 #[cfg(any(test, feature = "test"))]
@@ -304,8 +304,8 @@ mod tests {
            |actual| assert_matches!(actual, ClaimError::UnexpectedElement(_, path) if path == vec![ClaimPath::SelectAll])
     )]
     #[case(all_claims(),
-           vec![ClaimPath::SelectByIndex(0)],
-           |actual| assert_eq!(actual, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByIndex(0)))
+           vec![ClaimPath::SelectByInteger(0)],
+           |actual| assert_eq!(actual, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByInteger(0)))
     )]
     #[case(all_claims(),
            vec![ClaimPath::SelectByKey("missing_root_value".to_string())],
@@ -380,15 +380,15 @@ mod tests {
             vec_nonempty![ClaimPath::SelectByKey("root_value".to_string())],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![ClaimPath::SelectByKey("root_array".to_string())],
             vec_nonempty![
@@ -398,17 +398,17 @@ mod tests {
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
@@ -422,15 +422,15 @@ mod tests {
         vec![
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![ClaimPath::SelectByKey("root_object".to_string())],
         ]
@@ -440,27 +440,27 @@ mod tests {
         vec![
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
         ]
     }

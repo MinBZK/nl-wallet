@@ -123,7 +123,7 @@ where
         Self { cache, client }
     }
 
-    #[cfg(any(test, feature = "mock"))]
+    #[cfg(any(test, feature = "test"))]
     pub fn new_without_caching(client: Arc<C>) -> Self {
         let cache = Cache::builder().max_capacity(0).build();
 

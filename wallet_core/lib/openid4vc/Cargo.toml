@@ -13,32 +13,29 @@ doctest = false
 [[test]]
 name = "disclosure"
 path = "tests/disclosure.rs"
-required-features = ["integration"]
+required-features = ["test"]
 
 [features]
 # Include implementations of the axum IntoResponse trait.
 axum = ["axum/json", "oauth/axum"]
 # Allow the disclosure return URL to use http://
 allow_insecure_url = ["http_utils/allow_insecure_url"]
-# Include mock implementations for testing
-mock = [
-    "attestation_data/mock",
+# Include mock implementations and miscellaneous test utilities
+test = [
+    "attestation_data/test",
     "crypto/generate",
-    "crypto/mock",
+    "crypto/test",
     "dep:mockall",
-    "oauth/mock",
-    "sd_jwt_vc_metadata/example_constructors",
-    "token_status_list/mock",
-    "wscd/mock",
+    "dep:parking_lot",
+    "jwt/test",
+    "oauth/test",
+    "sd_jwt_vc_metadata/test",
+    "token_status_list/test",
+    "tokio/macros",
+    "tokio/test-util",
+    "utils/test",
+    "wscd/test",
 ]
-# Include miscellaneous test utilities
-test = ["dep:parking_lot", "jwt/test", "oauth/test", "tokio/macros", "tokio/test-util", "utils/mock_time", "wscd/mock"]
-# All features needed to run the integration test
-integration = ["mock", "test"]
-# Credential payload examples
-example_credential_payloads = []
-# Offers example constructors
-example_constructors = []
 # Generate typescript bindings for wallet_web
 ts_rs = []
 
@@ -125,20 +122,18 @@ tracing-test.workspace = true
 ts-rs.workspace = true
 
 attestation_data = { path = "../attestation_data", features = [
-    "mock",
-    "example_credential_payloads",
-    "test_credential",
+    "test",
 ] }
-attestation_types = { path = "../attestation_types", features = ["test_pid_constants", "mock"] }
-crypto = { path = "../crypto", features = ["examples", "mock"] }
-dcql = { path = "../dcql", features = ["mock"] }
+attestation_types = { path = "../attestation_types", features = ["test"] }
+crypto = { path = "../crypto", features = ["test"] }
+dcql = { path = "../dcql", features = ["test"] }
 http.workspace = true
 http_utils = { path = "../http_utils", features = ["httpmock"] }
 jwt = { path = "../jwt", features = ["test"] }
-mdoc = { path = "../mdoc", features = ["mock_example_constructors"] }
-oauth = { path = "../oauth", features = ["mock", "test"] }
-sd_jwt = { path = "../sd_jwt", features = ["examples", "test"] }
-sd_jwt_vc_metadata = { path = "../sd_jwt_vc_metadata", features = ["example_constructors"] }
-token_status_list = { path = "../token_status_list", features = ["mock"] }
-utils = { path = "../utils", features = ["mock_time"] }
-wscd = { path = "../wscd", features = ["mock"] }
+mdoc = { path = "../mdoc", features = ["test"] }
+oauth = { path = "../oauth", features = ["test"] }
+sd_jwt = { path = "../sd_jwt", features = ["test"] }
+sd_jwt_vc_metadata = { path = "../sd_jwt_vc_metadata", features = ["test"] }
+token_status_list = { path = "../token_status_list", features = ["test"] }
+utils = { path = "../utils", features = ["test"] }
+wscd = { path = "../wscd", features = ["test"] }

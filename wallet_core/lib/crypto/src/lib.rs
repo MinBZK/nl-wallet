@@ -8,7 +8,7 @@ pub mod utils;
 pub mod wscd;
 pub mod x509;
 
-#[cfg(feature = "examples")]
+#[cfg(feature = "test")]
 pub mod examples;
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock_remote;

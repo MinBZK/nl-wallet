@@ -16,7 +16,6 @@ interface TaskResponseFields {
   reviewComment: string | null
   executedAt: string | null
   executionSuccessful: boolean | null
-  executionDetails: string | null
 }
 
 /** A task as returned by the wallet_provider `/admin-portal/tasks` endpoints. */

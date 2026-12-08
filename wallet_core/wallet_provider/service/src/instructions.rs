@@ -1362,7 +1362,7 @@ mod tests {
     use crypto::utils::random_bytes;
     use crypto::utils::random_string;
     use crypto::utils::sha256;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::model::wrapped_key::WrappedKey;
     use hsm::service::HsmError;
     use itertools::Itertools;

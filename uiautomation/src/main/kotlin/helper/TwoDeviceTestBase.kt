@@ -11,7 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import service.AppiumServiceProvider
 import util.TestInfoHandler.Companion.processTestInfo
 
-@ExtendWith(AllureReportExtension::class, IosFailureReportExtension::class)
+@ExtendWith(AllureReportExtension::class, FailureReportExtension::class)
 open class TwoDeviceTestBase {
 
     protected lateinit var sourceDriver: AppiumDriver

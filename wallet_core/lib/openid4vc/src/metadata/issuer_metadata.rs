@@ -55,6 +55,15 @@ use crate::jwe::JweCompressionAlgorithm;
 use crate::jwe::JweEncryptionAlgorithm;
 use crate::jwks::Jwks;
 
+#[derive(Debug, thiserror::Error)]
+pub enum CredentialConfigurationError {
+    #[error("negative array index in SD-JWT claim path: {}", .0.iter().map(ToString::to_string).join("/"))]
+    SdJwtNegativeArrayIndex(VecNonEmpty<ClaimPath>),
+
+    #[error("mdoc claim path does not start with a namespace and data element identifier: {}", .0.iter().map(ToString::to_string).join("/"))]
+    MdocInvalidPathPrefix(VecNonEmpty<ClaimPath>),
+}
+
 /// Represents a Credential Configuration Identifier as contained in the `credential_configurations_supported` section
 /// of the Issuer Metadata. This is a newtype around [`String`] that exists purely for semantic reasons.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, AsRef, From, Into, Display, Serialize, Deserialize)]
@@ -444,9 +453,67 @@ impl From<LogoMetadata> for Logo {
     }
 }
 
+/// Unchecked wire format type describing the metadata of a Credential.
+#[derive(Deserialize)]
+struct UncheckedCredentialConfiguration {
+    #[serde(flatten)]
+    pub format: CredentialFormat,
+
+    pub scope: Option<Scope>,
+
+    #[serde(flatten)]
+    pub cryptographic_binding: Option<CryptographicBinding>,
+
+    pub credential_metadata: Option<CredentialMetadata>,
+}
+
+impl TryFrom<UncheckedCredentialConfiguration> for CredentialConfiguration {
+    type Error = CredentialConfigurationError;
+
+    fn try_from(value: UncheckedCredentialConfiguration) -> Result<Self, Self::Error> {
+        let mut claim_paths = value
+            .credential_metadata
+            .iter()
+            .flat_map(|metadata| metadata.claims.iter().flatten())
+            .map(|claim| &claim.path);
+
+        match value.format {
+            // JSON claim paths should only select array elements by non-negative index.
+            CredentialFormat::SdJwt { .. } => {
+                if let Some(path) = claim_paths.find(|path| {
+                    path.iter()
+                        .any(|element| matches!(element, ClaimPath::SelectByInteger(index) if *index < 0))
+                }) {
+                    return Err(CredentialConfigurationError::SdJwtNegativeArrayIndex(path.clone()));
+                }
+            }
+            // mdoc claim paths should start with a namespace and a data element identifier.
+            CredentialFormat::MsoMdoc { .. } => {
+                if let Some(path) = claim_paths.find(|path| {
+                    !matches!(
+                        path.as_slice(),
+                        [ClaimPath::SelectByKey(_), ClaimPath::SelectByKey(_), ..]
+                    )
+                }) {
+                    return Err(CredentialConfigurationError::MdocInvalidPathPrefix(path.clone()));
+                }
+            }
+            CredentialFormat::Other { .. } => {}
+        }
+
+        Ok(Self {
+            format: value.format,
+            scope: value.scope,
+            cryptographic_binding: value.cryptographic_binding,
+            credential_metadata: value.credential_metadata,
+        })
+    }
+}
+
 /// Metadata about a specific Credential.
 #[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(try_from = "UncheckedCredentialConfiguration")]
 pub struct CredentialConfiguration {
     /// The format of this Credential, i.e., `jwt_vc_json` or `ldp_vc`. Depending on the format value, the object
     /// contains further elements defining the type and (optionally) particular claims the Credential MAY contain and
@@ -715,7 +782,7 @@ pub struct CredentialMetadata {
     pub claims: Option<VecNonEmpty<CredentialClaim>>,
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use attestation_data::metadata::AttestationClaims;
     use attestation_types::claim_path::ClaimPath;
@@ -782,11 +849,10 @@ mod example_constructors {
         pub fn new_mdoc_example_from_type_metadata(name_space: &str, type_metadata: &NormalizedTypeMetadata) -> Self {
             let claim_names = type_metadata
                 .claim_constraints()
-                .filter_map(|claim| claim.key_path())
-                .map(|path| *path.last())
+                .filter_map(|claim| claim.key_path().map(|path| path.last().to_string()))
                 .collect_vec();
 
-            Self::new_mdoc_example(name_space, &claim_names)
+            Self::new_mdoc_example(name_space, &claim_names.iter().map(String::as_str).collect_vec())
         }
 
         pub fn new_mdoc_example(name_space: &str, claim_names: &[&str]) -> Self {
@@ -939,7 +1005,7 @@ impl From<ClaimMetadata> for CredentialClaim {
             .ok();
 
         Self {
-            path: value.path,
+            path: value.path.into_vec_nonempty(),
             mandatory: value.mandatory,
             display,
         }
@@ -983,7 +1049,7 @@ impl CredentialMetadata {
 impl AttestationClaims for CredentialMetadata {
     fn claim_constraints(&self) -> impl Iterator<Item = ClaimConstraint<'_>> {
         self.claim_descriptions().map(|claim| ClaimConstraint {
-            path: &claim.path,
+            path: Cow::Borrowed(&claim.path),
             mandatory: claim.mandatory,
         })
     }
@@ -1025,6 +1091,7 @@ mod tests {
     use super::CoseAlgorithmIdentifier;
     use super::CredentialClaim;
     use super::CredentialConfiguration;
+    use super::CredentialConfigurationError;
     use super::CredentialDisplay;
     use super::CredentialFormat;
     use super::CredentialMetadata;
@@ -1036,6 +1103,7 @@ mod tests {
     use super::Logo;
     use super::NameLocale;
     use super::SignedIssuerMetadataPayload;
+    use super::UncheckedCredentialConfiguration;
     use crate::jwe::JweCompressionAlgorithm;
 
     #[derive(Clone, Copy)]
@@ -1792,6 +1860,96 @@ mod tests {
             type_metadata_uri.as_ref(),
             Some(&"https://example.com/type_metadata".parse().unwrap())
         );
+    }
+
+    fn credential_configuration_json(mut format: Value, path: &Value) -> Value {
+        format["credential_metadata"] = json!({ "claims": [{ "path": path }] });
+        format
+    }
+
+    fn sd_jwt_format() -> Value {
+        json!({ "format": "dc+sd-jwt", "vct": "com.example" })
+    }
+
+    fn mdoc_format() -> Value {
+        json!({ "format": "mso_mdoc", "doctype": "com.example" })
+    }
+
+    fn try_credential_configuration(
+        format: Value,
+        path: &Value,
+    ) -> Result<CredentialConfiguration, CredentialConfigurationError> {
+        let unchecked =
+            serde_json::from_value::<UncheckedCredentialConfiguration>(credential_configuration_json(format, path))
+                .expect("deserializing UncheckedCredentialConfiguration should succeed");
+
+        CredentialConfiguration::try_from(unchecked)
+    }
+
+    #[rstest]
+    #[case::sd_jwt_key(sd_jwt_format(), json!(["nationalities"]))]
+    #[case::sd_jwt_index(sd_jwt_format(), json!(["nationalities", 0]))]
+    #[case::sd_jwt_select_all(sd_jwt_format(), json!(["nationalities", null]))]
+    #[case::mdoc_data_element(mdoc_format(), json!(["com.example", "family_name"]))]
+    #[case::mdoc_text_key(mdoc_format(), json!(["com.example", "address", "street"]))]
+    #[case::mdoc_index(mdoc_format(), json!(["com.example", "nationalities", 0]))]
+    #[case::mdoc_negative_key(mdoc_format(), json!(["com.example", "address", -1]))]
+    #[case::mdoc_select_all(mdoc_format(), json!(["com.example", "nationalities", null, "code"]))]
+    #[case::other_format(json!({ "format": "jwt_vc_json" }), json!(["nationalities", -1]))]
+    fn test_credential_configuration_accepts_claim_path(#[case] format: Value, #[case] path: Value) {
+        let _ = try_credential_configuration(format, &path).expect("claim path should be accepted");
+    }
+
+    #[rstest]
+    #[case::trailing(json!(["nationalities", -1]))]
+    #[case::nested(json!(["degrees", -2, "type"]))]
+    fn test_sd_jwt_credential_configuration_rejects_negative_array_index(#[case] path: Value) {
+        let error =
+            try_credential_configuration(sd_jwt_format(), &path).expect_err("negative array index should be rejected");
+
+        assert_matches!(
+            error,
+            CredentialConfigurationError::SdJwtNegativeArrayIndex(error_path)
+                if serde_json::to_value(&error_path).unwrap() == path
+        );
+    }
+
+    #[rstest]
+    #[case::namespace_only(json!(["com.example"]))]
+    #[case::integer_namespace(json!([0, "family_name"]))]
+    #[case::null_namespace(json!([null, "family_name"]))]
+    #[case::integer_data_element(json!(["com.example", 0]))]
+    #[case::negative_data_element(json!(["com.example", -1]))]
+    #[case::null_data_element(json!(["com.example", null, "street"]))]
+    fn test_mdoc_credential_configuration_rejects_invalid_path_prefix(#[case] path: Value) {
+        let error =
+            try_credential_configuration(mdoc_format(), &path).expect_err("invalid path prefix should be rejected");
+
+        assert_matches!(
+            error,
+            CredentialConfigurationError::MdocInvalidPathPrefix(error_path)
+                if serde_json::to_value(&error_path).unwrap() == path
+        );
+    }
+
+    #[rstest]
+    #[case::sd_jwt(sd_jwt_format(), json!(["nationalities", -1]))]
+    #[case::mdoc(mdoc_format(), json!(["com.example"]))]
+    fn test_credential_configuration_deserialization_checks_claim_paths(#[case] format: Value, #[case] path: Value) {
+        let _ = serde_json::from_value::<CredentialConfiguration>(credential_configuration_json(format, &path))
+            .expect_err("deserializing CredentialConfiguration should fail");
+    }
+
+    #[rstest]
+    #[case::valid(json!(["nationalities", 0]), true)]
+    #[case::invalid(json!(["nationalities", -1]), false)]
+    fn test_issuer_metadata_deserialization_checks_claim_paths(#[case] path: Value, #[case] expected_valid: bool) {
+        let mut json = issuer_metadata_json();
+        json["credential_configurations_supported"]["config"] = credential_configuration_json(sd_jwt_format(), &path);
+
+        let result = serde_json::from_value::<IssuerMetadata>(json);
+
+        assert_eq!(result.is_ok(), expected_valid);
     }
 
     /// Metadata that describes no claims cannot validate any attributes, regardless of its display properties.

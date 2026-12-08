@@ -11,6 +11,8 @@ pub enum KeyStoreError {
     KeyError { reason: String },
     #[error("bridging error: {reason}")]
     BridgingError { reason: String },
+    #[error("key interaction not allowed while the device is locked")]
+    DeviceLocked,
 }
 
 // this is required to catch UnexpectedUniFFICallbackError

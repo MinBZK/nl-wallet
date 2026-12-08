@@ -187,7 +187,7 @@ mod test {
     }
 }
 
-#[cfg(any(test, feature = "mock_example_constructors"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use attestation_types::status_claim::StatusListClaim;

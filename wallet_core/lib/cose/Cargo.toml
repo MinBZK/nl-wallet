@@ -35,6 +35,6 @@ rsa.workspace = true
 rstest.workspace = true
 tokio = { workspace = true, features = ["macros"] }
 
-crypto = { path = "../crypto", features = ["generate", "mock"] }
+crypto = { path = "../crypto", features = ["generate", "test"] }
 mdoc_derive.path = "../mdoc/mdoc_derive"
-utils = { path = "../utils", features = ["mock_time"] }
+utils = { path = "../utils", features = ["test"] }

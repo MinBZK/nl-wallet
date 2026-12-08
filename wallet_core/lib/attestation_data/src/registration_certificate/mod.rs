@@ -29,7 +29,7 @@ pub use validation::MultiLanguageStringSetValidationError;
 pub use validation::RegistrationCertificateValidationError;
 pub use validation::SubjectType;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock;
 
 #[cfg(test)]

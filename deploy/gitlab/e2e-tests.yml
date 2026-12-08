@@ -15,7 +15,7 @@ automation-compile-check:
   extends: .automation-cache
   stage: test
   needs: []
-  rules: !reference [.merge-request, rules]
+  rules: !reference [.merge-request-ui-automation, rules]
   script:
     - java -version
     - cd uiautomation

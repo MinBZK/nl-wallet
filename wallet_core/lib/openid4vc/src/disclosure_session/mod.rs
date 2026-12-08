@@ -37,7 +37,7 @@ mod message_client;
 mod session;
 mod uri_source;
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock;
 
 /// Trust anchors for authenticating the verifier and validating its registration certificate.

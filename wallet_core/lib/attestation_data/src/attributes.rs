@@ -317,7 +317,7 @@ impl Attributes {
                     .key_path()
                     .is_some_and(|path| flattened_attributes.contains_key(&path))
             })
-            .map(|claim| claim.path.clone())
+            .map(|claim| claim.path.as_ref().clone())
             .collect_vec();
 
         if !missing_mandatory.is_empty() {
@@ -562,7 +562,7 @@ pub enum AttributesHandlingError {
     ClaimAlreadyExists,
 }
 
-#[cfg(any(test, feature = "example_credential_payloads"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::claim_path::ClaimPath;
     use indexmap::IndexMap;
@@ -614,7 +614,7 @@ mod examples {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ADDRESS_GROUP;
@@ -945,7 +945,7 @@ pub mod test {
         Ok(None))
     ]
     #[case(vec_nonempty![ClaimPath::SelectByKey("house".to_string())], Ok(None))]
-    #[case(vec_nonempty![ClaimPath::SelectByIndex(1)], Err(AttributesHandlingError::InvalidClaimPath))]
+    #[case(vec_nonempty![ClaimPath::SelectByInteger(1)], Err(AttributesHandlingError::InvalidClaimPath))]
     #[case(vec_nonempty![ClaimPath::SelectAll], Err(AttributesHandlingError::InvalidClaimPath))]
     fn test_attributes_get_and_has_claim_paths(
         #[case] claim_paths: VecNonEmpty<ClaimPath>,
@@ -1009,7 +1009,7 @@ pub mod test {
         Err(AttributesHandlingError::ClaimAlreadyExists)
     )]
     #[case(
-        vec![ClaimPath::SelectByIndex(0)],
+        vec![ClaimPath::SelectByInteger(0)],
         Err(AttributesHandlingError::InvalidClaimPath)
     )]
     #[case(
@@ -1048,7 +1048,7 @@ pub mod test {
             vec_nonempty![ClaimPath::SelectByKey("address".to_string()), ClaimPath::SelectByKey("street".to_string())],
             vec_nonempty![ClaimPath::SelectAll],
             vec_nonempty![ClaimPath::SelectByKey("country".to_string()), ClaimPath::SelectByKey("iso".to_string())],
-            vec_nonempty![ClaimPath::SelectByIndex(0)],
+            vec_nonempty![ClaimPath::SelectByInteger(0)],
             vec_nonempty![ClaimPath::SelectByKey("address".to_string()), ClaimPath::SelectByKey("state".to_string())],
         ],
         IndexMap::from([

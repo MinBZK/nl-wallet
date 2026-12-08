@@ -408,42 +408,31 @@ where
             return Ok(task);
         }
 
-        let (execution_successful, execution_details) = match &task.payload {
+        let execution_successful = match &task.payload {
             TaskPayload::RevokeWallet(revoke_wallet_parameters) => {
                 let wallet_ids = revoke_wallet_parameters.wallet_ids.iter().cloned().collect();
-                match revoke_wallets(task.id, &wallet_ids, approver, user_state, &self.time, audit_log).await {
-                    Ok(revoked_count) => (true, format!("revoked {revoked_count} wallet(s)")),
-                    Err(error) => (false, error.to_string()),
-                }
+                revoke_wallets(task.id, &wallet_ids, approver, user_state, &self.time, audit_log)
+                    .await
+                    .is_ok()
             }
             TaskPayload::BlockUser(block_user_parameters) => {
                 let recovery_codes = &block_user_parameters.recovery_codes;
-                match block_users(task.id, approver, recovery_codes, user_state, &self.time, audit_log).await {
-                    Ok(revoked_wallets) => (true, format!("revoked {revoked_wallets} wallet(s)")),
-                    Err(error) => (false, error.to_string()),
-                }
+                block_users(task.id, approver, recovery_codes, user_state, &self.time, audit_log)
+                    .await
+                    .is_ok()
             }
             TaskPayload::UnblockUser(parameters) => {
                 let recovery_codes = &parameters.recovery_codes;
-                match unblock_users(task.id, approver, recovery_codes, user_state, audit_log).await {
-                    Ok(unblocked_codes) => (
-                        true,
-                        format!(
-                            "unblocked {unblocked_codes} recovery code(s) excluding those that were already allowed"
-                        ),
-                    ),
-                    Err(error) => (false, error.to_string()),
-                }
+                unblock_users(task.id, approver, recovery_codes, user_state, audit_log)
+                    .await
+                    .is_ok()
             }
             TaskPayload::RevokeSolution(_) => {
                 // Because task creation is blocked by this as well, this is a hard error.
                 if !self.revoke_solution_enabled {
                     return Err(ExecuteTaskError::RevokeSolutionDisabled);
                 }
-                match revoke_solution(task.id, approver, user_state, audit_log).await {
-                    Ok(()) => (true, "revoked solution".to_string()),
-                    Err(error) => (false, error.to_string()),
-                }
+                revoke_solution(task.id, approver, user_state, audit_log).await.is_ok()
             }
         };
 
@@ -451,7 +440,6 @@ where
             task_id,
             executed_at: self.time.generate(),
             execution_successful,
-            execution_details,
         };
         let task = self
             .repository
@@ -549,7 +537,7 @@ mod tests {
     use chrono::Utc;
     use crypto::kid::Kid;
     use crypto::trust_anchor::TrustAnchors;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::service::HsmError;
     use p256::ecdsa::SigningKey;
     use rstest::fixture;
@@ -706,7 +694,6 @@ mod tests {
             State::Executed => AdminTask {
                 executed_at: Some(DateTime::UNIX_EPOCH),
                 execution_successful: Some(true),
-                execution_details: Some("executed".to_string()),
                 ..reviewed(ReviewVerdict::Approve)
             },
         }
@@ -742,7 +729,6 @@ mod tests {
                 Ok(Some(AdminTask {
                     executed_at: Some(execution.executed_at),
                     execution_successful: Some(execution.execution_successful),
-                    execution_details: Some(execution.execution_details),
                     ..task
                 }))
             });
@@ -1369,9 +1355,9 @@ mod tests {
     }
 
     #[rstest]
-    #[case::successful(&["wallet-1"], None, true, "revoked 1 wallet(s)")]
-    #[case::already_revoked(&["wallet-1"], Some(0), true, "revoked 0 wallet(s)")]
-    #[case::unknown_wallet(&[], None, false, "wallet ID not found")]
+    #[case::successful(&["wallet-1"], None, true)]
+    #[case::already_revoked(&["wallet-1"], Some(0), true)]
+    #[case::unknown_wallet(&[], None, false)]
     #[tokio::test]
     async fn execute_task_stores_revocation_result(
         now: DateTime<Utc>,
@@ -1379,7 +1365,6 @@ mod tests {
         #[case] existing_wallet_ids: &'static [&'static str],
         #[case] revoked_count: Option<u64>,
         #[case] expected_successful: bool,
-        #[case] expected_details: &str,
     ) {
         let approved = task_in(State::Approved, task_id);
         let mut repository = MockAdminPortalRepository::new();
@@ -1395,7 +1380,6 @@ mod tests {
 
         assert_eq!(executed.executed_at, Some(now));
         assert_eq!(executed.execution_successful, Some(expected_successful));
-        assert!(executed.execution_details.unwrap().contains(expected_details));
         assert!(audit_log.contains_match(|log: &String| log.contains("wallet_ids")));
     }
 
@@ -1424,7 +1408,6 @@ mod tests {
             .expect("task should be executed");
 
         assert_eq!(executed.execution_successful, Some(true));
-        assert_eq!(executed.execution_details.as_deref(), Some("revoked 2 wallet(s)"));
         assert!(audit_log.contains_match(|log: &String| log.contains("recovery_codes")));
     }
 
@@ -1503,15 +1486,14 @@ mod tests {
     }
 
     #[rstest]
-    #[case::success(false, true, "revoked solution")]
-    #[case::publication_failure(true, false, "error revoking WIA: publication failed")]
+    #[case::success(false, true)]
+    #[case::publication_failure(true, false)]
     #[tokio::test]
     async fn execute_revoke_solution_stores_result(
         now: DateTime<Utc>,
         task_id: Uuid,
         #[case] fail: bool,
         #[case] expected_successful: bool,
-        #[case] expected_details: &str,
     ) {
         let approved = AdminTask {
             payload: TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
@@ -1547,24 +1529,18 @@ mod tests {
         assert!(user_state.flags.solution_is_revoked());
         assert_eq!(executed.executed_at, Some(now));
         assert_eq!(executed.execution_successful, Some(expected_successful));
-        assert_eq!(executed.execution_details.as_deref(), Some(expected_details));
         assert!(audit_log.contains_match(|log: &String| log.contains(&task_id.to_string())));
     }
 
     #[rstest]
-    #[case::unblocked(
-        Ok(2),
-        true,
-        "unblocked 2 recovery code(s) excluding those that were already allowed"
-    )]
-    #[case::storage_error(Err(PersistenceError::NoRowsUpdated), false, "persistence error")]
+    #[case::unblocked(Ok(2), true)]
+    #[case::storage_error(Err(PersistenceError::NoRowsUpdated), false)]
     #[tokio::test]
     async fn execute_task_stores_unblock_user_result(
         now: DateTime<Utc>,
         task_id: Uuid,
         #[case] allowed: Result<u64, PersistenceError>,
         #[case] expected_successful: bool,
-        #[case] expected_details: &str,
     ) {
         let approved = AdminTask {
             payload: unblock_user_payload(&["recovery-code-1", "recovery-code-2"]),
@@ -1582,7 +1558,6 @@ mod tests {
             .expect("task should be executed");
 
         assert_eq!(executed.execution_successful, Some(expected_successful));
-        assert!(executed.execution_details.unwrap().contains(expected_details));
         assert!(audit_log.contains_match(|log: &String| log.contains("recovery_codes")));
     }
 

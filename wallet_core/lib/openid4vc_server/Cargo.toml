@@ -94,6 +94,6 @@ attestation_types.path = "../attestation_types"
 http_utils = { path = "../http_utils", features = ["client"] }
 jwe.path = "../jwe"
 jwt.path = "../jwt"
-openid4vc = { path = "../openid4vc", features = ["mock", "test"] }
+openid4vc = { path = "../openid4vc", features = ["test"] }
 sd_jwt_vc_metadata.path = "../sd_jwt_vc_metadata"
-wscd = { path = "../wscd", features = ["mock"] }
+wscd = { path = "../wscd", features = ["test"] }

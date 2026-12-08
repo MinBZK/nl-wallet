@@ -18,7 +18,7 @@ use crypto::x509::DistinguishedName;
 use db_test::DbName;
 use db_test::DbSetup;
 use hsm::keys::HsmEcdsaKey;
-use hsm::model::TestHsm;
+use hsm::model::test::TestHsm;
 use hsm::service::Pkcs11Hsm;
 use hsm::test::HsmSetup;
 use http_utils::reqwest::test::get_test_trust_anchor;

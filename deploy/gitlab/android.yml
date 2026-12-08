@@ -16,7 +16,7 @@ test-android:
   tags:
     - linux
   extends: .android-cache
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   stage: test
   needs: []
   artifacts:
@@ -75,6 +75,8 @@ test-android:
       artifacts: false
     - job: test-android
       artifacts: false
+      # The Flutter and Rust checks cover every MR that includes this build. The emulator has narrower path rules.
+      optional: true
     - job: test-rust-compilation-android
       artifacts: false
   artifacts:
@@ -131,7 +133,7 @@ test-android:
 
 build-android-app-ont:
   extends: [.env-k8s, .build-android-app]
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-android-app, needs]
     - job: build-env-ont

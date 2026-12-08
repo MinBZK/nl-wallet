@@ -108,7 +108,6 @@ pub struct AdminTask {
     pub review_comment: Option<String>,
     pub executed_at: Option<DateTime<Utc>>,
     pub execution_successful: Option<bool>,
-    pub execution_details: Option<String>,
 }
 
 /// Command to create a new [`AdminTask`].
@@ -141,7 +140,6 @@ impl From<CreateAdminTask> for AdminTask {
             review_comment: None,
             executed_at: None,
             execution_successful: None,
-            execution_details: None,
         }
     }
 }
@@ -171,7 +169,6 @@ pub struct ExecuteAdminTask {
     pub task_id: Uuid,
     pub executed_at: DateTime<Utc>,
     pub execution_successful: bool,
-    pub execution_details: String,
 }
 
 /// Request model for task lists

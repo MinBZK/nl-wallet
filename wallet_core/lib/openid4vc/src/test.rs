@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use attestation_data::attributes::Attribute;
 use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
 use attestation_types::status_claim::StatusClaim;
@@ -42,7 +42,6 @@ use utils::date_time_seconds::DateTimeSeconds;
 use utils::generator::Generator;
 use utils::generator::TimeGenerator;
 use utils::vec_at_least::VecNonEmpty;
-use utils::vec_nonempty;
 use uuid::Uuid;
 
 use crate::authorization::VciAuthorizationRequest;
@@ -89,7 +88,7 @@ fn mock_claims(required_attr: &str) -> Vec<ClaimMetadata> {
     MOCK_ATTRS
         .iter()
         .map(|(key, _)| ClaimMetadata {
-            path: vec_nonempty![ClaimPath::SelectByKey(key.to_string())],
+            path: SdJwtClaimsPathPointer::new(key.to_string(), Vec::new()),
             display: vec![ClaimDisplayMetadata {
                 locale: "en".to_string(),
                 label: key.to_string(),

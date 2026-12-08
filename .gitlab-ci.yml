@@ -43,32 +43,16 @@ variables:
 
 .default-branch:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "parent_pipeline"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - &default-branch
+      if:
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule" &&
+        $CI_PIPELINE_SOURCE != "parent_pipeline"
       variables:
         CACHE_POLICY: pull-push
 
 .default-branch-manual:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "parent_pipeline"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      variables:
-        CACHE_POLICY: pull-push
-      when: manual
-      # jobs that have "when: manual" in rules are non optional in Gitlab CI/CD
-      allow_failure: true
-
-.merge-request:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
-
-.merge-request-manual:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
+    - <<: *default-branch
       when: manual
       # jobs that have "when: manual" in rules are non optional in Gitlab CI/CD
       allow_failure: true
@@ -77,16 +61,19 @@ variables:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request, rules]
+    - !reference [.full-mr-child, rules]
 
 .default-or-merge-request-manual:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request-manual, rules]
+    - !reference [.full-mr-child-manual, rules]
 
 .default-manual-or-merge-request-manual:
   rules:
     - !reference [.default-branch-manual, rules]
     - !reference [.merge-request-manual, rules]
+    - !reference [.full-mr-child-manual, rules]
 
 .on-schedule-automation:
   rules:

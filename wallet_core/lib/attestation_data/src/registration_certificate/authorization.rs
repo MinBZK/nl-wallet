@@ -181,7 +181,7 @@ fn claim_is_authorized(requested: &ClaimsQuery, authorized: &ClaimsQuery) -> boo
                 requested == authorized
                     || matches!(
                         (requested, authorized),
-                        (ClaimPath::SelectByIndex(_), ClaimPath::SelectAll)
+                        (ClaimPath::SelectByInteger(index), ClaimPath::SelectAll) if *index >= 0
                     )
             });
     if !path_is_authorized {
@@ -377,6 +377,7 @@ mod tests {
     #[case::nested_wildcards(json!(["items", null, "names", null]), json!(["items", 2, "names", 1]), true)]
     #[case::index_does_not_allow_wildcard(json!(["items", 2]), json!(["items", null]), false)]
     #[case::different_indices(json!(["items", 2]), json!(["items", 3]), false)]
+    #[case::wildcard_does_not_allow_negative_integer(json!(["items", null]), json!(["items", -1]), false)]
     #[case::wildcard_does_not_allow_key(json!(["items", null]), json!(["items", "2"]), false)]
     #[case::key_does_not_allow_index(json!(["items", "2"]), json!(["items", 2]), false)]
     #[case::different_parent(json!(["items", null]), json!(["other", 2]), false)]

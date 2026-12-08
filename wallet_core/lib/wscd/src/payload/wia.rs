@@ -236,7 +236,7 @@ impl WiaDisclosure {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 mod mock {
     use super::WiaWalletInfo;
 

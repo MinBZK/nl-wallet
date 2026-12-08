@@ -246,7 +246,7 @@ mod test {
             encoder
                 .conceal(vec_nonempty![
                     ClaimPath::SelectByKey(String::from("claim2")),
-                    ClaimPath::SelectByIndex(2),
+                    ClaimPath::SelectByInteger(2),
                 ],)
                 .unwrap_err(),
             EncoderError::ClaimStructure(ClaimError::IndexOutOfBounds(2, _))
@@ -268,7 +268,7 @@ mod test {
             encoder
                 .conceal(vec_nonempty![
                     ClaimPath::SelectByKey(String::from("claim12")),
-                    ClaimPath::SelectByIndex(0),
+                    ClaimPath::SelectByInteger(0),
                 ])
                 .unwrap_err(),
             EncoderError::ClaimStructure(ClaimError::ParentNotFound(_))

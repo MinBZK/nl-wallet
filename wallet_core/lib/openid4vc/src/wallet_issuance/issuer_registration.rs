@@ -85,7 +85,7 @@ impl IssuerRegistration {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 impl IssuerRegistration {
     pub fn new_mock() -> Self {
         use std::sync::Arc;
