@@ -638,7 +638,7 @@ pub(crate) mod test_support {
     use super::LoggedInUser;
     use crate::admin_portal::Privilege;
 
-    /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, authorized for `task_types`.
+    /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, and the given `privileges`.
     pub(crate) fn user(user_id: &str, privileges: Vec<Privilege>) -> LoggedInUser {
         LoggedInUser {
             user_id: user_id.to_string(),
@@ -924,7 +924,6 @@ yP3ST1F3e7Cha7l54e71Lg==
             "privilege_unblock_user".to_string(),
             "privilege_revoke_solution".to_string(),
             "privilege_show_all_tasks".to_string(),
-            "privilege_show_all_tasks".to_string(),
             "privilege_ShowAllTasks".to_string(),
             "privilege_unknown".to_string(),
             "show_all_tasks".to_string(),
@@ -970,7 +969,7 @@ yP3ST1F3e7Cha7l54e71Lg==
     }
 
     #[test]
-    fn verify_authorized_to_any_of_accepts_any_of_task_types() {
+    fn verify_authorized_to_any_of_accepts_any_of_privileges() {
         let user = user("user-1", vec![Privilege::UnblockUser]);
 
         assert!(

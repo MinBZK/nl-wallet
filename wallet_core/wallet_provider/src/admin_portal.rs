@@ -752,13 +752,8 @@ mod tests {
         let response = serde_json::to_value(MeResponse::from(user)).unwrap();
         assert_eq!(response["displayName"], "User One");
         assert_eq!(
-            response["privileges"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|value| value.as_str().unwrap())
-                .collect::<HashSet<_>>(),
-            HashSet::from(["revoke_wallet", "show_all_tasks"])
+            response["privileges"],
+            serde_json::json!(["revoke_wallet", "show_all_tasks"])
         );
     }
 
@@ -1361,7 +1356,7 @@ mod http_tests {
     #[serial_test::serial(hsm)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn check_wallet_rejects_missing_privilege_with_forbidden() {
-        let response = check_wallet_with("wallet-1", HashSet::from([])).await;
+        let response = check_wallet_with("wallet-1", HashSet::new()).await;
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }

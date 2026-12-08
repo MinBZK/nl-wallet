@@ -1413,8 +1413,8 @@ mod tests {
         vec![],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
-    #[case::open(TaskListViewKind::AllOpen, vec![Privilege::ShowAllTasks], TaskListView::AllOpen)]
-    #[case::open(TaskListViewKind::AllCompleted, vec![Privilege::ShowAllTasks], TaskListView::AllCompleted)]
+    #[case::all_open(TaskListViewKind::AllOpen, vec![Privilege::ShowAllTasks], TaskListView::AllOpen)]
+    #[case::all_completed(TaskListViewKind::AllCompleted, vec![Privilege::ShowAllTasks], TaskListView::AllCompleted)]
     #[tokio::test]
     async fn list_tasks_queries_view_for_the_caller(
         now: DateTime<Utc>,
@@ -1755,7 +1755,7 @@ mod tests {
     #[case::creator(CREATOR, vec![], State::Created(TaskType::RevokeWallet))]
     #[case::reviewer(REVIEWER, vec![], State::Approved(TaskType::RevokeWallet))]
     #[case::privileged_user("user-3", vec![Privilege::RevokeWallet], State::Created(TaskType::RevokeWallet))]
-    #[case::privileged_user("user-3", vec![Privilege::ShowAllTasks], State::Created(TaskType::RevokeWallet))]
+    #[case::teamleader("user-3", vec![Privilege::ShowAllTasks], State::Created(TaskType::RevokeWallet))]
     #[tokio::test]
     async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] privileges: Vec<Privilege>, #[case] state: State) {
         let id = Uuid::new_v4();
