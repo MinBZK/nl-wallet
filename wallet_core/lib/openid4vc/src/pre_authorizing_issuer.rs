@@ -164,6 +164,7 @@ mod tests {
     use crate::credential_offer::CredentialOfferContainer;
     use crate::issuer::AuthCodeIssued;
     use crate::issuer::AuthRequestValues;
+    use crate::issuer::CREDENTIAL_OFFER_ENDPOINT_PATH;
     use crate::issuer::Grant;
     use crate::issuer::IssuanceData;
     use crate::issuer::IssuanceError;
@@ -239,6 +240,10 @@ mod tests {
             }
             CredentialOfferContainer::CredentialOfferUri(uri) => {
                 let pre_authorized_code = uri.as_url().path_segments().unwrap().next_back().unwrap();
+                assert_eq!(
+                    uri.as_url().as_str(),
+                    format!("https://example.com/issuance/{CREDENTIAL_OFFER_ENDPOINT_PATH}/{pre_authorized_code}")
+                );
 
                 pre_authorized_code.to_string().into()
             }
