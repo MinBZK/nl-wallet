@@ -60,6 +60,10 @@ class UserLocksWalletTests : TestBase() {
     fun verifyAppLocksAfterBackground(testInfo: TestInfo) {
         setUp(testInfo)
         OnboardingNavigator().toScreen(OnboardingNavigatorScreen.PersonalizePidPreview)
+        assertTrue(
+            personalizePidPreviewScreen.visible(),
+            "personalize pid preview screen is not visible before background"
+        )
         personalizePidPreviewScreen.putAppInBackground(125)
         pinScreen.switchToNativeContext()
         assertTrue(pinScreen.pinScreenVisible(), "pin screen is not visible")

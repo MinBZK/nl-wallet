@@ -24,6 +24,9 @@ class DisclosureApproveOrganizationScreen : MobileActions() {
     private val bottomSheetConfirmStopButton = l10n.getString("disclosureStopSheetPositiveCta")
     private val disclosureSuccessPageToDashboardCta = l10n.getString("disclosureSuccessPageToDashboardCta")
     private val toDashboardButton = l10n.getString("disclosureSuccessPageToDashboardCta")
+    private val successPageTitle = l10n.getString("disclosureSuccessPageTitle")
+    private val stoppedPageTitle = l10n.getString("disclosureStoppedPageTitle")
+    private val stopSheetTitle = l10n.getString("disclosureStopSheetTitle")
 
     fun login() = clickElementWithText(loginButton)
 
@@ -131,9 +134,22 @@ class DisclosureApproveOrganizationScreen : MobileActions() {
         clickElementContainingText(cardIdentifier)
     }
 
+    fun swapCardToOfferedCard(cardIdentifiers: List<String>): String {
+        val offered = cardIdentifiers.first { elementContainingTextVisible(it, 2) }
+        swapCardTo(offered)
+        return offered
+    }
+
     fun stop() = clickElementWithText(stopButton)
 
-    fun bottomSheetConfirmStop() = clickElementWithText(bottomSheetConfirmStopButton)
+    fun bottomSheetConfirmStop() {
+        clickElementWithText(bottomSheetConfirmStopButton)
+        waitUntilTextGone(stopSheetTitle)
+    }
+
+    fun successPageVisible() = elementWithTextVisible(successPageTitle, NETWORK_SCREEN_TIMEOUT_SECONDS)
+
+    fun stoppedPageVisible() = elementWithTextVisible(stoppedPageTitle, NETWORK_SCREEN_TIMEOUT_SECONDS)
 
     fun goToDashboard() = clickElementWithText(toDashboardButton)
 

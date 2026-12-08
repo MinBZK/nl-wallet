@@ -724,27 +724,16 @@ open class MobileActions {
         }
     }
 
-    private fun findElementByPartialText(partialText: String, timeoutInSeconds: Long = 5): WebElement {
-        val wait = WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
-        return when (platform()) {
-            Platform.ANDROID -> {
-                val quotedText = quoteForAndroid(partialText)
-                wait.until(
-                    ExpectedConditions.presenceOfElementLocated(
-                        AppiumBy.androidUIAutomator("new UiSelector().descriptionContains($quotedText)")
-                    )
-                )
-            }
-            Platform.IOS -> {
-                val quotedText = quoteForIos(partialText)
-                wait.until(
-                    ExpectedConditions.presenceOfElementLocated(
-                        By.xpath("//*[contains(@name, $quotedText)]")
-                    )
-                )
-            }
-        }
+    private fun partialTextLocator(partialText: String): By = when (platform()) {
+        Platform.ANDROID -> AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionContains(${quoteForAndroid(partialText)})"
+        )
+        Platform.IOS -> By.xpath("//*[contains(@name, ${quoteForIos(partialText)})]")
     }
+
+    private fun findElementByPartialText(partialText: String, timeoutInSeconds: Long = 5): WebElement =
+        WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
+            .until(ExpectedConditions.presenceOfElementLocated(partialTextLocator(partialText)))
 
     private fun findElementByPartialTexts(
         partialTexts: List<String>,
@@ -829,6 +818,11 @@ open class MobileActions {
     fun waitUntilTextGone(text: String, timeoutInSeconds: Long = 5) {
         WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
             .until(ExpectedConditions.invisibilityOfElementLocated(textLocator(text)))
+    }
+
+    fun waitUntilTextContainingGone(partialText: String, timeoutInSeconds: Long = 5) {
+        WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
+            .until(ExpectedConditions.invisibilityOfElementLocated(partialTextLocator(partialText)))
     }
 
     fun <T> withoutWaitForIdle(block: () -> T): T {

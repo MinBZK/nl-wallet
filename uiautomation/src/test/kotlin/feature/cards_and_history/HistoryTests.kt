@@ -84,6 +84,7 @@ class HistoryTests : TestBase() {
         amsterdamWebPage.switchToNativeContext()
         disclosureScreen.login()
         pinScreen.enterPin(DEFAULT_PIN)
+        assertTrue(disclosureScreen.successPageVisible(), "disclosure success page is not visible")
         disclosureScreen.close()
 
         amsterdamWebPage.openApp()
