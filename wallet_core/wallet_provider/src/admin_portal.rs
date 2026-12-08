@@ -92,8 +92,9 @@ impl IntoResponse for TaskApiError {
             Self::Create(CreateTaskError::RecoveryCodesNotDenied(_)) => StatusCode::NOT_FOUND,
             Self::Retrieve(RetrieveTaskError::UnAuthorized)
             | Self::Create(CreateTaskError::MissingPrivilege(_) | CreateTaskError::RevokeSolutionDisabled)
-            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled)
-            | Self::Review(ReviewTaskError::MissingPrivilege(_)) => StatusCode::FORBIDDEN,
+            | Self::List(ListTasksError::MissingPrivilege(_))
+            | Self::Review(ReviewTaskError::MissingPrivilege(_))
+            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled) => StatusCode::FORBIDDEN,
             Self::Retrieve(RetrieveTaskError::NotFound(_))
             | Self::Withdraw(WithdrawTaskError::NotFound(_))
             | Self::Review(ReviewTaskError::NotFound(_))

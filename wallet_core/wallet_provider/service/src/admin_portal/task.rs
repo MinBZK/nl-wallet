@@ -145,6 +145,8 @@ pub enum TaskListViewKind {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ListTasksError {
+    #[error(transparent)]
+    MissingPrivilege(MissingPrivileges),
     #[error("persistence error: {0}")]
     Storage(#[source] PersistenceError),
     #[error("error while auditing: {0}")]
@@ -372,17 +374,13 @@ where
                 authorized_task_types: user.authorized_task_types().collect(),
             },
             TaskListViewKind::AllReviewable => {
-                if !user.is_authorized_to(&Privilege::ShowAllTasks) {
-                    tracing::debug!("unauthorized to list all reviewable tasks, return empty list");
-                    return Ok(vec![]);
-                }
+                user.verify_authorized_to(Privilege::ShowAllTasks)
+                    .map_err(ListTasksError::MissingPrivilege)?;
                 TaskListView::AllReviewable
             }
             TaskListViewKind::AllCompleted => {
-                if !user.is_authorized_to(&Privilege::ShowAllTasks) {
-                    tracing::debug!("unauthorized to list all completed tasks, return empty list");
-                    return Ok(vec![]);
-                }
+                user.verify_authorized_to(Privilege::ShowAllTasks)
+                    .map_err(ListTasksError::MissingPrivilege)?;
                 TaskListView::AllCompleted
             }
         };
@@ -1435,6 +1433,27 @@ mod tests {
             .list_tasks(view_kind, &user(CREATOR, privileges), &MockAuditLog)
             .await
             .expect("should list");
+    }
+
+    #[rstest]
+    #[case::all_reviewable(TaskListViewKind::AllReviewable)]
+    #[case::all_completed(TaskListViewKind::AllCompleted)]
+    #[tokio::test]
+    async fn list_tasks_rejects_missing_privilege_to_see_all_tasks(
+        now: DateTime<Utc>,
+        task_id: Uuid,
+        #[case] view_kind: TaskListViewKind,
+    ) {
+        let repository = MockAdminPortalRepository::new();
+
+        let result = service(repository, now, task_id)
+            .list_tasks(view_kind, &user(REVIEWER, vec![Privilege::BlockUser]), &MockAuditLog)
+            .await;
+
+        assert_matches!(
+            result,
+            Err(ListTasksError::MissingPrivilege(missing)) if missing.required() == [Privilege::ShowAllTasks]
+        );
     }
 
     #[rstest]
