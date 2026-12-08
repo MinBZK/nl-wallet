@@ -228,7 +228,7 @@ serde_json = "1.0.145"
 serde_repr = "0.1.20"
 serde_qs = { version = "1.1.2", features = ["default_to_form_encoding"] }
 serde_valid = "2.0.0"
-serde_with = "3.16.1"
+serde_with = "3.21.0"
 serial_test = "3.2.0"
 subtle = "2.6.0"
 sha2 = "0.11.1"
@@ -258,6 +258,7 @@ tracing-subscriber = { version = "0.3.22", default-features = false, features = 
 tracing-test = "0.2.5"
 trait-variant = "0.1.2"
 ts-rs = "11.1.0"
+unicode-segmentation = "1.12.0"
 uniffi = { version = "0.31.0", default-features = false }
 url = "2.5.7"
 utoipa = "6.0.0"

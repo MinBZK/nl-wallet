@@ -19,6 +19,7 @@ pub mod credential_configurations;
 pub mod issuable_document;
 pub mod issuer;
 pub mod pre_authorizing_issuer;
+pub mod transaction_code;
 pub mod wallet_issuance;
 
 // Verification code for the server and client.

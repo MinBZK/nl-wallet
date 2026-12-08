@@ -4825,6 +4825,9 @@ name = "language-tags"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "lazy_static"
@@ -5874,6 +5877,7 @@ dependencies = [
  "tracing-test",
  "trait-variant",
  "ts-rs",
+ "unicode-segmentation",
  "url",
  "utils",
  "uuid",

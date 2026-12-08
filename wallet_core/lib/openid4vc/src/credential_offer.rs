@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::num::NonZeroU8;
 
 use itertools::Itertools;
 use oauth::issuer_identifier::IssuerIdentifier;
@@ -8,6 +9,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use serde::de::IgnoredAny;
 use serde_with::DeserializeFromStr;
+use serde_with::NoneAsZero;
 use serde_with::SerializeDisplay;
 use serde_with::json::JsonString;
 use serde_with::serde_as;
@@ -223,6 +225,7 @@ impl GrantPreAuthorizedCode {
 /// object MAY be empty.
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-5.2.2.2.1>
+#[serde_as]
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PreAuthTransactionCode {
@@ -231,7 +234,16 @@ pub struct PreAuthTransactionCode {
 
     /// Integer specifying the length of the Transaction Code. This helps the Wallet to render the input screen and
     /// improve the user experience.
-    pub length: Option<u8>,
+    ///
+    /// Note that OpenID4VCI does not specify if this length is meant to be in bytes, Unicode scalar values or Unicode
+    /// grapheme clusters. As the Wallet is to use this value in order to inform rendering of the UI, the most logical
+    /// choice would be Unicode grapheme clusters. The Issuer uses that as the source for this value.
+    ///
+    /// Also note that this intentionally sets an upper bound of 255 to this value, which is not part of the OpenID4VCI
+    /// spec. This is to limit the value to a sane number when the Wallet deserializes it.
+    #[serde_as(as = "NoneAsZero")]
+    #[serde(default)]
+    pub length: Option<NonZeroU8>,
 
     /// String containing guidance for the Holder of the Wallet on how to obtain the Transaction Code, e.g., describing
     /// over which communication channel it is delivered. The Wallet is RECOMMENDED to display this description next to
@@ -364,7 +376,7 @@ mod tests {
         };
 
         assert_eq!(tx_code.input_mode, Some(PreAuthTransactionCodeInputMode::Numeric));
-        assert_eq!(tx_code.length, Some(4));
+        assert_eq!(tx_code.length, Some(4.try_into().unwrap()));
         assert_eq!(
             tx_code.description.as_deref(),
             Some("Please provide the one-time code that was sent via e-mail")

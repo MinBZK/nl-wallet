@@ -62,7 +62,7 @@ http.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 jwk-simple.workspace = true
-language-tags.workspace = true
+language-tags = { workspace = true, features = ["serde"] }
 mime.workspace = true
 nonempty-collections = { workspace = true, features = ["either", "serde"] }
 nutype = { workspace = true, features = ["serde"] }
@@ -82,6 +82,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
 tracing.workspace = true
 trait-variant.workspace = true
+unicode-segmentation.workspace = true
 url = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["serde"] }
 
