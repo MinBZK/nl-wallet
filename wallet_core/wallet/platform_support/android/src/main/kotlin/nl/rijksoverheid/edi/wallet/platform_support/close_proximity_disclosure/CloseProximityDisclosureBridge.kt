@@ -296,7 +296,7 @@ class CloseProximityDisclosureBridge(
         channel: CloseProximityDisclosureChannel,
         exception: Exception,
     ) {
-        runCatching {
+        val _ = runCatching {
             channel.sendUpdate(
                 update = CloseProximityDisclosureUpdate.Error(
                     error = exception.asPlatformError(),
@@ -415,7 +415,7 @@ class CloseProximityDisclosureBridge(
         session.connectionJob?.cancelAndJoin()
         session.cancelReadJobAndJoin()
         closeSessionTransportsAndKeys(session)
-        runCatching { session.channel.sendUpdate(update = CloseProximityDisclosureUpdate.Closed) }
+        val _ = runCatching { session.channel.sendUpdate(update = CloseProximityDisclosureUpdate.Closed) }
     }
 
     @VisibleForTesting
@@ -665,7 +665,7 @@ class CloseProximityDisclosureBridge(
         val shouldReport = clearSession(session)
         closeSessionTransportsAndKeys(session)
         if (shouldReport) {
-            runCatching { session.channel.sendUpdate(update = update) }
+            val _ = runCatching { session.channel.sendUpdate(update = update) }
         }
     }
 
@@ -707,7 +707,7 @@ class CloseProximityDisclosureBridge(
         val shouldReport = clearSession(session)
         closeSessionTransportsAndKeys(session)
         if (shouldReport) {
-            runCatching {
+            val _ = runCatching {
                 session.channel.sendUpdate(
                     update = CloseProximityDisclosureUpdate.Error(
                         error = exception.asPlatformError(),
@@ -726,7 +726,7 @@ class CloseProximityDisclosureBridge(
         // PVW-5710: send the ISO 18013-5 status back to the reader before we tear the BLE
         // transport down and surface the error to core.
         if (isSessionActive(session)) {
-            runCatching { transport.sendMessage(SessionEncryption.encodeStatus(status)) }
+            val _ = runCatching { transport.sendMessage(SessionEncryption.encodeStatus(status)) }
         }
         failSession(session = session, exception = exception)
     }
@@ -738,7 +738,7 @@ class CloseProximityDisclosureBridge(
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/commonMain/kotlin/org/multipaz/mdoc/transport/BleTransportPeripheralMdoc.kt#L206-L214
         // https://github.com/openwallet-foundation/multipaz/blob/c89f66131e65b7964cdf0fc2961d17cec2b7d781/multipaz/src/androidMain/kotlin/org/multipaz/mdoc/transport/BlePeripheralManagerAndroid.kt#L567-L579
         try {
-            session.transports.forEach { runCatching { it.close() } }
+            session.transports.forEach { val _ = runCatching { it.close() } }
         } finally {
             // Only after the transports are closed, so a message encrypted concurrently can no longer be
             // sent. NonCancellable, because closeKeys() suspends on the session mutex and must still wipe
