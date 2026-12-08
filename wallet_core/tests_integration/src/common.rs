@@ -54,6 +54,7 @@ use openid4vc::disclosure_session::DisclosureUriSource;
 use openid4vc::disclosure_session::HttpVpMessageClient;
 use openid4vc::disclosure_session::VpDisclosureClient;
 use openid4vc::issuable_document::IssuableDocument;
+use openid4vc::issuer::CREDENTIAL_OFFER_ENDPOINT_PATH;
 use openid4vc::openid4vp::ClientId;
 use openid4vc::openid4vp::VpRequestUri;
 use openid4vc::openid4vp::VpRequestUriMethod;
@@ -1587,7 +1588,7 @@ pub async fn wallet_attestations(wallet: &mut WalletWithStorage) -> Vec<Attestat
 pub fn create_pid_credential_offer(issuer_identifier: &IssuerIdentifier) -> Url {
     let credential_offer_uri = issuer_identifier
         .as_base_url()
-        .join_base_url("/issuance/credential_offer")
+        .join_base_url(&format!("/issuance/{CREDENTIAL_OFFER_ENDPOINT_PATH}"))
         .into_inner();
 
     let mut pid_credential_offer = Url::parse("eu-eaa-offer://").unwrap();

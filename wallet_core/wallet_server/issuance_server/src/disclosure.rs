@@ -11,10 +11,10 @@ use http_utils::reqwest::ReqwestClientUrl;
 use itertools::Itertools;
 use oauth::errors::BoxedErrorWithCode;
 use oauth::errors::ErrorWithCode;
-use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::errors::PostAuthResponseErrorCode;
 use openid4vc::issuable_document::IssuableDocument;
 use openid4vc::issuer::IssuanceData;
+use openid4vc::pre_authorizing_issuer::CredentialOfferType;
 use openid4vc::pre_authorizing_issuer::PreAuthorizedSessionError;
 use openid4vc::pre_authorizing_issuer::PreAuthorizingIssuer;
 use openid4vc::server_state::SessionStore;
@@ -139,13 +139,14 @@ where
             .try_into()
             .map_err(|_| BoxedErrorWithCode::new(IssuanceResultHandlerError::NoIssuableAttestations))?;
 
-        let credential_offer = self
+        // Encode the full Credential Offer directly into the redirect URI.
+        let credential_offer_container = self
             .pre_authorizing_issuer
-            .new_preauthorized_session(to_issue)
+            .new_session(to_issue, CredentialOfferType::ByValue)
             .await
             .map_err(|e| BoxedErrorWithCode::new(IssuanceResultHandlerError::PreAuthorizedSession(e)))?;
 
-        let query_params = HashMap::from([CredentialOfferContainer::new_offer(credential_offer).into_query_pair()]);
+        let query_params = HashMap::from([credential_offer_container.into_query_pair()]);
         Ok(query_params)
     }
 }

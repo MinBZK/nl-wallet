@@ -269,9 +269,8 @@ impl ErrorWithCode for TokenRequestError {
             // (there are no PKCE / client_id / scope / redirect_uri checks that also yield it), so the
             // wallet can unambiguously map a pre-authorized `invalid_grant` onto a specific error without
             // relying on a non-standard error code.
-            Self::SessionNotFound | Self::IssuanceError(IssuanceError::UnexpectedState) => {
-                VciTokenErrorCode::InvalidGrant
-            }
+            Self::IssuanceError(IssuanceError::UnknownSession(_))
+            | Self::IssuanceError(IssuanceError::UnexpectedState) => VciTokenErrorCode::InvalidGrant,
 
             Self::IssuanceError(_) => VciTokenErrorCode::InvalidRequest,
 
@@ -763,7 +762,7 @@ mod tests {
         // 5.2 is `invalid_grant`. In the pre-authorized-code flow this is the only source of
         // `invalid_grant`, which lets the wallet render the "QR code no longer valid" screen.
         assert_eq!(
-            TokenRequestError::SessionNotFound.error_code(),
+            TokenRequestError::IssuanceError(IssuanceError::UnknownSession(String::from("test").into())).error_code(),
             VciTokenErrorCode::InvalidGrant
         );
         assert_eq!(
