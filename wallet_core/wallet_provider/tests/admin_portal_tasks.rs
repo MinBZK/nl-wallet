@@ -62,6 +62,7 @@ use wallet_provider_domain::repository::WalletUserRepository;
 use wallet_provider_persistence::repositories::Repositories;
 use wallet_provider_persistence::test::WalletDeviceVendor;
 use wallet_provider_persistence::test::create_wallet_user_with_random_keys;
+use wallet_provider_service::admin_portal::Privilege;
 use wallet_provider_service::admin_portal::wallet_lookup::WalletRevocationState;
 
 /// An admin portal user. Every user gets a unique id, so tests sharing a database do not see each other's data.
@@ -89,6 +90,12 @@ async fn test_admin_portal_app() -> (Router, Repositories, TestState) {
 }
 
 async fn seed_session(repositories: &Repositories, user: &TestUser, privileges: &[TaskType]) -> String {
+    let roles = privileges.iter().map(|p| format!("privilege_{p}")).collect::<Vec<_>>();
+    seed_session_with_roles(repositories, user, &roles).await
+}
+
+/// Seeds a session with explicit Keycloak realm roles, e.g. for privileges that do not come from a task type.
+async fn seed_session_with_roles(repositories: &Repositories, user: &TestUser, roles: &[String]) -> String {
     let session_id = Uuid::new_v4().to_string();
     repositories
         .insert_user_session(
@@ -97,7 +104,7 @@ async fn seed_session(repositories: &Repositories, user: &TestUser, privileges: 
                 csrf_token: CsrfToken::generate(),
                 user_id: user.id.clone(),
                 display_name: user.display_name.clone(),
-                roles: privileges.iter().map(|p| format!("privilege_{p}")).collect(),
+                roles: roles.to_vec(),
                 id_token: "the-id-token".to_string(),
                 expires_at: Utc::now() + chrono::TimeDelta::minutes(5),
             },
@@ -792,6 +799,68 @@ async fn test_list_tasks_reviewable_succeeds() {
     let request = Request::builder()
         .method("GET")
         .uri("/tasks?view=reviewable")
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap();
+
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let tasks: Vec<TaskResponse> = json_body(response).await;
+    assert!(tasks.iter().any(|task| task.task_id == task_id));
+}
+
+#[serial_test::serial(hsm)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_list_tasks_all_open_succeeds() {
+    let (app, repositories, _db_setup) = test_admin_portal_app().await;
+    let alice = TestUser::new("alice");
+    let bob = TestUser::new("bob");
+    let cookie =
+        seed_session_with_roles(&repositories, &bob, &[format!("privilege_{}", Privilege::ShowAllTasks)]).await;
+    let task_id = seed_task(&repositories, &alice).await;
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/tasks?view=all_open")
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap();
+
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let tasks: Vec<TaskResponse> = json_body(response).await;
+    assert!(tasks.iter().any(|task| task.task_id == task_id));
+}
+
+#[serial_test::serial(hsm)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_list_tasks_all_completed_succeeds() {
+    let (app, repositories, _db_setup) = test_admin_portal_app().await;
+    let alice = TestUser::new("alice");
+    let bob = TestUser::new("bob");
+    let cookie =
+        seed_session_with_roles(&repositories, &bob, &[format!("privilege_{}", Privilege::ShowAllTasks)]).await;
+    let task_id = seed_task(&repositories, &alice).await;
+    let transaction = repositories.begin_transaction().await.unwrap();
+    repositories
+        .withdraw_task(
+            &transaction,
+            WithdrawAdminTask {
+                task_id,
+                withdrawal_comment: "no longer needed".to_string(),
+                withdrawn_at: Utc::now(),
+            },
+        )
+        .await
+        .expect("should execute withdrawal")
+        .expect("task should be withdrawn");
+    transaction.commit().await.unwrap();
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/tasks?view=all_completed")
         .header(header::COOKIE, cookie)
         .body(Body::empty())
         .unwrap();
