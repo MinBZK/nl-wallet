@@ -77,16 +77,10 @@ where
             .validate_issuable_documents(issuable_documents)
             .map_err(PreAuthorizedSessionError::IssuableDocument)?;
 
-        let config_ids = match offer_type {
-            CredentialOfferType::ByValue => Some(
-                credential_ids_and_documents
-                    .nonempty_iter()
-                    .map(|(config_id, _document)| config_id)
-                    .cloned()
-                    .collect(),
-            ),
-            CredentialOfferType::ByReference => None,
-        };
+        let config_ids = credential_ids_and_documents
+            .nonempty_iter()
+            .map(|(config_id, _document)| config_id.clone())
+            .collect();
 
         let token = self
             .issuer
@@ -97,8 +91,8 @@ where
             .await
             .map_err(PreAuthorizedSessionError::SessionStore)?;
 
-        let credential_offer = match config_ids {
-            Some(config_ids) => {
+        let credential_offer = match offer_type {
+            CredentialOfferType::ByValue => {
                 let credential_offer = CredentialOffer::new_pre_authorized(
                     self.issuer.metadata().credential_issuer.clone(),
                     config_ids,
@@ -107,7 +101,7 @@ where
 
                 CredentialOfferContainer::new_offer(credential_offer)
             }
-            None => {
+            CredentialOfferType::ByReference => {
                 let uri = self
                     .issuer
                     .metadata()
