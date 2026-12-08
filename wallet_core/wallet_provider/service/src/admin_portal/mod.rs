@@ -597,8 +597,19 @@ fn random_token() -> String {
 fn to_privileges(roles: &[String]) -> HashSet<Privilege> {
     roles
         .iter()
-        .filter_map(|role| role.strip_prefix(PRIVILEGE_ROLE_PREFIX))
-        .filter_map(|privilege| privilege.parse().ok())
+        .filter_map(|role| match role.strip_prefix(PRIVILEGE_ROLE_PREFIX) {
+            Some(privilege) => match privilege.parse() {
+                Ok(privilege) => Some(privilege),
+                Err(_) => {
+                    warn!("realm role has unknown privilege, ignoring: {role}");
+                    None
+                }
+            },
+            None => {
+                warn!("realm role has no privilege prefix, ignoring: {role}");
+                None
+            }
+        })
         .collect()
 }
 
