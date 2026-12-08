@@ -207,11 +207,11 @@ mod tests {
     #[tokio::test]
     async fn test_credential_offer(
         #[values(
-        /// by_value
-        CredentialOfferType::ByValue,
-        /// by_reference
-        CredentialOfferType::ByReference,
-    )]
+            /// by_value
+            CredentialOfferType::ByValue,
+            /// by_reference
+            CredentialOfferType::ByReference,
+        )]
         offer_type: CredentialOfferType,
     ) {
         // Create a new Pre-Authorized issuance session, with either a by-value or by-reference inciting Credential
