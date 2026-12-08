@@ -1,6 +1,5 @@
 package feature.close_proximity
 
-import domain.Platform
 import helper.DeviceResponseHelper
 import helper.OrganizationMetadataHelper
 import helper.TestBase
@@ -177,11 +176,6 @@ class CloseProximityDisclosureTests : TestBase() {
         )
         disclosureScreen.share()
         mockBleReaderApp.destroyForcibly()
-        // On iOS the bluetooth disconnected screen is displayed almost immediately after the bluetooth disconnections drops
-        // On Android the bluetooth disconnected screen is displayed after users enters their PIN
-        if (disclosureScreen.platform() == Platform.ANDROID) {
-            pinScreen.enterPin(DEFAULT_PIN)
-        }
         assertTrue(bleDisconnectedScreen.visible(), "BLE disconnected screen is not visible")
         bleDisconnectedScreen.captureA11ySnapshot("BleDisconnected")
     }

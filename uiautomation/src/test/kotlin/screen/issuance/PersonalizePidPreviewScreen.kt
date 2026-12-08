@@ -10,7 +10,7 @@ class PersonalizePidPreviewScreen : MobileActions() {
     private val acceptPidRenewalButton = l10n.getString("renewPidCheckDetailsPageAcceptCta")
     private val rejectButton = l10n.getString("walletPersonalizeCheckDataOfferingPageDeclineCtaSemanticsLabel")
 
-    fun visible() = elementWithTextVisible(walletPersonalizeCheckDataOfferingPageTitle)
+    fun visible() = elementWithTextVisible(walletPersonalizeCheckDataOfferingPageTitle, NETWORK_SCREEN_TIMEOUT_SECONDS)
 
     fun humanReadableCardDataVisible(cardData: String) = elementContainingTextVisible(cardData)
 

@@ -66,8 +66,6 @@ export class AdminPortalPage {
     this.walletStepError = page.getByRole("alert")
     this.foundWallet = page.getByRole("region", { name: "Wallet gevonden" })
     this.walletListHeading = page.getByRole("heading", { level: 3, name: /gekozen/ })
-    this.walletNotActiveDialog = page.getByRole("dialog", { name: "Deze wallet is niet actief" })
-    this.walletNotActiveConfirmButton = page.getByRole("button", { name: "Begrepen" })
 
     // recovery code step of the block and unblock user wizards
     this.recoveryCodeSearchInput = page.getByRole("textbox", { name: "Zoek herstelcode" })

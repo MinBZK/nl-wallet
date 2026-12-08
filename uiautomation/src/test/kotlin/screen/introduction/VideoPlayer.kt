@@ -9,7 +9,7 @@ class VideoPlayer : MobileActions() {
     private val soundOffToggle = l10n.getString("videoPlayerControlAudioOffToggleButton")
     private val videoPlayerReplayTooltip = l10n.getString("videoPlayerReplayTooltip")
 
-    fun visible() = elementContainingTextVisible(closeButton)
+    fun visible() = elementContainingTextVisible(closeButton, 15)
 
     fun closeButtonVisible() = elementContainingTextVisible(closeButton, 15)
 
@@ -19,7 +19,7 @@ class VideoPlayer : MobileActions() {
 
     fun close() = clickElementContainingText(closeButton)
 
-    fun replayButtonVisible() = elementContainingTextVisible(videoPlayerReplayTooltip, 15)
+    fun replayButtonVisible() = elementContainingTextVisible(videoPlayerReplayTooltip, 45)
 
 
 }

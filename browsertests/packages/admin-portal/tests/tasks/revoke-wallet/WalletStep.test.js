@@ -78,13 +78,9 @@ test.describe("Admin portal tasks", () => {
 
         await adminPortal.searchWallet(REVOKED_WALLET)
         await expect(adminPortal.foundWallet).toContainText("Status: Ingetrokken")
-        await adminPortal.chooseWalletButton(REVOKED_WALLET).click()
-        await expect(adminPortal.walletNotActiveDialog).toBeVisible()
-        await accessibilityCheck()
-
-        await adminPortal.walletNotActiveConfirmButton.click()
-        await expect(adminPortal.walletNotActiveDialog).toBeHidden()
+        await expect(adminPortal.chooseWalletButton(REVOKED_WALLET)).toBeHidden()
         await expect(adminPortal.walletListHeading).toHaveText("Nog geen wallets gekozen")
+        await accessibilityCheck()
       })
 
       // Runs against the real backend: the devenv has no wallet with this ID.
