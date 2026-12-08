@@ -25,6 +25,7 @@ variables:
   BUNDLE_RETRY: 10
   DO_NOT_TRACK: "true"
   PYTHONUNBUFFERED: 1
+  RUSTUP_AUTO_INSTALL: "0"
 
 # Kubernetes is used to deploy, but also to access our secrets for various services.
 # By default it uses the GitLab CI variables, but can be overridden using the variables repo.
