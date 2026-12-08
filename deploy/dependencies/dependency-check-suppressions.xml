@@ -44,6 +44,15 @@
     <cve>CVE-2026-126080</cve>
   </suppress>
 
+  <suppress until="2027-01-01Z">
+    <notes><![CDATA[
+    `jackson-databind` is shaded into `allure-java-commons`, which only writes our own test results in uiautomation and
+    never reads untrusted input. The fix (2.21.10, 2.23.1) has not been released yet, so no Allure release contains it.
+    ]]></notes>
+    <filePath regex="true">.*/allure-java-commons-[^/]+\.jar/META-INF/maven/com\.fasterxml\.jackson\.core/jackson-databind/pom\.xml$</filePath>
+    <cve>CVE-2026-142546</cve>
+  </suppress>
+
   <suppress>
     <notes><![CDATA[
     False positive: the Flutter engine artifacts have the placeholder version 1.0.0, which is not a Flutter release.
