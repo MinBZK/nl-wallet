@@ -17,7 +17,8 @@ while IFS= read -r -d '' lockfile; do
 
     cd "$(dirname "$lockfile")"
     before=$(audit_count)
-    cargo audit fix || true
+    # Security fixes are exempt from the `global-min-publish-age` cooldown configured in .cargo/config.toml
+    CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo audit fix || true
     after=$(audit_count)
 
     # Revert changes if the vulnerabilties did not decrease
