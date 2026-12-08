@@ -303,7 +303,7 @@ where
     /// Best-effort garbage collection of expired login attempts and sessions. Failures are logged
     /// and otherwise ignored, since this is housekeeping and should not block the login flow.
     async fn cleanup_expired(&self) {
-        let now = Utc::now();
+        let now = self.time.generate();
 
         if let Err(error) = self
             .repository
@@ -402,7 +402,7 @@ where
                 AdminPortalLoginAttempt {
                     nonce: nonce.to_string(),
                     code_verifier: pkce_pair.code_verifier().to_string(),
-                    created_at: Utc::now(),
+                    created_at: self.time.generate(),
                 },
             )
             .await
@@ -519,7 +519,7 @@ where
                     display_name: id_token.name,
                     roles,
                     id_token: token_response.id_token,
-                    expires_at: self.expires_at(Utc::now()),
+                    expires_at: self.expires_at(self.time.generate()),
                 },
             )
             .await
@@ -689,6 +689,8 @@ yP3ST1F3e7Cha7l54e71Lg==
     const TEST_CLIENT_ID: &str = "test-client";
     const TEST_REALM: &str = "test-realm";
     const TEST_NOW: DateTime<Utc> = DateTime::from_timestamp_nanos(1_700_000_000_000_000_000);
+    const TEST_SESSION_TTL: Duration = Duration::from_mins(60);
+    const TEST_LOGIN_ATTEMPT_TTL: Duration = Duration::from_mins(10);
 
     #[derive(Serialize)]
     struct TestIdTokenClaims<'a> {
@@ -745,8 +747,8 @@ yP3ST1F3e7Cha7l54e71Lg==
                 keycloak_realm: TEST_REALM.to_string(),
                 keycloak_client_id: TEST_CLIENT_ID.to_string(),
                 public_url: public_url(),
-                session_ttl: Duration::from_mins(60),
-                login_attempt_ttl: Duration::from_mins(10),
+                session_ttl: TEST_SESSION_TTL,
+                login_attempt_ttl: TEST_LOGIN_ATTEMPT_TTL,
                 revoke_solution_enabled: true,
             },
             client,
@@ -759,8 +761,14 @@ yP3ST1F3e7Cha7l54e71Lg==
     /// Every public `AdminPortalService` method starts with a best-effort cleanup of expired
     /// sessions, so every test needs expectations for it.
     fn expect_cleanup(repository: &mut MockAdminPortalRepository) {
-        repository.expect_cleanup_expired_login_attempts().returning(|_| Ok(()));
-        repository.expect_cleanup_expired_user_sessions().returning(|_| Ok(()));
+        repository
+            .expect_cleanup_expired_login_attempts()
+            .with(predicate::eq(TEST_NOW - TEST_LOGIN_ATTEMPT_TTL))
+            .returning(|_| Ok(()));
+        repository
+            .expect_cleanup_expired_user_sessions()
+            .with(predicate::eq(TEST_NOW))
+            .returning(|_| Ok(()));
     }
 
     fn encoding_key() -> EncodingKey {
@@ -778,7 +786,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         AdminPortalLoginAttempt {
             nonce: nonce.to_string(),
             code_verifier: "test-code-verifier".to_string(),
-            created_at: Utc::now(),
+            created_at: TEST_NOW,
         }
     }
 
@@ -958,6 +966,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let url = service.authorization_url(None).await.unwrap();
 
         let (state, session) = captured.lock().unwrap().take().unwrap();
+        assert_eq!(session.created_at, TEST_NOW);
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
 
         assert_eq!(query["response_type"], "code");
@@ -1239,7 +1248,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             vec!["privilege_admin".to_string(), "offline_access".to_string()]
         );
         assert_eq!(session.id_token, id_token);
-        assert!(session.expires_at > Utc::now());
+        assert_eq!(session.expires_at, TEST_NOW + TEST_SESSION_TTL);
     }
 
     #[tokio::test]
@@ -1374,7 +1383,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             .with(
                 predicate::eq("session"),
                 predicate::eq(TEST_NOW),
-                predicate::eq(Some(TEST_NOW + Duration::from_mins(60))),
+                predicate::eq(Some(TEST_NOW + TEST_SESSION_TTL)),
             )
             .returning(move |_, _, _| Ok(Some(user_session.clone())));
 
