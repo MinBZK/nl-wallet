@@ -298,6 +298,7 @@ fn jwt_validation_from_header(header: &Header) -> Option<Validation> {
 impl<R, T, U> AdminPortalService<R, T, U>
 where
     R: AdminPortalRepository,
+    T: Generator<DateTime<Utc>>,
 {
     /// Best-effort garbage collection of expired login attempts and sessions. Failures are logged
     /// and otherwise ignored, since this is housekeeping and should not block the login flow.
@@ -378,7 +379,7 @@ where
         session_id: &str,
         extend: bool,
     ) -> Result<Option<AdminPortalUserSession>, PersistenceError> {
-        let now = Utc::now();
+        let now = self.time.generate();
         let new_expires_at = extend.then_some(now).map(|now| self.expires_at(now));
         self.repository
             .fetch_user_session(session_id, now, new_expires_at)
@@ -621,6 +622,7 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    use chrono::DateTime;
     use chrono::Utc;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use http_utils::urls::BaseUrl;
@@ -636,7 +638,7 @@ mod tests {
     use serde::Serialize;
     use serde_json::json;
     use url::Url;
-    use utils::generator::TimeGenerator;
+    use utils::generator::mock::MockTimeGenerator;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
@@ -686,6 +688,7 @@ yP3ST1F3e7Cha7l54e71Lg==
     const TEST_KID: &str = "test-kid";
     const TEST_CLIENT_ID: &str = "test-client";
     const TEST_REALM: &str = "test-realm";
+    const TEST_NOW: DateTime<Utc> = DateTime::from_timestamp_nanos(1_700_000_000_000_000_000);
 
     #[derive(Serialize)]
     struct TestIdTokenClaims<'a> {
@@ -727,7 +730,7 @@ yP3ST1F3e7Cha7l54e71Lg==
     fn service_with_repository(
         keycloak_url: &BaseUrl,
         repository: MockAdminPortalRepository,
-    ) -> AdminPortalService<MockAdminPortalRepository> {
+    ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
         service_with_client(keycloak_url, reqwest::Client::new(), repository)
     }
 
@@ -735,7 +738,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         keycloak_url: &BaseUrl,
         client: reqwest::Client,
         repository: MockAdminPortalRepository,
-    ) -> AdminPortalService<MockAdminPortalRepository> {
+    ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
         AdminPortalService::new(
             AdminPortalConfig {
                 keycloak_url: keycloak_url.clone(),
@@ -748,7 +751,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             },
             client,
             repository,
-            TimeGenerator,
+            MockTimeGenerator::new(TEST_NOW),
             UuidV7Generator,
         )
     }
@@ -786,7 +789,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             display_name: "Jane Doe".to_string(),
             roles: roles.into_iter().collect(),
             id_token: "the-id-token".to_string(),
-            expires_at: Utc::now() + Duration::from_secs(30),
+            expires_at: TEST_NOW + Duration::from_secs(30),
         }
     }
 
@@ -872,7 +875,10 @@ yP3ST1F3e7Cha7l54e71Lg==
         /// Builds a service pointed at this mock server. Uses a client that trusts httpmock's
         /// pinned root CA, since httpmock may or may not serve TLS depending on which features are
         /// active for it elsewhere in the build (its "https" feature is unified workspace-wide).
-        fn service(&self, repository: MockAdminPortalRepository) -> AdminPortalService<MockAdminPortalRepository> {
+        fn service(
+            &self,
+            repository: MockAdminPortalRepository,
+        ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
             let client = httpmock_reqwest_client_builder().build().unwrap();
 
             service_with_client(&self.keycloak_url, client, repository)
@@ -1047,6 +1053,11 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         repository
             .expect_fetch_user_session()
+            .with(
+                predicate::eq("session-id"),
+                predicate::eq(TEST_NOW),
+                predicate::eq(None),
+            )
             .returning(|_, _, _| Ok(Some(user_session([]))));
 
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
@@ -1360,7 +1371,11 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         repository
             .expect_fetch_user_session()
-            .withf(|_, now, new_expires_at| *new_expires_at == Some(*now + Duration::from_mins(60)))
+            .with(
+                predicate::eq("session"),
+                predicate::eq(TEST_NOW),
+                predicate::eq(Some(TEST_NOW + Duration::from_mins(60))),
+            )
             .returning(move |_, _, _| Ok(Some(user_session.clone())));
 
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
