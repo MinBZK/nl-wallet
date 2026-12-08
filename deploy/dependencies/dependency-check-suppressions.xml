@@ -53,6 +53,17 @@
     <cve>CVE-2026-142546</cve>
   </suppress>
 
+  <suppress until="2027-01-01Z">
+    <notes><![CDATA[
+    `docutils` only processes our own documentation in wallet_docs when Sphinx builds it, and never gets untrusted input.
+    The fix in 0.23.1 is blocked by `sphinx-rtd-theme`, whose latest release (3.1.0) requires `docutils` < 0.23.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:pypi/docutils@.*$</packageUrl>
+    <cve>CVE-2026-144963</cve>
+    <cve>CVE-2026-144965</cve>
+    <cve>CVE-2026-144966</cve>
+  </suppress>
+
   <suppress>
     <notes><![CDATA[
     False positive: the Flutter engine artifacts have the placeholder version 1.0.0, which is not a Flutter release.
