@@ -476,6 +476,9 @@ open class MobileActions {
                 val androidDriver = driver as AndroidDriver
                 val openButton = AppiumBy.id("com.android.chrome:id/positive_button")
                 val openButtonClickable = ExpectedConditions.elementToBeClickable(openButton)
+                // Selenium declares the result of `apply` as non-null, but `elementToBeClickable` returns null while
+                // the button is not clickable, so the comparison below is not always true
+                @Suppress("SENSELESS_COMPARISON")
                 WebDriverWait(driver, Duration.ofMillis(timeoutMillis)).until {
                     androidDriver.currentPackage == testConfig.appIdentifier || openButtonClickable.apply(it) != null
                 }
@@ -946,7 +949,7 @@ open class MobileActions {
 
     // Convenience function for debugging
     fun printPageSource(label: String = "pagesource") {
-        val source = (driver as AppiumDriver).pageSource ?: ""
+        val source = (driver as AppiumDriver).pageSource
         writeArtifact(label, "xml", source)
     }
 
@@ -972,7 +975,7 @@ open class MobileActions {
         dir.mkdirs()
 
         val pageSourceFile = File(dir, "$safeName.$platform.xml")
-        pageSourceFile.writeText((driver as AppiumDriver).pageSource ?: "")
+        pageSourceFile.writeText((driver as AppiumDriver).pageSource)
 
         val screenshotFile = File(dir, "$safeName.$platform.png")
         screenshotFile.writeBytes((driver as TakesScreenshot).getScreenshotAs(OutputType.BYTES))
