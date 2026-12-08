@@ -338,16 +338,80 @@
 <td><p>Back</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>2.3</strong></p></td>
-<td><p><strong>System displays screen ‘forgot PIN’</strong><ul><li>Forgot PIN?</li><li>Actions: Create a new PIN, Back</li></ul></p></td>
+<td><p><strong>System determines if the protected action has to be stopped to recover the PIN</strong></p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-odd"><td><p>2.3a</p></td>
-<td><p>User selects Delete Wallet</p></td>
-<td><p>Go to: <a class="reference internal" href="../use-cases/UC2.3.2_RecoverPIN.html"><span class="std std-doc">UC2.3.2 Recover PIN</span></a></p></td>
+<td><p>Case: Protected action is sharing data, logging in, adding cards or moving NL Wallet</p></td>
+<td><p>3</p></td>
 </tr>
 <tr class="row-even"><td><p>2.3b</p></td>
+<td><p>Case: Other protected action</p></td>
+<td><p>2.4</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>2.4</strong></p></td>
+<td><p><strong>System displays screen ‘forgot PIN’</strong><ul><li>Forgot PIN?</li><li>Actions: Create a new PIN, Back</li></ul></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>2.4a</p></td>
+<td><p>User selects Create a new PIN</p></td>
+<td><p>Go to: <a class="reference internal" href="../use-cases/UC2.3.2_RecoverPIN.html"><span class="std std-doc">UC2.3.2 Recover PIN</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>2.4b</p></td>
 <td><p>User selects Back</p></td>
 <td><p>Back</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>3</strong></p></td>
+<td><p><strong>STOP PROTECTED ACTION TO RECOVER PIN</strong></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>3.1</strong></p></td>
+<td><p><strong>System displays prompt ‘Stop {action} to create a new PIN’</strong><ul><li>Message: If you stop, {consequence}. You can then create a new PIN.</li><li>Actions: No, Yes stop</li></ul></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>3.1a</p></td>
+<td><p>User selects No</p></td>
+<td><p>1.1</p></td>
+</tr>
+<tr class="row-odd"><td><p>3.1b</p></td>
+<td><p>User selects Yes stop <br>→ System stops the protected action</p></td>
+<td><p>3.2</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>3.2</strong></p></td>
+<td><p><strong>System determines if protected action is moving NL Wallet</strong></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>3.2a</p></td>
+<td><p>Case: Protected action is moving NL Wallet</p></td>
+<td><p>3.4</p></td>
+</tr>
+<tr class="row-even"><td><p>3.2b</p></td>
+<td><p>Case: Protected action is not moving NL Wallet</p></td>
+<td><p>3.3</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>3.3</strong></p></td>
+<td><p><strong>System displays screen ‘forgot PIN’</strong><ul><li>Forgot PIN?</li><li>Actions: Create a new PIN, Close</li></ul></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>3.3a</p></td>
+<td><p>User selects Create a new PIN</p></td>
+<td><p>Go to: <a class="reference internal" href="../use-cases/UC2.3.2_RecoverPIN.html"><span class="std std-doc">UC2.3.2 Recover PIN</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>3.3b</p></td>
+<td><p>User selects Close</p></td>
+<td><p>Go to: <a class="reference internal" href="../use-cases/UC7.1_AppOverview.html"><span class="std std-doc">UC7.1 App overview</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>3.4</strong></p></td>
+<td><p><strong>System displays screen ‘Stopped’</strong><ul><li>Message: No data will be moved, you can now create a new PIN</li><li>Actions: To forgot PIN, Close</li></ul></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>3.4a</p></td>
+<td><p>User selects To forgot PIN</p></td>
+<td><p>2.4</p></td>
+</tr>
+<tr class="row-even"><td><p>3.4b</p></td>
+<td><p>User selects Close</p></td>
+<td><p>Go to: <a class="reference internal" href="../use-cases/UC7.1_AppOverview.html"><span class="std std-doc">UC7.1 App overview</span></a></p></td>
 </tr>
 </tbody>
 </table>
