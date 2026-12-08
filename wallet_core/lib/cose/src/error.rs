@@ -42,6 +42,14 @@ pub enum CoseError {
     #[category(pd)]
     Esp384SignatureVerificationFailed(#[source] p384::ecdsa::Error),
 
+    #[error("ESB256 signature verification failed: {0}")]
+    #[category(pd)]
+    Esb256SignatureVerificationFailed(#[source] ecdsa::Error),
+
+    #[error("ESB384 signature verification failed: {0}")]
+    #[category(pd)]
+    Esb384SignatureVerificationFailed(#[source] ecdsa::Error),
+
     #[error("RSA PKCS1v15 signature verification failed: {0}")]
     #[category(pd)]
     RsaPkcs1v15SignatureVerificationFailed(#[source] rsa::signature::Error),

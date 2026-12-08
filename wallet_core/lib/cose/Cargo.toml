@@ -8,10 +8,13 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+bp256.workspace = true
+bp384.workspace = true
 chrono.workspace = true
 ciborium.workspace = true
 coset.workspace = true
 derive_more = { workspace = true, features = ["as_ref", "debug", "from", "into"] }
+ecdsa.workspace = true
 indexmap.workspace = true
 p256.workspace = true
 p384.workspace = true

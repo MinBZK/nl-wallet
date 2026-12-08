@@ -1,6 +1,8 @@
 use std::assert_matches;
 use std::marker::PhantomData;
 
+use bp256::BrainpoolP256r1;
+use bp384::BrainpoolP384r1;
 use ciborium::tag::Required;
 use cose::COSE_TYP_HEADER_LABEL;
 use cose::COSE_X5CHAIN_HEADER_LABEL;
@@ -548,6 +550,63 @@ fn typed_cose_verifies_all_es384(#[case] algorithm: iana::Algorithm) {
 
     let public_key = PublicKey::ESP384(*key.verifying_key());
     verify_cose(cose, &public_key, &message);
+}
+
+// ISO/IEC 18013-5:2021, section 9.1.3.6 allows ES256 and ES384 with Brainpool keys, while RFC 9864 defines ESB256 and
+// ESB384 for brainpoolP256r1 and brainpoolP384r1 specifically.
+#[rstest]
+#[case(iana::Algorithm::ES256)]
+#[case(iana::Algorithm::ESB256)]
+fn typed_cose_verifies_all_esb256(#[case] algorithm: iana::Algorithm) {
+    let key = ecdsa::SigningKey::<BrainpoolP256r1>::generate();
+    let message = ToyMessage::default();
+    let cose = sign_cose(&message, algorithm, |data| {
+        ecdsa::signature::Signer::<ecdsa::Signature<BrainpoolP256r1>>::sign(&key, &data).to_vec()
+    });
+
+    let public_key = PublicKey::ESB256(*key.verifying_key());
+    verify_cose(cose, &public_key, &message);
+}
+
+#[rstest]
+#[case(iana::Algorithm::ES384)]
+#[case(iana::Algorithm::ESB384)]
+fn typed_cose_verifies_all_esb384(#[case] algorithm: iana::Algorithm) {
+    let key = ecdsa::SigningKey::<BrainpoolP384r1>::generate();
+    let message = ToyMessage::default();
+    let cose = sign_cose(&message, algorithm, |data| {
+        ecdsa::signature::Signer::<ecdsa::Signature<BrainpoolP384r1>>::sign(&key, &data).to_vec()
+    });
+
+    let public_key = PublicKey::ESB384(*key.verifying_key());
+    verify_cose(cose, &public_key, &message);
+}
+
+#[rstest]
+#[case::esb256_with_p256(PublicKey::ESP256(*SigningKey::generate().verifying_key()), iana::Algorithm::ESB256)]
+#[case::esp256_with_brainpool_p256(brainpool_p256_public_key(), iana::Algorithm::ESP256)]
+#[case::esb384_with_brainpool_p256(brainpool_p256_public_key(), iana::Algorithm::ESB384)]
+#[case::es256_with_brainpool_p384(brainpool_p384_public_key(), iana::Algorithm::ES256)]
+#[case::esp384_with_brainpool_p384(brainpool_p384_public_key(), iana::Algorithm::ESP384)]
+fn brainpool_algorithm_mismatch_with_public_key_is_rejected(
+    #[case] public_key: PublicKey,
+    #[case] algorithm: iana::Algorithm,
+) {
+    // The key and algorithm are checked before the signature, so it does not need to be valid.
+    let cose: TypedCose<_, ToyMessage> = TypedCose::from(sign_cose(&ToyMessage::default(), algorithm, |_| vec![]));
+
+    assert_matches!(
+        cose.verify(&public_key),
+        Err(CoseError::MismatchAlgorithmWithPublicKey(a)) if a == algorithm
+    );
+}
+
+fn brainpool_p256_public_key() -> PublicKey {
+    PublicKey::ESB256(*ecdsa::SigningKey::<BrainpoolP256r1>::generate().verifying_key())
+}
+
+fn brainpool_p384_public_key() -> PublicKey {
+    PublicKey::ESB384(*ecdsa::SigningKey::<BrainpoolP384r1>::generate().verifying_key())
 }
 
 #[rstest]
