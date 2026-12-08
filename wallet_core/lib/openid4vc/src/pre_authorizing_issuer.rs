@@ -34,6 +34,11 @@ pub enum PreAuthorizedSessionError {
     SessionStore(#[source] SessionStoreError),
 }
 
+/// Describes the two types of initial Credential Offers, as defined by OpenID4VCI:
+///
+/// - A by-value Credential Offer, which embeds all of the Credential Offer parameters directly, encoded in JSON.
+/// - A by-reference Credential Offer, which only contains a URL from whence the Wallet can fetch the full Credential
+///   Offer in JSON format.
 #[derive(Debug, Clone, Copy)]
 pub enum CredentialOfferType {
     ByValue,
