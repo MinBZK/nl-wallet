@@ -94,7 +94,7 @@ where
         let credential_offer = match offer_type {
             CredentialOfferType::ByValue => {
                 let credential_offer = CredentialOffer::new_pre_authorized(
-                    self.issuer.metadata().credential_issuer.clone(),
+                    self.issuer.issuer_identifier().clone(),
                     config_ids,
                     token.into(),
                 );
