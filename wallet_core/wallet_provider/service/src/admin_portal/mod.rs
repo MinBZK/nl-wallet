@@ -298,11 +298,12 @@ fn jwt_validation_from_header(header: &Header) -> Option<Validation> {
 impl<R, T, U> AdminPortalService<R, T, U>
 where
     R: AdminPortalRepository,
+    T: Generator<DateTime<Utc>>,
 {
     /// Best-effort garbage collection of expired login attempts and sessions. Failures are logged
     /// and otherwise ignored, since this is housekeeping and should not block the login flow.
     async fn cleanup_expired(&self) {
-        let now = Utc::now();
+        let now = self.time.generate();
 
         if let Err(error) = self
             .repository
@@ -378,7 +379,7 @@ where
         session_id: &str,
         extend: bool,
     ) -> Result<Option<AdminPortalUserSession>, PersistenceError> {
-        let now = Utc::now();
+        let now = self.time.generate();
         let new_expires_at = extend.then_some(now).map(|now| self.expires_at(now));
         self.repository
             .fetch_user_session(session_id, now, new_expires_at)
@@ -401,7 +402,7 @@ where
                 AdminPortalLoginAttempt {
                     nonce: nonce.to_string(),
                     code_verifier: pkce_pair.code_verifier().to_string(),
-                    created_at: Utc::now(),
+                    created_at: self.time.generate(),
                 },
             )
             .await
@@ -518,7 +519,7 @@ where
                     display_name: id_token.name,
                     roles,
                     id_token: token_response.id_token,
-                    expires_at: self.expires_at(Utc::now()),
+                    expires_at: self.expires_at(self.time.generate()),
                 },
             )
             .await
@@ -544,10 +545,9 @@ where
         }
     }
 
-    /// Reports the logged-in user and CSRF token for `session_id`, not extending the session's expiry.
+    /// Returns the logged-in user and CSRF token and renews the session for the configured idle timeout.
     ///
-    /// Returns `Ok(None)` if there is no matching session, and `Err` if the session store could
-    /// not be reached, so callers can distinguish "not logged in" from a backend failure.
+    /// Returns `Ok(None)` if the session is missing or expired, and `Err` if the lookup or renewal fails.
     pub async fn authenticated_session(
         &self,
         session_id: &str,
@@ -555,7 +555,7 @@ where
         self.cleanup_expired().await;
 
         let session = self
-            .fetch_user_session(session_id, false)
+            .fetch_user_session(session_id, true)
             .await
             .inspect_err(|error| warn!("failed to extend admin portal session: {error}"))?;
 
@@ -622,6 +622,7 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    use chrono::DateTime;
     use chrono::Utc;
     use http_utils::httpmock::httpmock_reqwest_client_builder;
     use http_utils::urls::BaseUrl;
@@ -637,7 +638,7 @@ mod tests {
     use serde::Serialize;
     use serde_json::json;
     use url::Url;
-    use utils::generator::TimeGenerator;
+    use utils::generator::mock::MockTimeGenerator;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
@@ -687,6 +688,9 @@ yP3ST1F3e7Cha7l54e71Lg==
     const TEST_KID: &str = "test-kid";
     const TEST_CLIENT_ID: &str = "test-client";
     const TEST_REALM: &str = "test-realm";
+    const TEST_NOW: DateTime<Utc> = DateTime::from_timestamp_nanos(1_700_000_000_000_000_000);
+    const TEST_SESSION_TTL: Duration = Duration::from_mins(60);
+    const TEST_LOGIN_ATTEMPT_TTL: Duration = Duration::from_mins(10);
 
     #[derive(Serialize)]
     struct TestIdTokenClaims<'a> {
@@ -728,7 +732,7 @@ yP3ST1F3e7Cha7l54e71Lg==
     fn service_with_repository(
         keycloak_url: &BaseUrl,
         repository: MockAdminPortalRepository,
-    ) -> AdminPortalService<MockAdminPortalRepository> {
+    ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
         service_with_client(keycloak_url, reqwest::Client::new(), repository)
     }
 
@@ -736,20 +740,20 @@ yP3ST1F3e7Cha7l54e71Lg==
         keycloak_url: &BaseUrl,
         client: reqwest::Client,
         repository: MockAdminPortalRepository,
-    ) -> AdminPortalService<MockAdminPortalRepository> {
+    ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
         AdminPortalService::new(
             AdminPortalConfig {
                 keycloak_url: keycloak_url.clone(),
                 keycloak_realm: TEST_REALM.to_string(),
                 keycloak_client_id: TEST_CLIENT_ID.to_string(),
                 public_url: public_url(),
-                session_ttl: Duration::from_mins(60),
-                login_attempt_ttl: Duration::from_mins(10),
+                session_ttl: TEST_SESSION_TTL,
+                login_attempt_ttl: TEST_LOGIN_ATTEMPT_TTL,
                 revoke_solution_enabled: true,
             },
             client,
             repository,
-            TimeGenerator,
+            MockTimeGenerator::new(TEST_NOW),
             UuidV7Generator,
         )
     }
@@ -757,8 +761,14 @@ yP3ST1F3e7Cha7l54e71Lg==
     /// Every public `AdminPortalService` method starts with a best-effort cleanup of expired
     /// sessions, so every test needs expectations for it.
     fn expect_cleanup(repository: &mut MockAdminPortalRepository) {
-        repository.expect_cleanup_expired_login_attempts().returning(|_| Ok(()));
-        repository.expect_cleanup_expired_user_sessions().returning(|_| Ok(()));
+        repository
+            .expect_cleanup_expired_login_attempts()
+            .with(predicate::eq(TEST_NOW - TEST_LOGIN_ATTEMPT_TTL))
+            .returning(|_| Ok(()));
+        repository
+            .expect_cleanup_expired_user_sessions()
+            .with(predicate::eq(TEST_NOW))
+            .returning(|_| Ok(()));
     }
 
     fn encoding_key() -> EncodingKey {
@@ -776,7 +786,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         AdminPortalLoginAttempt {
             nonce: nonce.to_string(),
             code_verifier: "test-code-verifier".to_string(),
-            created_at: Utc::now(),
+            created_at: TEST_NOW,
         }
     }
 
@@ -787,7 +797,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             display_name: "Jane Doe".to_string(),
             roles: roles.into_iter().collect(),
             id_token: "the-id-token".to_string(),
-            expires_at: Utc::now() + Duration::from_secs(30),
+            expires_at: TEST_NOW + Duration::from_secs(30),
         }
     }
 
@@ -873,7 +883,10 @@ yP3ST1F3e7Cha7l54e71Lg==
         /// Builds a service pointed at this mock server. Uses a client that trusts httpmock's
         /// pinned root CA, since httpmock may or may not serve TLS depending on which features are
         /// active for it elsewhere in the build (its "https" feature is unified workspace-wide).
-        fn service(&self, repository: MockAdminPortalRepository) -> AdminPortalService<MockAdminPortalRepository> {
+        fn service(
+            &self,
+            repository: MockAdminPortalRepository,
+        ) -> AdminPortalService<MockAdminPortalRepository, MockTimeGenerator> {
             let client = httpmock_reqwest_client_builder().build().unwrap();
 
             service_with_client(&self.keycloak_url, client, repository)
@@ -953,6 +966,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let url = service.authorization_url(None).await.unwrap();
 
         let (state, session) = captured.lock().unwrap().take().unwrap();
+        assert_eq!(session.created_at, TEST_NOW);
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
 
         assert_eq!(query["response_type"], "code");
@@ -1048,6 +1062,11 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         repository
             .expect_fetch_user_session()
+            .with(
+                predicate::eq("session-id"),
+                predicate::eq(TEST_NOW),
+                predicate::eq(None),
+            )
             .returning(|_, _, _| Ok(Some(user_session([]))));
 
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
@@ -1229,7 +1248,7 @@ yP3ST1F3e7Cha7l54e71Lg==
             vec!["privilege_admin".to_string(), "offline_access".to_string()]
         );
         assert_eq!(session.id_token, id_token);
-        assert!(session.expires_at > Utc::now());
+        assert_eq!(session.expires_at, TEST_NOW + TEST_SESSION_TTL);
     }
 
     #[tokio::test]
@@ -1361,6 +1380,11 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         repository
             .expect_fetch_user_session()
+            .with(
+                predicate::eq("session"),
+                predicate::eq(TEST_NOW),
+                predicate::eq(Some(TEST_NOW + TEST_SESSION_TTL)),
+            )
             .returning(move |_, _, _| Ok(Some(user_session.clone())));
 
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
