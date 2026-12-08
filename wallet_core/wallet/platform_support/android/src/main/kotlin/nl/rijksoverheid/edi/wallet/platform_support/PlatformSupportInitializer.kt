@@ -18,7 +18,7 @@ class PlatformSupportInitializer : Initializer<PlatformSupport> {
     override fun create(context: Context): PlatformSupport {
         // Catch exception because metadata (manifest) is not available during tests.
         // Consumed because a more descriptive error is thrown if the property is not set.
-        runCatching {
+        val _ = runCatching {
             val appInfo = context.packageManager.getApplicationInfoCompat(
                 context.packageName,
                 PackageManager.GET_META_DATA
