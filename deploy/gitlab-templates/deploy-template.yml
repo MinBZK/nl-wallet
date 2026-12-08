@@ -256,7 +256,11 @@ run-demo-issuer-issuance-server-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/demo-issuer-issuance-server-reset demo-issuer-issuance-db-reset-$(date +%s)
+    - job_name="demo-issuer-issuance-server-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/demo-issuer-issuance-server-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/demo-issuer-issuance-server
+    - kubectl rollout status deployment/demo-issuer-issuance-server --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
@@ -268,7 +272,11 @@ run-demo-issuer-pacf-issuance-server-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/demo-issuer-pacf-issuance-server-reset demo-issuer-pacf-issuance-db-reset-$(date +%s)
+    - job_name="demo-issuer-pacf-issuance-server-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/demo-issuer-pacf-issuance-server-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/demo-issuer-pacf-issuance-server
+    - kubectl rollout status deployment/demo-issuer-pacf-issuance-server --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
@@ -280,7 +288,11 @@ run-demo-rp-verification-server-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/demo-rp-verification-server-reset demo-rp-verification-db-reset-$(date +%s)
+    - job_name="demo-rp-verification-server-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/demo-rp-verification-server-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/demo-rp-verification-server
+    - kubectl rollout status deployment/demo-rp-verification-server --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
@@ -292,7 +304,11 @@ run-acf-demo-issuer-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/acf-demo-issuer-reset acf-demo-issuer-db-reset-$(date +%s)
+    - job_name="acf-demo-issuer-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/acf-demo-issuer-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/acf-demo-issuer
+    - kubectl rollout status deployment/acf-demo-issuer --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
@@ -304,7 +320,11 @@ run-pid-issuer-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/pid-issuer-reset pid-issuer-db-reset-$(date +%s)
+    - job_name="pid-issuer-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/pid-issuer-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/pid-issuer
+    - kubectl rollout status deployment/pid-issuer --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
@@ -316,7 +336,11 @@ run-wallet-provider-reset-${DEPLOY_ENV}:
     - job: db-cluster-${DEPLOY_ENV}
       artifacts: false
   script:
-    - kubectl create job --from=cronjob/wallet-provider-reset wallet-provider-db-reset-$(date +%s)
+    - job_name="wallet-provider-reset-$(date +%s)"
+    - kubectl create job --from=cronjob/wallet-provider-reset "$job_name"
+    - kubectl wait --for=condition=complete "job/$job_name" --timeout=300s
+    - kubectl rollout restart deployment/wallet-provider
+    - kubectl rollout status deployment/wallet-provider --timeout=300s
   allow_failure: true
   when: manual
   manual_confirmation: >
