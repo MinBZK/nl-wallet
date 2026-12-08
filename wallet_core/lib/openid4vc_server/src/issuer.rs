@@ -207,7 +207,8 @@ where
         .map_err(|error| match error {
             IssuanceError::UnexpectedState | IssuanceError::UnknownSession(_) => StatusCode::NOT_FOUND,
             IssuanceError::SessionStore(_) | IssuanceError::DpopInvalid(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        })?;
+        })
+        .inspect_err(|error| warn!("pre-authorized credential offer request failed: {error}"))?;
 
     Ok(Json(credential_offer))
 }
