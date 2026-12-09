@@ -212,30 +212,18 @@ pub struct ClaimDisclosability {
     disclosures: IndexMap<VecNonEmpty<ClaimPath>, IndexSet<VecNonEmpty<ClaimPath>>>,
 }
 
-#[derive(Clone, Copy)]
-enum ArrayPaths {
-    Wildcard,
-    IndividualIndices,
-}
-
 impl ClaimDisclosability {
+    /// Record the plain claim paths in the signed payload and relative to each supplied disclosure.
+    /// Array indices refer to the decoded values, so decoys and salts do not affect comparisons between copies.
     pub(crate) fn from_claims(
         claims: &ClaimValue,
         disclosures: &IndexMap<String, Disclosure>,
-    ) -> Result<Self, NonSelectivelyDisclosableClaimsError> {
-        Self::analyze(claims, disclosures, ArrayPaths::Wildcard)
-    }
-
-    fn analyze(
-        claims: &ClaimValue,
-        disclosures: &IndexMap<String, Disclosure>,
-        array_paths: ArrayPaths,
     ) -> Result<Self, NonSelectivelyDisclosableClaimsError> {
         let mut result = Self {
             payload: IndexSet::new(),
             disclosures: IndexMap::new(),
         };
-        result.payload = result.collect_plain_claims(claims, disclosures, &mut Vec::new(), array_paths)?;
+        result.payload = result.collect_plain_claims(claims, disclosures, &mut Vec::new())?;
         Ok(result)
     }
 
@@ -258,7 +246,6 @@ impl ClaimDisclosability {
         value: &ClaimValue,
         disclosures: &IndexMap<String, Disclosure>,
         path: &mut Vec<ClaimPath>,
-        array_paths: ArrayPaths,
     ) -> Result<IndexSet<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
         let mut plain = IndexSet::new();
         match value {
@@ -266,10 +253,7 @@ impl ClaimDisclosability {
                 for (name, child) in &object.claims {
                     let key = ClaimPath::SelectByKey(name.to_string());
                     path.push(key.clone());
-                    plain.extend(prefix_all(
-                        self.collect_plain_claims(child, disclosures, path, array_paths)?,
-                        key,
-                    ));
+                    plain.extend(prefix_all(self.collect_plain_claims(child, disclosures, path)?, key));
                     path.pop();
                 }
                 for digest in object._sd.iter().flatten() {
@@ -282,7 +266,7 @@ impl ClaimDisclosability {
                         .map_err(NonSelectivelyDisclosableClaimsError::Disclosure)?;
                     let key = ClaimPath::SelectByKey(name.to_string());
                     path.push(key.clone());
-                    let children = self.collect_plain_claims(child, disclosures, path, array_paths)?;
+                    let children = self.collect_plain_claims(child, disclosures, path)?;
                     path.pop();
                     self.record_disclosure(path, key, children);
                 }
@@ -296,20 +280,13 @@ impl ClaimDisclosability {
                     else {
                         continue;
                     };
-                    path.push(ClaimPath::SelectByInteger(index));
-                    let children = self.collect_plain_claims(child, disclosures, path, array_paths)?;
+                    let step = ClaimPath::SelectByInteger(index);
+                    path.push(step.clone());
+                    let children = self.collect_plain_claims(child, disclosures, path)?;
                     path.pop();
                     match element {
-                        ArrayClaim::Hash { .. } => {
-                            self.record_disclosure(path, ClaimPath::SelectByInteger(index), children);
-                        }
-                        ArrayClaim::Value(_) => {
-                            let step = match array_paths {
-                                ArrayPaths::Wildcard => ClaimPath::SelectAll,
-                                ArrayPaths::IndividualIndices => ClaimPath::SelectByInteger(index),
-                            };
-                            plain.extend(prefix_all(children, step));
-                        }
+                        ArrayClaim::Hash { .. } => self.record_disclosure(path, step, children),
+                        ArrayClaim::Value(_) => plain.extend(prefix_all(children, step)),
                     }
                     index += 1;
                 }
@@ -354,7 +331,7 @@ impl ClaimDisclosability {
         disclosures: &IndexMap<String, Disclosure>,
         requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
     ) -> Result<Vec<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
-        let analysis = Self::analyze(claims, disclosures, ArrayPaths::IndividualIndices)?;
+        let analysis = Self::from_claims(claims, disclosures)?;
         let plain: IndexSet<_> = analysis.absolute_plain_paths().collect();
         let requests = requests.collect_vec();
         let selected = analysis
@@ -1082,42 +1059,31 @@ mod tests {
     }
 
     #[rstest]
-    #[case(json!(1), Ok(IndexSet::new()))]
-    #[case(json!(true), Ok(IndexSet::new()))]
-    #[case(json!(null), Ok(IndexSet::new()))]
-    #[case(json!("".to_string()), Ok(IndexSet::new()))]
-    #[case(json!({}), Ok(IndexSet::new()))]
-    #[case(json!([]), Ok(IndexSet::new()))]
-    #[case(json!({"value": 5}), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectByKey("value".to_string())]])))]
-    #[case(json!({"a": 1, "b": true}), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectByKey("a".to_string())], vec_nonempty![ClaimPath::SelectByKey("b".to_string())]])))]
-    #[case(json!([1, 2]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll]])))]
-    #[case(json!([1, "a", true]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll]])))]
-    #[case(json!([["a"], [2]]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectAll], vec_nonempty![ClaimPath::SelectAll]])))]
-    #[case(json!([{"a": 1}, {"a": 2}]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())], vec_nonempty![ClaimPath::SelectAll]])))]
-    #[case(json!({"a": [1, 2]}), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectByKey("a".to_string()), ClaimPath::SelectAll], vec_nonempty![ClaimPath::SelectByKey("a".to_string())]])))]
-    #[case(json!([1, { "a": 2 }]), Ok(IndexSet::from_iter([
-        vec_nonempty![ClaimPath::SelectAll],
-        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())],
-    ])))]
-    #[case(json!([1, [2]]), Ok(IndexSet::from_iter([
-        vec_nonempty![ClaimPath::SelectAll],
-        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectAll],
-    ])))]
-    #[case(json!([{"a": 1}, {"b": 2}]), Ok(IndexSet::from_iter([
-        vec_nonempty![ClaimPath::SelectAll],
-        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("a".to_string())],
-        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectByKey("b".to_string())],
-    ])))]
-    #[case(json!([1, 2, 3, { "...": "some_digest" }]), Ok(IndexSet::from_iter([vec_nonempty![ClaimPath::SelectAll]])))]
-    #[case(json!([{ "...": "some_digest" }]), Ok(IndexSet::new()))]
-    fn non_selectively_disclosable_claims(
-        #[case] value: serde_json::Value,
-        #[case] expected_result: Result<IndexSet<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError>,
-    ) {
-        let value: ClaimValue = serde_json::from_value(value).unwrap();
+    #[case(json!(1), json!([]))]
+    #[case(json!(true), json!([]))]
+    #[case(json!(null), json!([]))]
+    #[case(json!(""), json!([]))]
+    #[case(json!({}), json!([]))]
+    #[case(json!([]), json!([]))]
+    #[case(json!({"value": 5}), json!([["value"]]))]
+    #[case(json!({"a": 1, "b": true}), json!([["a"], ["b"]]))]
+    #[case(json!([1, 2]), json!([[0], [1]]))]
+    #[case(json!([1, "a", true]), json!([[0], [1], [2]]))]
+    #[case(json!([["a"], [2]]), json!([[0], [0, 0], [1], [1, 0]]))]
+    #[case(json!([{"a": 1}, {"a": 2}]), json!([[0], [0, "a"], [1], [1, "a"]]))]
+    #[case(json!({"a": [1, 2]}), json!([["a"], ["a", 0], ["a", 1]]))]
+    #[case(json!([1, {"a": 2}]), json!([[0], [1], [1, "a"]]))]
+    #[case(json!([1, [2]]), json!([[0], [1], [1, 0]]))]
+    #[case(json!([{"a": 1}, {"b": 2}]), json!([[0], [0, "a"], [1], [1, "b"]]))]
+    #[case(json!([1, {"...": "decoy"}, 2, 3]), json!([[0], [1], [2]]))]
+    #[case(json!([{"...": "decoy"}]), json!([]))]
+    fn plain_claim_paths_in_payload(#[case] value: serde_json::Value, #[case] expected: serde_json::Value) {
+        let claims = serde_json::from_value(value).unwrap();
+        let analysis = ClaimDisclosability::from_claims(&claims, &IndexMap::new()).unwrap();
 
-        let result = ClaimDisclosability::from_claims(&value, &IndexMap::new())
-            .map(ClaimDisclosability::non_selectively_disclosable_claims);
-        assert_eq!(result, expected_result);
+        assert_eq!(
+            analysis.payload,
+            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
+        );
     }
 }
