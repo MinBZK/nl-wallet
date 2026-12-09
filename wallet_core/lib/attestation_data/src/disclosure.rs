@@ -621,6 +621,7 @@ mod test {
         vec![vec_nonempty![ClaimPath::SelectAll]]
     )]
     #[case(Format::SdJwt, vec![], vec![])]
+    #[case::whole_sd_jwt_object(Format::SdJwt, vec![claim_path(&vec_nonempty!["address"])], vec![])]
     #[case(
         Format::SdJwt,
         vec![
