@@ -16,8 +16,6 @@ use serde_json::Value;
 use serde_with::serde_as;
 use serde_with::skip_serializing_none;
 use thiserror::Error;
-use utils::vec_at_least::IntoNonEmptyIterator;
-use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_at_least::VecNonEmptyUnique;
 use utils::vec_nonempty;
@@ -308,20 +306,6 @@ impl ClaimDisclosability {
                 })
             })
             .chain(self.payload.iter().cloned())
-    }
-
-    /// Collect the plain paths visible with this set of disclosures, using `SelectAll` for array elements.
-    pub fn non_selectively_disclosable_claims(self) -> IndexSet<VecNonEmpty<ClaimPath>> {
-        self.absolute_plain_paths()
-            .map(|path| {
-                path.into_nonempty_iter()
-                    .map(|step| match step {
-                        ClaimPath::SelectByInteger(_) => ClaimPath::SelectAll,
-                        step => step,
-                    })
-                    .collect()
-            })
-            .collect()
     }
 
     /// Check the actual visible elements of a presentation. Wildcards cover only the branches
@@ -1038,12 +1022,9 @@ mod tests {
         assert_eq!(plain.payload, IndexSet::from([ClaimPath::select_by_keys(&["country"])]));
         assert!(plain.disclosures[&ClaimPath::select_by_keys(&["addresses"])].is_empty());
         assert_eq!(
-            plain.non_selectively_disclosable_claims(),
-            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(json!([
-                ["addresses", null, "city"],
-                ["country"]
-            ]))
-            .unwrap()
+            plain.absolute_plain_paths().collect::<IndexSet<_>>(),
+            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(json!([["addresses", 0, "city"], ["country"]]))
+                .unwrap()
         );
     }
 

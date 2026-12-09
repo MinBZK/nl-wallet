@@ -20,7 +20,6 @@ use crypto::x509::CertificateExtendedKeyUsage;
 use derive_more::AsRef;
 use derive_more::Display;
 use indexmap::IndexMap;
-use indexmap::IndexSet;
 use itertools::Itertools;
 use jwt::Algorithm;
 #[cfg(any(test, feature = "test"))]
@@ -394,12 +393,6 @@ impl VerifiedSdJwt {
         requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
     ) -> Result<Vec<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
         ClaimDisclosability::unrequested_plain_claims(&self.claims().claims, &self.disclosures, requests)
-    }
-
-    pub fn non_selectively_disclosable_claims(
-        &self,
-    ) -> Result<IndexSet<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
-        Ok(self.claim_disclosability()?.non_selectively_disclosable_claims())
     }
 }
 
