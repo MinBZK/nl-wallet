@@ -59,20 +59,11 @@ pub enum ClaimError {
     #[error("unexpected element: {:?}, for path: /{}", .0, .1.iter().map(ToString::to_string).join("/"))]
     UnexpectedElement(Box<ClaimValue>, Vec<ClaimPath>),
 
-    #[error("the array element for path: '{0}' cannot be found")]
-    ElementNotFoundInArray(ClaimPath),
-
     #[error("claim path selects no values: {0:?}")]
     NoMatchingClaim(Vec<ClaimPath>),
 
     #[error("cannot disclose empty path")]
     EmptyPath,
-
-    #[error("the referenced intermediate element for path: '{0}' cannot be found")]
-    IntermediateElementNotFound(String),
-
-    #[error("the referenced element for path: '{0}' cannot be found")]
-    ElementNotFound(String),
 
     #[error("cannot traverse object for path: {0}")]
     UnsupportedTraversalPath(ClaimPath),
