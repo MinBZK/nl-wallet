@@ -1,6 +1,5 @@
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use p256::ecdsa::VerifyingKey;
-use utils::vec_at_least::VecNonEmpty;
 
 use super::super::Mdoc;
 use super::MissingAttributesError;
@@ -19,11 +18,11 @@ pub struct PartialMdoc {
 impl PartialMdoc {
     pub fn try_new<'a>(
         mdoc: Mdoc,
-        claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        paths: impl IntoIterator<Item = &'a MdocDataElementPath>,
     ) -> std::result::Result<Self, MissingAttributesError> {
         let (mso, issuer_signed) = mdoc.into_components();
 
-        let issuer_signed = issuer_signed.into_attribute_subset(claim_paths)?;
+        let issuer_signed = issuer_signed.into_attribute_subset(paths)?;
 
         let partial_mdoc = Self {
             doc_type: mso.doc_type,
@@ -56,27 +55,20 @@ mod examples {
 
     use std::sync::LazyLock;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use crypto::mock_remote::MockRemoteEcdsaKey;
     use crypto::server_keys::generate::Ca;
     use futures::FutureExt;
-    use utils::vec_at_least::VecNonEmpty;
-    use utils::vec_nonempty;
 
     use super::PartialMdoc;
     use crate::holder::Mdoc;
     use crate::iso::mdocs::MdocStatus;
 
-    static PID_EXAMPLE_CLAIM_PATHS: LazyLock<Vec<VecNonEmpty<ClaimPath>>> = LazyLock::new(|| {
+    static PID_EXAMPLE_CLAIM_PATHS: LazyLock<Vec<MdocDataElementPath>> = LazyLock::new(|| {
         ["bsn", "given_name", "family_name"]
             .iter()
-            .map(|attr| {
-                vec_nonempty![
-                    ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
-                    ClaimPath::SelectByKey(attr.to_string()),
-                ]
-            })
+            .map(|attr| MdocDataElementPath::new(PID_MDOC_DOCTYPE.to_string(), attr.to_string()))
             .collect()
     });
 

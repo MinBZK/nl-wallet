@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
@@ -234,7 +235,7 @@ impl DisclosedCredential for DisclosedAttestation {
 /// The claim paths requested from a credential, typed for the credential format of the request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RequestedClaimPaths {
-    MsoMdoc(VecNonEmpty<VecNonEmpty<ClaimPath>>),
+    MsoMdoc(VecNonEmpty<MdocDataElementPath>),
     SdJwt(VecNonEmpty<SdJwtClaimsPathPointer>),
 }
 
@@ -306,7 +307,7 @@ impl AttestationRequest for ItemsRequest {
     }
 
     fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.claims().into_iter()
+        self.claims().into_iter().map(MdocDataElementPath::into_vec_nonempty)
     }
 
     fn requested_claim_paths(&self) -> RequestedClaimPaths {

@@ -1,3 +1,5 @@
+use attestation_types::claim_path::MdocDataElementPath;
+use attestation_types::claim_path::MdocDataElementPathError;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::claim_path::SdJwtClaimsPathPointerError;
 use attestation_types::credential_format::Format;
@@ -95,7 +97,7 @@ impl NormalizedCredentialRequest {
 
     pub fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
         match self {
-            Self::MsoMdoc { claims, .. } => Either::Left(claims.iter().map(|claim| claim.path.clone())),
+            Self::MsoMdoc { claims, .. } => Either::Left(claims.iter().map(|claim| claim.path.to_vec_nonempty())),
             Self::SdJwt { claims, .. } => Either::Right(claims.iter().map(|claim| claim.path.to_vec_nonempty())),
         }
     }
@@ -117,7 +119,7 @@ impl MayHaveUniqueId for NormalizedCredentialRequest {
 /// Request for a single mdoc attribute with the given [path].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MdocAttributeRequest {
-    pub path: VecNonEmpty<ClaimPath>,
+    pub path: MdocDataElementPath,
     pub intent_to_retain: Option<bool>,
 }
 
@@ -145,8 +147,8 @@ pub enum UnsupportedDcqlFeatures {
     UnsupportedTrustedAuthority(VecNonEmpty<String>),
     #[error("requests that do not require a cryptographic holder binding proof are not supported")]
     CryptographicHolderBindingNotRequired,
-    #[error("mdoc claim paths only support keys")]
-    UnsupportedClaimPathVariant,
+    #[error("invalid mdoc claim path: {0}")]
+    InvalidMdocClaimPath(#[source] MdocDataElementPathError),
     #[error("invalid SD-JWT claim path: {0}")]
     InvalidSdJwtClaimPath(#[source] SdJwtClaimsPathPointerError),
     #[error("'intent_to_retain' is not allowed for dc+sd-jwt format")]
@@ -308,26 +310,12 @@ impl From<NormalizedCredentialRequest> for CredentialQuery {
     }
 }
 
-fn check_mdoc_claims_query(claims_query: &ClaimsQuery) -> Result<(), UnsupportedDcqlFeatures> {
-    if claims_query
-        .path
-        .nonempty_iter()
-        .any(|p| !matches!(p, ClaimPath::SelectByKey(_)))
-    {
-        return Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant);
-    }
-
-    Ok(())
-}
-
 impl TryFrom<ClaimsQuery> for MdocAttributeRequest {
     type Error = UnsupportedDcqlFeatures;
 
     fn try_from(source: ClaimsQuery) -> Result<Self, Self::Error> {
-        check_mdoc_claims_query(&source)?;
-
         let request = Self {
-            path: source.path,
+            path: MdocDataElementPath::try_from(source.path).map_err(UnsupportedDcqlFeatures::InvalidMdocClaimPath)?,
             intent_to_retain: source.intent_to_retain,
         };
 
@@ -340,7 +328,7 @@ impl From<MdocAttributeRequest> for ClaimsQuery {
         Self {
             // Just set the identifier to `None`, as it is only useful for `claim_sets`, which we do not support.
             id: None,
-            path: value.path,
+            path: value.path.into_vec_nonempty(),
             values: vec![],
             intent_to_retain: value.intent_to_retain,
         }
@@ -376,6 +364,7 @@ impl From<SdJwtAttributeRequest> for ClaimsQuery {
 
 #[cfg(any(test, feature = "test"))]
 pub mod mock {
+    use attestation_types::claim_path::MdocDataElementPath;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
@@ -705,7 +694,11 @@ pub mod mock {
                         .exactly_one()
                         .expect("should have exactly one credential type for mdoc"),
                     claims: paths_iter
-                        .map(|path| MdocAttributeRequest { path, intent_to_retain })
+                        .map(|path| MdocAttributeRequest {
+                            path: MdocDataElementPath::try_from(path)
+                                .expect("mock mdoc path should consist of a namespace and a data element"),
+                            intent_to_retain,
+                        })
                         .collect_vec()
                         .try_into()
                         .expect("should contain at least one claim"),
@@ -770,6 +763,8 @@ pub mod mock {
 
 #[cfg(test)]
 mod test {
+    use attestation_types::claim_path::MdocDataElementPath;
+    use attestation_types::claim_path::MdocDataElementPathError;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::claim_path::SdJwtClaimsPathPointerError;
     use rstest::rstest;
@@ -822,14 +817,6 @@ mod test {
     )]
     #[case(mdoc_query_without_claims(), Err(UnsupportedDcqlFeatures::NoClaims))]
     #[case(mdoc_query_with_claim_sets(), Err(UnsupportedDcqlFeatures::ClaimSets))]
-    #[case(
-        mdoc_query_with_invalid_claim_path_variant_all(),
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
-    #[case(
-        mdoc_query_with_invalid_claim_path_variant_by_index(),
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
     #[case(mdoc_query_with_values(), Ok(normalized_mdoc_with_ns_attr()))]
     #[case(
         mdoc_query_without_cryptographic_holder_binding_requirement(),
@@ -898,6 +885,27 @@ mod test {
         );
     }
 
+    #[rstest]
+    #[case::namespace_only(vec_nonempty![key("ns")])]
+    #[case::nested(vec_nonempty![key("ns"), key("attr"), key("key")])]
+    #[case::wildcard(vec_nonempty![key("ns"), ClaimPath::SelectAll])]
+    #[case::integer(vec_nonempty![key("ns"), ClaimPath::SelectByInteger(1)])]
+    fn mdoc_rejects_invalid_claim_path(#[case] path: VecNonEmpty<ClaimPath>) {
+        let query = ClaimsQuery {
+            id: None,
+            path: path.clone(),
+            values: vec![],
+            intent_to_retain: None,
+        };
+
+        assert_eq!(
+            MdocAttributeRequest::try_from(query),
+            Err(UnsupportedDcqlFeatures::InvalidMdocClaimPath(MdocDataElementPathError(
+                path
+            )))
+        );
+    }
+
     fn mdoc_example_query_mutate_first_credential_query<F>(mutate: F) -> Query
     where
         F: FnOnce(CredentialQuery) -> CredentialQuery,
@@ -936,34 +944,6 @@ mod test {
             c.claims_selection = ClaimsSelection::Combinations {
                 claims: vec![mdoc_claims_query()].try_into().unwrap(),
                 claim_sets: vec_nonempty![vec!["1".to_string().try_into().unwrap()].try_into().unwrap()],
-            };
-            c
-        })
-    }
-
-    fn mdoc_query_with_invalid_claim_path_variant_all() -> Query {
-        let claims_query = {
-            let mut claims_query = mdoc_claims_query();
-            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectAll];
-            claims_query
-        };
-        mdoc_example_query_mutate_first_credential_query(move |mut c| {
-            c.claims_selection = ClaimsSelection::All {
-                claims: vec![claims_query].try_into().unwrap(),
-            };
-            c
-        })
-    }
-
-    fn mdoc_query_with_invalid_claim_path_variant_by_index() -> Query {
-        let claims_query = {
-            let mut claims_query = mdoc_claims_query();
-            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectByInteger(1)];
-            claims_query
-        };
-        mdoc_example_query_mutate_first_credential_query(move |mut c| {
-            c.claims_selection = ClaimsSelection::All {
-                claims: vec![claims_query].try_into().unwrap(),
             };
             c
         })
@@ -1023,10 +1003,7 @@ mod test {
             doctype_value: "org.iso.18013.5.1.mDL".to_string(),
             aki: vec![],
             claims: vec_nonempty![MdocAttributeRequest {
-                path: vec_nonempty![
-                    ClaimPath::SelectByKey("ns".to_string()),
-                    ClaimPath::SelectByKey("attr".to_string()),
-                ],
+                path: MdocDataElementPath::new("ns".to_string(), "attr".to_string()),
                 intent_to_retain: Some(true),
             }],
         }]

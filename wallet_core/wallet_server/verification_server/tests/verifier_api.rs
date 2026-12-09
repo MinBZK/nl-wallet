@@ -10,8 +10,10 @@ use std::time::Duration;
 
 use attestation_data::credential_payload::CredentialContents;
 use attestation_data::credential_payload::CredentialPayload;
+use attestation_data::disclosure::AttestationRequest;
 use attestation_data::disclosure::DisclosedAttestations;
 use attestation_data::disclosure::DisclosedAttributes;
+use attestation_data::disclosure::RequestedClaimPaths;
 use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
 use attestation_data::registration_certificate::mock::StaticStatusListClient;
@@ -945,7 +947,10 @@ async fn perform_full_disclosure(
             let attestations = match format {
                 Format::MsoMdoc => {
                     let (mdoc, holder_privkey_identifier) = prepare_example_mdoc_mock(&issuer_ca, &wscd);
-                    let partial_mdoc = PartialMdoc::try_new(mdoc, &request.claim_paths().collect_vec()).unwrap();
+                    let RequestedClaimPaths::MsoMdoc(paths) = request.requested_claim_paths() else {
+                        panic!("credential request should be for an mdoc");
+                    };
+                    let partial_mdoc = PartialMdoc::try_new(mdoc, &paths).unwrap();
 
                     DisclosableAttestations::MsoMdoc(vec_nonempty![(partial_mdoc, holder_privkey_identifier)])
                 }
@@ -1132,17 +1137,16 @@ async fn test_disclosed_attributes_failed_session() {
     // Disclose the expired attestation from the examples in the ISO specification.
     let mdoc = Mdoc::new_example_resigned(&issuer_ca).await;
     assert_eq!(disclosure_session.credential_requests().as_ref().len(), 1);
-    let partial_mdoc = PartialMdoc::try_new(
-        mdoc,
-        &disclosure_session
-            .credential_requests()
-            .as_ref()
-            .first()
-            .unwrap()
-            .claim_paths()
-            .collect_vec(),
-    )
-    .unwrap();
+    let RequestedClaimPaths::MsoMdoc(paths) = disclosure_session
+        .credential_requests()
+        .as_ref()
+        .first()
+        .unwrap()
+        .requested_claim_paths()
+    else {
+        panic!("credential request should be for an mdoc");
+    };
+    let partial_mdoc = PartialMdoc::try_new(mdoc, &paths).unwrap();
 
     disclosure_session
         .disclose(

@@ -1,4 +1,3 @@
-use attestation_types::claim_path::ClaimPath;
 use dcql::normalized::NormalizedCredentialRequest;
 use itertools::Itertools;
 
@@ -45,7 +44,7 @@ fn is_login_request(request: &NormalizedCredentialRequest, config: &impl Disclos
                 return false;
             };
 
-            ClaimPath::matches_key_path(&claim.path, login_path)
+            login_path.eq([claim.path.namespace(), claim.path.data_element()])
         }
         // For SD-JWT the VCTs are a subset of the known login types,
         // there is only one claim requested and that claim is the login path.
@@ -112,8 +111,6 @@ mod test {
     #[case(mdoc_pid_login_attribute_paths(), DisclosureType::Login)]
     #[case(mdoc_pid_login_and_other_attribute_paths(), DisclosureType::Regular)]
     #[case(mdoc_pid_and_other_login_attribute_paths(), DisclosureType::Regular)]
-    #[case(mdoc_pid_too_short_attribute_paths(), DisclosureType::Regular)]
-    #[case(mdoc_pid_too_long_attribute_paths(), DisclosureType::Regular)]
     #[case(sd_jwt_pid_login_attribute_paths(), DisclosureType::Login)]
     #[case(sd_jwt_double_pid_login_attribute_paths(), DisclosureType::Login)]
     #[case(sd_jwt_pid_login_other_attribute_type(), DisclosureType::Regular)]
@@ -159,23 +156,6 @@ mod test {
                 (LOGIN_ATTESTATION_TYPE, &[&[LOGIN_ATTESTATION_TYPE, LOGIN_CLAIM_PATH]]),
                 ("other", &[&[LOGIN_ATTESTATION_TYPE, LOGIN_CLAIM_PATH]]),
             ],
-            Some(false),
-        )
-    }
-
-    fn mdoc_pid_too_short_attribute_paths() -> NormalizedCredentialRequests {
-        NormalizedCredentialRequests::new_mock_mdoc_from_slices(
-            &[(LOGIN_ATTESTATION_TYPE, &[&[LOGIN_CLAIM_PATH]])],
-            Some(false),
-        )
-    }
-
-    fn mdoc_pid_too_long_attribute_paths() -> NormalizedCredentialRequests {
-        NormalizedCredentialRequests::new_mock_mdoc_from_slices(
-            &[(
-                LOGIN_ATTESTATION_TYPE,
-                &[&[LOGIN_ATTESTATION_TYPE, LOGIN_ATTESTATION_TYPE, LOGIN_CLAIM_PATH]],
-            )],
             Some(false),
         )
     }

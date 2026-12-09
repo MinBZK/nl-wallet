@@ -1158,7 +1158,9 @@ mod tests {
     use std::sync::Arc;
 
     use attestation_data::attributes::AttributesTraversalBehaviour;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure::DisclosedAttributes;
+    use attestation_data::disclosure::RequestedClaimPaths;
     use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificateAuthority;
@@ -2635,15 +2637,18 @@ mod tests {
         let ca = Ca::generate_issuer_mock_ca().unwrap();
 
         let holder_key = MockRemoteEcdsaKey::new_random("mdoc_key".to_string());
+        let RequestedClaimPaths::MsoMdoc(paths) = auth_request
+            .credential_requests
+            .as_ref()
+            .first()
+            .unwrap()
+            .requested_claim_paths()
+        else {
+            panic!("credential request should be for an mdoc");
+        };
         let partial_mdoc = PartialMdoc::try_new(
             Mdoc::new_mock_with_ca_and_key(&ca, &holder_key).now_or_never().unwrap(),
-            &auth_request
-                .credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &paths,
         )
         .unwrap();
 
@@ -2844,17 +2849,20 @@ mod tests {
 
         // Create an mdoc holder key and device response using the WSCD.
         let mdoc_holder_key = MockRemoteEcdsaKey::new_random("mdoc".to_string());
+        let RequestedClaimPaths::MsoMdoc(paths) = auth_request
+            .credential_requests
+            .as_ref()
+            .first()
+            .unwrap()
+            .requested_claim_paths()
+        else {
+            panic!("credential request should be for an mdoc");
+        };
         let partial_mdoc = PartialMdoc::try_new(
             Mdoc::new_mock_with_ca_and_key(&ca, &mdoc_holder_key)
                 .now_or_never()
                 .unwrap(),
-            &auth_request
-                .credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &paths,
         )
         .unwrap();
 

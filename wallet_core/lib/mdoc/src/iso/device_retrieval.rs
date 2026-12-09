@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt::Debug;
 
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use ciborium::de::Error as CiboriumError;
 use ciborium::value::Value;
 use coset::CoseSign1;
@@ -20,7 +20,6 @@ use url::Url;
 use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
-use utils::vec_nonempty;
 
 use crate::iso::engagement::*;
 use crate::iso::mdocs::*;
@@ -171,14 +170,11 @@ pub struct ItemsRequest {
 }
 
 impl ItemsRequest {
-    pub fn claims(&self) -> impl NonEmptyIterator<Item = VecNonEmpty<ClaimPath>> {
+    pub fn claims(&self) -> impl NonEmptyIterator<Item = MdocDataElementPath> {
         self.name_spaces.nonempty_iter().flat_map(|(namespace, data_elements)| {
-            data_elements.nonempty_iter().map(move |(identifier, _)| {
-                vec_nonempty![
-                    ClaimPath::SelectByKey(namespace.clone()),
-                    ClaimPath::SelectByKey(identifier.clone()),
-                ]
-            })
+            data_elements
+                .nonempty_iter()
+                .map(move |(identifier, _)| MdocDataElementPath::new(namespace.clone(), identifier.clone()))
         })
     }
 }
@@ -318,7 +314,7 @@ pub type IntentToRetain = bool;
 mod tests {
     use std::assert_matches;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use ciborium::value::Value;
     use rstest::rstest;
     use utils::vec_at_least::NonEmptyIterator;
@@ -423,10 +419,7 @@ mod tests {
         let claims: VecNonEmpty<_> = items_request.claims().collect();
 
         let path = |name_space: &str, data_element: &str| {
-            vec_nonempty![
-                ClaimPath::SelectByKey(name_space.to_string()),
-                ClaimPath::SelectByKey(data_element.to_string()),
-            ]
+            MdocDataElementPath::new(name_space.to_string(), data_element.to_string())
         };
         assert_eq!(
             claims,

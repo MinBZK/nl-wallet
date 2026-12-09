@@ -992,6 +992,7 @@ mod tests {
     use attestation_data::organization::Organization;
     use attestation_data::validity::ValidityWindow;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
@@ -1921,8 +1922,6 @@ mod tests {
 
     #[rstest]
     #[case(Format::MsoMdoc, &[PID_MDOC_DOCTYPE, "favourite_colour"])]
-    #[case(Format::MsoMdoc, &["family_name"])]
-    #[case(Format::MsoMdoc, &["long", "path", "family_name"])]
     #[case(Format::SdJwt, &["favourite_colour"])]
     #[case(Format::SdJwt, &[PID_ATTESTATION_TYPE, "family_name"])]
     #[case(Format::SdJwt, &["long", "path", "family_name"])]
@@ -3548,12 +3547,6 @@ mod tests {
         vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned()), ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned())],
         true,
     )]
-    #[case::mdoc_namespace_only(
-        Format::MsoMdoc,
-        PID_MDOC_DOCTYPE,
-        vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned())],
-        false,
-    )]
     #[case::mdoc_not_reco(
         Format::MsoMdoc,
         PID_MDOC_DOCTYPE,
@@ -3613,7 +3606,7 @@ mod tests {
                 doctype_value: credential_type.to_owned(),
                 aki: vec![],
                 claims: vec_nonempty![MdocAttributeRequest {
-                    path,
+                    path: MdocDataElementPath::try_from(path).unwrap(),
                     intent_to_retain: Some(false),
                 }],
             },

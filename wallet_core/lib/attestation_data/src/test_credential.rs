@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::ops::Add;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::claim_path::SdJwtPathComponent;
 use attestation_types::credential_format::Format;
@@ -269,16 +270,11 @@ impl TestCredential {
             .expect("mdoc attributes of a TestCredential should be laid out in namespaces")
     }
 
-    fn to_mdoc_claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
+    fn to_mdoc_claim_paths(&self) -> impl Iterator<Item = MdocDataElementPath> {
         self.to_mdoc_attributes().into_iter().flat_map(|(name_space, entries)| {
             std::iter::repeat_n(name_space, entries.len())
                 .zip(entries)
-                .map(|(name_space, entry)| {
-                    vec_nonempty![
-                        ClaimPath::SelectByKey(name_space.clone()),
-                        ClaimPath::SelectByKey(entry.name),
-                    ]
-                })
+                .map(|(name_space, entry)| MdocDataElementPath::new(name_space, entry.name))
         })
     }
 

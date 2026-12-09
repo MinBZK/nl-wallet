@@ -461,7 +461,7 @@ mod tests {
     use attestation_data::credential_payload::CredentialPayload;
     use attestation_data::disclosure::RequestedClaimPaths;
     use attestation_data::validity::ValidityWindow;
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
@@ -538,14 +538,14 @@ mod tests {
             validity_window: ValidityWindow::new_valid_mock(),
         };
 
-        let bsn_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![vec_nonempty![
-            ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
-            ClaimPath::SelectByKey(PID_BSN.to_string()),
-        ]]);
-        let missing_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![vec_nonempty![
-            ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
-            ClaimPath::SelectByKey("missing".to_string()),
-        ]]);
+        let bsn_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![MdocDataElementPath::new(
+            PID_MDOC_DOCTYPE.to_string(),
+            PID_BSN.to_string()
+        )]);
+        let missing_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![MdocDataElementPath::new(
+            PID_MDOC_DOCTYPE.to_string(),
+            "missing".to_string()
+        )]);
 
         (copy, bsn_path, missing_path)
     }
