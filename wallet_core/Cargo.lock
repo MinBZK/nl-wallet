@@ -10715,6 +10715,7 @@ dependencies = [
  "log",
  "metrics",
  "metrics-exporter-prometheus",
+ "oauth",
  "p256",
  "rand_core 0.10.1",
  "readable_identifier",

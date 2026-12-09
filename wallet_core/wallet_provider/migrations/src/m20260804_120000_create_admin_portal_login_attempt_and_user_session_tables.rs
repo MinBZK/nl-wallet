@@ -15,7 +15,6 @@ impl MigrationTrait for Migration {
                     .if_not_exists()
                     .col(text(AdminPortalLoginAttempt::State).primary_key())
                     .col(string(AdminPortalLoginAttempt::Nonce))
-                    .col(string(AdminPortalLoginAttempt::CodeVerifier))
                     .col(timestamp_with_time_zone(AdminPortalLoginAttempt::CreatedAt))
                     .to_owned(),
             )
@@ -46,7 +45,6 @@ enum AdminPortalLoginAttempt {
     Table,
     State,
     Nonce,
-    CodeVerifier,
     CreatedAt,
 }
 

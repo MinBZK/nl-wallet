@@ -177,6 +177,7 @@ impl AuditUser for LoggedInUser {
 pub enum LoginError {
     #[error("OIDC provider error: {0}")]
     Oidc(#[source] OidcHttpClientError),
+
     #[error("session storage error: {0}")]
     Storage(#[source] PersistenceError),
 }
@@ -186,10 +187,13 @@ pub enum LoginError {
 pub enum TokenVerificationError {
     #[error("web token error: {0}")]
     Token(#[source] JsonWebTokenError),
+
     #[error("invalid nonce")]
     InvalidNonce,
+
     #[error("missing kid claim")]
     MissingKeyIdentifier,
+
     #[error("unsupported algorithm: {0:?}")]
     UnsupportedAlgorithm(Algorithm),
 }
@@ -199,18 +203,28 @@ pub enum TokenVerificationError {
 pub enum CallbackError {
     #[error("unknown or expired state")]
     InvalidState,
+
     #[error("upstream error: {0}")]
     Upstream(String),
+
+    #[error("missing code verifier")]
+    MissingCodeVerifier,
+
     #[error("missing code")]
     MissingCode,
+
     #[error("token exchange failed")]
     TokenExchangeFailed,
+
     #[error("id_token validation failed")]
     InvalidToken,
+
     #[error("OIDC provider error: {0}")]
     Oidc(#[source] OidcHttpClientError),
+
     #[error("session storage error: {0}")]
     Storage(#[source] PersistenceError),
+
     #[error("token verification error: {0}")]
     TokenVerification(#[source] TokenVerificationError),
 }
@@ -291,12 +305,12 @@ impl<R, T, U> AdminPortalService<R, T, U> {
         }
     }
 
-    pub fn session_ttl(&self) -> Duration {
-        self.session_ttl
+    pub fn login_attempt_ttl(&self) -> Duration {
+        self.login_attempt_ttl
     }
 
-    fn expires_at(&self, now: DateTime<Utc>) -> DateTime<Utc> {
-        now + self.session_ttl
+    pub fn session_ttl(&self) -> Duration {
+        self.session_ttl
     }
 }
 
@@ -405,29 +419,30 @@ where
         extend: bool,
     ) -> Result<Option<AdminPortalUserSession>, PersistenceError> {
         let now = self.time.generate();
-        let new_expires_at = extend.then_some(now).map(|now| self.expires_at(now));
+        let new_expires_at = extend.then_some(now).map(|now| now + self.session_ttl);
         self.repository
             .fetch_user_session(session_id, now, new_expires_at)
             .await
     }
 
-    /// Starts a login attempt: stores PKCE/nonce state for the pending exchange and returns the
+    /// Starts a login attempt: stores nonce state for the pending exchange and returns the
     /// Keycloak authorization URL that the browser should be redirected to.
-    pub async fn authorization_url(&self, login_hint: Option<&str>) -> Result<Url, LoginError> {
+    pub async fn authorization_url(
+        &self,
+        pkce_code_verifier: &PkceS256CodeVerifier,
+        login_hint: Option<&str>,
+    ) -> Result<Url, LoginError> {
         self.cleanup_expired().await;
         let metadata = self.oidc_client.fetch_metadata().await.map_err(LoginError::Oidc)?;
 
         let session_state = random_token();
         let nonce = Nonce::new_random();
 
-        let pkce_code_verifier = PkceS256CodeVerifier::generate();
-
         self.repository
             .insert_login_attempt(
                 session_state.clone(),
                 AdminPortalLoginAttempt {
                     nonce: nonce.to_string(),
-                    code_verifier: pkce_code_verifier.as_ref().to_owned(),
                     created_at: self.time.generate(),
                 },
             )
@@ -441,7 +456,7 @@ where
                 self.redirect_uri.clone(),
                 session_state.to_string(),
                 scope.clone(),
-                &pkce_code_verifier,
+                pkce_code_verifier,
             ),
             nonce: Some(nonce.clone()),
             login_hint: login_hint.map(str::to_string),
@@ -462,6 +477,7 @@ where
         &self,
         session_id: Option<&str>,
         state: Option<&str>,
+        code_verifier: Option<&str>,
         code: Option<&str>,
         error: Option<&str>,
     ) -> Result<String, CallbackError> {
@@ -493,6 +509,8 @@ where
             return Err(CallbackError::Upstream(error.to_string()));
         }
 
+        // Get code verifier and code
+        let code_verifier = code_verifier.ok_or(CallbackError::MissingCodeVerifier)?;
         let code = code.ok_or(CallbackError::MissingCode)?;
 
         // Obtain metadata
@@ -501,12 +519,12 @@ where
         // Request Token
         let token_request = TokenRequest {
             grant_type: AuthorizationCodeGrantType::AuthorizationCode {
-                code: AuthorizationCode::from(code.to_string()),
+                code: AuthorizationCode::from(code.to_owned()),
             },
-            client_id: Some(self.keycloak_client_id.to_string()),
+            client_id: Some(self.keycloak_client_id.clone()),
             redirect_uri: Some(self.redirect_uri.clone()),
             scope: None,
-            code_verifier: Some(PkceS256CodeVerifier::new(login_attempt.code_verifier)),
+            code_verifier: Some(PkceS256CodeVerifier::new(code_verifier.to_owned())),
         };
         let (token_response, jwks) = try_join!(
             async {
@@ -545,7 +563,7 @@ where
                     display_name: id_token.name,
                     roles,
                     id_token: token_response.id_token,
-                    expires_at: self.expires_at(self.time.generate()),
+                    expires_at: self.time.generate() + self.session_ttl,
                 },
             )
             .await
@@ -665,6 +683,7 @@ mod tests {
     use jsonwebtoken::jwk::Jwk;
     use jsonwebtoken::jwk::JwkSet;
     use mockall::predicate;
+    use oauth::pkce::PkceS256CodeVerifier;
     use serde::Serialize;
     use serde_json::json;
     use url::Url;
@@ -815,7 +834,6 @@ yP3ST1F3e7Cha7l54e71Lg==
     fn login_attempt(nonce: &str) -> AdminPortalLoginAttempt {
         AdminPortalLoginAttempt {
             nonce: nonce.to_string(),
-            code_verifier: "test-code-verifier".to_string(),
             created_at: TEST_NOW,
         }
     }
@@ -1009,7 +1027,8 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let url = service.authorization_url(None).await.unwrap();
+        let pkce_code_verifier = PkceS256CodeVerifier::generate();
+        let url = service.authorization_url(&pkce_code_verifier, None).await.unwrap();
 
         let (state, session) = captured.lock().unwrap().take().unwrap();
         assert_eq!(session.created_at, TEST_NOW);
@@ -1028,7 +1047,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         assert_eq!(query["state"], state);
         assert_eq!(query["nonce"], session.nonce);
         assert_eq!(query["code_challenge_method"], "S256");
-        assert!(!query["code_challenge"].is_empty());
+        assert_eq!(query["code_challenge"], pkce_code_verifier.to_challenge());
         assert!(!query.contains_key("login_hint"));
     }
 
@@ -1042,7 +1061,10 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let url = service.authorization_url(Some("user@example.org")).await.unwrap();
+        let url = service
+            .authorization_url(&PkceS256CodeVerifier::generate(), Some("user@example.org"))
+            .await
+            .unwrap();
 
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
         assert_eq!(query["login_hint"], "user@example.org");
@@ -1060,7 +1082,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.authorization_url(None).await;
+        let result = service.authorization_url(&PkceS256CodeVerifier::generate(), None).await;
 
         assert_matches!(result, Err(LoginError::Storage(PersistenceError::NoRowsUpdated)));
     }
@@ -1073,7 +1095,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, None, Some("code"), None).await;
+        let result = service
+            .handle_callback(None, None, Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::InvalidState));
     }
@@ -1091,7 +1115,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(None, Some("unknown-state"), Some("code"), None)
+            .handle_callback(None, Some("unknown-state"), Some("code-verifier"), Some("code"), None)
             .await;
 
         assert_matches!(result, Err(CallbackError::InvalidState));
@@ -1119,7 +1143,13 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(Some("session-id"), Some("unknown-state"), Some("code"), None)
+            .handle_callback(
+                Some("session-id"),
+                Some("unknown-state"),
+                Some("code-verifier"),
+                Some("code"),
+                None,
+            )
             .await;
 
         assert_eq!(result.expect("callback should succeed"), "session-id".to_string());
@@ -1136,7 +1166,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::Storage(PersistenceError::NoRowsUpdated)));
     }
@@ -1153,10 +1185,28 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(None, Some("state"), None, Some("access_denied"))
+            .handle_callback(None, Some("state"), None, None, Some("access_denied"))
             .await;
 
         assert_matches!(result, Err(CallbackError::Upstream(ref reason)) if reason == "access_denied");
+    }
+
+    #[tokio::test]
+    async fn handle_callback_without_code_verifier_returns_missing_code_verifier() {
+        let mut repository = MockAdminPortalRepository::new();
+        expect_cleanup(&mut repository);
+        repository
+            .expect_take_login_attempt()
+            .returning(|_| Ok(Some(login_attempt("nonce"))));
+
+        let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
+        let service = service_with_repository(&keycloak_url, repository);
+
+        let result = service
+            .handle_callback(None, Some("state"), None, Some("code"), None)
+            .await;
+
+        assert_matches!(result, Err(CallbackError::MissingCodeVerifier));
     }
 
     #[tokio::test]
@@ -1170,7 +1220,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, Some("state"), None, None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), None, None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::MissingCode));
     }
@@ -1189,7 +1241,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::TokenExchangeFailed));
     }
@@ -1227,7 +1281,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(
             result,
@@ -1281,7 +1337,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = oidc.service(repository);
 
         let session_id = service
-            .handle_callback(None, Some("session-state"), Some("auth-code"), None)
+            .handle_callback(None, Some("session-state"), Some("code-verifier"), Some("code"), None)
             .await
             .unwrap();
 
@@ -1334,7 +1390,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = oidc.service(repository);
 
         service
-            .handle_callback(None, Some("state"), Some("code"), None)
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
             .await
             .expect_err("login should fail when the access_token cannot be validated");
     }

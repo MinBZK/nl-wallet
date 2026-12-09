@@ -26,11 +26,14 @@ use axum_extra::extract::cookie::Cookie;
 use axum_extra::extract::cookie::SameSite;
 use chrono::DateTime;
 use chrono::Utc;
+use cookie::CookieBuilder;
+use cookie::time::Duration;
 use http::HeaderName;
 use http_utils::reqwest::ReqwestTrustAnchor;
 use http_utils::reqwest::tls_pinned_client_builder;
 use http_utils::urls::BaseUrl;
 use itertools::Itertools;
+use oauth::pkce::PkceS256CodeVerifier;
 use serde::Deserialize;
 use serde::Serialize;
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -65,8 +68,9 @@ use wallet_provider_service::admin_portal::wallet_lookup::WalletRevocationState;
 use crate::router_state::ProductionUserState;
 use crate::settings::AdminPortalSettings;
 
-/// The `__Host-` prefix makes browsers reject this cookie unless it is `Secure`, has `Path=/` and no `Domain`, so a
-/// sibling subdomain cannot set or overwrite it.
+/// The `__Host-Http-` prefix makes browsers reject this cookie unless it is `HttpOnly` (-http),
+/// `Secure`, has `Path=/` and no `Domain`, so a sibling subdomain cannot set or overwrite it.
+pub const LOGIN_COOKIE: &str = "__Host-Http-login";
 pub const SESSION_ID_COOKIE: &str = "__Host-Http-sid";
 
 /// Failure of a `/tasks` endpoint, mapped to the matching HTTP status code.
@@ -238,16 +242,30 @@ pub fn router(state: Arc<AdminPortalState>) -> Router {
         .with_state(state)
 }
 
+/// Returns a login cookie with [code_verifier].
+///
+/// This binds the login session to the client's browser and prevents CSRF attacks.
+/// Note that Lax is needed instead of Strict to allow cross-site navigation.
+/// This is beneficial as we can separate the login cookie from the session cookie and give it a separate lifetime.
+fn login_cookie(code_verifier: String, max_age: Duration) -> Cookie<'static> {
+    host_http_cookie_builder((LOGIN_COOKIE, code_verifier))
+        .same_site(SameSite::Lax)
+        .max_age(max_age)
+        .build()
+}
+
 /// Returns a session cookie with [session_id].
+///
 /// This is also a session cookie in the sense that it has no `max_age`, so it will only expire when the browser is
 /// closed. This does not decrease the security of the system, as the session is managed conservatively server side.
 fn session_cookie(session_id: String) -> Cookie<'static> {
-    Cookie::build((SESSION_ID_COOKIE, session_id))
-        .http_only(true)
-        .secure(true)
+    host_http_cookie_builder((SESSION_ID_COOKIE, session_id))
         .same_site(SameSite::Strict)
-        .path("/")
         .into()
+}
+
+fn host_http_cookie_builder<'c>(base: impl Into<Cookie<'c>>) -> CookieBuilder<'c> {
+    Cookie::build(base).http_only(true).secure(true).path("/")
 }
 
 /// Redirects to the frontend's error page, so it can show the user a proper error message
@@ -265,8 +283,18 @@ struct LoginQuery {
 }
 
 async fn login(State(state): State<Arc<AdminPortalState>>, Query(query): Query<LoginQuery>) -> Response {
-    match state.service.authorization_url(query.login_hint.as_deref()).await {
-        Ok(auth_url) => Redirect::to(auth_url.as_str()).into_response(),
+    let pkce_code_verifier = PkceS256CodeVerifier::generate();
+    match state
+        .service
+        .authorization_url(&pkce_code_verifier, query.login_hint.as_deref())
+        .await
+    {
+        Ok(auth_url) => {
+            let max_age =
+                Duration::seconds(i64::try_from(state.service.login_attempt_ttl().as_secs()).unwrap_or(i64::MAX));
+            let cookie_jar = CookieJar::new().add(login_cookie(pkce_code_verifier.into(), max_age));
+            (cookie_jar, Redirect::to(auth_url.as_str()).into_response()).into_response()
+        }
         Err(error) => {
             warn!("/auth/login failed: {error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -286,37 +314,42 @@ async fn callback(
     cookie_jar: CookieJar,
     Query(query): Query<CallbackQuery>,
 ) -> Response {
-    let session_id = cookie_jar
-        .get(SESSION_ID_COOKIE)
-        .map(|cookie| cookie.value().to_string());
+    let code_verifier = cookie_jar.get(LOGIN_COOKIE).map(Cookie::value);
+    let session_id = cookie_jar.get(SESSION_ID_COOKIE).map(Cookie::value);
 
-    let session_id = state
+    let callback_result = state
         .service
         .handle_callback(
-            session_id.as_deref(),
+            session_id,
             query.state.as_deref(),
+            code_verifier,
             query.code.as_deref(),
             query.error.as_deref(),
         )
-        .await
-        .inspect_err(|error| warn!("/auth/callback failed: {error}"));
+        .await;
 
-    let session_id = match session_id {
-        Ok(session_id) => session_id,
-        Err(error) => return error_redirect(&state, error.reason()),
-    };
+    // Remove cookie with __Host-Http attributes (otherwise it is not removed)
+    let cookie_jar = cookie_jar.remove(host_http_cookie_builder(LOGIN_COOKIE));
+    match callback_result {
+        Ok(session_id) => {
+            let cookie_jar = cookie_jar.add(session_cookie(session_id));
+            let entry_url = state.frontend_url("/");
 
-    let jar = CookieJar::new().add(session_cookie(session_id));
-    let entry_url = state.frontend_url("/");
-
-    (jar, Redirect::to(entry_url.as_str())).into_response()
+            (cookie_jar, Redirect::to(entry_url.as_str())).into_response()
+        }
+        Err(error) => {
+            warn!("/auth/callback failed: {error}");
+            (cookie_jar, error_redirect(&state, error.reason())).into_response()
+        }
+    }
 }
 
 async fn logout(State(state): State<Arc<AdminPortalState>>, cookie_jar: CookieJar) -> Response {
     let session_id = cookie_jar
         .get(SESSION_ID_COOKIE)
         .map(|cookie| cookie.value().to_string());
-    let cookie_jar = cookie_jar.remove(Cookie::build(SESSION_ID_COOKIE).path("/"));
+    // Remove cookie with __Host-Http attributes (otherwise it is not removed)
+    let cookie_jar = cookie_jar.remove(host_http_cookie_builder(SESSION_ID_COOKIE));
 
     if let Some(session_id) = session_id
         && let Err(error) = state.service.end_session(&session_id).await
