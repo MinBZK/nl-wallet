@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::collections::HashSet;
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::str::FromStr;
@@ -53,6 +52,7 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::claims::ClaimDisclosability;
 use crate::claims::ClaimType;
 use crate::claims::ClaimValue;
+use crate::claims::DisclosureSelection;
 use crate::claims::NonSelectivelyDisclosableClaimsError;
 use crate::claims::ObjectClaims;
 use crate::decoder::SdObjectDecoder;
@@ -661,14 +661,9 @@ impl<C> VerifiedSdJwtPresentation<C, HeaderWithX5c> {
 pub struct SdJwtPresentationBuilder {
     sd_jwt: VerifiedSdJwt,
 
-    /// Non-disclosed attributes. All attributes start here. Calling `disclose()` moves an attribute from here
-    /// to `disclosed`.
+    /// Disclosures available for selection, indexed by digest.
     nondisclosed: IndexMap<String, Disclosure>,
-
-    /// Digests to be disclosed.
-    digests_to_be_disclosed: HashSet<String>,
-    /// Earlier array elements whose absence would move a requested explicit index.
-    index_prefixes: HashSet<String>,
+    selection: DisclosureSelection,
 
     /// A helper object containing both non-selectively disclosable JWT claims and the `_sd` digests,
     /// used to select disclosures.
@@ -686,23 +681,19 @@ impl SdJwtPresentationBuilder {
         Self {
             sd_jwt,
             nondisclosed,
-            digests_to_be_disclosed: HashSet::new(),
-            index_prefixes: HashSet::new(),
+            selection: DisclosureSelection::default(),
             full_payload,
         }
     }
 
     /// Select a path to disclose in the presentation. Should be called for each path to disclose.
     pub fn disclose(mut self, path: &VecNonEmpty<ClaimPath>) -> Result<Self, ClaimError> {
-        let matched = self.full_payload.claims.collect_digests_to_disclose(
-            path.as_slice(),
-            &self.nondisclosed,
-            &mut self.digests_to_be_disclosed,
-            &mut self.index_prefixes,
-        )?;
-        if !matched {
-            return Err(ClaimError::NoMatchingClaim(path.as_slice().to_vec()));
-        }
+        let selection = self
+            .full_payload
+            .claims
+            .select_disclosures(path.as_slice(), &self.nondisclosed)?
+            .ok_or_else(|| ClaimError::NoMatchingClaim(path.as_slice().to_vec()))?;
+        self.selection.extend(selection);
 
         Ok(self)
     }
@@ -710,12 +701,13 @@ impl SdJwtPresentationBuilder {
     /// Build the unsigned presentation from the selected disclosures.
     /// Returns [`ClaimError::ArrayIndexShifted`] if omitting an earlier element would move a requested array index.
     pub fn finish(mut self) -> Result<UnsignedSdJwtPresentation, ClaimError> {
-        if !self.index_prefixes.is_subset(&self.digests_to_be_disclosed) {
+        if !self.selection.index_prefixes.is_subset(&self.selection.digests) {
             return Err(ClaimError::ArrayIndexShifted);
         }
 
         self.sd_jwt.disclosures = self
-            .digests_to_be_disclosed
+            .selection
+            .digests
             .into_iter()
             .map(|digest| {
                 self.nondisclosed

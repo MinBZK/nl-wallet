@@ -362,6 +362,21 @@ fn prefix_all(sub_claims: IndexSet<VecNonEmpty<ClaimPath>>, path: ClaimPath) -> 
     prefixed
 }
 
+#[derive(Clone, Debug, Default)]
+pub(crate) struct DisclosureSelection {
+    /// Digests needed to disclose the selected values.
+    pub(crate) digests: HashSet<String>,
+    /// Digests of earlier array elements needed to preserve the requested indices.
+    pub(crate) index_prefixes: HashSet<String>,
+}
+
+impl DisclosureSelection {
+    pub(crate) fn extend(&mut self, other: Self) {
+        self.digests.extend(other.digests);
+        self.index_prefixes.extend(other.index_prefixes);
+    }
+}
+
 #[cfg_attr(test, derive(derive_more::Unwrap), unwrap(ref))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Eq, PartialEq)]
 #[serde(untagged)]
@@ -509,45 +524,45 @@ impl ClaimValue {
         }
     }
 
-    /// Missing keys or indices drop one branch of a wildcard. A wrong container type invalidates the query.
-    pub(crate) fn collect_digests_to_disclose(
+    /// Select disclosures for the given path. A missing key or index yields `None`, while a matching plain value
+    /// can yield an empty selection. Applying a step to the wrong container returns an error for the whole path.
+    pub(crate) fn select_disclosures(
         &self,
         path: &[ClaimPath],
         disclosures: &IndexMap<String, Disclosure>,
-        selected: &mut HashSet<String>,
-        index_prefixes: &mut HashSet<String>,
-    ) -> Result<bool, ClaimError> {
+    ) -> Result<Option<DisclosureSelection>, ClaimError> {
         let Some((head, rest)) = path.split_first() else {
+            let mut selection = DisclosureSelection::default();
             let mut pending = self.digests();
             while let Some((digest, claim_type)) = pending.pop() {
                 if let Some(disclosure) = disclosures.get(&digest) {
                     disclosure.verify_matching_claim_type(claim_type, digest.as_str())?;
                     pending.extend(disclosure.digests());
-                    selected.insert(digest);
+                    selection.digests.insert(digest);
                 }
             }
-            return Ok(true);
+            return Ok(Some(selection));
         };
 
         match (self, head) {
             (Self::Object(object), ClaimPath::SelectByKey(key)) => {
                 if let Some(child) = object.get(&key.parse()?) {
-                    return child.collect_digests_to_disclose(rest, disclosures, selected, index_prefixes);
+                    return child.select_disclosures(rest, disclosures);
                 }
                 let Some((digest, child)) = object.disclosed_property(key, disclosures) else {
-                    return Ok(false);
+                    return Ok(None);
                 };
-                let matched = child.collect_digests_to_disclose(rest, disclosures, selected, index_prefixes)?;
-                if matched {
-                    selected.insert(digest.to_owned());
+                let mut selection = child.select_disclosures(rest, disclosures)?;
+                if let Some(selection) = &mut selection {
+                    selection.digests.insert(digest.to_owned());
                 }
-                Ok(matched)
+                Ok(selection)
             }
             (Self::Array(_), ClaimPath::SelectByInteger(index)) if *index < 0 => {
                 Err(ClaimError::NegativeArrayIndex(*index))
             }
             (Self::Array(elements), ClaimPath::SelectAll | ClaimPath::SelectByInteger(_)) => {
-                let mut matched = false;
+                let mut selection = None;
                 let mut index = 0;
                 let mut preceding = Vec::new();
                 for element in elements {
@@ -560,10 +575,11 @@ impl ClaimValue {
                     if matches!(head, ClaimPath::SelectByInteger(target) if *target != index) {
                         preceding.extend(digests);
                     } else {
-                        if child.collect_digests_to_disclose(rest, disclosures, selected, index_prefixes)? {
-                            selected.extend(digests);
-                            index_prefixes.extend(preceding.drain(..));
-                            matched = true;
+                        if let Some(child_selection) = child.select_disclosures(rest, disclosures)? {
+                            let selected = selection.get_or_insert_with(DisclosureSelection::default);
+                            selected.extend(child_selection);
+                            selected.digests.extend(digests);
+                            selected.index_prefixes.extend(preceding.drain(..));
                         }
                         if matches!(head, ClaimPath::SelectByInteger(_)) {
                             break;
@@ -571,7 +587,7 @@ impl ClaimValue {
                     }
                     index += 1;
                 }
-                Ok(matched)
+                Ok(selection)
             }
             _ => Err(ClaimError::UnexpectedElement(Box::new(self.clone()), path.to_vec())),
         }
@@ -910,9 +926,7 @@ mod tests {
 
         let disclosures = IndexMap::new();
         for path in [&path[..1], &path[..]] {
-            let error = array_claims
-                .collect_digests_to_disclose(path, &disclosures, &mut HashSet::new(), &mut HashSet::new())
-                .unwrap_err();
+            let error = array_claims.select_disclosures(path, &disclosures).unwrap_err();
             assert_matches!(error, ClaimError::NegativeArrayIndex(-1));
         }
     }
@@ -980,15 +994,9 @@ mod tests {
             (json!(["addresses", 1]), &second_only, needed_prefix),
         ] {
             let path: Vec<ClaimPath> = serde_json::from_value(path).unwrap();
-            let mut selected = HashSet::new();
-            let mut required = HashSet::new();
-            assert!(
-                claims
-                    .collect_digests_to_disclose(&path, &disclosures, &mut selected, &mut required)
-                    .unwrap()
-            );
-            assert_eq!(&selected, expected);
-            assert_eq!(required, prefixes);
+            let selection = claims.select_disclosures(&path, &disclosures).unwrap().unwrap();
+            assert_eq!(&selection.digests, expected);
+            assert_eq!(selection.index_prefixes, prefixes);
         }
     }
 
