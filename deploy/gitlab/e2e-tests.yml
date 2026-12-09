@@ -204,6 +204,7 @@ automation-tests-load-device-config:
     ANDROID_SDK_ROOT: "/opt/homebrew/share/android-commandlinetools"
 
 .automation-two-device-tests:
+  allow_failure: true
   script: |
     cd uiautomation
     ./gradlew --no-daemon --info --stacktrace test --tests ${TEST_SUITE} \
@@ -219,8 +220,7 @@ automation-tests-load-device-config:
       -Dtest.config.destination.udid="${DESTINATION_DEVICE_UDID}" \
       -Dtest.config.destination.platform.version="${DESTINATION_PLATFORM_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
 
 .run-automation-tests-common-setup:
@@ -244,6 +244,7 @@ automation-tests-load-device-config:
 
 .run-automation-tests-default:
   extends: .run-automation-tests-common-setup
+  allow_failure: true
   needs:
     - job: build-env-ont
       artifacts: true
@@ -253,15 +254,14 @@ automation-tests-load-device-config:
       optional: true
   script:
     - mv browserstack-config/browserstack-oneplus12r-14-NL.yml ./browserstack.yml
-    - ./gradlew --no-daemon --info --stacktrace test --tests $TESTS -Dtest.config.remote=true -Dfile.encoding=UTF-8 ||
-      true
-    # Allow failure in tests and pass when there are test results (Quality Time should report on failed test)
+    - ./gradlew --no-daemon --info --stacktrace test --tests $TESTS -Dtest.config.remote=true -Dfile.encoding=UTF-8
     - compgen -G "build/test-results/test/*.xml"
   rules:
     - !reference [.on-schedule-automation, rules]
 
 .run-automation-tests-ios-default:
   extends: [.automation-tests-macos-devices, .install-ios-signing]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: build-ios-app-adhoc-ont
@@ -286,8 +286,7 @@ automation-tests-load-device-config:
       -Dtest.config.platform.name="IOS" \
       -Dtest.config.platform.version="${IOS_PLATFORM_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
   variables:
     APP: "nl.ictu.edi.wallet.latest.ipa"
@@ -467,6 +466,7 @@ run-automation-revocation-tests-ios:
 
 run-automation-permissions-tests-ios:
   extends: [.automation-tests-macos-devices, .fetch-ios-simulator-app]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: run-automation-revocation-tests-ios
@@ -488,8 +488,7 @@ run-automation-permissions-tests-ios:
       -Dtest.config.platform.name="IOS" \
       -Dtest.config.platform.version="${IOS_SIMULATOR_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
   variables:
     IOS_SIMULATOR_UDID: "${SIMULATOR_UDID}"
@@ -498,6 +497,7 @@ run-automation-permissions-tests-ios:
 
 run-automation-english-tests-ios:
   extends: [.automation-tests-macos-devices, .install-ios-signing]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: run-automation-revocation-tests-ios
@@ -523,8 +523,7 @@ run-automation-english-tests-ios:
       -Dtest.config.platform.name="IOS" \
       -Dtest.config.platform.version="${IOS_PLATFORM_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/testEnglish/*.xml"
   variables:
     APP: "nl.ictu.edi.wallet.latest.ipa"
@@ -535,6 +534,7 @@ run-automation-english-tests-ios:
 
 run-automation-close-proximity-tests-android:
   extends: [.automation-tests-macos-android-devices, .extract-reader-wrpac-credentials]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: run-automation-revocation-tests-ios
@@ -558,8 +558,7 @@ run-automation-close-proximity-tests-android:
       -Dtest.config.device.udid="${ANDROID_UDID}" \
       -Dtest.config.platform.version="${ANDROID_PLATFORM_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
   variables:
     APP: "nl.ictu.edi.wallet.latest-release.apk"
@@ -569,6 +568,7 @@ run-automation-close-proximity-tests-android:
 
 run-automation-close-proximity-tests-ios:
   extends: [.automation-tests-macos-devices, .install-ios-signing]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: run-automation-revocation-tests-ios
@@ -591,8 +591,7 @@ run-automation-close-proximity-tests-ios:
       -Dtest.config.platform.name="IOS" \
       -Dtest.config.platform.version="${IOS_PLATFORM_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
   variables:
     APP: "nl.ictu.edi.wallet.latest.ipa"
@@ -712,6 +711,7 @@ run-automation-wallet-transfer-tests-ios:
 
 run-automation-biometrics-tests-ios:
   extends: [.automation-tests-macos-devices, .fetch-ios-simulator-app]
+  allow_failure: true
   resource_group: real-device-automation-tests
   needs:
     - job: run-automation-revocation-tests-ios
@@ -733,8 +733,7 @@ run-automation-biometrics-tests-ios:
       -Dtest.config.platform.name="IOS" \
       -Dtest.config.platform.version="${IOS_SIMULATOR_VERSION}" \
       -Dtest.config.remote=false \
-      -Dfile.encoding=UTF-8 \
-      || true
+      -Dfile.encoding=UTF-8
     compgen -G "build/test-results/test/*.xml"
   variables:
     IOS_SIMULATOR_UDID: "${SIMULATOR_UDID}"
@@ -742,6 +741,7 @@ run-automation-biometrics-tests-ios:
 
 run-automation-english-tests-android:
   extends: .run-automation-tests-common-setup
+  allow_failure: true
   needs:
     - job: build-env-ont
       artifacts: true
@@ -751,8 +751,7 @@ run-automation-english-tests-android:
       optional: true
   script:
     - mv browserstack-config/browserstack-oneplus12r-14-EN.yml ./browserstack.yml
-    - ./gradlew --no-daemon --info --stacktrace testEnglish -Dtest.config.remote=true -Dfile.encoding=UTF-8 || true
-    # Allow failure in tests and pass when there are test results (Quality Time should report on failed test)
+    - ./gradlew --no-daemon --info --stacktrace testEnglish -Dtest.config.remote=true -Dfile.encoding=UTF-8
     - compgen -G "build/test-results/testEnglish/*.xml"
   rules:
     - !reference [.on-schedule-automation, rules]
