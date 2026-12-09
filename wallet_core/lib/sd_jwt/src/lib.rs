@@ -136,7 +136,7 @@
 //! let presentation = verified
 //!     .into_presentation_builder()
 //!     .disclose(&vec_nonempty![ClaimPath::SelectByKey("name".into())])?
-//!     .finish();
+//!     .finish()?;
 //! let kb = KeyBindingJwtBuilder::new("https://verifier.example.com".into(), Nonce::from("nonce-123".to_string()));
 //! let signed_presentation = presentation.sign(kb, &holder_privkey, &TimeGenerator::default()).await?;
 //!
@@ -342,19 +342,29 @@ mod tests {
 
     #[rstest]
     #[case(all_claims(), json!([
-        ["root_array", null, "array_object_value"],
-        ["root_object", "object_array", null, "nested_object_value"],
+        ["root_array", 0, "array_object_value"],
+        ["root_array", 1, "array_object_value"],
+        ["root_array", 2, "array_object_value"],
+        ["root_object", "object_array", 0, "nested_object_value"],
+        ["root_object", "object_array", 1, "nested_object_value"],
+        ["root_object", "object_array", 2, "nested_object_value"],
     ]))]
     #[case(selected_claims(), json!([
         ["root_value"],
         ["root_array"],
-        ["root_array", null, "array_object_value"],
+        ["root_array", 0, "array_object_value"],
+        ["root_array", 1, "array_object_value"],
+        ["root_array", 2, "array_object_value"],
         ["root_object", "object_value"],
         ["root_object", "object_array"],
-        ["root_object", "object_array", null],
-        ["root_object", "object_array", null, "nested_object_value"],
+        ["root_object", "object_array", 0],
+        ["root_object", "object_array", 1],
+        ["root_object", "object_array", 2],
+        ["root_object", "object_array", 0, "nested_object_value"],
+        ["root_object", "object_array", 1, "nested_object_value"],
+        ["root_object", "object_array", 2, "nested_object_value"],
     ]))]
-    fn test_non_selectively_disclosable_claims(
+    fn test_unrequested_plain_claims_without_requested_paths(
         #[case] concealed_claims: Vec<VecNonEmpty<ClaimPath>>,
         #[case] expected: serde_json::Value,
     ) {
@@ -367,10 +377,10 @@ mod tests {
         let sd_jwt = conceal_and_sign(&issuer_keypair, input, concealed_claims);
         let verified_sd_jwt = sd_jwt.into_verified();
 
-        let result = verified_sd_jwt.non_selectively_disclosable_claims().unwrap();
+        let result = verified_sd_jwt.unrequested_plain_claims(std::iter::empty()).unwrap();
 
         assert_eq!(
-            result,
+            result.into_iter().collect::<IndexSet<_>>(),
             serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
         );
     }

@@ -1195,10 +1195,13 @@ mod tests {
     use oauth::authorization::ResponseType;
     use oauth::jose::JwsAlgorithm;
     use rstest::rstest;
+    use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::examples::WITH_KB_SD_JWT;
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
+    use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
+    use sd_jwt::test::disclose_claims;
     use serde::Deserialize;
     use serde_json::json;
     use serde_with::serde_as;
@@ -2685,7 +2688,7 @@ mod tests {
         let (_, _, _, auth_request) =
             setup_with_credential_requests(NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[
                 (&[PID_ATTESTATION_TYPE], &[&["bsn"], &["birthdate"]]),
-                (&[PID_ATTESTATION_TYPE], &[&["given_name"], &["family_name"]]),
+                (&[PID_ATTESTATION_TYPE], &[&["address"]]),
             ]));
 
         // Setup both issuer and holder keys.
@@ -2695,29 +2698,34 @@ mod tests {
         let holder_key1 = MockRemoteEcdsaKey::new_random("sd_jwt_key_1".to_string());
         let holder_public_key1 = PublicKey::from(*holder_key1.verifying_key());
         let holder_key2 = MockRemoteEcdsaKey::new_random("sd_jwt_key_2".to_string());
-        let holder_public_key2 = PublicKey::from(*holder_key2.verifying_key());
-        let wscd = DisclosureMockRemoteWscd::new(vec![holder_key1, holder_key2]);
 
         // Create two `UnsignedSdJwtPresentation`s with the requested attributes.
         let verified_sd_jwt1 = SignedSdJwt::pid_example(&issuer_key_pair, &holder_public_key1).into_verified();
-        let unsigned_presentation1 = verified_sd_jwt1
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("birthdate".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation1 = disclose_claims(
+            verified_sd_jwt1,
+            &["bsn", "birthdate"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
-        let verified_sd_jwt2 = SignedSdJwt::pid_example(&issuer_key_pair, &holder_public_key2).into_verified();
-        let unsigned_presentation2 = verified_sd_jwt2
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
+        let address = json!({"city": "Utrecht", "street": "Dorpstraat"});
+        let claims = SdJwtVcClaims::example_from_json(
+            holder_key2.verifying_key(),
+            json!({"address": address, "unrequested": true}),
+            &MockTimeGenerator::default(),
+        );
+        let verified_sd_jwt2 = SdJwtBuilder::new(claims)
+            .make_concealable(ClaimPath::select_by_keys(&["address", "street"]))
             .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
+            .make_concealable(ClaimPath::select_by_keys(&["address"]))
             .unwrap()
-            .finish();
+            .finish(&issuer_key_pair)
+            .now_or_never()
+            .unwrap()
+            .unwrap()
+            .into_verified();
+        let unsigned_presentation2 = disclose_claims(verified_sd_jwt2, [&ClaimPath::select_by_keys(&["address"])]);
 
         // Sign these into two `SdJwtPresentation`s.
+        let wscd = DisclosureMockRemoteWscd::new(vec![holder_key1, holder_key2]);
         let kb_jwt_builder = KeyBindingJwtBuilder::new(auth_request.client_id.to_string(), auth_request.nonce.clone());
         let sd_jwt_presentations = UnsignedSdJwtPresentation::sign_multiple(
             vec_nonempty![
@@ -2804,14 +2812,10 @@ mod tests {
         };
 
         assert_eq!(
-            attributes
-                .claim_paths(AttributesTraversalBehaviour::OnlyLeaves)
-                .into_iter()
-                .collect::<HashSet<_>>(),
-            HashSet::from([
-                vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())],
-                vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())]
-            ])
+            sd_jwt::claims::ClaimValue::try_from(attributes.clone())
+                .unwrap()
+                .into_bare_json(),
+            json!({"address": address})
         );
     }
 
@@ -2858,15 +2862,10 @@ mod tests {
             &PublicKeyRef::from(sd_jwt_holder_key.verifying_key()),
         )
         .into_verified();
-        let unsigned_presentation = verified_sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation = disclose_claims(
+            verified_sd_jwt,
+            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
         let kb_jwt_builder = KeyBindingJwtBuilder::new(auth_request.client_id.to_string(), auth_request.nonce.clone());
         let sd_jwt_presentation = unsigned_presentation

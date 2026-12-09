@@ -451,6 +451,7 @@ impl FlutterApiErrorFields for DisclosureError {
             DisclosureError::DisclosureUri(_)
             | DisclosureError::HistoryRetrieval(_)
             | DisclosureError::AttestationRetrieval(_)
+            | DisclosureError::PartialAttestation(_)
             | DisclosureError::UnexpectedAttestationFormat
             | DisclosureError::AttributesNotAvailable(_)
             | DisclosureError::IncrementUsageCount(_)

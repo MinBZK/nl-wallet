@@ -32,6 +32,15 @@ pub enum ClaimPath {
 }
 
 impl ClaimPath {
+    /// Whether `pattern` covers the entire `path`. An array wildcard covers itself and any non-negative index.
+    pub fn covers(pattern: &VecNonEmpty<Self>, path: &VecNonEmpty<Self>) -> bool {
+        pattern.len() == path.len()
+            && pattern.iter().zip(path).all(|(pattern, step)| {
+                pattern == step
+                    || matches!((pattern, step), (Self::SelectAll, Self::SelectByInteger(index)) if *index >= 0)
+            })
+    }
+
     pub fn matches_key_path<'a, 'b>(
         claim_path: impl IntoIterator<Item = &'a Self>,
         key_path: impl IntoIterator<Item = &'b str>,

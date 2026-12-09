@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 
-use attestation_types::claim_path::ArrayIndex;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
-use attestation_types::claim_path::SdJwtPathComponent;
 use error_category::ErrorCategory;
 use sd_jwt::claims::ObjectClaims;
 use sd_jwt::error::DecoderError;
 use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt::sd_jwt::VerifiedSdJwt;
 use serde_json::Value;
+
+use super::claim_path;
 
 /// All decoded claims of an SD-JWT or SD-JWT presentation, i.e. with disclosures substituted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +19,16 @@ pub enum SdJwtClaimsError {
     #[error("could not decode SD-JWT claims: {0}")]
     #[category(pd)]
     Decoding(#[source] DecoderError),
+}
+
+impl claim_path::ClaimNode for Value {
+    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
+        Ok(self.as_object().ok_or(())?.get(key))
+    }
+
+    fn elements(&self) -> Option<&[Self]> {
+        self.as_array().map(Vec::as_slice)
+    }
 }
 
 impl SdJwtClaims {
@@ -35,48 +45,7 @@ impl SdJwtClaims {
     ///
     /// [OpenID4VCI App. C.1.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.1.1
     pub fn select(&self, path: &SdJwtClaimsPathPointer) -> Vec<(SdJwtClaimsPathPointer, &Value)> {
-        let Some(value) = self.0.get(path.claim()) else {
-            return Vec::new();
-        };
-
-        let mut selected = vec![(SdJwtClaimsPathPointer::new(path.claim().to_string(), Vec::new()), value)];
-        for component in path.components() {
-            let mut next = Vec::new();
-            for (mut prefix, value) in selected {
-                match component {
-                    SdJwtPathComponent::Key(key) => {
-                        let Some(object) = value.as_object() else {
-                            return Vec::new();
-                        };
-                        if let Some(child) = object.get(key) {
-                            prefix.push(component.clone());
-                            next.push((prefix, child));
-                        }
-                    }
-                    SdJwtPathComponent::Index(index) => {
-                        let Some(array) = value.as_array() else {
-                            return Vec::new();
-                        };
-                        if let Some(child) = index.get(array) {
-                            prefix.push(component.clone());
-                            next.push((prefix, child));
-                        }
-                    }
-                    SdJwtPathComponent::All => {
-                        let Some(array) = value.as_array() else {
-                            return Vec::new();
-                        };
-                        next.extend(ArrayIndex::enumerate(array).map(|(index, child)| {
-                            let mut path = prefix.clone();
-                            path.push(SdJwtPathComponent::Index(index));
-                            (path, child)
-                        }));
-                    }
-                }
-            }
-            selected = next;
-        }
-        selected
+        claim_path::select(path, self.0.get(path.claim()))
     }
 
     pub fn from_verified_sd_jwt(verified_sd_jwt: &VerifiedSdJwt) -> Result<Self, SdJwtClaimsError> {
@@ -105,6 +74,7 @@ mod test {
     use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::VerifiedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use serde_json::Value;
     use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
@@ -228,11 +198,7 @@ mod test {
 
     #[test]
     fn test_sd_jwt_claims_from_unsigned_sd_jwt_presentation() {
-        let presentation = example_sd_jwt()
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![key("address"), key("street")])
-            .unwrap()
-            .finish();
+        let presentation = disclose_claims(example_sd_jwt(), [&vec_nonempty![key("address"), key("street")]]);
 
         let SdJwtClaims(claims) = SdJwtClaims::from_unsigned_sd_jwt_presentation(&presentation)
             .expect("SD-JWT claims should decode successfully");

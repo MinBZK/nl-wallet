@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,9 +17,11 @@ use jwt::nonce::Nonce;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;
+use rstest::rstest;
 use sd_jwt::builder::SdJwtBuilder;
 use sd_jwt::builder::SignedSdJwt;
 use sd_jwt::disclosure::DisclosureContent;
+use sd_jwt::error::ClaimError;
 use sd_jwt::hasher::Hasher;
 use sd_jwt::hasher::Sha256Hasher;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
@@ -28,6 +31,7 @@ use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt::sd_jwt::UnverifiedSdJwt;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
 use sd_jwt::sd_jwt::VerifiedSdJwt;
+use sd_jwt::test::disclose_claims;
 use serde_json::Value;
 use serde_json::json;
 use token_status_list::verification::client::mock::StatusListClientStub;
@@ -55,6 +59,115 @@ async fn make_sd_jwt(
         .unwrap();
 
     (sd_jwt, ca.to_trust_anchors(), issuer_keypair)
+}
+
+#[tokio::test]
+async fn wildcard_disclosure_skips_array_elements_without_the_requested_claim() -> Result<(), ClaimError> {
+    let holder_key = SigningKey::generate();
+    let concealable: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(json!([
+        ["rows", 0, "city"],
+        ["rows", 2, "city"],
+        ["rows", 0],
+        ["rows", 1],
+        ["rows", 2],
+        ["rows"]
+    ]))
+    .unwrap();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({"rows": [{"city": "Utrecht"}, {"country": "NL"}, {"city": "Den Haag"}]}),
+        concealable,
+        holder_key.verifying_key(),
+    )
+    .await;
+    let path = serde_json::from_value(json!(["rows", null, "city"])).unwrap();
+    let presentation = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&path)?
+        .finish()?;
+
+    assert_eq!(
+        Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
+        json!({"rows": [{"city": "Utrecht"}, {"city": "Den Haag"}]})
+    );
+    Ok(())
+}
+
+#[rstest]
+#[case::whole_address(json!(["address"]), json!({"address": {"street": "Market Street"}}))]
+#[case::degree_types(json!(["degrees", null, "type"]), json!({"degrees": [{"type": "BSc"}, {"type": "MSc"}]}))]
+#[case::second_nationality(json!(["nationalities", 1]), json!({"nationalities": ["NL", "BE"]}))]
+#[tokio::test]
+async fn disclose_openid4vp_section_7_3_examples(
+    #[case] path: Value,
+    #[case] expected: Value,
+) -> Result<(), ClaimError> {
+    let holder_key = SigningKey::generate();
+    let concealable: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(json!([
+        ["address", "street"],
+        ["address"],
+        ["degrees", 0, "university"],
+        ["degrees", 1, "university"],
+        ["degrees"],
+        ["nationalities", 1],
+        ["nationalities", 2],
+        ["nationalities"]
+    ]))
+    .unwrap();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({
+            "address": {"street": "Market Street"},
+            "degrees": [{"type": "BSc", "university": "A"}, {"type": "MSc", "university": "B"}],
+            // The first nationality is plain, so the second retains its index in the presentation.
+            "nationalities": ["NL", "BE", "DE"]
+        }),
+        concealable,
+        holder_key.verifying_key(),
+    )
+    .await;
+    let presentation = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&serde_json::from_value(path).unwrap())?
+        .finish()?;
+
+    assert_eq!(
+        Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
+        expected
+    );
+    Ok(())
+}
+
+#[rstest]
+#[case::missing_key(json!(["missing"]), false)]
+#[case::missing_index(json!(["arrays", 3]), false)]
+#[case::large_index(json!(["arrays", i64::MAX]), false)]
+#[case::empty_wildcard(json!(["empty", null]), false)]
+#[case::key_type_mismatch_after_match(json!(["rows", null, "city"]), true)]
+#[case::index_type_mismatch_after_match(json!(["arrays", null, 0]), true)]
+#[case::wildcard_type_mismatch_after_match(json!(["arrays", null, null]), true)]
+#[tokio::test]
+async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value, #[case] type_mismatch: bool) {
+    let holder_key = SigningKey::generate();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({"rows": [{"city": "Utrecht"}, false], "arrays": [[1], false], "empty": []}),
+        [],
+        holder_key.verifying_key(),
+    )
+    .await;
+
+    let path = serde_json::from_value(path).unwrap();
+    let error = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&path)
+        .err()
+        .unwrap();
+    if type_mismatch {
+        assert_matches!(error, ClaimError::UnexpectedElement(_, _));
+    } else {
+        assert_eq!(error, ClaimError::NoMatchingClaim(path.into_inner()));
+    }
 }
 
 #[test]
@@ -122,9 +235,7 @@ async fn concealing_property_of_concealable_value_works() {
 
     let holder_key = SigningKey::generate();
     let verified_sd_jwt = signed_sd_jwt.into_verified();
-    verified_sd_jwt
-        .into_presentation_builder()
-        .finish()
+    disclose_claims(verified_sd_jwt, [])
         .sign(
             KeyBindingJwtBuilder::new(
                 String::from("https://example.com"),
@@ -163,9 +274,7 @@ async fn sd_jwt_without_disclosures_works() {
 
     assert!(verified_sd_jwt.disclosures().is_empty());
 
-    let disclosed = verified_sd_jwt
-        .into_presentation_builder()
-        .finish()
+    let disclosed = disclose_claims(verified_sd_jwt, [])
         .sign(
             KeyBindingJwtBuilder::new(
                 String::from("https://example.com"),
@@ -230,9 +339,7 @@ async fn sd_jwt_sd_hash() {
     let signing_key = SigningKey::generate();
 
     let verified_sd_jwt = signed_sd_jwt.into_verified();
-    let signed_presentation = verified_sd_jwt
-        .into_presentation_builder()
-        .finish()
+    let signed_presentation = disclose_claims(verified_sd_jwt, [])
         .sign(
             KeyBindingJwtBuilder::new(
                 String::from("https://example.com"),
@@ -260,7 +367,7 @@ async fn sd_jwt_sd_hash() {
 }
 
 #[tokio::test]
-async fn test_presentation() {
+async fn test_presentation() -> Result<(), ClaimError> {
     let holder_key = SigningKey::generate();
 
     let claims = SdJwtVcClaims::example_from_json(
@@ -334,14 +441,12 @@ async fn test_presentation() {
     // The holder can withhold from a verifier any concealable claim by calling `conceal`.
     let signed_presentation = verified_sd_jwt
         .into_presentation_builder()
-        .disclose(&vec_nonempty![ClaimPath::SelectByKey(String::from("email"))])
-        .unwrap()
+        .disclose(&vec_nonempty![ClaimPath::SelectByKey(String::from("email"))])?
         .disclose(&vec_nonempty![
             ClaimPath::SelectByKey(String::from("address")),
             ClaimPath::SelectByKey(String::from("street_address")),
-        ])
-        .unwrap()
-        .finish()
+        ])?
+        .finish()?
         .sign(
             KeyBindingJwtBuilder::new(
                 String::from("https://example.com"),
@@ -384,6 +489,7 @@ async fn test_presentation() {
         .collect::<HashSet<_>>();
 
     assert_eq!(HashSet::from(["email", "address", "street_address"]), disclosed_paths);
+    Ok(())
 }
 
 #[test]
@@ -417,11 +523,7 @@ fn test_wscd_presentation() {
         .expect("signing SD-JWT should succeed");
 
     let verified_sd_jwt = signed_sd_jwt.into_verified();
-    let unsigned_presentation = verified_sd_jwt
-        .into_presentation_builder()
-        .disclose(&vec_nonempty![ClaimPath::SelectByKey(String::from("family_name"))])
-        .unwrap()
-        .finish();
+    let unsigned_presentation = disclose_claims(verified_sd_jwt, [&ClaimPath::select_by_keys(&["family_name"])]);
 
     let sd_jwt_presentations = UnsignedSdJwtPresentation::sign_multiple(
         vec_nonempty![(unsigned_presentation, "holder_key")],

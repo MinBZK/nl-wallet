@@ -318,6 +318,7 @@ mod tests {
     use oauth::errors::AuthorizationErrorResponse;
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use serde::Serialize;
     use serde::de::Error;
     use serde_json::json;
@@ -568,15 +569,10 @@ mod tests {
                 let verified_sd_jwt =
                     SignedSdJwt::pid_example(&issuer_key_pair, &PublicKeyRef::from(attestation_key.verifying_key()))
                         .into_verified();
-                let unsigned_presentation = verified_sd_jwt
-                    .into_presentation_builder()
-                    .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-                    .unwrap()
-                    .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
-                    .unwrap()
-                    .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
-                    .unwrap()
-                    .finish();
+                let unsigned_presentation = disclose_claims(
+                    verified_sd_jwt,
+                    &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+                );
 
                 HashMap::from([(
                     "sd_jwt_pid_example".try_into().unwrap(),
@@ -1278,15 +1274,10 @@ mod tests {
         )
         .into_verified();
 
-        let unsigned_presentation = sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation = disclose_claims(
+            sd_jwt,
+            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
         let attestations = HashMap::from([
             (

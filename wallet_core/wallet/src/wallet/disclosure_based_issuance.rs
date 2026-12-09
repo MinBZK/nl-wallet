@@ -231,6 +231,7 @@ mod tests {
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
+    use sd_jwt::test::disclose_claims;
     use sd_jwt_vc_metadata::VerifiedTypeMetadataDocuments;
     use utils::vec_nonempty;
     use uuid::Uuid;
@@ -284,7 +285,7 @@ mod tests {
             }
             Format::SdJwt => {
                 let (sd_jwt, _) = create_example_pid_sd_jwt();
-                let unsigned_presentation = sd_jwt.into_sd_jwt().into_presentation_builder().finish();
+                let unsigned_presentation = disclose_claims(sd_jwt.into_sd_jwt(), []);
 
                 DisclosableAttestation::new(
                     Uuid::new_v4(),
