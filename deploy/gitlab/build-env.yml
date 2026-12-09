@@ -18,7 +18,7 @@
 build-env-ont:
   extends: .build-env
   rules:
-    - !reference [.on-schedule-scan, rules]
+    - !reference [.on-schedule-zap-scan, rules]
     - !reference [.on-schedule-automation, rules]
     - !reference [.on-schedule-trigger-scan, rules]
     - !reference [.on-schedule-nightly-performance-test, rules]
