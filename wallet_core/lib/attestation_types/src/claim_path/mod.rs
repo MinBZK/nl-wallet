@@ -16,6 +16,7 @@ pub use sd_jwt::ClaimNameError;
 pub use sd_jwt::SdJwtClaimsPathPointer;
 pub use sd_jwt::SdJwtClaimsPathPointerError;
 pub use sd_jwt::SdJwtPathComponent;
+pub use sd_jwt::SdJwtPathComponentError;
 
 /// Element of a claims path pointer.
 ///

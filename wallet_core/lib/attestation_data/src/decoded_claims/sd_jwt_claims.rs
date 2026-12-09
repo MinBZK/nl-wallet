@@ -45,7 +45,7 @@ impl SdJwtClaims {
     ///
     /// [OpenID4VCI App. C.1.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.1.1
     pub fn select(&self, path: &SdJwtClaimsPathPointer) -> Vec<(SdJwtClaimsPathPointer, &Value)> {
-        claim_path::select(path, self.0.get(path.claim()))
+        claim_path::select(path, self.0.get(path.claim().as_str()))
     }
 
     pub fn from_verified_sd_jwt(verified_sd_jwt: &VerifiedSdJwt) -> Result<Self, SdJwtClaimsError> {

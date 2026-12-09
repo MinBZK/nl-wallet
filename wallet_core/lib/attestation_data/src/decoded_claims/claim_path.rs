@@ -17,13 +17,13 @@ pub(crate) fn select<'a, T: ClaimNode>(
         return Vec::new();
     };
 
-    let mut selected = vec![(SdJwtClaimsPathPointer::new(path.claim().to_string(), Vec::new()), value)];
+    let mut selected = vec![(SdJwtClaimsPathPointer::new(path.claim().clone(), Vec::new()), value)];
     for component in path.components() {
         let mut next = Vec::new();
         for (mut prefix, value) in selected {
             match component {
                 SdJwtPathComponent::Key(key) => {
-                    let Ok(child) = value.property(key) else {
+                    let Ok(child) = value.property(key.as_str()) else {
                         return Vec::new();
                     };
                     if let Some(child) = child {

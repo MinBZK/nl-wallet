@@ -489,7 +489,7 @@ impl Attributes {
         let Ok(path) = SdJwtClaimsPathPointer::try_from(claim_path.clone()) else {
             return Vec::new();
         };
-        claim_path::select(&path, self.0.get(path.claim()))
+        claim_path::select(&path, self.0.get(path.claim().as_str()))
     }
 
     /// Insert the specified attribute at the specified location.

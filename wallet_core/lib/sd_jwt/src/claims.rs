@@ -146,14 +146,14 @@ impl ObjectClaims {
 
     fn select_property_disclosures(
         &self,
-        key: &str,
+        key: &ClaimName,
         rest: &[SdJwtPathComponent],
         disclosures: &IndexMap<String, Disclosure>,
     ) -> Result<Option<DisclosureSelection>, ClaimError> {
-        if let Some(child) = self.get(&key.parse()?) {
+        if let Some(child) = self.get(key) {
             return child.select_disclosures(rest, disclosures);
         }
-        let Some((digest, child)) = self.disclosed_property(key, disclosures) else {
+        let Some((digest, child)) = self.disclosed_property(key.as_str(), disclosures) else {
             return Ok(None);
         };
         let mut selection = child.select_disclosures(rest, disclosures)?;

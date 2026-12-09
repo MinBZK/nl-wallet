@@ -35,7 +35,7 @@ impl ClaimName {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "ClaimsPathPointerWire", into = "ClaimsPathPointerWire")]
 pub struct SdJwtClaimsPathPointer {
-    claim: String,
+    claim: ClaimName,
     components: Vec<SdJwtPathComponent>,
 }
 
@@ -43,7 +43,7 @@ pub struct SdJwtClaimsPathPointer {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SdJwtPathComponent {
     /// Select a claim in an object.
-    Key(String),
+    Key(ClaimName),
 
     /// Select an array element.
     Index(ArrayIndex),
@@ -59,14 +59,27 @@ pub enum SdJwtClaimsPathPointerError {
 
     #[error("negative array index in claims path pointer: {}", display_path(.0.as_slice()))]
     NegativeArrayIndex(VecNonEmpty<ClaimPath>),
+
+    #[error("reserved claim name in claims path pointer: {}", display_path(.0.as_slice()))]
+    ReservedClaimName(VecNonEmpty<ClaimPath>),
+}
+
+/// Error converting a [`ClaimPath`] into an [`SdJwtPathComponent`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SdJwtPathComponentError {
+    #[error("{0}")]
+    NegativeArrayIndex(#[source] NegativeArrayIndexError),
+
+    #[error("reserved claim name: {0}")]
+    ReservedClaimName(#[source] ClaimNameError),
 }
 
 impl SdJwtClaimsPathPointer {
-    pub fn new(claim: String, components: Vec<SdJwtPathComponent>) -> Self {
+    pub fn new(claim: ClaimName, components: Vec<SdJwtPathComponent>) -> Self {
         Self { claim, components }
     }
 
-    pub fn claim(&self) -> &str {
+    pub fn claim(&self) -> &ClaimName {
         &self.claim
     }
 
@@ -96,7 +109,7 @@ impl SdJwtClaimsPathPointer {
 
     /// Convert to a generic claim path.
     pub fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
-        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim.clone())];
+        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim.to_string())];
         path.extend(self.components.iter().cloned().map(ClaimPath::from));
         path
     }
@@ -108,7 +121,7 @@ impl SdJwtClaimsPathPointer {
 
     /// Convert into a generic claim path.
     pub fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
-        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim)];
+        let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim.into_inner())];
         path.extend(self.components.into_iter().map(ClaimPath::from));
         path
     }
@@ -124,14 +137,15 @@ impl Display for SdJwtClaimsPathPointer {
 
 #[cfg(any(test, feature = "test"))]
 impl SdJwtClaimsPathPointer {
-    /// Create a pointer that selects only by key, for use in tests. Panics if `keys` is empty.
+    /// Create a pointer that selects only by key, for use in tests. Panics if `keys` is empty or contains a reserved
+    /// claim name.
     pub fn from_keys(keys: &[&str]) -> Self {
         let (claim, keys) = keys.split_first().expect("keys should not be empty");
 
         Self::new(
-            claim.to_string(),
+            claim.parse().expect("claim name should not be reserved"),
             keys.iter()
-                .map(|key| SdJwtPathComponent::Key(key.to_string()))
+                .map(|key| SdJwtPathComponent::Key(key.parse().expect("claim name should not be reserved")))
                 .collect(),
         )
     }
@@ -144,28 +158,38 @@ impl TryFrom<VecNonEmpty<ClaimPath>> for SdJwtClaimsPathPointer {
         let [ClaimPath::SelectByKey(claim), components @ ..] = value.as_slice() else {
             return Err(SdJwtClaimsPathPointerError::NoLeadingClaimName(value));
         };
+        let claim = ClaimName::try_from(claim.as_str())
+            .map_err(|_| SdJwtClaimsPathPointerError::ReservedClaimName(value.clone()))?;
         let components = components
             .iter()
             .cloned()
             .map(SdJwtPathComponent::try_from)
             .collect::<Result<_, _>>()
-            .map_err(|NegativeArrayIndexError(_)| SdJwtClaimsPathPointerError::NegativeArrayIndex(value.clone()))?;
+            .map_err(|error| match error {
+                SdJwtPathComponentError::NegativeArrayIndex(_) => {
+                    SdJwtClaimsPathPointerError::NegativeArrayIndex(value.clone())
+                }
+                SdJwtPathComponentError::ReservedClaimName(_) => {
+                    SdJwtClaimsPathPointerError::ReservedClaimName(value.clone())
+                }
+            })?;
 
-        Ok(Self {
-            claim: claim.clone(),
-            components,
-        })
+        Ok(Self { claim, components })
     }
 }
 
 impl TryFrom<ClaimPath> for SdJwtPathComponent {
-    type Error = NegativeArrayIndexError;
+    type Error = SdJwtPathComponentError;
 
     fn try_from(value: ClaimPath) -> Result<Self, Self::Error> {
         match value {
-            ClaimPath::SelectByKey(key) => Ok(Self::Key(key)),
+            ClaimPath::SelectByKey(key) => ClaimName::try_from(key)
+                .map(Self::Key)
+                .map_err(SdJwtPathComponentError::ReservedClaimName),
             ClaimPath::SelectAll => Ok(Self::All),
-            ClaimPath::SelectByInteger(index) => ArrayIndex::try_from(index).map(Self::Index),
+            ClaimPath::SelectByInteger(index) => ArrayIndex::try_from(index)
+                .map(Self::Index)
+                .map_err(SdJwtPathComponentError::NegativeArrayIndex),
         }
     }
 }
@@ -197,7 +221,7 @@ impl From<SdJwtClaimsPathPointer> for ClaimsPathPointerWire {
 impl From<SdJwtPathComponent> for ClaimPath {
     fn from(value: SdJwtPathComponent) -> Self {
         match value {
-            SdJwtPathComponent::Key(key) => Self::SelectByKey(key),
+            SdJwtPathComponent::Key(key) => Self::SelectByKey(key.into_inner()),
             SdJwtPathComponent::Index(index) => Self::SelectByInteger(index.into()),
             SdJwtPathComponent::All => Self::SelectAll,
         }
@@ -217,13 +241,13 @@ mod test {
     use crate::claim_path::ClaimPath;
 
     #[rstest]
-    #[case::claim(json!(["claim"]), SdJwtClaimsPathPointer::new(String::from("claim"), vec![]))]
+    #[case::claim(json!(["claim"]), SdJwtClaimsPathPointer::new("claim".parse().unwrap(), vec![]))]
     #[case::nested(
         json!(["claim", "key", 0, null]),
         SdJwtClaimsPathPointer::new(
-            String::from("claim"),
+            "claim".parse().unwrap(),
             vec![
-                SdJwtPathComponent::Key(String::from("key")),
+                SdJwtPathComponent::Key("key".parse().unwrap()),
                 SdJwtPathComponent::Index(0.try_into().unwrap()),
                 SdJwtPathComponent::All,
             ],
@@ -255,6 +279,16 @@ mod test {
         json!(["claim", null, -2, "key"]),
         SdJwtClaimsPathPointerError::NegativeArrayIndex,
         "negative array index in claims path pointer: [claim, null, -2, key]"
+    )]
+    #[case::reserved_claim(
+        json!(["_sd"]),
+        SdJwtClaimsPathPointerError::ReservedClaimName,
+        "reserved claim name in claims path pointer: [_sd]"
+    )]
+    #[case::reserved_key(
+        json!(["claim", 0, "..."]),
+        SdJwtClaimsPathPointerError::ReservedClaimName,
+        "reserved claim name in claims path pointer: [claim, 0, ...]"
     )]
     fn test_sd_jwt_claims_path_pointer_try_from_error(
         #[case] json: Value,

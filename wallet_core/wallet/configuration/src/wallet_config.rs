@@ -192,10 +192,8 @@ impl SdJwtPidClaims {
         let (claim, keys) = self.recovery_code_path.split_first();
 
         SdJwtClaimsPathPointer::new(
-            claim.as_str().to_owned(),
-            keys.iter()
-                .map(|key| SdJwtPathComponent::Key(key.as_str().to_owned()))
-                .collect(),
+            claim.clone(),
+            keys.iter().cloned().map(SdJwtPathComponent::Key).collect(),
         )
     }
 }

@@ -78,6 +78,7 @@
 //! # use crypto::trust_anchor::BorrowingTrustAnchor;
 //! # use sd_jwt::builder::SdJwtBuilder;
 //! # use attestation_types::claim_path::ClaimName;
+//! # use attestation_types::claim_path::SdJwtClaimsPathPointer;
 //! # use sd_jwt::claims::ClaimValue;
 //! # use sd_jwt::disclosure::Disclosure;
 //! # use sd_jwt::key_binding_jwt::KbVerificationOptions;
@@ -135,7 +136,7 @@
 //! // 5) Holder creates a presentation with (a subset of) disclosures and signs a KB-JWT.
 //! let presentation = verified
 //!     .into_presentation_builder()
-//!     .disclose(&vec_nonempty![ClaimPath::SelectByKey("name".into())])?
+//!     .disclose(&SdJwtClaimsPathPointer::new(ClaimName::try_from("name")?, vec![]))?
 //!     .finish()?;
 //! let kb = KeyBindingJwtBuilder::new("https://verifier.example.com".into(), Nonce::from("nonce-123".to_string()));
 //! let signed_presentation = presentation.sign(kb, &holder_privkey, &TimeGenerator::default()).await?;

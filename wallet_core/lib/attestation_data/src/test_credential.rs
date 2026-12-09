@@ -518,7 +518,7 @@ impl TestCredential {
             .unwrap();
         credential.sd_jwt_disclosure_attributes = Attributes::example([(["nationalities"], nationalities)]);
         credential.sd_jwt_claim_paths = vec![SdJwtClaimsPathPointer::new(
-            "nationalities".to_string(),
+            "nationalities".parse().unwrap(),
             vec![SdJwtPathComponent::All],
         )];
         credential
