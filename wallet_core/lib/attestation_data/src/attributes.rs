@@ -1011,6 +1011,15 @@ pub mod test {
         }
     }
 
+    #[test]
+    fn test_object_claim_path_exists_but_has_no_leaf_attribute() {
+        let attributes = setup_issuable_attributes();
+        let path = ClaimPath::select_by_keys(&["house"]);
+
+        assert_eq!(attributes.get(&path), Ok(None));
+        assert!(attributes.has_claim_path(&path));
+    }
+
     #[rstest]
     #[case(
         vec![ClaimPath::SelectByKey("foo".to_string())],
