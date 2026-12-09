@@ -1044,6 +1044,7 @@ mod tests {
     use itertools::Itertools;
     use mockall::predicate::*;
     use oauth::metadata::oauth_metadata::GrantType;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::wallet_issuance::IssuanceFlow;
     use openid4vc::wallet_issuance::OfferedCredentialMetadata;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
@@ -1871,8 +1872,10 @@ mod tests {
                 key_identifier: "key_id".to_string(),
                 data: StoredAttestation::MsoMdoc(mdoc),
             },
-            IssuedCredentialMetadata::CredentialMetadata(credential_metadata.clone()),
-            StoredAttestationMetadata::CredentialMetadata(credential_metadata),
+            IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                credential_metadata.clone(),
+            )),
+            StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(credential_metadata)),
         )
     }
 

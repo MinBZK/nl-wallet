@@ -82,6 +82,15 @@ impl Display for ClaimPath {
     }
 }
 
+/// A claims path pointer of a specific credential format, for code that is generic over the format.
+pub trait TypedClaimsPathPointer {
+    /// Convert to a generic claim path.
+    fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath>;
+
+    /// Convert into a generic claim path.
+    fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath>;
+}
+
 /// Wire format of the per-format claims path pointers, so that converting them into a generic claim path is explicit.
 #[derive(Serialize, Deserialize)]
 #[serde(transparent)]

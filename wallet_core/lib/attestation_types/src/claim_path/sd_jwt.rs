@@ -10,6 +10,7 @@ use super::ArrayIndex;
 use super::ClaimPath;
 use super::ClaimsPathPointerWire;
 use super::NegativeArrayIndexError;
+use super::TypedClaimsPathPointer;
 use super::display_path;
 
 /// Claims path pointer into the claims of an SD-JWT, following [OpenID4VCI App. C.1]: a top-level claim name, followed
@@ -151,6 +152,16 @@ impl TryFrom<ClaimPath> for SdJwtPathComponent {
             ClaimPath::SelectAll => Ok(Self::All),
             ClaimPath::SelectByInteger(index) => ArrayIndex::try_from(index).map(Self::Index),
         }
+    }
+}
+
+impl TypedClaimsPathPointer for SdJwtClaimsPathPointer {
+    fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        Self::to_vec_nonempty(self)
+    }
+
+    fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        Self::into_vec_nonempty(self)
     }
 }
 

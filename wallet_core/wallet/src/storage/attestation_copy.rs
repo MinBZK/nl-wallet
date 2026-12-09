@@ -12,7 +12,7 @@ use mdoc::IssuerSigned;
 use mdoc::holder::Mdoc;
 use mdoc::holder::disclosure::MissingAttributesError;
 use mdoc::holder::disclosure::PartialMdoc;
-use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
 use sd_jwt::claims::ObjectClaims;
 use sd_jwt::error::ClaimError;
@@ -64,7 +64,7 @@ pub enum StoredAttestation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoredAttestationMetadata {
     TypeMetadata(NormalizedTypeMetadata),
-    CredentialMetadata(CredentialMetadata),
+    CredentialMetadata(FormatCredentialMetadata),
 }
 
 impl AttestationDisplay for StoredAttestationMetadata {
@@ -463,6 +463,7 @@ mod tests {
     use itertools::Itertools;
     use mdoc::holder::Mdoc;
     use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use sd_jwt::sd_jwt::DecodedSdJwt;
@@ -511,12 +512,12 @@ mod tests {
             },
             // Derive the Credential Metadata from the Type Metadata that `sd_jwt_stored_attestation_copy()` uses,
             // so that both formats describe the same claims in the same order.
-            metadata: StoredAttestationMetadata::CredentialMetadata(
+            metadata: StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
                 CredentialMetadata::new_mdoc_example_from_type_metadata(
                     PID_MDOC_DOCTYPE,
                     &NormalizedTypeMetadata::nl_pid_example(),
                 ),
-            ),
+            )),
             issuer_registration: IssuerRegistration::new_mock(),
             revocation_status: None,
             validity_window: ValidityWindow::new_valid_mock(),

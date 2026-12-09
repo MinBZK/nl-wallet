@@ -72,7 +72,7 @@ use crate::client_auth::ClientAttestationMetadataError;
 use crate::errors::CredentialErrorCode;
 use crate::errors::VciTokenErrorCode;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
-use crate::metadata::issuer_metadata::CredentialMetadata;
+use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::registration_certificate::RegistrationCertificateError;
 
 const SUPPORTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
@@ -447,7 +447,7 @@ pub enum OfferedCredentialMetadata {
         normalized: NormalizedTypeMetadata,
         raw: SortedTypeMetadataDocuments,
     },
-    CredentialMetadata(CredentialMetadata),
+    CredentialMetadata(FormatCredentialMetadata),
 }
 
 impl AttestationClaims for OfferedCredentialMetadata {

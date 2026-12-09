@@ -483,6 +483,7 @@ mod tests {
     use jwt::UnverifiedJwt;
     use jwt::nonce::Nonce;
     use mockall::predicate::eq;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::wallet_issuance::CredentialSelection;
     use openid4vc::wallet_issuance::WalletIssuanceError;
     use openid4vc::wallet_issuance::authorization::OAuthError;
@@ -993,7 +994,9 @@ mod tests {
                         key_identifier: "key_id".to_string(),
                         data: StoredAttestation::MsoMdoc(mdoc),
                     },
-                    IssuedCredentialMetadata::CredentialMetadata(nl_pid_mdoc_credential_metadata_example()),
+                    IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                        nl_pid_mdoc_credential_metadata_example(),
+                    )),
                 ),
                 (
                     WithKeyIdentifier {

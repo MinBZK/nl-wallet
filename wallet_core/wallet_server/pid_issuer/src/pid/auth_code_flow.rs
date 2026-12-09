@@ -392,6 +392,7 @@ mod tests {
     use std::sync::Arc;
     use std::sync::LazyLock;
 
+    use attestation_types::claim_path::MdocClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use issuer_common::state_bridge_store::IssuerStateBridgeStore;
@@ -466,7 +467,7 @@ mod tests {
         ])
     });
 
-    static PID_MDOC_METADATA: LazyLock<CredentialMetadata> = LazyLock::new(|| {
+    static PID_MDOC_METADATA: LazyLock<CredentialMetadata<MdocClaimsPathPointer>> = LazyLock::new(|| {
         let json = fs::read_to_string(prefix_local_path(Path::new(
             "resources/test/metadata/eu.europa.ec.eudi.pid.1.json",
         )))

@@ -8,6 +8,7 @@ use utils::vec_nonempty;
 
 use super::ClaimPath;
 use super::ClaimsPathPointerWire;
+use super::TypedClaimsPathPointer;
 use super::display_path;
 
 /// Claims path pointer into an mdoc, following [OpenID4VCI App. C.2]: a namespace and a data element identifier,
@@ -134,6 +135,16 @@ impl From<ClaimPath> for MdocPathComponent {
             ClaimPath::SelectByInteger(integer) => Self::Integer(integer),
             ClaimPath::SelectAll => Self::All,
         }
+    }
+}
+
+impl TypedClaimsPathPointer for MdocClaimsPathPointer {
+    fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        Self::to_vec_nonempty(self)
+    }
+
+    fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        Self::into_vec_nonempty(self)
     }
 }
 
