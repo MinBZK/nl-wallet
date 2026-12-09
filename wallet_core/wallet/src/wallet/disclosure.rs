@@ -388,23 +388,22 @@ pub(super) fn is_request_for_recovery_code(
     request: impl AttestationRequest,
     pid_attributes: &PidAttributesConfiguration,
 ) -> bool {
-    let format = request.format();
-    request.credential_types().any(|attestation_type| {
-        pid_attributes
-            .recovery_code_key_path(format, &attestation_type)
-            .is_some_and(|key_path| {
-                let key_path = key_path.collect_vec();
-
-                request.claim_paths().any(|requested| {
-                    let requested = requested.as_slice();
-                    let path = match format {
-                        Format::MsoMdoc => requested,
-                        Format::SdJwt => requested.strip_suffix(&[ClaimPath::SelectAll]).unwrap_or(requested),
-                    };
-                    ClaimPath::matches_key_path(path, key_path.iter().copied())
-                })
-            })
-    })
+    request
+        .credential_types()
+        .any(|attestation_type| match request.format() {
+            Format::MsoMdoc => pid_attributes.mso_mdoc.get(&attestation_type).is_some_and(|pid| {
+                request
+                    .claim_paths()
+                    .any(|path| ClaimPath::matches_key_path(&path, pid.recovery_code.key_path()))
+            }),
+            Format::SdJwt => pid_attributes.sd_jwt.get(&attestation_type).is_some_and(|pid| {
+                // The PID issuer puts the recovery code at the root. PVW-6635 will express it as a single claim name.
+                let recovery_code = pid.recovery_code_path.first().as_str();
+                request
+                    .claim_paths()
+                    .any(|path| path.first().try_key_path() == Some(recovery_code))
+            }),
+        })
 }
 
 impl DisclosureProposalPresentation {
@@ -3561,6 +3560,15 @@ mod tests {
         PID_ATTESTATION_TYPE,
         vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned()), ClaimPath::SelectAll],
         true,
+    )]
+    #[case::sdjwt_reco_index(
+        Format::SdJwt,
+        PID_ATTESTATION_TYPE,
+        vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned()), ClaimPath::SelectByInteger(0)],
+        true,
+    )]
+    #[case::sdjwt_same_name_under_another_claim(
+        Format::SdJwt, PID_ATTESTATION_TYPE, ClaimPath::select_by_keys(&["account", PID_RECOVERY_CODE]), false,
     )]
     #[case::sdjwt_root_wildcard(
         Format::SdJwt,
