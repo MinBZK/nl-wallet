@@ -141,6 +141,10 @@ pub enum DisclosureError {
     #[error("could not fetch candidate attestations from database: {0}")]
     AttestationRetrieval(#[source] StorageError),
 
+    #[error("could not prepare a stored attestation for disclosure: {0}")]
+    #[category(pd)]
+    PartialAttestation(#[source] PartialAttestationError),
+
     #[error("close proximity disclosure received an unexpected attestation format")]
     #[category(critical)]
     UnexpectedAttestationFormat,
@@ -500,10 +504,11 @@ where
         storage: &S,
         request: &impl AttestationRequest,
         presentation_config: &impl AttestationPresentationConfig,
-    ) -> Result<Option<VecNonEmpty<VpDisclosableAttestation>>, StorageError> {
+    ) -> Result<Option<VecNonEmpty<VpDisclosableAttestation>>, DisclosureError> {
         let stored_attestations = storage
             .fetch_valid_unique_attestations_by_credential_kinds(request.credential_kinds(), TimeGenerator)
-            .await?;
+            .await
+            .map_err(DisclosureError::AttestationRetrieval)?;
 
         let claim_paths = request.claim_paths().collect_vec();
         let candidate_attestations = stored_attestations
@@ -513,7 +518,7 @@ where
                 // Array indices must also be satisfiable in the selectively disclosed presentation.
                 match DisclosableAttestation::try_new(copy, &claim_paths, presentation_config) {
                     Err(PartialAttestationError::ArrayIndexShifted) => None,
-                    result => Some(result.map_err(StorageError::PartialAttestation)),
+                    result => Some(result.map_err(DisclosureError::PartialAttestation)),
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -544,8 +549,7 @@ where
                 .iter()
                 .map(|request| Self::fetch_candidate_attestations(&*storage, request, pid_attributes)),
         )
-        .await
-        .map_err(DisclosureError::AttestationRetrieval)?;
+        .await?;
 
         let shared_data_with_relying_party_before = storage
             .did_share_data_with_relying_party(organization)

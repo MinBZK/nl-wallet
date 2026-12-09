@@ -110,10 +110,6 @@ pub enum StorageError {
     #[category(pd)]
     SdJwt(#[from] sd_jwt::error::DecoderError),
 
-    #[error("could not prepare a stored attestation for disclosure: {0}")]
-    #[category(pd)]
-    PartialAttestation(#[source] PartialAttestationError),
-
     #[error("cannot store attestation event having an ephemeral identity")]
     #[category(critical)]
     EventEphemeralIdentity,
