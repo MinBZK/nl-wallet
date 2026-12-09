@@ -1,6 +1,7 @@
 use std::fmt::Display;
 use std::fmt::Formatter;
 
+use nutype::nutype;
 use serde::Deserialize;
 use serde::Serialize;
 use utils::vec_at_least::VecNonEmpty;
@@ -12,6 +13,20 @@ use super::ClaimsPathPointerWire;
 use super::NegativeArrayIndexError;
 use super::TypedClaimsPathPointer;
 use super::display_path;
+
+/// Name of a claim in an SD-JWT. The names `_sd` and `...` are reserved for digests of selectively disclosable claims.
+#[nutype(
+    validate(predicate = |name| !["...", "_sd"].contains(&name)),
+    derive(Debug, Clone, TryFrom, FromStr, Into, AsRef, Display, PartialEq, Eq, Hash, Serialize, Deserialize)
+)]
+pub struct ClaimName(String);
+
+impl ClaimName {
+    #[inline]
+    pub fn as_str(&self) -> &str {
+        self.as_ref()
+    }
+}
 
 /// Claims path pointer into the claims of an SD-JWT, following [OpenID4VCI App. C.1]: a top-level claim name, followed
 /// by nested path components.

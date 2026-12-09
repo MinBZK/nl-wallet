@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use attestation_data::disclosure_type::DisclosureTypeConfig;
+use attestation_types::claim_path::ClaimName;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::claim_path::SdJwtPathComponent;
 use attestation_types::credential_format::Format;
@@ -20,7 +21,6 @@ use http_utils::urls::BaseUrl;
 use itertools::Either;
 use jwt::JwtTyp;
 use openid4vc::wallet_issuance::AcceptIssuanceTrustAnchors;
-use sd_jwt::claims::ClaimName;
 use serde::Deserialize;
 use serde_with::base64::Base64;
 use serde_with::serde_as;

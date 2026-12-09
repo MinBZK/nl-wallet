@@ -1483,6 +1483,7 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialContents;
+    use attestation_types::claim_path::ClaimName;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
@@ -1523,7 +1524,6 @@ mod tests {
     use reqwest::Method;
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
-    use sd_jwt::claims::ClaimName;
     use sd_jwt::error::ClaimError;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::test::conceal_and_sign;

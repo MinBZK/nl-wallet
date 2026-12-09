@@ -11,6 +11,8 @@ mod sd_jwt;
 pub use mdoc::MdocClaimsPathPointer;
 pub use mdoc::MdocClaimsPathPointerError;
 pub use mdoc::MdocPathComponent;
+pub use sd_jwt::ClaimName;
+pub use sd_jwt::ClaimNameError;
 pub use sd_jwt::SdJwtClaimsPathPointer;
 pub use sd_jwt::SdJwtClaimsPathPointerError;
 pub use sd_jwt::SdJwtPathComponent;

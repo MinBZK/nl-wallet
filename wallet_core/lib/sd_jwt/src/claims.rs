@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use attestation_types::claim_path::ClaimName;
 use attestation_types::claim_path::ClaimPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::claim_path::SdJwtPathComponent;
@@ -8,7 +9,6 @@ use derive_more::Display;
 use indexmap::IndexMap;
 use indexmap::IndexSet;
 use itertools::Itertools;
-use nutype::nutype;
 use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
 use serde::Deserialize;
 use serde::Serialize;
@@ -30,19 +30,6 @@ use crate::error::ClaimError;
 use crate::error::EncoderError;
 use crate::hasher::Hasher;
 use crate::sd_jwt::verify_selective_disclosability;
-
-#[nutype(
-    validate(predicate = |name| !["...", "_sd"].contains(&name)),
-    derive(Debug, Clone, TryFrom, FromStr, Into, AsRef, Display, PartialEq, Eq, Hash, Serialize, Deserialize)
-)]
-pub struct ClaimName(String);
-
-impl ClaimName {
-    #[inline]
-    pub fn as_str(&self) -> &str {
-        self.as_ref()
-    }
-}
 
 #[skip_serializing_none]
 #[derive(Debug, Clone, Serialize, Deserialize, Eq, PartialEq, Default)]

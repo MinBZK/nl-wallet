@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::num::TryFromIntError;
 
+use attestation_types::claim_path::ClaimNameError;
 use attestation_types::claim_path::ClaimPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use base64::prelude::*;
@@ -13,7 +14,6 @@ use itertools::Itertools;
 use mdoc::iso::mdocs::Entry;
 use mdoc::iso::mdocs::NameSpace;
 use sd_jwt::claims::ArrayClaim;
-use sd_jwt::claims::ClaimNameError;
 use sd_jwt::claims::ClaimValue;
 use sd_jwt::claims::ObjectClaims;
 use serde::Deserialize;

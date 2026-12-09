@@ -35,6 +35,7 @@
 use std::fmt::Display;
 use std::str::FromStr;
 
+use attestation_types::claim_path::ClaimName;
 use base64::prelude::*;
 use serde::Deserialize;
 use serde::Serialize;
@@ -42,7 +43,6 @@ use serde_with::DeserializeFromStr;
 use serde_with::SerializeDisplay;
 
 use crate::claims::ArrayClaim;
-use crate::claims::ClaimName;
 use crate::claims::ClaimType;
 use crate::claims::ClaimValue;
 use crate::error::ClaimError;
