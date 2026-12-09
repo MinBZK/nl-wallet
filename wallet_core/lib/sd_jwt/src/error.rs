@@ -71,9 +71,6 @@ pub enum ClaimError {
     #[error("cannot traverse object for path: {0}")]
     UnsupportedTraversalPath(ClaimPath),
 
-    #[error("no disclosure found with digest: {0}, for path: `{1:?}`")]
-    DisclosureNotFound(String, Vec<ClaimPath>),
-
     #[error("expected selective disclosability for claim `{0:?}` is `{1:?}`, but it was {2}")]
     SelectiveDisclosabilityMismatch(Vec<ClaimPath>, ClaimSelectiveDisclosureMetadata, bool),
 

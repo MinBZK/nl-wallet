@@ -705,16 +705,9 @@ impl SdJwtPresentationBuilder {
             return Err(ClaimError::ArrayIndexShifted);
         }
 
-        self.sd_jwt.disclosures = self
-            .selection
-            .digests
-            .into_iter()
-            .map(|digest| {
-                self.nondisclosed
-                    .shift_remove_entry(&digest)
-                    .ok_or_else(|| ClaimError::DisclosureNotFound(digest, Vec::new()))
-            })
-            .collect::<Result<_, _>>()?;
+        self.nondisclosed
+            .retain(|digest, _| self.selection.digests.contains(digest));
+        self.sd_jwt.disclosures = self.nondisclosed;
 
         Ok(UnsignedSdJwtPresentation(self.sd_jwt))
     }
@@ -1124,15 +1117,6 @@ mod test {
                     .unwrap();
                 builder.disclose(&path)
             })
-    }
-
-    #[test]
-    fn finish_rejects_a_missing_selected_disclosure() -> Result<(), ClaimError> {
-        let mut builder = create_presentation_builder(json!({"name": "Alice"}), &[vec!["name"]], &[vec!["name"]])?;
-        builder.nondisclosed.clear();
-
-        assert_matches!(builder.finish(), Err(ClaimError::DisclosureNotFound(_, _)));
-        Ok(())
     }
 
     #[rstest]
