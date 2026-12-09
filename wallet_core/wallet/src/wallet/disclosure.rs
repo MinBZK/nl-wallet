@@ -514,7 +514,8 @@ where
             .into_iter()
             .filter(|copy| copy.matches_any_aki(request.aki()) && copy.matches_requested_attributes(&claim_paths))
             .filter_map(|copy| {
-                // Array indices must also be satisfiable in the selectively disclosed presentation.
+                // Omitting earlier elements can make a requested index point to another value or fall outside the
+                // array (OpenID4VP §7.1.1). Disclosing those unrequested elements would violate §6.4, so skip the copy.
                 match DisclosableAttestation::try_new(copy, &claim_paths, presentation_config) {
                     Err(PartialAttestationError::ArrayIndexShifted) => None,
                     result => Some(result.map_err(DisclosureError::PartialAttestation)),
