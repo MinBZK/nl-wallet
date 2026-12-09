@@ -5,10 +5,12 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use attestation_data::disclosure::AttestationRequest;
+use attestation_data::disclosure::RequestedClaimPaths;
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
 use attestation_types::claim_path::ClaimPath;
-use attestation_types::credential_format::Format;
+use attestation_types::claim_path::MdocDataElementPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use chrono::Utc;
 use dcql::CredentialQueryIdentifier;
 use dcql::normalized::NormalizedCredentialRequest;
@@ -389,22 +391,21 @@ pub(super) fn is_request_for_recovery_code(
     request: impl AttestationRequest,
     pid_attributes: &PidAttributesConfiguration,
 ) -> bool {
-    request
-        .credential_types()
-        .any(|attestation_type| match request.format() {
-            Format::MsoMdoc => pid_attributes.mso_mdoc.get(&attestation_type).is_some_and(|pid| {
-                request
-                    .claim_paths()
-                    .any(|path| ClaimPath::matches_key_path(&path, pid.recovery_code.key_path()))
-            }),
-            Format::SdJwt => pid_attributes.sd_jwt.get(&attestation_type).is_some_and(|pid| {
-                // The PID issuer puts the recovery code at the root. PVW-6635 will express it as a single claim name.
-                let recovery_code = pid.recovery_code_path.first().as_str();
-                request
-                    .claim_paths()
-                    .any(|path| path.first().try_key_path() == Some(recovery_code))
-            }),
-        })
+    let claim_paths = request.requested_claim_paths();
+
+    request.credential_types().any(|attestation_type| match &claim_paths {
+        RequestedClaimPaths::MsoMdoc(paths) => pid_attributes.mso_mdoc.get(&attestation_type).is_some_and(|pid| {
+            let [namespace, data_element] = pid.recovery_code.key_path();
+            paths
+                .iter()
+                .any(|path| path.namespace() == namespace && path.data_element() == data_element)
+        }),
+        RequestedClaimPaths::SdJwt(paths) => pid_attributes.sd_jwt.get(&attestation_type).is_some_and(|pid| {
+            // The PID issuer puts the recovery code at the root. PVW-6635 will express it as a single claim name.
+            let recovery_code = pid.recovery_code_path.first();
+            paths.iter().any(|path| path.claim() == recovery_code)
+        }),
+    })
 }
 
 impl DisclosureProposalPresentation {
@@ -450,11 +451,22 @@ pub(super) fn requested_attribute_paths<'a, T: AttestationRequest + 'a>(
     requests: impl Iterator<Item = &'a T>,
 ) -> impl Iterator<Item = String> {
     requests.flat_map(|request| {
-        request.credential_types().into_iter().flat_map(|attestation_type| {
-            request
-                .claim_paths()
-                .map(move |claim_path| format!("{}/{}", attestation_type, claim_path.iter().join("/")))
-        })
+        let claim_paths = match request.requested_claim_paths() {
+            RequestedClaimPaths::MsoMdoc(paths) => paths
+                .into_iter()
+                .map(MdocDataElementPath::into_vec_nonempty)
+                .collect_vec(),
+            RequestedClaimPaths::SdJwt(paths) => paths
+                .into_iter()
+                .map(SdJwtClaimsPathPointer::into_vec_nonempty)
+                .collect_vec(),
+        };
+
+        request
+            .credential_types()
+            .into_iter()
+            .cartesian_product(claim_paths)
+            .map(|(attestation_type, claim_path)| format!("{}/{}", attestation_type, claim_path.iter().join("/")))
     })
 }
 

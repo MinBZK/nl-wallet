@@ -251,7 +251,6 @@ impl RequestedClaimPaths {
 pub trait AttestationRequest {
     fn format(&self) -> Format;
     fn credential_types(&self) -> impl NonEmptyIterator<Item = String>;
-    fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>>;
     fn requested_claim_paths(&self) -> RequestedClaimPaths;
     fn aki(&self) -> &[KeyIdentifier];
 
@@ -275,10 +274,6 @@ impl AttestationRequest for NormalizedCredentialRequest {
             Self::MsoMdoc { doctype_value, .. } => vec_nonempty![doctype_value].into_nonempty_iter(),
             Self::SdJwt { vct_values, .. } => vct_values.into_nonempty_iter(),
         }
-    }
-
-    fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.claim_paths()
     }
 
     fn requested_claim_paths(&self) -> RequestedClaimPaths {
@@ -306,10 +301,6 @@ impl AttestationRequest for ItemsRequest {
         vec_nonempty![self.doc_type.clone()].into_nonempty_iter()
     }
 
-    fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.claims().into_iter().map(MdocDataElementPath::into_vec_nonempty)
-    }
-
     fn requested_claim_paths(&self) -> RequestedClaimPaths {
         RequestedClaimPaths::MsoMdoc(self.claims().collect())
     }
@@ -326,10 +317,6 @@ impl<T: AttestationRequest> AttestationRequest for &T {
 
     fn credential_types(&self) -> impl NonEmptyIterator<Item = String> {
         (*self).credential_types()
-    }
-
-    fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        (*self).claim_paths()
     }
 
     fn requested_claim_paths(&self) -> RequestedClaimPaths {
