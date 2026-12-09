@@ -322,16 +322,8 @@ impl ClaimDisclosability {
             .disclosures
             .keys()
             .chain(plain.iter())
+            .filter(|path| requests.iter().any(|query| ClaimPath::covers(query, path)))
             .map(VecNonEmpty::as_slice)
-            .filter(|path| {
-                requests.iter().any(|query| {
-                    query.len().get() == path.len()
-                        && query.iter().zip(*path).all(|(step, actual)| {
-                            step == actual
-                                || matches!((step, actual), (ClaimPath::SelectAll, ClaimPath::SelectByInteger(_)))
-                        })
-                })
-            })
             .collect::<HashSet<_>>();
         // A selected value includes its entire subtree and the containers needed to reach it.
         let containers: HashSet<_> = selected

@@ -171,20 +171,7 @@ fn format_is_authorized(requested: &CredentialQueryFormat, authorized: &Credenti
 }
 
 fn claim_is_authorized(requested: &ClaimsQuery, authorized: &ClaimsQuery) -> bool {
-    // An authorized array wildcard permits a requested index, but not the reverse.
-    let path_is_authorized = requested.path.len() == authorized.path.len()
-        && requested
-            .path
-            .iter()
-            .zip(authorized.path.iter())
-            .all(|(requested, authorized)| {
-                requested == authorized
-                    || matches!(
-                        (requested, authorized),
-                        (ClaimPath::SelectByInteger(index), ClaimPath::SelectAll) if *index >= 0
-                    )
-            });
-    if !path_is_authorized {
+    if !ClaimPath::covers(&authorized.path, &requested.path) {
         return false;
     }
 
