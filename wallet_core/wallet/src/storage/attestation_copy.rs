@@ -309,7 +309,12 @@ impl PartialAttestation {
             StoredAttestation::SdJwt(sd_jwt) => {
                 let builder = claim_paths.into_iter().try_fold(
                     sd_jwt.into_sd_jwt().into_presentation_builder(),
-                    |builder, claim_path| builder.disclose(claim_path),
+                    |builder, claim_path| {
+                        // TODO: take the typed claims path pointers from the SD-JWT credential request.
+                        let claim_path = SdJwtClaimsPathPointer::try_from(claim_path.clone())
+                            .expect("SD-JWT credential requests contain valid claims path pointers");
+                        builder.disclose(&claim_path)
+                    },
                 )?;
                 match builder.finish() {
                     Err(ClaimError::ArrayIndexShifted) => return Err(PartialAttestationError::ArrayIndexShifted),

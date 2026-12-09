@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtPathComponent;
 use derive_more::Display;
 use indexmap::IndexMap;
 use indexmap::IndexSet;
@@ -143,6 +145,35 @@ impl ObjectClaims {
             // `try_new` will always return `Ok` because digests is non-empty
             self._sd = VecNonEmptyUnique::try_from(digests).ok();
         }
+    }
+
+    /// Select disclosures for the claims path pointer, starting at this object. A pointer that does not match any
+    /// claim yields `None`.
+    pub(crate) fn select_disclosures(
+        &self,
+        path: &SdJwtClaimsPathPointer,
+        disclosures: &IndexMap<String, Disclosure>,
+    ) -> Result<Option<DisclosureSelection>, ClaimError> {
+        self.select_property_disclosures(path.claim(), path.components(), disclosures)
+    }
+
+    fn select_property_disclosures(
+        &self,
+        key: &str,
+        rest: &[SdJwtPathComponent],
+        disclosures: &IndexMap<String, Disclosure>,
+    ) -> Result<Option<DisclosureSelection>, ClaimError> {
+        if let Some(child) = self.get(&key.parse()?) {
+            return child.select_disclosures(rest, disclosures);
+        }
+        let Some((digest, child)) = self.disclosed_property(key, disclosures) else {
+            return Ok(None);
+        };
+        let mut selection = child.select_disclosures(rest, disclosures)?;
+        if let Some(selection) = &mut selection {
+            selection.digests.insert(digest.to_owned());
+        }
+        Ok(selection)
     }
 
     fn disclosed_property<'a>(
@@ -321,11 +352,11 @@ impl ClaimDisclosability {
     pub(crate) fn unrequested_plain_claims<'a>(
         claims: &ClaimValue,
         disclosures: &IndexMap<String, Disclosure>,
-        requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        requests: impl Iterator<Item = &'a SdJwtClaimsPathPointer>,
     ) -> Result<Vec<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
         let analysis = Self::from_claims(claims, disclosures)?;
         let plain: IndexSet<_> = analysis.absolute_plain_paths().collect();
-        let requests = requests.collect_vec();
+        let requests = requests.map(SdJwtClaimsPathPointer::to_vec_nonempty).collect_vec();
         let selected = analysis
             .disclosures
             .keys()
@@ -524,11 +555,12 @@ impl ClaimValue {
         }
     }
 
-    /// Select disclosures for the given path. A missing key or index yields `None`, while a matching plain value
-    /// can yield an empty selection. Applying a step to the wrong container returns an error for the whole path.
-    pub(crate) fn select_disclosures(
+    /// Select disclosures for the given path components. A missing key or index yields `None`, while a matching plain
+    /// value can yield an empty selection. Applying a component to the wrong container returns an error for the whole
+    /// path.
+    fn select_disclosures(
         &self,
-        path: &[ClaimPath],
+        path: &[SdJwtPathComponent],
         disclosures: &IndexMap<String, Disclosure>,
     ) -> Result<Option<DisclosureSelection>, ClaimError> {
         let Some((head, rest)) = path.split_first() else {
@@ -545,23 +577,10 @@ impl ClaimValue {
         };
 
         match (self, head) {
-            (Self::Object(object), ClaimPath::SelectByKey(key)) => {
-                if let Some(child) = object.get(&key.parse()?) {
-                    return child.select_disclosures(rest, disclosures);
-                }
-                let Some((digest, child)) = object.disclosed_property(key, disclosures) else {
-                    return Ok(None);
-                };
-                let mut selection = child.select_disclosures(rest, disclosures)?;
-                if let Some(selection) = &mut selection {
-                    selection.digests.insert(digest.to_owned());
-                }
-                Ok(selection)
+            (Self::Object(object), SdJwtPathComponent::Key(key)) => {
+                object.select_property_disclosures(key, rest, disclosures)
             }
-            (Self::Array(_), ClaimPath::SelectByInteger(index)) if *index < 0 => {
-                Err(ClaimError::NegativeArrayIndex(*index))
-            }
-            (Self::Array(elements), ClaimPath::SelectAll | ClaimPath::SelectByInteger(_)) => {
+            (Self::Array(elements), SdJwtPathComponent::All | SdJwtPathComponent::Index(_)) => {
                 let mut selection = None;
                 let mut index = 0;
                 let mut preceding = Vec::new();
@@ -572,7 +591,7 @@ impl ClaimValue {
                     else {
                         continue; // Decoys have no index in the unsecured payload.
                     };
-                    if matches!(head, ClaimPath::SelectByInteger(target) if *target != index) {
+                    if matches!(head, SdJwtPathComponent::Index(target) if i64::from(*target) != index) {
                         preceding.extend(digests);
                     } else {
                         if let Some(child_selection) = child.select_disclosures(rest, disclosures)? {
@@ -581,7 +600,7 @@ impl ClaimValue {
                             selected.digests.extend(digests);
                             selected.index_prefixes.extend(preceding.drain(..));
                         }
-                        if matches!(head, ClaimPath::SelectByInteger(_)) {
+                        if matches!(head, SdJwtPathComponent::Index(_)) {
                             break;
                         }
                     }
@@ -589,7 +608,10 @@ impl ClaimValue {
                 }
                 Ok(selection)
             }
-            _ => Err(ClaimError::UnexpectedElement(Box::new(self.clone()), path.to_vec())),
+            _ => Err(ClaimError::UnexpectedElement(
+                Box::new(self.clone()),
+                path.iter().cloned().map(ClaimPath::from).collect(),
+            )),
         }
     }
 
@@ -923,12 +945,6 @@ mod tests {
             .conceal(&path[0], "salt123".to_string(), &Sha256Hasher)
             .unwrap_err();
         assert_matches!(error, EncoderError::NegativeArrayIndex(-1));
-
-        let disclosures = IndexMap::new();
-        for path in [&path[..1], &path[..]] {
-            let error = array_claims.select_disclosures(path, &disclosures).unwrap_err();
-            assert_matches!(error, ClaimError::NegativeArrayIndex(-1));
-        }
     }
 
     #[test]
@@ -973,7 +989,7 @@ mod tests {
             json!([{"...":"decoy"}, {"...":element}, {"...":"another decoy"}, {"...":other_element}]),
         );
         let (sibling, sibling_disclosure) = object_disclosure("other", json!("unrequested"));
-        let claims: ClaimValue = serde_json::from_value(json!({"_sd": [addresses, sibling]})).unwrap();
+        let claims: ObjectClaims = serde_json::from_value(json!({"_sd": [addresses, sibling]})).unwrap();
         let city_only = HashSet::from([addresses.clone(), element.clone(), city.clone()]);
         let all = HashSet::from([addresses.clone(), element.clone(), city.clone(), other_element.clone()]);
         let second_only = HashSet::from([addresses.clone(), other_element.clone()]);
@@ -993,7 +1009,7 @@ mod tests {
             (json!(["addresses", 0]), &city_only, HashSet::new()),
             (json!(["addresses", 1]), &second_only, needed_prefix),
         ] {
-            let path: Vec<ClaimPath> = serde_json::from_value(path).unwrap();
+            let path: SdJwtClaimsPathPointer = serde_json::from_value(path).unwrap();
             let selection = claims.select_disclosures(&path, &disclosures).unwrap().unwrap();
             assert_eq!(&selection.digests, expected);
             assert_eq!(selection.index_prefixes, prefixes);
@@ -1005,7 +1021,7 @@ mod tests {
         let (jobs, disclosure) = object_disclosure("jobs", json!([{"title": "engineer", "office": true}, {}]));
         let claims = serde_json::from_value(json!({"nationalities": ["NL", "BE"], "_sd": [jobs]})).unwrap();
         let disclosures = IndexMap::from([(jobs, disclosure)]);
-        let requests: Vec<VecNonEmpty<ClaimPath>> =
+        let requests: Vec<SdJwtClaimsPathPointer> =
             serde_json::from_value(json!([["nationalities", 0], ["jobs", null, "title"]])).unwrap();
         let unrequested =
             ClaimDisclosability::unrequested_plain_claims(&claims, &disclosures, requests.iter()).unwrap();

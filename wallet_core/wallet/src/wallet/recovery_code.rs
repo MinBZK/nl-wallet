@@ -90,7 +90,7 @@ where
             .clone()
             .into_sd_jwt()
             .into_presentation_builder()
-            .disclose(&pid_claims.recovery_code_claim_path())
+            .disclose(&pid_claims.recovery_code_claims_path_pointer())
             .and_then(|builder| builder.finish())
             .map_err(RecoveryCodeError::RecoveryCodeDisclosure)?
             .into();

@@ -66,6 +66,7 @@ mod test {
     use std::collections::HashMap;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use crypto::server_keys::generate::Ca;
     use futures::FutureExt;
     use p256::ecdsa::SigningKey;
@@ -79,7 +80,6 @@ mod test {
     use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
     use utils::vec_at_least::VecNonEmpty;
-    use utils::vec_nonempty;
 
     use super::SdJwtClaims;
 
@@ -198,7 +198,10 @@ mod test {
 
     #[test]
     fn test_sd_jwt_claims_from_unsigned_sd_jwt_presentation() {
-        let presentation = disclose_claims(example_sd_jwt(), [&vec_nonempty![key("address"), key("street")]]);
+        let presentation = disclose_claims(
+            example_sd_jwt(),
+            [&SdJwtClaimsPathPointer::from_keys(&["address", "street"])],
+        );
 
         let SdJwtClaims(claims) = SdJwtClaims::from_unsigned_sd_jwt_presentation(&presentation)
             .expect("SD-JWT claims should decode successfully");

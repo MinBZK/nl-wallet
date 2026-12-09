@@ -31,6 +31,7 @@ use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::crl::mock::MockCertificateCrlVerifier;
 use dcql::CredentialQuery;
 use dcql::Query;
+use dcql::normalized::NormalizedCredentialRequest;
 use dcql::unique_id_vec::UniqueIdVec;
 use futures::FutureExt;
 use http::StatusCode;
@@ -950,10 +951,13 @@ async fn perform_full_disclosure(
                 }
                 Format::SdJwt => {
                     let (sd_jwt, key_id) = prepare_example_sd_jwt_mock(&issuer_ca, &wscd);
-                    let presentation = request
-                        .claim_paths()
-                        .try_fold(sd_jwt.into_verified().into_presentation_builder(), |builder, path| {
-                            builder.disclose(&path)
+                    let NormalizedCredentialRequest::SdJwt { claims, .. } = request else {
+                        panic!("expected an SD-JWT credential request");
+                    };
+                    let presentation = claims
+                        .iter()
+                        .try_fold(sd_jwt.into_verified().into_presentation_builder(), |builder, claim| {
+                            builder.disclose(&claim.path)
                         })
                         .and_then(|builder| builder.finish())
                         .expect("the verifier's test request should match the example credential");

@@ -8,6 +8,7 @@ use attestation_data::disclosure::AttestationRequest;
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use chrono::Utc;
 use dcql::CredentialQueryIdentifier;
@@ -698,7 +699,14 @@ where
         request: &NormalizedCredentialRequest,
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
-        let claim_paths = request.claim_paths().collect_vec();
+        // TODO: take the typed claims path pointers from the SD-JWT credential request.
+        let claim_paths = request
+            .claim_paths()
+            .map(|path| {
+                SdJwtClaimsPathPointer::try_from(path)
+                    .expect("SD-JWT credential requests contain valid claims path pointers")
+            })
+            .collect_vec();
         let non_requested_claims = sd_jwt
             .as_ref()
             .unrequested_plain_claims(claim_paths.iter())
@@ -3239,7 +3247,10 @@ mod tests {
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let presentation = disclose_claims(credential, &request.claim_paths().collect_vec());
+        let NormalizedCredentialRequest::SdJwt { claims, .. } = request else {
+            panic!("expected an SD-JWT credential request");
+        };
+        let presentation = disclose_claims(credential, claims.iter().map(|claim| &claim.path));
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,

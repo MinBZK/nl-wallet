@@ -281,7 +281,7 @@ mod tests {
     use std::sync::LazyLock;
 
     use attestation_data::organization::Organization;
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use crypto::keys::PublicKey;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
@@ -420,7 +420,7 @@ mod tests {
             SignedSdJwt::pid_example(&issuer_key_pair, &PublicKey::from(sd_jwt_public_key)).into_verified();
         let unsigned_presentation = disclose_claims(
             verified_sd_jwt,
-            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+            &["bsn", "given_name", "family_name"].map(|key| SdJwtClaimsPathPointer::from_keys(&[key])),
         );
 
         let attestations = HashMap::from([(

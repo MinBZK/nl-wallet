@@ -180,8 +180,10 @@ mod tests {
     use std::collections::HashMap;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use crypto::server_keys::generate::Ca;
     use indexmap::IndexSet;
+    use itertools::Itertools;
     use rstest::rstest;
     use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
     use serde_json::json;
@@ -245,7 +247,11 @@ mod tests {
         let signed_sd_jwt = conceal_and_sign(&issuer_keypair, test_object(), all_claims());
 
         // disclose all claims
-        let unsigned_sd_jwt = disclose_claims(signed_sd_jwt.into_verified(), &all_claims());
+        let disclose_paths = all_claims()
+            .into_iter()
+            .map(|path| SdJwtClaimsPathPointer::try_from(path).unwrap())
+            .collect_vec();
+        let unsigned_sd_jwt = disclose_claims(signed_sd_jwt.into_verified(), &disclose_paths);
 
         // decode the disclosed SD-JWT
         let claims = unsigned_sd_jwt.as_ref().decoded_claims().unwrap();
