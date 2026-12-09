@@ -8,10 +8,13 @@ use ciborium::de::Error as CiboriumError;
 use ciborium::value::Value;
 use coset::CoseSign1;
 use indexmap::IndexMap;
-use itertools::Itertools;
-use nutype::nutype;
+use nonempty_collections::FromNonEmptyIterator;
+use nonempty_collections::NEIndexMap;
 use serde::Deserialize;
+use serde::Deserializer;
 use serde::Serialize;
+use serde::Serializer;
+use serde::de::Error as _;
 use serde_with::skip_serializing_none;
 use url::Url;
 use utils::vec_at_least::IntoNonEmptyIterator;
@@ -168,35 +171,15 @@ pub struct ItemsRequest {
 }
 
 impl ItemsRequest {
-    pub fn claims(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.name_spaces.as_ref().iter().flat_map(|(namespace, identifiers)| {
-            identifiers
-                .into_iter()
-                .map(|(identifier, _)| {
-                    vec_nonempty![
-                        ClaimPath::SelectByKey(namespace.clone()),
-                        ClaimPath::SelectByKey(identifier.clone()),
-                    ]
-                })
-                .collect_vec()
+    pub fn claims(&self) -> impl NonEmptyIterator<Item = VecNonEmpty<ClaimPath>> {
+        self.name_spaces.nonempty_iter().flat_map(|(namespace, data_elements)| {
+            data_elements.nonempty_iter().map(move |(identifier, _)| {
+                vec_nonempty![
+                    ClaimPath::SelectByKey(namespace.clone()),
+                    ClaimPath::SelectByKey(identifier.clone()),
+                ]
+            })
         })
-    }
-
-    pub fn into_doctype_and_claims(self) -> (DocType, impl Iterator<Item = VecNonEmpty<ClaimPath>>) {
-        (
-            self.doc_type,
-            self.name_spaces.into_iter().flat_map(|(namespace, identifiers)| {
-                identifiers
-                    .into_iter()
-                    .map(|(identifier, _)| {
-                        vec_nonempty![
-                            ClaimPath::SelectByKey(namespace.clone()),
-                            ClaimPath::SelectByKey(identifier),
-                        ]
-                    })
-                    .collect_vec()
-            }),
-        )
     }
 }
 
@@ -242,11 +225,40 @@ impl DeviceRequest {
 ///     + NameSpace => DataElements
 /// }
 /// ```
-#[nutype(
-    derive(Debug, Clone,  TryFrom, PartialEq, Eq, AsRef, IntoIterator, Serialize, Deserialize),
-    validate(predicate = |elems| !elems.is_empty()),
-)]
-pub struct NameSpaces(IndexMap<NameSpace, DataElements>);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameSpaces(NEIndexMap<NameSpace, DataElements>);
+
+impl NameSpaces {
+    pub fn nonempty_iter(&self) -> impl NonEmptyIterator<Item = (&NameSpace, &DataElements)> {
+        self.0.nonempty_iter()
+    }
+
+    pub fn get(&self, name_space: &str) -> Option<&DataElements> {
+        self.0.get(name_space)
+    }
+}
+
+impl FromNonEmptyIterator<(NameSpace, DataElements)> for NameSpaces {
+    fn from_nonempty_iter<I: IntoNonEmptyIterator<Item = (NameSpace, DataElements)>>(iter: I) -> Self {
+        Self(iter.into_nonempty_iter().collect())
+    }
+}
+
+impl Serialize for NameSpaces {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter())
+    }
+}
+
+impl<'de> Deserialize<'de> for NameSpaces {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name_spaces = IndexMap::deserialize(deserializer)?;
+
+        NEIndexMap::try_from_map(name_spaces)
+            .map(Self)
+            .ok_or_else(|| D::Error::invalid_length(0, &"a non-empty map"))
+    }
+}
 
 /// Requested data element identifiers with intent to retain values
 ///
@@ -259,11 +271,40 @@ pub struct NameSpaces(IndexMap<NameSpace, DataElements>);
 ///     + DataElementIdentifier => IntentToRetain
 /// }
 /// ```
-#[nutype(
-    derive(Debug, Clone, TryFrom, PartialEq, Eq, AsRef, IntoIterator, Serialize, Deserialize),
-    validate(predicate = |elems| !elems.is_empty()),
-)]
-pub struct DataElements(IndexMap<DataElementIdentifier, IntentToRetain>);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataElements(NEIndexMap<DataElementIdentifier, IntentToRetain>);
+
+impl DataElements {
+    pub fn nonempty_iter(&self) -> impl NonEmptyIterator<Item = (&DataElementIdentifier, &IntentToRetain)> {
+        self.0.nonempty_iter()
+    }
+
+    pub fn get(&self, data_element: &str) -> Option<&IntentToRetain> {
+        self.0.get(data_element)
+    }
+}
+
+impl FromNonEmptyIterator<(DataElementIdentifier, IntentToRetain)> for DataElements {
+    fn from_nonempty_iter<I: IntoNonEmptyIterator<Item = (DataElementIdentifier, IntentToRetain)>>(iter: I) -> Self {
+        Self(iter.into_nonempty_iter().collect())
+    }
+}
+
+impl Serialize for DataElements {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter())
+    }
+}
+
+impl<'de> Deserialize<'de> for DataElements {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let data_elements = IndexMap::deserialize(deserializer)?;
+
+        NEIndexMap::try_from_map(data_elements)
+            .map(Self)
+            .ok_or_else(|| D::Error::invalid_length(0, &"a non-empty map"))
+    }
+}
 
 ///  Claimed intention of the RP to (not) retain the attribute value after receiving and verifying it, as part of
 /// [`DataElements`] within a [`ItemsRequest`].
@@ -277,10 +318,16 @@ pub type IntentToRetain = bool;
 mod tests {
     use std::assert_matches;
 
+    use attestation_types::claim_path::ClaimPath;
     use ciborium::value::Value;
+    use rstest::rstest;
+    use utils::vec_at_least::NonEmptyIterator;
+    use utils::vec_at_least::VecNonEmpty;
+    use utils::vec_nonempty;
 
     use super::DeviceRequest;
     use super::DeviceRequestParseError;
+    use super::ItemsRequest;
     use crate::examples::Example;
     use crate::utils::serialization::cbor_deserialize;
     use crate::utils::serialization::cbor_serialize;
@@ -340,11 +387,64 @@ mod tests {
 
         assert_eq!(DeviceRequest::try_from_bytes(&bytes).unwrap(), device_request);
     }
+
+    fn text(text: &str) -> Value {
+        Value::Text(text.to_string())
+    }
+
+    fn items_request_value(name_spaces: Vec<(Value, Value)>) -> Value {
+        Value::Map(vec![
+            (text("docType"), text("doc_type")),
+            (text("nameSpaces"), Value::Map(name_spaces)),
+        ])
+    }
+
+    #[rstest]
+    #[case::no_name_spaces(items_request_value(vec![]))]
+    #[case::no_data_elements(items_request_value(vec![(text("name_space"), Value::Map(vec![]))]))]
+    fn test_items_request_rejects_empty_maps(#[case] value: Value) {
+        let bytes = cbor_serialize(&value).unwrap();
+
+        cbor_deserialize::<ItemsRequest, _>(bytes.as_slice()).expect_err("empty maps should be rejected");
+    }
+
+    #[test]
+    fn test_items_request_claims_keep_order() {
+        let value = items_request_value(vec![
+            (
+                text("name_space_b"),
+                Value::Map(vec![(text("b"), Value::Bool(false)), (text("a"), Value::Bool(true))]),
+            ),
+            (text("name_space_a"), Value::Map(vec![(text("c"), Value::Bool(false))])),
+        ]);
+        let bytes = cbor_serialize(&value).unwrap();
+
+        let items_request: ItemsRequest = cbor_deserialize(bytes.as_slice()).unwrap();
+        let claims: VecNonEmpty<_> = items_request.claims().collect();
+
+        let path = |name_space: &str, data_element: &str| {
+            vec_nonempty![
+                ClaimPath::SelectByKey(name_space.to_string()),
+                ClaimPath::SelectByKey(data_element.to_string()),
+            ]
+        };
+        assert_eq!(
+            claims,
+            vec_nonempty![
+                path("name_space_b", "b"),
+                path("name_space_b", "a"),
+                path("name_space_a", "c"),
+            ]
+        );
+
+        let reserialized: Value = cbor_deserialize(cbor_serialize(&items_request).unwrap().as_slice()).unwrap();
+        assert_eq!(reserialized, value);
+    }
 }
 
 #[cfg(test)]
 mod examples {
-    use indexmap::IndexMap;
+    use utils::vec_at_least::IntoNonEmptyIterator;
     use utils::vec_at_least::NonEmptyIterator;
 
     use super::ItemsRequest;
@@ -361,17 +461,12 @@ mod examples {
         ) -> Self {
             Self {
                 doc_type,
-                name_spaces: IndexMap::from_iter([(
+                name_spaces: [(
                     name_space,
-                    attributes
-                        .into_iter()
-                        .map(|attribute| (attribute.into(), false))
-                        .collect::<IndexMap<_, _>>()
-                        .try_into()
-                        .unwrap(),
-                )])
-                .try_into()
-                .unwrap(),
+                    attributes.map(|attribute| (attribute.into(), false)).collect(),
+                )]
+                .into_nonempty_iter()
+                .collect(),
                 request_info: None,
             }
         }

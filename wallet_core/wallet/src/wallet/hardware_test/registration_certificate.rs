@@ -15,7 +15,6 @@ use chrono::Utc;
 use ciborium::value::Value;
 use cose::CoseError;
 use cose::wrprc_cwt::WrprcCwtError;
-use indexmap::IndexMap;
 use jwt::error::JwtParseError;
 use mdoc::DeviceResponseStatus;
 use mdoc::ItemsRequest;
@@ -25,6 +24,8 @@ use token_status_list::status_list::StatusType;
 use token_status_list::status_list_jwt::StatusListJwt;
 use token_status_list::status_list_token::StatusListTokenParseError;
 use token_status_list::verification::client::StatusListClientError;
+use utils::vec_at_least::IntoNonEmptyIterator;
+use utils::vec_at_least::NonEmptyIterator;
 
 use crate::errors::DisclosureError;
 use crate::wallet::close_proximity_disclosure::CloseProximityDisclosureError::RegistrationCertificateAuthorization;
@@ -126,36 +127,39 @@ impl RegistrationCertificateCase {
         }
     }
 
-    pub(super) fn items_requests(self, mut request: ItemsRequest) -> Result<Vec<ItemsRequest>> {
+    pub(super) fn items_requests(self, mut request: ItemsRequest) -> Vec<ItemsRequest> {
         match self {
             Self::UnauthorizedDocumentType => request.doc_type = UNAUTHORIZED_DOC_TYPE.to_owned(),
             Self::UnauthorizedNamespace => {
-                request.name_spaces = IndexMap::from([(
+                request.name_spaces = [(
                     "unauthorized.namespace".to_owned(),
-                    IndexMap::from([(PID_GIVEN_NAME.to_owned(), false)]).try_into()?,
-                )])
-                .try_into()?;
+                    [(PID_GIVEN_NAME.to_owned(), false)].into_nonempty_iter().collect(),
+                )]
+                .into_nonempty_iter()
+                .collect();
             }
             Self::UnauthorizedAttribute => {
                 // Keep an authorized attribute too, to detect validation that checks only the first claim.
-                request.name_spaces = IndexMap::from([(
+                request.name_spaces = [(
                     PID_MDOC_DOCTYPE.to_owned(),
-                    IndexMap::from([
+                    [
                         (PID_GIVEN_NAME.to_owned(), false),
                         ("unauthorized_attribute".to_owned(), false),
-                    ])
-                    .try_into()?,
-                )])
-                .try_into()?;
+                    ]
+                    .into_nonempty_iter()
+                    .collect(),
+                )]
+                .into_nonempty_iter()
+                .collect();
             }
             Self::UnauthorizedSecondDocument => {
                 let mut second = request.clone();
                 second.doc_type = UNAUTHORIZED_DOC_TYPE.to_owned();
-                return Ok(vec![request, second]);
+                return vec![request, second];
             }
             _ => {}
         }
-        Ok(vec![request])
+        vec![request]
     }
 
     pub(super) fn response_status(self) -> DeviceResponseStatus {

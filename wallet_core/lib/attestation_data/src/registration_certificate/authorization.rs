@@ -9,6 +9,7 @@ use dcql::CredentialQueryFormat;
 use dcql::CredentialQueryIdentifier;
 use dcql::Query;
 use mdoc::ItemsRequest;
+use utils::vec_at_least::NonEmptyIterator;
 
 use super::BoundRegistrationCertificate;
 use super::Credential;

@@ -29,6 +29,7 @@ futures.workspace = true
 hex.workspace = true
 indexmap = { workspace = true, features = ["serde"] }
 itertools.workspace = true
+nonempty-collections = { workspace = true, features = ["indexmap"] }
 nutype = { workspace = true, features = ["serde"] }
 parking_lot.workspace = true
 p256 = { workspace = true, features = ["ecdh", "pem"] }

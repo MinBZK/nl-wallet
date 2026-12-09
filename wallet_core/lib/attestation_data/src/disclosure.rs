@@ -234,8 +234,8 @@ impl DisclosedCredential for DisclosedAttestation {
 /// The claim paths requested from a credential, typed for the credential format of the request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RequestedClaimPaths {
-    MsoMdoc(Vec<VecNonEmpty<ClaimPath>>),
-    SdJwt(Vec<SdJwtClaimsPathPointer>),
+    MsoMdoc(VecNonEmpty<VecNonEmpty<ClaimPath>>),
+    SdJwt(VecNonEmpty<SdJwtClaimsPathPointer>),
 }
 
 impl RequestedClaimPaths {
@@ -283,10 +283,10 @@ impl AttestationRequest for NormalizedCredentialRequest {
     fn requested_claim_paths(&self) -> RequestedClaimPaths {
         match self {
             Self::MsoMdoc { claims, .. } => {
-                RequestedClaimPaths::MsoMdoc(claims.iter().map(|claim| claim.path.clone()).collect())
+                RequestedClaimPaths::MsoMdoc(claims.nonempty_iter().map(|claim| claim.path.clone()).collect())
             }
             Self::SdJwt { claims, .. } => {
-                RequestedClaimPaths::SdJwt(claims.iter().map(|claim| claim.path.clone()).collect())
+                RequestedClaimPaths::SdJwt(claims.nonempty_iter().map(|claim| claim.path.clone()).collect())
             }
         }
     }
@@ -306,7 +306,7 @@ impl AttestationRequest for ItemsRequest {
     }
 
     fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
-        self.claims()
+        self.claims().into_iter()
     }
 
     fn requested_claim_paths(&self) -> RequestedClaimPaths {

@@ -538,11 +538,11 @@ mod tests {
             validity_window: ValidityWindow::new_valid_mock(),
         };
 
-        let bsn_path = RequestedClaimPaths::MsoMdoc(vec![vec_nonempty![
+        let bsn_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![vec_nonempty![
             ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
             ClaimPath::SelectByKey(PID_BSN.to_string()),
         ]]);
-        let missing_path = RequestedClaimPaths::MsoMdoc(vec![vec_nonempty![
+        let missing_path = RequestedClaimPaths::MsoMdoc(vec_nonempty![vec_nonempty![
             ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
             ClaimPath::SelectByKey("missing".to_string()),
         ]]);
@@ -573,8 +573,8 @@ mod tests {
             validity_window: ValidityWindow::new_valid_mock(),
         };
 
-        let bsn_path = RequestedClaimPaths::SdJwt(vec![SdJwtClaimsPathPointer::from_keys(&[PID_BSN])]);
-        let missing_path = RequestedClaimPaths::SdJwt(vec![SdJwtClaimsPathPointer::from_keys(&["missing"])]);
+        let bsn_path = RequestedClaimPaths::SdJwt(vec_nonempty![SdJwtClaimsPathPointer::from_keys(&[PID_BSN])]);
+        let missing_path = RequestedClaimPaths::SdJwt(vec_nonempty![SdJwtClaimsPathPointer::from_keys(&["missing"])]);
 
         (copy, bsn_path, missing_path)
     }
