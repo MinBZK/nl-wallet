@@ -308,8 +308,16 @@ impl ClaimDisclosability {
             .chain(self.payload.iter().cloned())
     }
 
-    /// Check the actual visible elements of a presentation. Wildcards cover only the branches
-    /// where their full path resolves, and an index never covers a sibling array element.
+    /// Return the plain claim paths that a presentation reveals in addition to the requested values.
+    /// [OpenID4VP §6.4] permits extra claims that cannot be disclosed separately. The wallet rejects a
+    /// presentation if this check finds any. A selected object or array includes its entire subtree.
+    /// The containers needed to reach a selected value are also allowed.
+    ///
+    /// For example, requesting `["address"]` includes `["address", "street"]`. Requesting
+    /// `["degrees", null, "type"]` allows the enclosing array and each matching object. A visible
+    /// `["degrees", 0, "university"]` is reported as an extra claim.
+    ///
+    /// [OpenID4VP §6.4]: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-6.4
     pub(crate) fn unrequested_plain_claims<'a>(
         claims: &ClaimValue,
         disclosures: &IndexMap<String, Disclosure>,

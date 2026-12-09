@@ -388,6 +388,7 @@ impl VerifiedSdJwt {
         ClaimDisclosability::from_claims(&self.claims().claims, &self.disclosures)
     }
 
+    /// List the visible plain claim paths outside the requested values and their enclosing containers.
     pub fn unrequested_plain_claims<'a>(
         &self,
         requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
