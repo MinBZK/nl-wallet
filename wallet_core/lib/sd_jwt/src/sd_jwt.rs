@@ -707,32 +707,24 @@ impl SdJwtPresentationBuilder {
         Ok(self)
     }
 
-    /// Whether all explicit indices will still refer to the same elements after undisclosed entries are removed.
-    pub fn preserves_requested_indices(&self) -> bool {
-        self.index_prefixes.is_subset(&self.digests_to_be_disclosed)
-    }
+    /// Build the unsigned presentation from the selected disclosures.
+    /// Returns [`ClaimError::ArrayIndexShifted`] if omitting an earlier element would move a requested array index.
+    pub fn finish(mut self) -> Result<UnsignedSdJwtPresentation, ClaimError> {
+        if !self.index_prefixes.is_subset(&self.digests_to_be_disclosed) {
+            return Err(ClaimError::ArrayIndexShifted);
+        }
 
-    /// Returns an [`UnsignedSdJwtPresentation`] containing the original issuer signed JWT and a list of disclosures to
-    /// be disclose. Can be turned into a [`SignedSdJwtPresentation`] using [`UnsignedSdJwtPresentation::sign`].
-    pub fn finish(self) -> UnsignedSdJwtPresentation {
-        // Put everything back in its place.
-        let SdJwtPresentationBuilder {
-            mut sd_jwt,
-            digests_to_be_disclosed,
-            mut nondisclosed,
-            ..
-        } = self;
-        sd_jwt.disclosures = digests_to_be_disclosed
+        self.sd_jwt.disclosures = self
+            .digests_to_be_disclosed
             .into_iter()
-            .fold(IndexMap::new(), |mut disclosures, digest| {
-                let disclosure = nondisclosed
-                    .shift_remove(&digest)
-                    .expect("disclosure should be present");
-                disclosures.insert(digest, disclosure);
-                disclosures
-            });
+            .map(|digest| {
+                self.nondisclosed
+                    .shift_remove_entry(&digest)
+                    .ok_or_else(|| ClaimError::DisclosureNotFound(digest, Vec::new()))
+            })
+            .collect::<Result<_, _>>()?;
 
-        UnsignedSdJwtPresentation(sd_jwt)
+        Ok(UnsignedSdJwtPresentation(self.sd_jwt))
     }
 }
 
@@ -1142,6 +1134,15 @@ mod test {
             })
     }
 
+    #[test]
+    fn finish_rejects_a_missing_selected_disclosure() -> Result<(), ClaimError> {
+        let mut builder = create_presentation_builder(json!({"name": "Alice"}), &[vec!["name"]], &[vec!["name"]])?;
+        builder.nondisclosed.clear();
+
+        assert_matches!(builder.finish(), Err(ClaimError::DisclosureNotFound(_, _)));
+        Ok(())
+    }
+
     #[rstest]
     #[case::default_nothing_disclosed(
         json!({
@@ -1277,7 +1278,7 @@ mod test {
         #[case] expected_not_selectively_disclosable_paths: &[&str],
     ) -> Result<(), ClaimError> {
         let UnsignedSdJwtPresentation(sd_jwt) =
-            create_presentation_builder(object, conceal_paths, disclose_paths)?.finish();
+            create_presentation_builder(object, conceal_paths, disclose_paths)?.finish()?;
 
         fn get_paths(object: &serde_json::Map<String, serde_json::Value>) -> HashSet<String> {
             fn traverse(value: &serde_json::Value, current_path: &str, paths: &mut HashSet<String>) {
@@ -1339,8 +1340,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"]],
         &[vec!["nationalities", "null"]],
-        &["NL", "DE"],
-        &["/nationalities"],
+        Ok((vec!["NL", "DE"], vec!["/nationalities"])),
     )]
     #[case::array_all_non_sd(
         json!({
@@ -1348,8 +1348,7 @@ mod test {
         }),
         &[vec!["nationalities", "1"]],
         &[vec!["nationalities", "null"]],
-        &["DE"],
-        &["/nationalities/NL", "/nationalities"],
+        Ok((vec!["DE"], vec!["/nationalities/NL", "/nationalities"])),
     )]
     #[case::array(
         json!({
@@ -1357,8 +1356,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"], vec!["nationalities"]],
         &[vec!["nationalities", "null"]],
-        &["nationalities", "NL", "DE"],
-        &[],
+        Ok((vec!["nationalities", "NL", "DE"], vec![])),
     )]
     #[case::array(
         json!({
@@ -1366,8 +1364,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"]],
         &[vec!["nationalities", "0"]],
-        &["NL"],
-        &["/nationalities/DE", "/nationalities"],
+        Ok((vec!["NL"], vec!["/nationalities/DE", "/nationalities"])),
     )]
     #[case::array_index_non_sd(
         json!({
@@ -1375,8 +1372,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"]],
         &[vec!["nationalities", "0"], vec!["nationalities", "1"]],
-        &["NL"],
-        &["/nationalities/DE", "/nationalities"],
+        Ok((vec!["NL"], vec!["/nationalities/DE", "/nationalities"])),
     )]
     #[case::array(
         json!({
@@ -1390,8 +1386,7 @@ mod test {
             vec!["nationalities"]
         ],
         &[vec!["nationalities", "null", "country"]],
-        &["nationalities", "country"],
-        &[],
+        Ok((vec!["nationalities", "country"], vec![])),
     )]
     #[case::array_all_non_sd_nested(
         json!({
@@ -1403,8 +1398,7 @@ mod test {
             vec!["nationalities"]
         ],
         &[vec!["nationalities", "null", "country"]],
-        &["nationalities", "country"],
-        &[],
+        Ok((vec!["nationalities", "country"], vec![])),
     )]
     #[case::array(
         json!({
@@ -1412,8 +1406,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"], vec!["nationalities"]],
         &[vec!["nationalities", "null"]],
-        &["nationalities", "country"],
-        &[],
+        Ok((vec!["nationalities", "country"], vec![])),
     )]
     #[case::array(
         json!({
@@ -1421,8 +1414,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"]],
         &[vec!["nationalities", "1"]],
-        &["DE"],
-        &["/nationalities"],
+        Err(ClaimError::ArrayIndexShifted),
     )]
     #[case::array(
         json!({
@@ -1430,8 +1422,7 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"], vec!["nationalities"]],
         &[vec!["nationalities", "1"]],
-        &["nationalities", "DE"],
-        &[],
+        Err(ClaimError::ArrayIndexShifted),
     )]
     #[case::array(
         json!({
@@ -1445,8 +1436,7 @@ mod test {
             vec!["nationalities"]
         ],
         &[vec!["nationalities", "1", "country"]],
-        &["nationalities", "country"],
-        &[],
+        Err(ClaimError::ArrayIndexShifted),
     )]
     #[case::array_index_non_sd_nested(
         json!({
@@ -1458,8 +1448,7 @@ mod test {
             vec!["nationalities"]
         ],
         &[vec!["nationalities", "0", "country"], vec!["nationalities", "1", "country"]],
-        &["nationalities", "country"],
-        &[],
+        Ok((vec!["nationalities", "country"], vec![])),
     )]
     #[case::array(
         json!({
@@ -1467,18 +1456,29 @@ mod test {
         }),
         &[vec!["nationalities", "0"], vec!["nationalities", "1"], vec!["nationalities"]],
         &[vec!["nationalities", "1"]],
-        &["nationalities", "country"],
-        &[],
+        Err(ClaimError::ArrayIndexShifted),
+    )]
+    #[case::earlier_element_requested_last(
+        json!({"nationalities": ["NL", "DE"]}),
+        &[vec!["nationalities", "0"], vec!["nationalities", "1"]],
+        &[vec!["nationalities", "1"], vec!["nationalities", "0"]],
+        Ok((vec!["NL", "DE"], vec!["/nationalities"])),
     )]
     fn test_array_selectively_disclosable_attributes_in_presentation(
         #[case] object: serde_json::Value,
         #[case] conceal_paths: &[Vec<&str>],
         #[case] disclose_paths: &[Vec<&str>],
-        #[case] expected_disclosure_paths_or_values: &[&str],
-        #[case] expected_not_selectively_disclosable_paths_or_values: &[&str],
+        #[case] expected: Result<(Vec<&str>, Vec<&str>), ClaimError>,
     ) -> Result<(), ClaimError> {
-        let UnsignedSdJwtPresentation(sd_jwt) =
-            create_presentation_builder(object, conceal_paths, disclose_paths)?.finish();
+        let result = create_presentation_builder(object, conceal_paths, disclose_paths)?.finish();
+        let (expected_disclosed, expected_plain) = match expected {
+            Ok(paths) => paths,
+            Err(error) => {
+                assert_eq!(result, Err(error));
+                return Ok(());
+            }
+        };
+        let UnsignedSdJwtPresentation(sd_jwt) = result?;
 
         fn get_paths(object: &serde_json::Map<String, serde_json::Value>) -> HashSet<String> {
             fn traverse(value: &serde_json::Value, current_path: &str, paths: &mut HashSet<String>) {
@@ -1554,16 +1554,12 @@ mod test {
         }
 
         assert_eq!(
-            HashSet::from_iter(
-                expected_disclosure_paths_or_values
-                    .iter()
-                    .map(|path| path.parse().unwrap())
-            ),
+            HashSet::from_iter(expected_disclosed.iter().map(|path| path.parse().unwrap())),
             actual_disclosed_paths_or_values
         );
 
         assert_eq!(
-            expected_not_selectively_disclosable_paths_or_values
+            expected_plain
                 .iter()
                 .map(|path| String::from(*path))
                 .collect::<HashSet<_>>(),

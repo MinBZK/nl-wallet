@@ -952,10 +952,11 @@ async fn perform_full_disclosure(
                     let (sd_jwt, key_id) = prepare_example_sd_jwt_mock(&issuer_ca, &wscd);
                     let presentation = request
                         .claim_paths()
-                        .fold(sd_jwt.into_verified().into_presentation_builder(), |builder, path| {
-                            builder.disclose(path).unwrap()
+                        .try_fold(sd_jwt.into_verified().into_presentation_builder(), |builder, path| {
+                            builder.disclose(path)
                         })
-                        .finish();
+                        .and_then(|builder| builder.finish())
+                        .expect("the verifier's test request should match the example credential");
 
                     DisclosableAttestations::SdJwt(vec_nonempty![(presentation, key_id)])
                 }

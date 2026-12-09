@@ -60,8 +60,9 @@ pub fn disclose_claims<'a>(
 ) -> UnsignedSdJwtPresentation {
     claim_paths
         .into_iter()
-        .fold(verified_sd_jwt.into_presentation_builder(), |builder, claim_path| {
-            builder.disclose(claim_path).unwrap()
+        .try_fold(verified_sd_jwt.into_presentation_builder(), |builder, claim_path| {
+            builder.disclose(claim_path)
         })
-        .finish()
+        .and_then(|builder| builder.finish())
+        .expect("fixture claim paths should produce a valid SD-JWT presentation")
 }

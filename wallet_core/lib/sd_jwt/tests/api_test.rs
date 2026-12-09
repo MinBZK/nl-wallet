@@ -84,7 +84,7 @@ async fn wildcard_disclosure_skips_array_elements_without_the_requested_claim() 
         .into_verified()
         .into_presentation_builder()
         .disclose(&path)?
-        .finish();
+        .finish()?;
 
     assert_eq!(
         Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
@@ -129,7 +129,7 @@ async fn disclose_openid4vp_section_7_3_examples(
         .into_verified()
         .into_presentation_builder()
         .disclose(&serde_json::from_value(path).unwrap())?
-        .finish();
+        .finish()?;
 
     assert_eq!(
         Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
@@ -446,7 +446,7 @@ async fn test_presentation() -> Result<(), ClaimError> {
             ClaimPath::SelectByKey(String::from("address")),
             ClaimPath::SelectByKey(String::from("street_address")),
         ])?
-        .finish()
+        .finish()?
         .sign(
             KeyBindingJwtBuilder::new(
                 String::from("https://example.com"),

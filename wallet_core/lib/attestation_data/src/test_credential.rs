@@ -398,10 +398,11 @@ impl TestCredential {
         let presentation = self
             .sd_jwt_claim_paths
             .iter()
-            .fold(sd_jwt.into_presentation_builder(), |builder, path| {
-                builder.disclose(path).unwrap()
+            .try_fold(sd_jwt.into_presentation_builder(), |builder, path| {
+                builder.disclose(path)
             })
-            .finish();
+            .and_then(|builder| builder.finish())
+            .expect("test credential claim paths should produce a valid presentation");
 
         (presentation, identifier)
     }

@@ -136,7 +136,7 @@
 //! let presentation = verified
 //!     .into_presentation_builder()
 //!     .disclose(&vec_nonempty![ClaimPath::SelectByKey("name".into())])?
-//!     .finish();
+//!     .finish()?;
 //! let kb = KeyBindingJwtBuilder::new("https://verifier.example.com".into(), Nonce::from("nonce-123".to_string()));
 //! let signed_presentation = presentation.sign(kb, &holder_privkey, &TimeGenerator::default()).await?;
 //!

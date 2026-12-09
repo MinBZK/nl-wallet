@@ -91,8 +91,8 @@ where
             .into_sd_jwt()
             .into_presentation_builder()
             .disclose(&pid_claims.recovery_code_claim_path())
+            .and_then(|builder| builder.finish())
             .map_err(RecoveryCodeError::RecoveryCodeDisclosure)?
-            .finish()
             .into();
 
         Ok(CheckedRecoveryCodeDisclosure(disclosure))

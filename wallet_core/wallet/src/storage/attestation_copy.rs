@@ -15,6 +15,7 @@ use mdoc::holder::disclosure::PartialMdoc;
 use openid4vc::metadata::issuer_metadata::CredentialMetadata;
 use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
 use sd_jwt::claims::ObjectClaims;
+use sd_jwt::error::ClaimError;
 use sd_jwt::sd_jwt::DecodedSdJwt;
 use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt_vc_metadata::NormalizedTypeMetadata;
@@ -310,10 +311,10 @@ impl PartialAttestation {
                     sd_jwt.into_sd_jwt().into_presentation_builder(),
                     |builder, claim_path| builder.disclose(claim_path),
                 )?;
-                if !builder.preserves_requested_indices() {
-                    return Err(PartialAttestationError::ArrayIndexShifted);
+                match builder.finish() {
+                    Err(ClaimError::ArrayIndexShifted) => return Err(PartialAttestationError::ArrayIndexShifted),
+                    result => PartialAttestation::SdJwt(Box::new(result?)),
                 }
-                PartialAttestation::SdJwt(Box::new(builder.finish()))
             }
         };
 

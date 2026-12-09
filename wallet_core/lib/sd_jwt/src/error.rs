@@ -62,6 +62,9 @@ pub enum ClaimError {
     #[error("claim path selects no values: {0:?}")]
     NoMatchingClaim(Vec<ClaimPath>),
 
+    #[error("withholding unrequested array elements would shift a requested index")]
+    ArrayIndexShifted,
+
     #[error("cannot disclose empty path")]
     EmptyPath,
 
