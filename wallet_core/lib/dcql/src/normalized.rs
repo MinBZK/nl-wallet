@@ -308,7 +308,7 @@ impl From<NormalizedCredentialRequest> for CredentialQuery {
     }
 }
 
-fn check_claims_query(claims_query: &ClaimsQuery) -> Result<(), UnsupportedDcqlFeatures> {
+fn check_mdoc_claims_query(claims_query: &ClaimsQuery) -> Result<(), UnsupportedDcqlFeatures> {
     if claims_query
         .path
         .nonempty_iter()
@@ -324,7 +324,7 @@ impl TryFrom<ClaimsQuery> for MdocAttributeRequest {
     type Error = UnsupportedDcqlFeatures;
 
     fn try_from(source: ClaimsQuery) -> Result<Self, Self::Error> {
-        check_claims_query(&source)?;
+        check_mdoc_claims_query(&source)?;
 
         let request = Self {
             path: source.path,
