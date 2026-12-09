@@ -1019,7 +1019,7 @@ fn dpop_header_for_token_request(url: Url) -> (SigningKey, String) {
 /// issuer-generated code and PKCE code verifier the caller can use to drive `/token`.
 async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) -> (AuthorizationCode, String) {
     let documents = mock_issuable_documents(NonZeroUsize::MIN);
-    let pkce_pair = S256PkcePair::generate();
+    let (code_verifier, code_challenge) = S256PkcePair::generate().into_parts();
 
     let code = authorizing_issuer
         .complete_authorization(
@@ -1027,7 +1027,7 @@ async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) ->
             AuthRequestValues::new(
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.parse().unwrap(),
-                pkce_pair.code_challenge().to_string(),
+                code_challenge,
                 HashSet::from([
                     "com.example.pid_dc+sd-jwt".parse().unwrap(),
                     "other_scope".parse().unwrap(),
@@ -1037,7 +1037,7 @@ async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) ->
         .await
         .unwrap();
 
-    (code, pkce_pair.into_code_verifier())
+    (code, code_verifier)
 }
 
 #[tokio::test]

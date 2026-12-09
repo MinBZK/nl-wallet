@@ -41,13 +41,13 @@ pub struct VciAuthorizationRequest {
 }
 
 impl VciAuthorizationRequest {
-    pub fn for_auth_code<P: PkcePair>(
+    pub fn for_auth_code(
         client_id: String,
         redirect_uri: Url,
         state: String,
         issuer_state: Option<String>,
         scope: HashSet<Scope>,
-        pkce_pair: &P,
+        pkce_pair: &impl PkcePair,
     ) -> Self {
         Self {
             auth_request: AuthorizationCodeRequest::new(client_id, redirect_uri, state, scope, pkce_pair),

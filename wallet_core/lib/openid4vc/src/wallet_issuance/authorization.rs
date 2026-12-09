@@ -541,6 +541,7 @@ mod tests {
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::pkce::MockPkcePair;
+    use oauth::pkce::PkceCodeChallenge;
     use oauth::pkce::S256PkcePair;
     use p256::SecretKey;
     use p256::elliptic_curve::Generate;
@@ -598,7 +599,11 @@ mod tests {
             )],
         );
         let mut pkce_pair = MockPkcePair::new();
-        pkce_pair.expect_code_challenge().return_const("challenge".to_string());
+        pkce_pair
+            .expect_to_pkce_code_challenge()
+            .return_const(PkceCodeChallenge::S256 {
+                code_challenge: "challenge".to_string(),
+            });
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         HttpAuthorizationSession {
             credential_configurations: issuer_metadata.credential_configurations_supported,
@@ -712,7 +717,11 @@ mod tests {
         let pkce_context = MockPkcePair::generate_context();
         pkce_context.expect().return_once(|| {
             let mut pkce_pair = MockPkcePair::new();
-            pkce_pair.expect_code_challenge().return_const("challenge".to_string());
+            pkce_pair
+                .expect_to_pkce_code_challenge()
+                .return_const(PkceCodeChallenge::S256 {
+                    code_challenge: "challenge".to_string(),
+                });
             pkce_pair
         });
 
@@ -819,7 +828,11 @@ mod tests {
         let pkce_context = MockPkcePair::generate_context();
         pkce_context.expect().return_once(|| {
             let mut pkce_pair = MockPkcePair::new();
-            pkce_pair.expect_code_challenge().return_const("challenge".to_string());
+            pkce_pair
+                .expect_to_pkce_code_challenge()
+                .return_const(PkceCodeChallenge::S256 {
+                    code_challenge: "challenge".to_string(),
+                });
             pkce_pair
         });
 

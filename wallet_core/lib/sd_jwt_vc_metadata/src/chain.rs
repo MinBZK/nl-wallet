@@ -302,8 +302,8 @@ mod example_constructors {
     impl TypeMetadataDocuments {
         /// Construct a [`TypeMetadataDocuments`] chain for transmission by JSON encoding an ordered sequence of
         /// [`TypeMetadata`] values. The sequence is ordered from leaf to root (the same order as
-        /// [`SortedTypeMetadataDocuments`](super::SortedTypeMetadataDocuments)). The `vct` and resource integrity of the
-        /// leaf document are returned alongside the chain.
+        /// [`SortedTypeMetadataDocuments`](super::SortedTypeMetadataDocuments)). The `vct` and resource integrity of
+        /// the leaf document are returned alongside the chain.
         ///
         /// Note that the `extends*` fields of these types will be overwritten in order to construct this chain and have
         /// the resource integrity values match the encoded JSON.

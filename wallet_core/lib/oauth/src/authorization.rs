@@ -117,19 +117,17 @@ pub struct AuthorizationCodeRequest {
 }
 
 impl AuthorizationCodeRequest {
-    pub fn new<P: PkcePair>(
+    pub fn new(
         client_id: String,
         redirect_uri: Url,
         state: String,
         scope: HashSet<Scope>,
-        pkce_pair: &P,
+        pkce_pair: &impl PkcePair,
     ) -> Self {
         Self {
             oauth_request: AuthorizationRequestBase::new(HashSet::from([ResponseType::Code]), client_id, Some(state)),
             redirect_uri: redirect_uri.into(),
-            code_challenge: PkceCodeChallenge::S256 {
-                code_challenge: String::from(pkce_pair.code_challenge()),
-            },
+            code_challenge: pkce_pair.to_pkce_code_challenge(),
             scope,
         }
     }
