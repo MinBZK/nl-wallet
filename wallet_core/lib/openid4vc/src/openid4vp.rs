@@ -1201,6 +1201,7 @@ mod tests {
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
+    use sd_jwt::test::disclose_claims;
     use serde::Deserialize;
     use serde_json::json;
     use serde_with::serde_as;
@@ -2700,13 +2701,10 @@ mod tests {
 
         // Create two `UnsignedSdJwtPresentation`s with the requested attributes.
         let verified_sd_jwt1 = SignedSdJwt::pid_example(&issuer_key_pair, &holder_public_key1).into_verified();
-        let unsigned_presentation1 = verified_sd_jwt1
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("birthdate".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation1 = disclose_claims(
+            verified_sd_jwt1,
+            &["bsn", "birthdate"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
         let address = json!({"city": "Utrecht", "street": "Dorpstraat"});
         let claims = SdJwtVcClaims::example_from_json(
@@ -2714,7 +2712,7 @@ mod tests {
             json!({"address": address, "unrequested": true}),
             &MockTimeGenerator::default(),
         );
-        let unsigned_presentation2 = SdJwtBuilder::new(claims)
+        let verified_sd_jwt2 = SdJwtBuilder::new(claims)
             .make_concealable(ClaimPath::select_by_keys(&["address", "street"]))
             .unwrap()
             .make_concealable(ClaimPath::select_by_keys(&["address"]))
@@ -2723,11 +2721,8 @@ mod tests {
             .now_or_never()
             .unwrap()
             .unwrap()
-            .into_verified()
-            .into_presentation_builder()
-            .disclose(&ClaimPath::select_by_keys(&["address"]))
-            .unwrap()
-            .finish();
+            .into_verified();
+        let unsigned_presentation2 = disclose_claims(verified_sd_jwt2, [&ClaimPath::select_by_keys(&["address"])]);
 
         // Sign these into two `SdJwtPresentation`s.
         let wscd = DisclosureMockRemoteWscd::new(vec![holder_key1, holder_key2]);
@@ -2867,15 +2862,10 @@ mod tests {
             &PublicKeyRef::from(sd_jwt_holder_key.verifying_key()),
         )
         .into_verified();
-        let unsigned_presentation = verified_sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation = disclose_claims(
+            verified_sd_jwt,
+            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
         let kb_jwt_builder = KeyBindingJwtBuilder::new(auth_request.client_id.to_string(), auth_request.nonce.clone());
         let sd_jwt_presentation = unsigned_presentation

@@ -74,6 +74,7 @@ mod test {
     use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::VerifiedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use serde_json::Value;
     use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
@@ -197,11 +198,7 @@ mod test {
 
     #[test]
     fn test_sd_jwt_claims_from_unsigned_sd_jwt_presentation() {
-        let presentation = example_sd_jwt()
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![key("address"), key("street")])
-            .unwrap()
-            .finish();
+        let presentation = disclose_claims(example_sd_jwt(), [&vec_nonempty![key("address"), key("street")]]);
 
         let SdJwtClaims(claims) = SdJwtClaims::from_unsigned_sd_jwt_presentation(&presentation)
             .expect("SD-JWT claims should decode successfully");

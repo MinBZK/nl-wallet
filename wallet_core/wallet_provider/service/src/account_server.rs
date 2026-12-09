@@ -1929,6 +1929,7 @@ pub mod mock {
     use platform_support::attested_key::mock::MockAppleAttestedKey;
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::sd_jwt::UnverifiedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use token_status_list::status_list_service::mock::MockStatusListService;
     use token_status_list::status_list_service::mock::generate_status_claims;
     use utils::vec_nonempty;
@@ -2198,12 +2199,7 @@ pub mod mock {
         let sd_jwt =
             SignedSdJwt::pid_example(&issuer_key, &PublicKeyRef::from(holder_key.verifying_key())).into_verified();
 
-        let sd_jwt = sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_string())])
-            .unwrap()
-            .finish()
-            .into();
+        let sd_jwt = disclose_claims(sd_jwt, [&ClaimPath::select_by_keys(&[PID_RECOVERY_CODE])]).into();
         (holder_key, sd_jwt)
     }
 }
