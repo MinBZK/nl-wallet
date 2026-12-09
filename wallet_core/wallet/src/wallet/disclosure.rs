@@ -8,11 +8,11 @@ use attestation_data::disclosure::AttestationRequest;
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
 use attestation_types::claim_path::ClaimPath;
-use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use chrono::Utc;
 use dcql::CredentialQueryIdentifier;
 use dcql::normalized::NormalizedCredentialRequest;
+use dcql::normalized::SdJwtAttributeRequest;
 use entity::disclosure_event::EventStatus;
 use error_category::ErrorCategory;
 use error_category::sentry_capture_error;
@@ -510,7 +510,7 @@ where
             .await
             .map_err(DisclosureError::AttestationRetrieval)?;
 
-        let claim_paths = request.claim_paths().collect_vec();
+        let claim_paths = request.requested_claim_paths();
         let candidate_attestations = stored_attestations
             .into_iter()
             .filter(|copy| copy.matches_any_aki(request.aki()) && copy.matches_requested_attributes(&claim_paths))
@@ -685,9 +685,13 @@ where
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
         for (attestations, request) in candidate_attestations {
+            // Only SD-JWT presentations can contain plain claims that were not requested.
+            let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
+                continue;
+            };
             for attestation in attestations.map(VecAtLeastN::into_inner).unwrap_or(Vec::new()) {
                 if let PartialAttestation::SdJwt(sd_jwt) = attestation.into_partial_attestation().data {
-                    Self::verify_sd_jwt_non_selectively_disclosable_claims(&sd_jwt, request, organization)?;
+                    Self::verify_sd_jwt_non_selectively_disclosable_claims(&sd_jwt, vct_values, claims, organization)?;
                 }
             }
         }
@@ -696,26 +700,19 @@ where
 
     fn verify_sd_jwt_non_selectively_disclosable_claims(
         sd_jwt: &UnsignedSdJwtPresentation,
-        request: &NormalizedCredentialRequest,
+        vct_values: &VecNonEmpty<String>,
+        claims: &VecNonEmpty<SdJwtAttributeRequest>,
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
-        // TODO: take the typed claims path pointers from the SD-JWT credential request.
-        let claim_paths = request
-            .claim_paths()
-            .map(|path| {
-                SdJwtClaimsPathPointer::try_from(path)
-                    .expect("SD-JWT credential requests contain valid claims path pointers")
-            })
-            .collect_vec();
         let non_requested_claims = sd_jwt
             .as_ref()
-            .unrequested_plain_claims(claim_paths.iter())
+            .unrequested_plain_claims(claims.iter().map(|claim| &claim.path))
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
         if !non_requested_claims.is_empty() {
             Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(
                 Box::new(organization.clone()),
                 non_requested_claims,
-                request.credential_types().map(ToString::to_string).collect(),
+                vct_values.iter().cloned().collect(),
             ))
         } else {
             Ok(())
@@ -990,6 +987,7 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
     use attestation_data::validity::ValidityWindow;
@@ -1198,12 +1196,7 @@ mod tests {
         let (stored_attestation, _) = example_pid_stored_attestation_copy(requested_format);
         let disclosable_attestation = DisclosableAttestation::try_new(
             stored_attestation,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -3183,7 +3176,7 @@ mod tests {
             &[&[PID_ADDRESS_GROUP]],
         )]);
         let request = &requests.as_ref()[0];
-        let claim_paths = request.claim_paths().collect_vec();
+        let claim_paths = request.requested_claim_paths();
         assert!(copy.matches_requested_attributes(&claim_paths));
 
         let candidate = DisclosableAttestation::try_new(copy, &claim_paths, &EmptyPresentationConfig).unwrap();
@@ -3191,9 +3184,13 @@ mod tests {
         let PartialAttestation::SdJwt(presentation) = candidate.into_partial_attestation().data else {
             panic!("expected an SD-JWT presentation");
         };
+        let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
+            panic!("expected an SD-JWT credential request");
+        };
         <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
-            request,
+            vct_values,
+            claims,
             &Organization::new_mock(),
         )
         .unwrap();
@@ -3247,14 +3244,15 @@ mod tests {
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let NormalizedCredentialRequest::SdJwt { claims, .. } = request else {
+        let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
             panic!("expected an SD-JWT credential request");
         };
         let presentation = disclose_claims(credential, claims.iter().map(|claim| &claim.path));
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
-            request,
+            vct_values,
+            claims,
             &Organization::new_mock(),
         );
         let missing: HashSet<VecNonEmpty<ClaimPath>> = serde_json::from_value(missing).unwrap();

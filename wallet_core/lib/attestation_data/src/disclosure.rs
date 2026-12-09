@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
 use crypto::x509::CertificateNameError;
@@ -230,10 +231,27 @@ impl DisclosedCredential for DisclosedAttestation {
     }
 }
 
+/// The claim paths requested from a credential, typed for the credential format of the request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RequestedClaimPaths {
+    MsoMdoc(Vec<VecNonEmpty<ClaimPath>>),
+    SdJwt(Vec<SdJwtClaimsPathPointer>),
+}
+
+impl RequestedClaimPaths {
+    pub fn format(&self) -> Format {
+        match self {
+            Self::MsoMdoc(_) => Format::MsoMdoc,
+            Self::SdJwt(_) => Format::SdJwt,
+        }
+    }
+}
+
 pub trait AttestationRequest {
     fn format(&self) -> Format;
     fn credential_types(&self) -> impl NonEmptyIterator<Item = String>;
     fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>>;
+    fn requested_claim_paths(&self) -> RequestedClaimPaths;
     fn aki(&self) -> &[KeyIdentifier];
 
     /// The requested attestation types, each combined with the single format the request is made in.
@@ -262,6 +280,17 @@ impl AttestationRequest for NormalizedCredentialRequest {
         self.claim_paths()
     }
 
+    fn requested_claim_paths(&self) -> RequestedClaimPaths {
+        match self {
+            Self::MsoMdoc { claims, .. } => {
+                RequestedClaimPaths::MsoMdoc(claims.iter().map(|claim| claim.path.clone()).collect())
+            }
+            Self::SdJwt { claims, .. } => {
+                RequestedClaimPaths::SdJwt(claims.iter().map(|claim| claim.path.clone()).collect())
+            }
+        }
+    }
+
     fn aki(&self) -> &[KeyIdentifier] {
         self.aki()
     }
@@ -280,6 +309,10 @@ impl AttestationRequest for ItemsRequest {
         self.claims()
     }
 
+    fn requested_claim_paths(&self) -> RequestedClaimPaths {
+        RequestedClaimPaths::MsoMdoc(self.claims().collect())
+    }
+
     fn aki(&self) -> &[KeyIdentifier] {
         &[]
     }
@@ -296,6 +329,10 @@ impl<T: AttestationRequest> AttestationRequest for &T {
 
     fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
         (*self).claim_paths()
+    }
+
+    fn requested_claim_paths(&self) -> RequestedClaimPaths {
+        (*self).requested_claim_paths()
     }
 
     fn aki(&self) -> &[KeyIdentifier] {

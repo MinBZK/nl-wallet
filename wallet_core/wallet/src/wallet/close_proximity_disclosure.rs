@@ -1022,6 +1022,7 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
     use attestation_data::registration_certificate::ParsedRegistrationCertificate;
@@ -2710,12 +2711,7 @@ mod tests {
         );
         let disclosable_attestation = DisclosableAttestation::try_new(
             pid,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -2795,12 +2791,7 @@ mod tests {
     ) -> VpDisclosableAttestation {
         DisclosableAttestation::try_new(
             stored_attestation_copy,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap()

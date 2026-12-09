@@ -1,10 +1,9 @@
 use attestation_data::attributes::Attributes;
 use attestation_data::credential_payload::CredentialContents;
 use attestation_data::decoded_claims::SdJwtClaims;
+use attestation_data::disclosure::RequestedClaimPaths;
 use attestation_data::organization::Organization;
 use attestation_data::validity::ValidityWindow;
-use attestation_types::claim_path::ClaimPath;
-use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKindRef;
 use crypto::x509::KeyIdentifier;
@@ -21,7 +20,6 @@ use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt_vc_metadata::NormalizedTypeMetadata;
 use token_status_list::verification::verifier::RevocationStatus;
 use utils::vec_at_least::NonEmptyIterator;
-use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
 
 use crate::AttestationIdentity;
@@ -33,6 +31,9 @@ use crate::attestation::metadata::PresentationComponents;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PartialAttestationError {
+    #[error("requested claim paths are for {requested} instead of {stored}")]
+    FormatMismatch { stored: Format, requested: Format },
+
     #[error("withholding unrequested array elements would shift a requested index")]
     ArrayIndexShifted,
     #[error("requested path not present in mdoc attestation: {0}")]
@@ -158,6 +159,13 @@ fn attestation_presentation_from_sd_jwt(
 }
 
 impl StoredAttestation {
+    fn format(&self) -> Format {
+        match self {
+            Self::MsoMdoc(_) => Format::MsoMdoc,
+            Self::SdJwt(_) => Format::SdJwt,
+        }
+    }
+
     /// The type of the attestation, which is contained in the attestation itself and covered by the issuer signature.
     fn attestation_type(&self) -> &str {
         match self {
@@ -181,10 +189,7 @@ impl StoredAttestationCopy {
     }
 
     pub fn format(&self) -> Format {
-        match self.attestation.data {
-            StoredAttestation::MsoMdoc(..) => Format::MsoMdoc,
-            StoredAttestation::SdJwt(..) => Format::SdJwt,
-        }
+        self.attestation.data.format()
     }
 
     /// Returns true if `aki` is empty, and otherwise returns whether any of the attestation's issuer certificates
@@ -206,19 +211,18 @@ impl StoredAttestationCopy {
             })
     }
 
-    /// Checks if the stored attestation matches a list of claim paths.
-    pub fn matches_requested_attributes<'a, 'b>(
-        &'a self,
-        claim_paths: impl IntoIterator<Item = &'b VecNonEmpty<ClaimPath>>,
-    ) -> bool {
-        match &self.attestation.data {
-            StoredAttestation::MsoMdoc(mdoc) => mdoc.issuer_signed().matches_requested_attributes(claim_paths).is_ok(),
-            StoredAttestation::SdJwt(sd_jwt) => {
-                let claims = SdJwtClaims::from_decoded_claims(sd_jwt.decoded_claims().clone());
-                claim_paths.into_iter().all(|path| {
-                    SdJwtClaimsPathPointer::try_from(path.clone()).is_ok_and(|path| !claims.select(&path).is_empty())
-                })
+    /// Checks if the stored attestation matches the requested claim paths, which should be for its format.
+    pub fn matches_requested_attributes(&self, claim_paths: &RequestedClaimPaths) -> bool {
+        match (&self.attestation.data, claim_paths) {
+            (StoredAttestation::MsoMdoc(mdoc), RequestedClaimPaths::MsoMdoc(paths)) => {
+                mdoc.issuer_signed().matches_requested_attributes(paths).is_ok()
             }
+            (StoredAttestation::SdJwt(sd_jwt), RequestedClaimPaths::SdJwt(paths)) => {
+                let claims = SdJwtClaims::from_decoded_claims(sd_jwt.decoded_claims().clone());
+                paths.iter().all(|path| !claims.select(path).is_empty())
+            }
+            (StoredAttestation::MsoMdoc(_), RequestedClaimPaths::SdJwt(_))
+            | (StoredAttestation::SdJwt(_), RequestedClaimPaths::MsoMdoc(_)) => false,
         }
     }
 
@@ -296,30 +300,31 @@ impl StoredAttestationCopy {
 }
 
 impl PartialAttestation {
-    fn try_new<'a>(
+    fn try_new(
         attestation: StoredAttestation,
-        claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        claim_paths: &RequestedClaimPaths,
     ) -> Result<Self, PartialAttestationError> {
-        let partial_attestation = match attestation {
-            StoredAttestation::MsoMdoc(mdoc) => {
-                let partial_mdoc = PartialMdoc::try_new(mdoc, claim_paths)?;
+        let partial_attestation = match (attestation, claim_paths) {
+            (StoredAttestation::MsoMdoc(mdoc), RequestedClaimPaths::MsoMdoc(paths)) => {
+                let partial_mdoc = PartialMdoc::try_new(mdoc, paths)?;
 
                 PartialAttestation::MsoMdoc(Box::new(partial_mdoc))
             }
-            StoredAttestation::SdJwt(sd_jwt) => {
-                let builder = claim_paths.into_iter().try_fold(
+            (StoredAttestation::SdJwt(sd_jwt), RequestedClaimPaths::SdJwt(paths)) => {
+                let builder = paths.iter().try_fold(
                     sd_jwt.into_sd_jwt().into_presentation_builder(),
-                    |builder, claim_path| {
-                        // TODO: take the typed claims path pointers from the SD-JWT credential request.
-                        let claim_path = SdJwtClaimsPathPointer::try_from(claim_path.clone())
-                            .expect("SD-JWT credential requests contain valid claims path pointers");
-                        builder.disclose(&claim_path)
-                    },
+                    |builder, claim_path| builder.disclose(claim_path),
                 )?;
                 match builder.finish() {
                     Err(ClaimError::ArrayIndexShifted) => return Err(PartialAttestationError::ArrayIndexShifted),
                     result => PartialAttestation::SdJwt(Box::new(result?)),
                 }
+            }
+            (attestation, claim_paths) => {
+                return Err(PartialAttestationError::FormatMismatch {
+                    stored: attestation.format(),
+                    requested: claim_paths.format(),
+                });
             }
         };
 
@@ -328,9 +333,9 @@ impl PartialAttestation {
 }
 
 impl DisclosableAttestation<WithKeyIdentifier<PartialAttestation>> {
-    pub fn try_new<'a>(
+    pub fn try_new(
         attestation_copy: StoredAttestationCopy,
-        claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        claim_paths: &RequestedClaimPaths,
         presentation_config: &impl AttestationPresentationConfig,
     ) -> Result<Self, PartialAttestationError> {
         let issuer_organization = attestation_copy.issuer_organization();
@@ -449,12 +454,15 @@ mod test {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::LazyLock;
 
     use attestation_data::credential_payload::CredentialContents;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure::RequestedClaimPaths;
     use attestation_data::validity::ValidityWindow;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_BSN;
@@ -474,13 +482,13 @@ mod tests {
     use sd_jwt::sd_jwt::DecodedSdJwt;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
     use uuid::Uuid;
 
     use super::DisclosableAttestation;
     use super::IssuerRegistration;
     use super::PartialAttestation;
+    use super::PartialAttestationError;
     use super::StoredAttestation;
     use super::StoredAttestationCopy;
     use super::WithKeyIdentifier;
@@ -490,7 +498,9 @@ mod tests {
 
     static ATTESTATION_ID: LazyLock<Uuid> = LazyLock::new(Uuid::new_v4);
 
-    fn mdoc_stored_attestation_copy(issuer_keypair: &KeyPair) -> (StoredAttestationCopy, VecNonEmpty<ClaimPath>) {
+    fn mdoc_stored_attestation_copy(
+        issuer_keypair: &KeyPair,
+    ) -> (StoredAttestationCopy, RequestedClaimPaths, RequestedClaimPaths) {
         let payload_preview = CredentialContents::nl_pid_mdoc_example(&MockTimeGenerator::default());
 
         let holder_privkey = SigningKey::generate();
@@ -528,15 +538,21 @@ mod tests {
             validity_window: ValidityWindow::new_valid_mock(),
         };
 
-        let bsn_path = vec_nonempty![
+        let bsn_path = RequestedClaimPaths::MsoMdoc(vec![vec_nonempty![
             ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
             ClaimPath::SelectByKey(PID_BSN.to_string()),
-        ];
+        ]]);
+        let missing_path = RequestedClaimPaths::MsoMdoc(vec![vec_nonempty![
+            ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_string()),
+            ClaimPath::SelectByKey("missing".to_string()),
+        ]]);
 
-        (copy, bsn_path)
+        (copy, bsn_path, missing_path)
     }
 
-    fn sd_jwt_stored_attestation_copy(issuer_keypair: &KeyPair) -> (StoredAttestationCopy, VecNonEmpty<ClaimPath>) {
+    fn sd_jwt_stored_attestation_copy(
+        issuer_keypair: &KeyPair,
+    ) -> (StoredAttestationCopy, RequestedClaimPaths, RequestedClaimPaths) {
         let (credential_payload, _) = CredentialPayload::nl_pid_example(&MockTimeGenerator::default());
         let sd_jwt = credential_payload
             .into_signed_sd_jwt(Some(&NormalizedTypeMetadata::nl_pid_example()), issuer_keypair)
@@ -557,9 +573,31 @@ mod tests {
             validity_window: ValidityWindow::new_valid_mock(),
         };
 
-        let bsn_path = vec_nonempty![ClaimPath::SelectByKey(PID_BSN.to_string())];
+        let bsn_path = RequestedClaimPaths::SdJwt(vec![SdJwtClaimsPathPointer::from_keys(&[PID_BSN])]);
+        let missing_path = RequestedClaimPaths::SdJwt(vec![SdJwtClaimsPathPointer::from_keys(&["missing"])]);
 
-        (copy, bsn_path)
+        (copy, bsn_path, missing_path)
+    }
+
+    #[test]
+    fn test_stored_attestation_copy_rejects_claim_paths_of_other_format() {
+        let wallet_config = test_wallet_config();
+        let issuer_keypair = Ca::generate_issuer_mock_ca().unwrap().generate_issuer_mock().unwrap();
+        let (mdoc_copy, mdoc_bsn_path, _) = mdoc_stored_attestation_copy(&issuer_keypair);
+        let (sd_jwt_copy, sd_jwt_bsn_path, _) = sd_jwt_stored_attestation_copy(&issuer_keypair);
+
+        for (attestation_copy, claim_paths) in [(mdoc_copy, sd_jwt_bsn_path), (sd_jwt_copy, mdoc_bsn_path)] {
+            assert!(!attestation_copy.matches_requested_attributes(&claim_paths));
+
+            let stored = attestation_copy.format();
+            let error = DisclosableAttestation::try_new(attestation_copy, &claim_paths, &wallet_config.pid_attributes)
+                .expect_err("claim paths of another format should be rejected");
+            assert_matches!(
+                error,
+                PartialAttestationError::FormatMismatch { stored: actual, requested }
+                    if actual == stored && requested == claim_paths.format()
+            );
+        }
     }
 
     #[test]
@@ -573,15 +611,14 @@ mod tests {
             sd_jwt_stored_attestation_copy(&issuer_keypair),
         ]
         .into_iter()
-        .map(|(attestation_copy, bsn_path)| {
+        .map(|(attestation_copy, bsn_path, missing_path)| {
             let issuer_organization = attestation_copy.issuer_registration.organization().clone();
 
             // The attestation should contain the BSN attribute path.
-            assert!(attestation_copy.matches_requested_attributes([&bsn_path]));
+            assert!(attestation_copy.matches_requested_attributes(&bsn_path));
 
             // The attestation should not contain some incorrect path.
-            let missing_path = vec_nonempty![ClaimPath::SelectByKey("missing".to_string())];
-            assert!(!attestation_copy.matches_requested_attributes([&missing_path]));
+            assert!(!attestation_copy.matches_requested_attributes(&missing_path));
 
             // The converted `AttestationPresentation` contains multiple attributes.
             let full_presentation = attestation_copy
@@ -592,11 +629,11 @@ mod tests {
 
             // Selecting a particular attribute for disclosure should only succeed if the path exists.
             let disclosable_attestation =
-                DisclosableAttestation::try_new(attestation_copy.clone(), [&bsn_path], &wallet_config.pid_attributes)
+                DisclosableAttestation::try_new(attestation_copy.clone(), &bsn_path, &wallet_config.pid_attributes)
                     .expect("converting the full attestation copy to on containing just the BSN should succeed");
 
             let _error =
-                DisclosableAttestation::try_new(attestation_copy, [&missing_path], &wallet_config.pid_attributes)
+                DisclosableAttestation::try_new(attestation_copy, &missing_path, &wallet_config.pid_attributes)
                     .expect_err("converting the full attestation copy to a partial one should not succeed");
 
             // The `DisclosableAttestation` contains only one attribute.
