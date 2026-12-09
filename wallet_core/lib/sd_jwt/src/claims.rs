@@ -993,7 +993,7 @@ mod tests {
     }
 
     #[test]
-    fn unrequested_plain_claims_in_payload_and_disclosure() {
+    fn wallet_policy_reports_extra_plain_claims_in_payload_and_disclosure() {
         let (jobs, disclosure) = object_disclosure("jobs", json!([{"title": "engineer", "office": true}, {}]));
         let claims = serde_json::from_value(json!({"nationalities": ["NL", "BE"], "_sd": [jobs]})).unwrap();
         let disclosures = IndexMap::from([(jobs, disclosure)]);
@@ -1004,6 +1004,16 @@ mod tests {
         let expected: HashSet<VecNonEmpty<ClaimPath>> =
             serde_json::from_value(json!([["nationalities", 1], ["jobs", 0, "office"], ["jobs", 1]])).unwrap();
         assert_eq!(unrequested.into_iter().collect::<HashSet<_>>(), expected);
+    }
+
+    #[test]
+    fn wallet_policy_allows_containers_of_selected_claims() {
+        let claims = serde_json::from_value(json!({"degrees": [{"type": "BSc"}, {"type": "MSc"}]})).unwrap();
+        let request = serde_json::from_value(json!(["degrees", null, "type"])).unwrap();
+        let unrequested =
+            ClaimDisclosability::unrequested_plain_claims(&claims, &IndexMap::new(), [&request].into_iter()).unwrap();
+
+        assert!(unrequested.is_empty());
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,6 +21,7 @@ use rstest::rstest;
 use sd_jwt::builder::SdJwtBuilder;
 use sd_jwt::builder::SignedSdJwt;
 use sd_jwt::disclosure::DisclosureContent;
+use sd_jwt::error::ClaimError;
 use sd_jwt::hasher::Hasher;
 use sd_jwt::hasher::Sha256Hasher;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
@@ -91,15 +93,57 @@ async fn wildcard_disclosure_skips_array_elements_without_the_requested_claim() 
 }
 
 #[rstest]
-#[case::missing_key(json!(["missing"]))]
-#[case::missing_index(json!(["arrays", 3]))]
-#[case::large_index(json!(["arrays", i64::MAX]))]
-#[case::empty_wildcard(json!(["empty", null]))]
-#[case::key_type_mismatch_after_match(json!(["rows", null, "city"]))]
-#[case::index_type_mismatch_after_match(json!(["arrays", null, 0]))]
-#[case::wildcard_type_mismatch_after_match(json!(["arrays", null, null]))]
+#[case::whole_address(json!(["address"]), json!({"address": {"street": "Market Street"}}))]
+#[case::degree_types(json!(["degrees", null, "type"]), json!({"degrees": [{"type": "BSc"}, {"type": "MSc"}]}))]
+#[case::second_nationality(json!(["nationalities", 1]), json!({"nationalities": ["NL", "BE"]}))]
 #[tokio::test]
-async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value) {
+async fn disclose_openid4vp_section_7_3_examples(#[case] path: Value, #[case] expected: Value) {
+    let holder_key = SigningKey::generate();
+    let concealable: Vec<VecNonEmpty<ClaimPath>> = serde_json::from_value(json!([
+        ["address", "street"],
+        ["address"],
+        ["degrees", 0, "university"],
+        ["degrees", 1, "university"],
+        ["degrees"],
+        ["nationalities", 1],
+        ["nationalities", 2],
+        ["nationalities"]
+    ]))
+    .unwrap();
+    let (sd_jwt, _, _) = make_sd_jwt(
+        json!({
+            "address": {"street": "Market Street"},
+            "degrees": [{"type": "BSc", "university": "A"}, {"type": "MSc", "university": "B"}],
+            // The first nationality is plain, so the second retains its index in the presentation.
+            "nationalities": ["NL", "BE", "DE"]
+        }),
+        concealable,
+        holder_key.verifying_key(),
+    )
+    .await;
+    let presentation = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&serde_json::from_value(path).unwrap())
+        .unwrap()
+        .finish();
+
+    assert_eq!(
+        Value::Object(presentation.as_ref().decoded_claims().unwrap().into_bare_json()),
+        expected
+    );
+}
+
+#[rstest]
+#[case::missing_key(json!(["missing"]), false)]
+#[case::missing_index(json!(["arrays", 3]), false)]
+#[case::large_index(json!(["arrays", i64::MAX]), false)]
+#[case::empty_wildcard(json!(["empty", null]), false)]
+#[case::key_type_mismatch_after_match(json!(["rows", null, "city"]), true)]
+#[case::index_type_mismatch_after_match(json!(["arrays", null, 0]), true)]
+#[case::wildcard_type_mismatch_after_match(json!(["arrays", null, null]), true)]
+#[tokio::test]
+async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value, #[case] type_mismatch: bool) {
     let holder_key = SigningKey::generate();
     let (sd_jwt, _, _) = make_sd_jwt(
         json!({"rows": [{"city": "Utrecht"}, false], "arrays": [[1], false], "empty": []}),
@@ -108,13 +152,18 @@ async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value) {
     )
     .await;
 
-    assert!(
-        sd_jwt
-            .into_verified()
-            .into_presentation_builder()
-            .disclose(&serde_json::from_value(path).unwrap())
-            .is_err()
-    );
+    let path = serde_json::from_value(path).unwrap();
+    let error = sd_jwt
+        .into_verified()
+        .into_presentation_builder()
+        .disclose(&path)
+        .err()
+        .unwrap();
+    if type_mismatch {
+        assert_matches!(error, ClaimError::UnexpectedElement(_, _));
+    } else {
+        assert_eq!(error, ClaimError::NoMatchingClaim(path.into_inner()));
+    }
 }
 
 #[test]
