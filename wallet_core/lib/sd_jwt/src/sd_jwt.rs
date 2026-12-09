@@ -960,7 +960,6 @@ mod test {
     use crate::disclosure::DisclosureContent;
     use crate::examples::KeyBindingExampleTimeGenerator;
     use crate::examples::*;
-    use crate::key_binding_jwt::KeyBindingJwtBuilder;
     use crate::sd_alg::SdAlg;
     use crate::sd_jwt::ClaimValue;
     use crate::sd_jwt::ObjectClaims;
@@ -1094,11 +1093,11 @@ mod test {
         assert_matches!(result, Err(DecoderError::JsonDeserialization(_)));
     }
 
-    fn create_presentation(
+    fn create_presentation_builder(
         object: serde_json::Value,
         conceal_paths: &[Vec<&str>],
         disclose_paths: &[Vec<&str>],
-    ) -> SignedSdJwtPresentation {
+    ) -> Result<SdJwtPresentationBuilder, ClaimError> {
         let ca = Ca::generate_issuer_mock_ca().unwrap();
         let issuer_keypair = ca.generate_issuer_mock().unwrap();
         let holder_key = SigningKey::generate();
@@ -1132,27 +1131,15 @@ mod test {
         let verified_sd_jwt = signed_sd_jwt.into_verified();
         disclose_paths
             .iter()
-            .fold(verified_sd_jwt.into_presentation_builder(), |builder, path| {
-                builder
-                    .disclose(
-                        &path
-                            .iter()
-                            .map(|key| key.parse().unwrap())
-                            .collect_vec()
-                            .try_into()
-                            .unwrap(),
-                    )
-                    .unwrap()
+            .try_fold(verified_sd_jwt.into_presentation_builder(), |builder, path| {
+                let path = path
+                    .iter()
+                    .map(|key| key.parse().unwrap())
+                    .collect_vec()
+                    .try_into()
+                    .unwrap();
+                builder.disclose(&path)
             })
-            .finish()
-            .sign(
-                KeyBindingJwtBuilder::new("aud".to_string(), Nonce::from("nonce".to_string())),
-                &holder_key,
-                &MockTimeGenerator::default(),
-            )
-            .now_or_never()
-            .unwrap()
-            .unwrap()
     }
 
     #[rstest]
@@ -1288,8 +1275,9 @@ mod test {
         #[case] disclose_paths: &[Vec<&str>],
         #[case] expected_disclosure_paths: &[&str],
         #[case] expected_not_selectively_disclosable_paths: &[&str],
-    ) {
-        let presentation = create_presentation(object, conceal_paths, disclose_paths);
+    ) -> Result<(), ClaimError> {
+        let UnsignedSdJwtPresentation(sd_jwt) =
+            create_presentation_builder(object, conceal_paths, disclose_paths)?.finish();
 
         fn get_paths(object: &serde_json::Map<String, serde_json::Value>) -> HashSet<String> {
             fn traverse(value: &serde_json::Value, current_path: &str, paths: &mut HashSet<String>) {
@@ -1316,7 +1304,7 @@ mod test {
             paths
         }
 
-        let claims = presentation.sd_jwt.issuer_signed.payload();
+        let claims = sd_jwt.issuer_signed.payload();
         let serde_json::Value::Object(properties) = serde_json::to_value(&claims.claims).unwrap() else {
             panic!("unexpected")
         };
@@ -1324,8 +1312,7 @@ mod test {
 
         assert_eq!(
             HashSet::from_iter(expected_disclosure_paths.iter().map(|path| path.parse().unwrap())),
-            presentation
-                .sd_jwt
+            sd_jwt
                 .disclosures
                 .into_iter()
                 .filter_map(|(_, disclosure)| match disclosure.content {
@@ -1342,6 +1329,7 @@ mod test {
                 .collect::<HashSet<_>>(),
             not_selectively_disclosable_paths
         );
+        Ok(())
     }
 
     #[rstest]
@@ -1488,8 +1476,9 @@ mod test {
         #[case] disclose_paths: &[Vec<&str>],
         #[case] expected_disclosure_paths_or_values: &[&str],
         #[case] expected_not_selectively_disclosable_paths_or_values: &[&str],
-    ) {
-        let presentation = create_presentation(object, conceal_paths, disclose_paths);
+    ) -> Result<(), ClaimError> {
+        let UnsignedSdJwtPresentation(sd_jwt) =
+            create_presentation_builder(object, conceal_paths, disclose_paths)?.finish();
 
         fn get_paths(object: &serde_json::Map<String, serde_json::Value>) -> HashSet<String> {
             fn traverse(value: &serde_json::Value, current_path: &str, paths: &mut HashSet<String>) {
@@ -1534,7 +1523,7 @@ mod test {
             paths
         }
 
-        let payload = presentation.sd_jwt.issuer_signed.payload();
+        let payload = sd_jwt.issuer_signed.payload();
         let serde_json::Value::Object(properties) = serde_json::to_value(&payload.claims).unwrap() else {
             panic!("unexpected")
         };
@@ -1542,7 +1531,7 @@ mod test {
 
         let mut actual_disclosed_paths_or_values = HashSet::new();
 
-        for (_digest, disclosure) in presentation.sd_jwt.disclosures {
+        for (_digest, disclosure) in sd_jwt.disclosures {
             match disclosure.content {
                 DisclosureContent::ObjectProperty(_, name, _) => {
                     actual_disclosed_paths_or_values.insert(name);
@@ -1580,6 +1569,7 @@ mod test {
                 .collect::<HashSet<_>>(),
             not_selectively_disclosable_paths
         );
+        Ok(())
     }
 
     #[rstest]
