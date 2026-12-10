@@ -29,9 +29,12 @@ pub trait PkcePair {
     fn to_pkce_code_challenge(&self) -> PkceCodeChallenge;
 }
 
-// The tuple contains the code verifier and code challenge, in order.
+// The struct contains the code verifier and code challenge.
 #[derive(Debug)]
-pub struct S256PkcePair(String, String);
+pub struct S256PkcePair {
+    pub code_verifier: String,
+    pub code_challenge: String,
+}
 
 impl PkcePair for S256PkcePair {
     const CODE_CHALLENGE_METHOD: &'static str = "S256";
@@ -45,22 +48,20 @@ impl PkcePair for S256PkcePair {
         // by the standard.
         let code_verifier = random_string(CODE_VERIFIER_LENGTH);
 
-        let code_challenge = Self::challenge_for(&code_verifier);
-
-        Self(code_verifier, code_challenge)
+        Self::from_code_verifier(code_verifier)
     }
 
     fn into_code_verifier(self) -> String {
-        self.0
+        self.code_verifier
     }
 
     fn into_parts(self) -> (String, String) {
-        (self.0, self.1)
+        (self.code_verifier, self.code_challenge)
     }
 
     fn to_pkce_code_challenge(&self) -> PkceCodeChallenge {
         PkceCodeChallenge::S256 {
-            code_challenge: self.1.to_owned(),
+            code_challenge: self.code_challenge.to_owned(),
         }
     }
 }
@@ -69,11 +70,14 @@ impl S256PkcePair {
     pub fn from_code_verifier(code_verifier: String) -> Self {
         let code_challenge = Self::challenge_for(&code_verifier);
 
-        Self(code_verifier, code_challenge)
+        Self {
+            code_verifier,
+            code_challenge,
+        }
     }
 
     pub fn code_verifier(&self) -> &str {
-        &self.0
+        &self.code_verifier
     }
 
     pub fn challenge_for(verifier: &str) -> String {
