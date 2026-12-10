@@ -32,6 +32,8 @@ import 'package:wallet/src/domain/usecase/card/observe_wallet_card_usecase.dart'
 import 'package:wallet/src/domain/usecase/card/observe_wallet_cards_usecase.dart';
 import 'package:wallet/src/domain/usecase/close_proximity/observe_close_proximity_connection_usecase.dart';
 import 'package:wallet/src/domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart';
+import 'package:wallet/src/domain/usecase/demo/is_demo_transfer_enabled_usecase.dart';
+import 'package:wallet/src/domain/usecase/demo/set_demo_transfer_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/disclosure/start_disclosure_usecase.dart';
 import 'package:wallet/src/domain/usecase/event/get_most_recent_wallet_event_usecase.dart';
 import 'package:wallet/src/domain/usecase/event/get_wallet_events_for_card_usecase.dart';
@@ -284,6 +286,8 @@ List<SingleChildWidget> _getUseCaseProviders() {
     RepositoryProvider<SetPushNotificationsSettingUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<SetRevocationCodeSavedUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<SkipWalletTransferUseCase>(create: (c) => Mocks.create()),
+    RepositoryProvider<IsDemoTransferEnabledUseCase>(create: (c) => Mocks.create()),
+    RepositoryProvider<SetDemoTransferEnabledUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<StartCloseProximityDisclosureUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<StartDisclosureUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<StartIssuanceUseCase>(create: (c) => Mocks.create()),

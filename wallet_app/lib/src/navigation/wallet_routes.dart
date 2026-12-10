@@ -34,6 +34,7 @@ import '../feature/dashboard/argument/dashboard_screen_argument.dart';
 import '../feature/dashboard/bloc/dashboard_bloc.dart';
 import '../feature/dashboard/dashboard_screen.dart';
 import '../feature/demo/demo_screen.dart';
+import '../feature/demo/settings/demo_settings_screen.dart';
 import '../feature/developer_settings/bloc/developer_settings_bloc.dart';
 import '../feature/developer_settings/developer_settings_screen.dart';
 import '../feature/disclosure/argument/disclosure_screen_argument.dart';
@@ -121,6 +122,8 @@ class WalletRoutes {
     splashRoute,
     introductionRoute,
     introductionPrivacyRoute,
+    demoRoute,
+    demoSettingsRoute,
     privacyPolicyRoute,
     aboutRoute,
     contactRoute,
@@ -151,6 +154,7 @@ class WalletRoutes {
   static const dashboardRoute = '/dashboard';
   static const appBlockedRoute = '/blocked';
   static const demoRoute = '/demo';
+  static const demoSettingsRoute = '/demo/settings';
   static const disclosureRoute = '/disclosure';
   static const forgotPinRoute = '/forgot_pin';
   static const helpOverviewRoute = '/menu/help';
@@ -207,6 +211,7 @@ class WalletRoutes {
     WalletRoutes.cardDeleteRoute: _createDeleteCardScreenBuilder,
     WalletRoutes.cardHistoryRoute: _createCardHistoryScreenBuilder,
     WalletRoutes.demoRoute: (_) => _createDemoScreenBuilder,
+    WalletRoutes.demoSettingsRoute: (_) => _createDemoSettingsScreenBuilder,
     WalletRoutes.contactRoute: (_) => _createContactScreenBuilder,
     WalletRoutes.themeRoute: (_) => _createThemeScreenBuilder,
     WalletRoutes.disclosureRoute: _createDisclosureScreenBuilder,
@@ -463,6 +468,8 @@ WidgetBuilder _createWalletPersonalizeScreenBuilder(RouteSettings settings) {
           context.read(),
           context.read(),
           context.read(),
+          context.read(),
+          context.read(),
           continueFromDigiD: argument.peek() != null,
         );
         if (argument.peek() != null) bloc.add(WalletPersonalizeContinuePidIssuance(argument.value!));
@@ -584,6 +591,8 @@ WidgetBuilder _createHelpTopicScreenBuilder(RouteSettings settings) {
 Widget _createContactScreenBuilder(BuildContext context) => const ContactScreen();
 
 Widget _createDemoScreenBuilder(BuildContext context) => const DemoScreen();
+
+Widget _createDemoSettingsScreenBuilder(BuildContext context) => const DemoSettingsScreen();
 
 Widget _createBiometricsSettingsScreenBuilder(BuildContext context) => BlocProvider<BiometricSettingsBloc>(
   create: (BuildContext context) {
