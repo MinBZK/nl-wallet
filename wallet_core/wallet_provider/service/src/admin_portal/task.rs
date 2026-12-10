@@ -627,17 +627,17 @@ mod tests {
 
     #[fixture]
     fn creator() -> LoggedInUser {
-        user(CREATOR, vec![Privilege::RevokeWallet])
+        user(CREATOR, [Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn reviewer() -> LoggedInUser {
-        user(REVIEWER, vec![Privilege::RevokeWallet])
+        user(REVIEWER, [Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn unprivileged_reviewer() -> LoggedInUser {
-        user(REVIEWER, vec![Privilege::BlockUser])
+        user(REVIEWER, [Privilege::BlockUser])
     }
 
     /// Creates the service under test, generating `now` as time and `id` as UUID.
@@ -932,7 +932,7 @@ mod tests {
             .expect_insert_task()
             .returning(|task| Ok(AdminTask::from(task)));
         let user_state = setup_user_state(wallet_user_repository(&[])).await;
-        let creator = user(CREATOR, vec![Privilege::RevokeSolution]);
+        let creator = user(CREATOR, [Privilege::RevokeSolution]);
 
         let result = service(repository, now, task_id)
             .create_task(
@@ -1039,7 +1039,7 @@ mod tests {
             .create_task(
                 &unblock_user_payload(&["recovery-code-1", "recovery-code-2"]),
                 TASK_REASON,
-                &user(CREATOR, vec![Privilege::UnblockUser]),
+                &user(CREATOR, [Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1068,7 +1068,7 @@ mod tests {
             .create_task(
                 &payload,
                 TASK_REASON,
-                &user(CREATOR, vec![Privilege::UnblockUser]),
+                &user(CREATOR, [Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1447,7 +1447,7 @@ mod tests {
         let repository = MockAdminPortalRepository::new();
 
         let result = service(repository, now, task_id)
-            .list_tasks(view_kind, &user(REVIEWER, vec![Privilege::BlockUser]), &MockAuditLog)
+            .list_tasks(view_kind, &user(REVIEWER, [Privilege::BlockUser]), &MockAuditLog)
             .await;
 
         assert_matches!(
@@ -1567,7 +1567,7 @@ mod tests {
         let result = service(repository, now, task_id)
             .execute_task(
                 task_id,
-                &user(REVIEWER, vec![Privilege::RevokeSolution]),
+                &user(REVIEWER, [Privilege::RevokeSolution]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1608,7 +1608,7 @@ mod tests {
             },
         );
         let audit_log = InMemoryAuditLog::default();
-        let approver = user(REVIEWER, vec![Privilege::RevokeSolution]);
+        let approver = user(REVIEWER, [Privilege::RevokeSolution]);
         let mut service = service(repository, now, task_id);
         service.revoke_solution_enabled = true;
         let executed = service
@@ -1769,7 +1769,7 @@ mod tests {
     #[tokio::test]
     async fn retrieve_task_returns_not_found() {
         let id = Uuid::new_v4();
-        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", vec![])).await;
+        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", [])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::NotFound(task_id)) if task_id == id);
     }
@@ -1778,8 +1778,7 @@ mod tests {
     async fn retrieve_task_rejects_unrelated_user_without_task_privilege() {
         let id = Uuid::new_v4();
         let task = task_in(State::Created(TaskType::RevokeWallet), id);
-        let result =
-            retrieve_task_with_lookup_result(id, Some(task), &user("user-3", vec![Privilege::BlockUser])).await;
+        let result = retrieve_task_with_lookup_result(id, Some(task), &user("user-3", [Privilege::BlockUser])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::UnAuthorized));
     }

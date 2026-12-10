@@ -32,7 +32,6 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use strum::Display;
 use strum::EnumString;
-use strum::IntoEnumIterator;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
@@ -79,7 +78,7 @@ pub enum Privilege {
 
 impl From<TaskType> for Privilege {
     fn from(task_type: TaskType) -> Self {
-        match &task_type {
+        match task_type {
             TaskType::RevokeWallet => Self::RevokeWallet,
             TaskType::BlockUser => Self::BlockUser,
             TaskType::UnblockUser => Self::UnblockUser,
@@ -91,6 +90,18 @@ impl From<TaskType> for Privilege {
 impl From<&TaskPayload> for Privilege {
     fn from(payload: &TaskPayload) -> Self {
         payload.task_type().into()
+    }
+}
+
+impl From<Privilege> for Option<TaskType> {
+    fn from(source: Privilege) -> Option<TaskType> {
+        match source {
+            Privilege::RevokeWallet => Some(TaskType::RevokeWallet),
+            Privilege::BlockUser => Some(TaskType::BlockUser),
+            Privilege::UnblockUser => Some(TaskType::UnblockUser),
+            Privilege::RevokeSolution => Some(TaskType::RevokeSolution),
+            Privilege::ShowAllTasks => None,
+        }
     }
 }
 
@@ -142,7 +153,7 @@ impl LoggedInUser {
 
     /// The task types this user may create and review.
     pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> + '_ {
-        TaskType::iter().filter(|task_type| self.is_authorized_to((*task_type).into()))
+        self.privileges.iter().filter_map(|privilege| (*privilege).into())
     }
 }
 
@@ -597,18 +608,12 @@ fn random_token() -> String {
 fn to_privileges(roles: &[String]) -> HashSet<Privilege> {
     roles
         .iter()
-        .filter_map(|role| match role.strip_prefix(PRIVILEGE_ROLE_PREFIX) {
-            Some(privilege) => match privilege.parse() {
-                Ok(privilege) => Some(privilege),
-                Err(_) => {
-                    warn!("realm role has unknown privilege, ignoring: {role}");
-                    None
-                }
-            },
-            None => {
-                warn!("realm role has no privilege prefix, ignoring: {role}");
-                None
-            }
+        .filter_map(|role| role.strip_prefix(PRIVILEGE_ROLE_PREFIX))
+        .filter_map(|privilege| {
+            privilege
+                .parse()
+                .inspect_err(|_| warn!("ignoring unknown role: {PRIVILEGE_ROLE_PREFIX}{privilege}"))
+                .ok()
         })
         .collect()
 }
@@ -639,7 +644,7 @@ pub(crate) mod test_support {
     use crate::admin_portal::Privilege;
 
     /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, and the given `privileges`.
-    pub(crate) fn user(user_id: &str, privileges: Vec<Privilege>) -> LoggedInUser {
+    pub(crate) fn user(user_id: &str, privileges: impl IntoIterator<Item = Privilege>) -> LoggedInUser {
         LoggedInUser {
             user_id: user_id.to_string(),
             display_name: user_id.replace("user-", "User "),
@@ -970,7 +975,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
     #[test]
     fn verify_authorized_to_any_of_accepts_any_of_privileges() {
-        let user = user("user-1", vec![Privilege::UnblockUser]);
+        let user = user("user-1", [Privilege::UnblockUser]);
 
         assert!(
             user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::UnblockUser])

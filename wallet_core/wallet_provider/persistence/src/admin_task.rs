@@ -23,8 +23,6 @@ use crate::PersistenceConnection;
 use crate::entity::admin_task;
 use crate::transaction::Transaction;
 
-const COMPLETED_TYPES: [&TaskStatus; 3] = [&TaskStatus::Approved, &TaskStatus::Rejected, &TaskStatus::Withdrawn];
-
 impl TryFrom<CreateAdminTask> for admin_task::ActiveModel {
     type Error = PersistenceError;
 
@@ -203,7 +201,7 @@ where
             .add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
             .add(admin_task::Column::CreatedByUserId.eq(user_id)),
         TaskListView::History { user_id } => Condition::all()
-            .add(admin_task::Column::Status.is_in(COMPLETED_TYPES.map(ToString::to_string)))
+            .add(admin_task::Column::Status.is_in(TaskStatus::COMPLETED.map(ToString::to_string)))
             .add(
                 Condition::any()
                     .add(admin_task::Column::CreatedByUserId.eq(&user_id))
@@ -223,7 +221,7 @@ where
         }
         TaskListView::AllOpen => Condition::all().add(admin_task::Column::Status.eq(TaskStatus::Created.to_string())),
         TaskListView::AllCompleted => {
-            Condition::all().add(admin_task::Column::Status.is_in(COMPLETED_TYPES.map(ToString::to_string)))
+            Condition::all().add(admin_task::Column::Status.is_in(TaskStatus::COMPLETED.map(ToString::to_string)))
         }
     };
     let tasks = admin_task::Entity::find()

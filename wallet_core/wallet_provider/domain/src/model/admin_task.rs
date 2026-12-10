@@ -73,6 +73,10 @@ pub enum TaskStatus {
     Rejected,
 }
 
+impl TaskStatus {
+    pub const COMPLETED: [&Self; 3] = [&Self::Approved, &Self::Rejected, &Self::Withdrawn];
+}
+
 /// The outcome a reviewer chooses when reviewing a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -279,7 +283,7 @@ mod tests {
             ("unblock_user", TaskType::UnblockUser),
             ("revoke_solution", TaskType::RevokeSolution),
         ] {
-            assert_eq!(&task_type.to_string(), task_type_string);
+            assert_eq!(task_type.to_string(), task_type_string);
             assert_eq!(task_type_string.parse::<TaskType>().unwrap(), task_type);
         }
     }

@@ -231,12 +231,12 @@ mod tests {
 
     #[fixture]
     fn revoke_wallet_user() -> LoggedInUser {
-        user("user-1", vec![Privilege::RevokeWallet])
+        user("user-1", [Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn block_user() -> LoggedInUser {
-        user("user-1", vec![Privilege::BlockUser])
+        user("user-1", [Privilege::BlockUser])
     }
 
     type TestUserState = UserState<
