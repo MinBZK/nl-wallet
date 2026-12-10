@@ -18,7 +18,7 @@ void main() {
     usecase = DeleteWalletCardUseCaseImpl(mockRepository, attestationId);
   });
 
-  test('invoke calls delete with correct parameters', () async {
+  test('should call delete with correct parameters', () async {
     const pin = '123456';
     when(mockRepository.delete(any, any)).thenAnswer((_) async {});
 
@@ -27,7 +27,7 @@ void main() {
     verify(mockRepository.delete(pin, attestationId));
   });
 
-  test('invoke returns success when delete completes without errors', () async {
+  test('should return success when delete completes without errors', () async {
     const pin = '123456';
     when(mockRepository.delete(any, any)).thenAnswer((_) async {});
 
@@ -36,7 +36,7 @@ void main() {
     expect(result.hasError, isFalse);
   });
 
-  test('invoke returns CheckPinError when delete throws WalletInstructionError', () async {
+  test('should return CheckPinError when delete throws WalletInstructionError', () async {
     const pin = '000000';
     when(mockRepository.delete(any, any)).thenThrow(
       const WalletInstructionError.incorrectPin(attemptsLeftInRound: 2, isFinalRound: false),

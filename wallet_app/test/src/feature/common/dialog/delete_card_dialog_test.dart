@@ -9,7 +9,7 @@ import '../../../test_util/test_utils.dart';
 void main() {
   const cardTitle = 'Driving License';
 
-  testWidgets('DeleteCardDialog shows expected copy', (tester) async {
+  testWidgets('should show the expected copy in DeleteCardDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const DeleteCardDialog(cardTitle: cardTitle),
     );
@@ -27,7 +27,7 @@ void main() {
     expect(confirmCtaFinder, findsOneWidget);
   });
 
-  testWidgets('DeleteCardDialog returns true when confirm is pressed', (tester) async {
+  testWidgets('should return true when confirm is pressed for DeleteCardDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const DeleteCardDialog(cardTitle: cardTitle),
     );
@@ -37,7 +37,7 @@ void main() {
     await tester.tap(confirmFinder);
   });
 
-  testWidgets('DeleteCardDialog returns false when cancel is pressed', (tester) async {
+  testWidgets('should return false when cancel is pressed for DeleteCardDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const DeleteCardDialog(cardTitle: cardTitle),
     );
@@ -48,12 +48,12 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('DeleteCardDialog', (tester) async {
+    testGoldens('DeleteCardDialog light', (tester) async {
       await DialogUtils.pumpDialog(
         tester,
         (context) => DeleteCardDialog.show(context, cardTitle: cardTitle),
       );
-      await screenMatchesGolden('delete_card_dialog');
+      await screenMatchesGolden('delete_card_dialog.light');
     });
   });
 }

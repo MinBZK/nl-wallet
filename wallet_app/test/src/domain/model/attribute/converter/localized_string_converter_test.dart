@@ -5,10 +5,11 @@ import 'package:wallet_core/core.dart';
 void main() {
   const LocalizedStringConverter converter = LocalizedStringConverter();
 
-  test('LocalizedString', () {
+  test('should survive a json roundtrip for a LocalizedString', () {
     const input = LocalizedString(language: 'nl', value: 'test');
     final json = converter.toJson(input);
     final result = converter.fromJson(json);
+
     expect(result.value, equals(input.value));
     expect(result.language, equals(input.language));
   });

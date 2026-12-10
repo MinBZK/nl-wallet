@@ -31,7 +31,7 @@ void main() {
   });
 
   group('WalletCardRepositoryImpl', () {
-    test('observeWalletCards should call dataSource and return cards', () async {
+    test('should call dataSource and return cards when observing wallet cards', () async {
       final cards = [WalletMockData.card];
       when(dataSource.observeCards()).thenAnswer((_) => Stream.value(cards));
 
@@ -39,21 +39,26 @@ void main() {
       when(configMapper.map(any)).thenReturn(WalletMockData.flutterAppConfiguration.copyWith(pidAttestations: []));
 
       final result = await repository.observeWalletCards().first;
+
       expect(result, cards);
       verify(dataSource.observeCards());
     });
 
-    test('observeWalletCards with filterDuplicatePids: false should return all cards without filtering', () async {
-      final cards = [WalletMockData.card];
-      when(dataSource.observeCards()).thenAnswer((_) => Stream.value(cards));
+    test(
+      'should return all cards without filtering when observing wallet cards with filterDuplicatePids: false',
+      () async {
+        final cards = [WalletMockData.card];
+        when(dataSource.observeCards()).thenAnswer((_) => Stream.value(cards));
 
-      final result = await repository.observeWalletCards(filterDuplicatePids: false).first;
-      expect(result, cards);
-      verify(dataSource.observeCards());
-      verifyNever(coreService.observeConfig()); // Card filtering depends on config, so make sure it isn't fetched.
-    });
+        final result = await repository.observeWalletCards(filterDuplicatePids: false).first;
 
-    test('observeWalletCards with filterDuplicatePids: true should filter cards', () async {
+        expect(result, cards);
+        verify(dataSource.observeCards());
+        verifyNever(coreService.observeConfig()); // Card filtering depends on config, so make sure it isn't fetched.
+      },
+    );
+
+    test('should filter cards when observing wallet cards with filterDuplicatePids: true', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: 'pid', attestationId: 'id1', format: .mdoc);
       final pidCard2 = WalletMockData.card.copyWith(attestationType: 'pid', attestationId: 'id2', format: .sdJwt);
       final cards = [pidCard1, pidCard2];
@@ -72,40 +77,42 @@ void main() {
       verify(dataSource.observeCards());
     });
 
-    test('exists should return true if card exists in dataSource', () async {
+    test('should return true from exists if the card exists in dataSource', () async {
       when(dataSource.read('id')).thenAnswer((_) async => WalletMockData.card);
       expect(await repository.exists('id'), true);
       verify(dataSource.read('id'));
     });
 
-    test('exists should return false if card does not exist in dataSource', () async {
+    test('should return false from exists if the card does not exist in dataSource', () async {
       when(dataSource.read('id')).thenAnswer((_) async => null);
       expect(await repository.exists('id'), false);
       verify(dataSource.read('id'));
     });
 
-    test('readAll should call dataSource and return cards', () async {
+    test('should call dataSource and return cards on readAll', () async {
       final cards = [WalletMockData.card];
       when(dataSource.readAll()).thenAnswer((_) async => cards);
       when(coreService.observeConfig()).thenAnswer((_) => Stream.value(CoreMockData.flutterConfiguration));
       when(configMapper.map(any)).thenReturn(WalletMockData.flutterAppConfiguration.copyWith(pidAttestations: []));
 
       final result = await repository.readAll();
+
       expect(result, cards);
       verify(dataSource.readAll());
     });
 
-    test('readAll with filterDuplicatePids: false should return all cards without filtering', () async {
+    test('should return all cards without filtering on readAll with filterDuplicatePids: false', () async {
       final cards = [WalletMockData.card];
       when(dataSource.readAll()).thenAnswer((_) async => cards);
 
       final result = await repository.readAll(filterDuplicatePids: false);
+
       expect(result, cards);
       verify(dataSource.readAll());
       verifyNever(coreService.observeConfig());
     });
 
-    test('readAll with filterDuplicatePids: true should filter cards', () async {
+    test('should filter cards on readAll with filterDuplicatePids: true', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: 'pid', attestationId: 'id1', format: .mdoc);
       final pidCard2 = WalletMockData.card.copyWith(attestationType: 'pid', attestationId: 'id2', format: .sdJwt);
       final altCard = WalletMockData.card.copyWith(attestationType: 'non-pid', attestationId: 'id3', format: .mdoc);
@@ -125,19 +132,20 @@ void main() {
       verify(dataSource.readAll());
     });
 
-    test('read should return card from dataSource', () async {
+    test('should return the card from dataSource on read', () async {
       when(dataSource.read('id')).thenAnswer((_) async => WalletMockData.card);
       expect(await repository.read('id'), WalletMockData.card);
       verify(dataSource.read('id'));
     });
 
-    test('delete should call dataSource and handle Ok result', () async {
+    test('should call dataSource and handle an Ok result on delete', () async {
       when(dataSource.delete('pin', 'id')).thenAnswer((_) async => const core.WalletInstructionResult_Ok());
       await repository.delete('pin', 'id');
+
       verify(dataSource.delete('pin', 'id'));
     });
 
-    test('delete should throw error on InstructionError', () async {
+    test('should throw an error on InstructionError on delete', () async {
       const error = core.WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false);
       when(
         dataSource.delete('pin', 'id'),
@@ -187,6 +195,7 @@ void main() {
       );
 
       final result = await repository.filterDuplicatePidCards(cards);
+
       expect(result, cards);
     });
   });

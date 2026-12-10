@@ -27,7 +27,7 @@ class MockSignBloc extends MockBloc<SignEvent, SignState> implements SignBloc {}
 
 void main() {
   group('goldens', () {
-    testGoldens('SignLoadInProgress Light', (tester) async {
+    testGoldens('SignLoadInProgress light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -37,7 +37,7 @@ void main() {
       await screenMatchesGolden('load_in_progress.light');
     });
 
-    testGoldens('SignCheckOrganization Light', (tester) async {
+    testGoldens('SignCheckOrganization light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -47,7 +47,7 @@ void main() {
       await screenMatchesGolden('check_organization.light');
     });
 
-    testGoldens('SignCheckAgreement Light', (tester) async {
+    testGoldens('SignCheckAgreement light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -61,7 +61,7 @@ void main() {
       await screenMatchesGolden('check_agreement.light');
     });
 
-    testGoldens('SignConfirmPin Light', (tester) async {
+    testGoldens('SignConfirmPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RepositoryProvider<AcceptSignAgreementUseCase>.value(
           value: MockAcceptSignAgreementUseCase(),
@@ -79,7 +79,7 @@ void main() {
       await screenMatchesGolden('provide_pin.light');
     });
 
-    testGoldens('SignConfirmAgreement Light', (tester) async {
+    testGoldens('SignConfirmAgreement light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -94,7 +94,7 @@ void main() {
       await screenMatchesGolden('confirm_agreement.light');
     });
 
-    testGoldens('SignConfirmAgreement Dark', (tester) async {
+    testGoldens('SignConfirmAgreement dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -110,7 +110,7 @@ void main() {
       await screenMatchesGolden('confirm_agreement.dark');
     });
 
-    testGoldens('SignSuccess Light', (tester) async {
+    testGoldens('SignSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -120,7 +120,7 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('SignError Light', (tester) async {
+    testGoldens('SignError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -130,7 +130,7 @@ void main() {
       await screenMatchesGolden('sign_error.light');
     });
 
-    testGoldens('SignStopped Light', (tester) async {
+    testGoldens('SignStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -142,7 +142,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('continue cta is visible when Sign is completed', (tester) async {
+    testWidgets('should show the continue cta when Sign is completed', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -150,10 +150,11 @@ void main() {
         ),
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.signSuccessPageCloseCta), findsOneWidget);
     });
 
-    testWidgets('SignSuccess renders the SignSuccessPage', (tester) async {
+    testWidgets('should render the SignSuccessPage for SignSuccess', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -163,7 +164,7 @@ void main() {
       expect(find.byType(SignSuccessPage), findsOneWidget);
     });
 
-    testWidgets('SignLoadInProgress state renders loader', (tester) async {
+    testWidgets('should render a loader for the SignLoadInProgress state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -173,7 +174,7 @@ void main() {
       expect(find.byType(CenteredLoadingIndicator), findsOneWidget);
     });
 
-    testWidgets('SignCheckOrganization state renders OrganizationApprovePage', (tester) async {
+    testWidgets('should render OrganizationApprovePage for the SignCheckOrganization state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -183,7 +184,7 @@ void main() {
       expect(find.byType(OrganizationApprovePage), findsOneWidget);
     });
 
-    testWidgets('SignCheckAgreement state renders CheckAgreementPage', (tester) async {
+    testWidgets('should render CheckAgreementPage for the SignCheckAgreement state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -197,7 +198,7 @@ void main() {
       expect(find.byType(CheckAgreementPage), findsOneWidget);
     });
 
-    testWidgets('SignConfirmAgreement state renders ConfirmAgreementPage', (tester) async {
+    testWidgets('should render ConfirmAgreementPage for the SignConfirmAgreement state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -212,7 +213,7 @@ void main() {
       expect(find.byType(ConfirmAgreementPage), findsOneWidget);
     });
 
-    testWidgets('SignConfirmPin state renders SignConfirmPinPage', (tester) async {
+    testWidgets('should render SignConfirmPinPage for the SignConfirmPin state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -226,7 +227,7 @@ void main() {
       expect(find.byType(SignConfirmPinPage), findsOneWidget);
     });
 
-    testWidgets('SignError state renders SignGenericErrorPage', (tester) async {
+    testWidgets('should render SignGenericErrorPage for the SignError state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),
@@ -236,7 +237,7 @@ void main() {
       expect(find.byType(ErrorPage), findsOneWidget);
     });
 
-    testWidgets('SignStopped state renders SignStoppedPage', (tester) async {
+    testWidgets('should render SignStoppedPage for the SignStopped state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SignScreen().withState<SignBloc, SignState>(
           MockSignBloc(),

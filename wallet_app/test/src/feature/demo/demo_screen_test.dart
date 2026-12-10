@@ -15,16 +15,16 @@ void main() {
         const DemoScreen(),
       );
 
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
-    testGoldens('ltc12 light - scaled', (tester) async {
+    testGoldens('ltc12 2x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DemoScreen(),
         textScaleSize: 2,
       );
 
-      await screenMatchesGolden('light.2x');
+      await screenMatchesGolden('default.light.2x');
     });
 
     testGoldens('ltc12 dark - landscape', (tester) async {
@@ -34,21 +34,19 @@ void main() {
         surfaceSize: iphoneXSizeLandscape,
       );
 
-      await screenMatchesGolden('dark.landscape');
+      await screenMatchesGolden('default.dark.landscape');
     });
   });
 
   group('widget', () {
-    testWidgets('ltc12 navigates to introduction when continue is pressed', (WidgetTester tester) async {
-      // Given
+    testWidgets('ltc12 should navigate to introduction when continue is pressed', (WidgetTester tester) async {
       await tester.pumpWidgetWithAppWrapper(const DemoScreen());
 
-      // When
       final l10n = await TestUtils.englishLocalizations;
       await tester.tap(find.text(l10n.demoScreenContinueCta));
       await tester.pumpAndSettle();
 
-      // Then (test app should render placeholder with route name after successful navigation)
+      // Test app should render placeholder with route name after successful navigation
       expect(find.text(WalletRoutes.introductionRoute), findsOneWidget);
     });
   });

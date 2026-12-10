@@ -81,7 +81,7 @@ void main() {
     );
   }
 
-  testWidgets('ltc54 interaction resets idle timeout', (WidgetTester tester) async {
+  testWidgets('ltc54 should reset the idle timeout on interaction', (WidgetTester tester) async {
     await pumpAutoLockObserver(tester, initialState: AppLifecycleState.paused);
 
     await tester.tap(find.byType(InteractionDetector), warnIfMissed: false);
@@ -89,49 +89,55 @@ void main() {
     verify(mockAutoLockService.resetIdleTimeout()).called(1);
   });
 
-  testWidgets('ltc54 app going to background and coming back locks wallet if timeout exceeded', (
-    WidgetTester tester,
-  ) async {
-    DateTime time = DateTime.now();
-    await withClock(Clock(() => time), () async {
-      await pumpAutoLockObserver(tester);
-      final binding = tester.binding;
+  testWidgets(
+    'ltc54 should lock the wallet when the app goes to background and comes back after the timeout is exceeded',
+    (
+      WidgetTester tester,
+    ) async {
+      DateTime time = DateTime.now();
+      await withClock(Clock(() => time), () async {
+        await pumpAutoLockObserver(tester);
+        final binding = tester.binding;
 
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump();
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
 
-      // Time passes (more than timeout limit)
-      time = time.add(backgroundLockTimeout + const Duration(milliseconds: 100));
+        // Time passes (more than timeout limit)
+        time = time.add(backgroundLockTimeout + const Duration(milliseconds: 100));
 
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
 
-      verify(mockLockWalletUseCase.invoke()).called(1);
-    });
-  });
+        verify(mockLockWalletUseCase.invoke()).called(1);
+      });
+    },
+  );
 
-  testWidgets('ltc54 app going to background and coming back does NOT lock wallet if timeout not exceeded', (
-    WidgetTester tester,
-  ) async {
-    DateTime time = DateTime.now();
-    await withClock(Clock(() => time), () async {
-      await pumpAutoLockObserver(tester);
-      final binding = tester.binding;
+  testWidgets(
+    'ltc54 should NOT lock the wallet when the app goes to background and comes back before the timeout is exceeded',
+    (
+      WidgetTester tester,
+    ) async {
+      DateTime time = DateTime.now();
+      await withClock(Clock(() => time), () async {
+        await pumpAutoLockObserver(tester);
+        final binding = tester.binding;
 
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump();
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
 
-      // Time passes (less than timeout limit)
-      time = time.add(backgroundLockTimeout - const Duration(milliseconds: 100));
+        // Time passes (less than timeout limit)
+        time = time.add(backgroundLockTimeout - const Duration(milliseconds: 100));
 
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
 
-      verifyNever(mockLockWalletUseCase.invoke());
-    });
-  });
+        verifyNever(mockLockWalletUseCase.invoke());
+      });
+    },
+  );
 
-  testWidgets('ltc54 locks wallet after idle timeout', (WidgetTester tester) async {
+  testWidgets('ltc54 should lock the wallet after idle timeout', (WidgetTester tester) async {
     when(mockIsWalletRegisteredAndUnlockedUseCase.invoke()).thenAnswer((_) async => true);
     await pumpAutoLockObserver(tester);
 

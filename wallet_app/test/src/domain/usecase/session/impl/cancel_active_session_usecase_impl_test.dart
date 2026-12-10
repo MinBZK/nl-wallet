@@ -17,71 +17,69 @@ void main() {
     reset(mockWalletRepository);
   });
 
-  group('CancelActiveSessionUseCase', () {
-    test('calls cancelActiveSession when state is WalletStateInDisclosureFlow', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
-      when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
+  test('should call cancelActiveSession when state is WalletStateInDisclosureFlow', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
+    when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      verify(mockWalletRepository.cancelSession()).called(1);
-      expect(result.hasError, isFalse);
-      expect(result.value, 'https://return.url');
-    });
+    verify(mockWalletRepository.cancelSession()).called(1);
+    expect(result.hasError, isFalse);
+    expect(result.value, 'https://return.url');
+  });
 
-    test('calls cancelActiveSession when state is WalletStateInIssuanceFlow', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInIssuanceFlow());
-      when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
+  test('should call cancelActiveSession when state is WalletStateInIssuanceFlow', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInIssuanceFlow());
+    when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      verify(mockWalletRepository.cancelSession()).called(1);
-      expect(result.hasError, isFalse);
-      expect(result.value, 'https://return.url');
-    });
+    verify(mockWalletRepository.cancelSession()).called(1);
+    expect(result.hasError, isFalse);
+    expect(result.value, 'https://return.url');
+  });
 
-    test('does not call cancelActiveSession when state is WalletStateReady', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
+  test('should not call cancelActiveSession when state is WalletStateReady', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      verifyNever(mockWalletRepository.cancelSession());
-      expect(result.hasError, isFalse);
-      expect(result.value, isNull);
-    });
+    verifyNever(mockWalletRepository.cancelSession());
+    expect(result.hasError, isFalse);
+    expect(result.value, isNull);
+  });
 
-    test('returns returnUrl from CoreError when available', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
-      when(mockWalletRepository.cancelSession()).thenThrow(
-        const CoreGenericError('error', data: {'return_url': 'https://error.return.url'}),
-      );
+  test('should return returnUrl from CoreError when available', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
+    when(mockWalletRepository.cancelSession()).thenThrow(
+      const CoreGenericError('error', data: {'return_url': 'https://error.return.url'}),
+    );
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      expect(result.hasError, isFalse);
-      expect(result.value, 'https://error.return.url');
-    });
+    expect(result.hasError, isFalse);
+    expect(result.value, 'https://error.return.url');
+  });
 
-    test('returns error from CoreError when returnUrl is NOT available', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
-      when(mockWalletRepository.cancelSession()).thenThrow(
-        const CoreGenericError('error'),
-      );
+  test('should return error from CoreError when returnUrl is NOT available', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
+    when(mockWalletRepository.cancelSession()).thenThrow(
+      const CoreGenericError('error'),
+    );
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      expect(result.hasError, isTrue);
-      expect(result.error, isA<GenericError>());
-    });
+    expect(result.hasError, isTrue);
+    expect(result.error, isA<GenericError>());
+  });
 
-    test('returns GenericError for unknown exceptions', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
-      when(mockWalletRepository.cancelSession()).thenThrow(Exception('random error'));
+  test('should return GenericError for unknown exceptions', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
+    when(mockWalletRepository.cancelSession()).thenThrow(Exception('random error'));
 
-      final result = await usecase.invoke();
+    final result = await usecase.invoke();
 
-      expect(result.hasError, isTrue);
-      expect(result.error, isA<GenericError>());
-    });
+    expect(result.hasError, isTrue);
+    expect(result.error, isA<GenericError>());
   });
 }

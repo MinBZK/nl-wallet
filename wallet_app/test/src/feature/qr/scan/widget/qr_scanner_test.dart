@@ -28,7 +28,7 @@ void main() {
     qrScanBloc = MockQrScanBloc();
   });
 
-  testWidgets('QrScanner renders MobileScanner', (tester) async {
+  testWidgets('should render MobileScanner in QrScanner', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const QrScanner().withState<QrScanBloc, QrScanState>(qrScanBloc, QrScanScanning()),
     );
@@ -36,13 +36,14 @@ void main() {
     expect(find.byType(MobileScanner), findsOneWidget);
   });
 
-  testWidgets('QrScanner adds QrScanCodeDetected event when a QR code is detected', (tester) async {
+  testWidgets('should add a QrScanCodeDetected event when a QR code is detected in QrScanner', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const QrScanner().withState<QrScanBloc, QrScanState>(qrScanBloc, QrScanScanning()),
     );
 
     // Find the MobileScanner widget
     final mobileScannerFinder = find.byType(MobileScanner);
+
     expect(mobileScannerFinder, findsOneWidget);
 
     // Get the widget and call onDetect

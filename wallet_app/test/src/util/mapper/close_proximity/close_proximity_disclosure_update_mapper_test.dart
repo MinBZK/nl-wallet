@@ -11,29 +11,27 @@ void main() {
     mapper = CloseProximityDisclosureUpdateMapper(CoreErrorMapper());
   });
 
-  group('CloseProximityDisclosureUpdateMapper', () {
-    test('maps Connected to BleConnected', () {
-      final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.connected());
-      expect(result, isA<BleConnected>());
-    });
+  test('should map Connected to BleConnected', () {
+    final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.connected());
+    expect(result, isA<BleConnected>());
+  });
 
-    test('maps DeviceRequestReceived to BleDeviceRequestReceived', () {
-      final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.deviceRequestReceived());
-      expect(result, isA<BleDeviceRequestReceived>());
-    });
+  test('should map DeviceRequestReceived to BleDeviceRequestReceived', () {
+    final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.deviceRequestReceived());
+    expect(result, isA<BleDeviceRequestReceived>());
+  });
 
-    test('maps Disconnected to BleDisconnected', () {
-      final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.disconnected());
-      expect(result, isA<BleDisconnected>());
-    });
+  test('should map Disconnected to BleDisconnected', () {
+    final result = mapper.map(const core.CloseProximityDisclosureFlutterUpdate.disconnected());
+    expect(result, isA<BleDisconnected>());
+  });
 
-    test('maps Disconnected to BleDisconnected', () {
-      final result = mapper.map(
-        const core.CloseProximityDisclosureFlutterUpdate.errored(
-          error: '{"type":"Generic", "description":"test"}',
-        ),
-      );
-      expect(result, isA<BleError>());
-    });
+  test('should map Disconnected to BleDisconnected', () {
+    final result = mapper.map(
+      const core.CloseProximityDisclosureFlutterUpdate.errored(
+        error: '{"type":"Generic", "description":"test"}',
+      ),
+    );
+    expect(result, isA<BleError>());
   });
 }

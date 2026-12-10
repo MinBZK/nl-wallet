@@ -7,21 +7,21 @@ import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
   group('HelpCategoriesFindTopic.findTopicTitle', () {
-    test('returns the topic title for a known topicId', () {
+    test('should return the topic title for a known topicId', () {
       expect(WalletMockData.helpCategories.findTopicTitle('what_is_wallet'), 'What is NL Wallet?');
     });
 
-    test('returns null for an unknown topicId', () {
+    test('should return null for an unknown topicId', () {
       expect(WalletMockData.helpCategories.findTopicTitle('does_not_exist'), isNull);
     });
 
-    test('returns null when called on an empty taxonomy', () {
+    test('should return null when called on an empty taxonomy', () {
       expect(const <HelpCategory>[].findTopicTitle('anything'), isNull);
     });
   });
 
   group('helpCategoryIcons', () {
-    test('every value is a non-null IconData', () {
+    test('should have a non-null IconData for every value', () {
       for (final entry in helpCategoryIcons.entries) {
         expect(entry.value, isA<IconData>(), reason: 'icon for "${entry.key}"');
       }
@@ -37,13 +37,13 @@ void main() {
       subcategories: const [],
     );
 
-    test('returns the mapped icon for every supported name', () {
+    test('should return the mapped icon for every supported name', () {
       for (final name in helpCategoryIcons.keys) {
         expect(categoryWithIcon(name).iconData, helpCategoryIcons[name]);
       }
     });
 
-    test('falls back to Icons.help_outline for unknown names', () {
+    test('should fall back to Icons.help_outline for unknown names', () {
       expect(categoryWithIcon('definitely_not_in_the_map').iconData, Icons.help_outline);
     });
   });

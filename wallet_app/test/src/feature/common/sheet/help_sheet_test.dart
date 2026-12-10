@@ -27,7 +27,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light help sheet',
+      'help sheet light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const HelpSheet(),
@@ -36,11 +36,11 @@ void main() {
             RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
           ],
         );
-        await screenMatchesGolden('help_sheet/light');
+        await screenMatchesGolden('help_sheet/default.light');
       },
     );
     testGoldens(
-      'dark help sheet with error and support code',
+      'help sheet with error and support code dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const HelpSheet(
@@ -59,7 +59,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('errorCode, supportCode and version widgets are visible', (tester) async {
+    testWidgets('should show the errorCode, supportCode and version widgets', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HelpSheet(
           errorCode: 'ERROR_CODE',
@@ -70,6 +70,7 @@ void main() {
       // Validate that the widget exists
       final errorCodeFinder = find.textContaining('ERROR_CODE');
       final supportCodeFinder = find.textContaining('SUPPORT_CODE');
+
       expect(errorCodeFinder, findsOneWidget);
       expect(supportCodeFinder, findsOneWidget);
 
@@ -79,7 +80,7 @@ void main() {
       expect(find.byType(ConfigVersionText), findsOneWidget);
     });
 
-    testWidgets('show displays the sheet with the provided codes', (tester) async {
+    testWidgets('should show displays the sheet with the provided codes', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => Scaffold(

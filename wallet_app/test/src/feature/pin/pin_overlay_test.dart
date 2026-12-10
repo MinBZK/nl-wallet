@@ -23,7 +23,7 @@ void main() {
     when(isWalletInitializedUseCase.invoke()).thenAnswer((realInvocation) async => true);
   });
 
-  testWidgets('verify PinOverlay shows child when status is unlocked & registered', (tester) async {
+  testWidgets('should show child when status is unlocked & registered for PinOverlay', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       PinOverlay(
         bloc: PinBloc(Mocks.create()),
@@ -47,7 +47,7 @@ void main() {
     expect(titleFinder, findsOneWidget);
   });
 
-  testWidgets('Child is still rendered below PinOverlay when app is locked', (tester) async {
+  testWidgets('should still render the child below PinOverlay when the app is locked', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       PinOverlay(
         bloc: PinBloc(Mocks.create()),
@@ -75,7 +75,7 @@ void main() {
     expect(pinOverlayFinder, findsOneWidget);
   });
 
-  testGoldens('PinOverlay obscures content when locked', (tester) async {
+  testGoldens('PinOverlay obscures content when locked light', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       PinOverlay(
         bloc: PinBloc(Mocks.create()),
@@ -90,10 +90,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await screenMatchesGolden('pin_overlay/locked');
+    await screenMatchesGolden('pin_overlay/locked.light');
   });
 
-  testGoldens('PinOverlay should NOT obscure content when unlocked', (tester) async {
+  testGoldens('PinOverlay should NOT obscure content when unlocked light', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       PinOverlay(
         bloc: PinBloc(Mocks.create()),
@@ -108,7 +108,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await screenMatchesGolden('pin_overlay/unlocked');
+    await screenMatchesGolden('pin_overlay/unlocked.light');
   });
 
   group('system back', () {
@@ -137,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('does not close the screen below the overlay while locked', (tester) async {
+    testWidgets('should not close the screen below the overlay while locked', (tester) async {
       await pushPinOverlay(tester, locked: true);
 
       await tester.binding.handlePopRoute();
@@ -147,7 +147,7 @@ void main() {
       expect(find.text('previous'), findsNothing);
     });
 
-    testWidgets('closes the screen when unlocked', (tester) async {
+    testWidgets('should close the screen when unlocked', (tester) async {
       await pushPinOverlay(tester, locked: false);
 
       await tester.binding.handlePopRoute();
@@ -158,7 +158,7 @@ void main() {
     });
   });
 
-  testWidgets('verify PinOverlay shows child when status is locked & NOT registered', (tester) async {
+  testWidgets('should show child when status is locked & NOT registered for PinOverlay', (tester) async {
     when(isWalletInitializedUseCase.invoke()).thenAnswer((realInvocation) async => false);
 
     await tester.pumpWidgetWithAppWrapper(

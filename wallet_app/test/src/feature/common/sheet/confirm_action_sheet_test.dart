@@ -11,7 +11,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light confirm action sheet',
+      'confirm action sheet light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ConfirmActionSheet(
@@ -22,11 +22,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('confirm_action_sheet/light');
+        await screenMatchesGolden('confirm_action_sheet/default.light');
       },
     );
     testGoldens(
-      'dark confirm action sheet',
+      'confirm action sheet dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ConfirmActionSheet(
@@ -38,12 +38,12 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('confirm_action_sheet/dark');
+        await screenMatchesGolden('confirm_action_sheet/default.dark');
       },
     );
 
     testGoldens(
-      'light confirm action sheet with extra content and icons and custom color',
+      'confirm action sheet with extra content and icons and custom color light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           ConfirmActionSheet(
@@ -61,12 +61,12 @@ void main() {
           ),
           surfaceSize: const Size(350, 342),
         );
-        await screenMatchesGolden('confirm_action_sheet/light.custom');
+        await screenMatchesGolden('confirm_action_sheet/custom.light');
       },
     );
 
     testGoldens(
-      'dark confirm action sheet with custom cancel color',
+      'confirm action sheet with custom cancel color dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ConfirmActionSheet(
@@ -78,13 +78,13 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: const Size(350, 217),
         );
-        await screenMatchesGolden('confirm_action_sheet/dark.custom');
+        await screenMatchesGolden('confirm_action_sheet/custom.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widgets are visible', (tester) async {
+    testWidgets('should show the widgets', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ConfirmActionSheet(
           title: 'T',
@@ -101,6 +101,7 @@ void main() {
       final cancelCtaFinder = find.text('CancelCTA');
       final confirmCtaFinder = find.text('ConfirmCTA');
       final extraContentFinder = find.text('EC');
+
       expect(titleFinder, findsOneWidget);
       expect(descriptionFinder, findsOneWidget);
       expect(cancelCtaFinder, findsOneWidget);
@@ -108,7 +109,7 @@ void main() {
       expect(extraContentFinder, findsOneWidget);
     });
 
-    testWidgets('onPressed callbacks are triggered', (tester) async {
+    testWidgets('should trigger the onPressed callbacks', (tester) async {
       bool confirmPressed = false;
       bool cancelPressed = false;
       await tester.pumpWidgetWithAppWrapper(
@@ -132,7 +133,7 @@ void main() {
       expect(confirmPressed, isTrue);
     });
 
-    testWidgets('show resolves to true when confirm is pressed', (tester) async {
+    testWidgets('should show resolves to true when confirm is pressed', (tester) async {
       bool? confirmed;
       await tester.pumpWidgetWithAppWrapper(
         Builder(
@@ -162,7 +163,7 @@ void main() {
       expect(find.text('T'), findsNothing);
     });
 
-    testWidgets('show resolves to false when cancel is pressed', (tester) async {
+    testWidgets('should show resolves to false when cancel is pressed', (tester) async {
       bool? confirmed;
       await tester.pumpWidgetWithAppWrapper(
         Builder(

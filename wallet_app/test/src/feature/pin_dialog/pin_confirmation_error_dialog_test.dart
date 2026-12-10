@@ -5,14 +5,14 @@ import '../../test_util/dialog_utils.dart';
 import '../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('PinConfirmationErrorDialog exposes its title as heading', (tester) async {
+  testWidgets('should expose the title of PinConfirmationErrorDialog as heading', (tester) async {
     await DialogUtils.pumpDialog(tester, (context) => PinConfirmationErrorDialog.show(context, retryAllowed: true));
 
     final l10n = await TestUtils.englishLocalizations;
     TestUtils.expectHeading(tester, l10n.pinConfirmationErrorDialogTitle);
   });
 
-  testWidgets('PinConfirmationErrorDialog (fatal) exposes its title as heading', (tester) async {
+  testWidgets('should expose the title of PinConfirmationErrorDialog (fatal) as heading', (tester) async {
     await DialogUtils.pumpDialog(tester, (context) => PinConfirmationErrorDialog.show(context, retryAllowed: false));
 
     final l10n = await TestUtils.englishLocalizations;

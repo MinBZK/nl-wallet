@@ -21,7 +21,7 @@ void main() {
     useCase = GetHelpTopicBlocksUseCaseImpl(mockHelpContentRepository);
   });
 
-  test('invoke returns Success with the topic blocks from the repository', () async {
+  test('should return Success with the topic blocks from the repository', () async {
     const blocks = [
       TopicParagraphBlock('NL Wallet is an app for your cards.'),
       TopicHeadingBlock('How it works'),
@@ -34,7 +34,7 @@ void main() {
     expect(result.value, blocks);
   });
 
-  test('invoke returns an Error when the repository throws', () async {
+  test('should return an Error when the repository throws', () async {
     when(mockHelpContentRepository.getTopicBlocks(topicId, locale)).thenThrow(Exception('asset missing'));
 
     final result = await useCase.invoke(topicId, locale);

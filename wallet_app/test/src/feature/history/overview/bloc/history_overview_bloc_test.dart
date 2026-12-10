@@ -35,14 +35,13 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     verify: (bloc) => expect(bloc.state, const HistoryOverviewInitial()),
   );
 
   blocTest(
-    'verify transition to HistoryOverviewLoadFailure when events can not be loaded',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    'should transition to HistoryOverviewLoadFailure when events can not be loaded',
     setUp: () => when(
       getWalletEventsPageUseCase.invoke(
         page: anyNamed('page'),
@@ -50,6 +49,7 @@ void main() {
         currentPages: anyNamed('currentPages'),
       ),
     ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     act: (bloc) => bloc.add(const HistoryOverviewLoadTriggered()),
     expect: () => [
       const HistoryOverviewLoadInProgress(),
@@ -58,8 +58,7 @@ void main() {
   );
 
   blocTest(
-    'verify transition to HistoryOverviewLoadSuccess when events can be loaded',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    'should transition to HistoryOverviewLoadSuccess when events can be loaded',
     setUp: () =>
         when(
           getWalletEventsPageUseCase.invoke(
@@ -75,6 +74,7 @@ void main() {
             ),
           ),
         ),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     act: (bloc) => bloc.add(const HistoryOverviewLoadTriggered()),
     expect: () => [
       const HistoryOverviewLoadInProgress(),
@@ -83,9 +83,7 @@ void main() {
   );
 
   blocTest(
-    'HistoryOverviewLoadNextPageTriggered appends events to the window',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
-    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
+    'should append events to the window on HistoryOverviewLoadNextPageTriggered',
     setUp: () =>
         when(
           getWalletEventsPageUseCase.invoke(
@@ -103,6 +101,8 @@ void main() {
             ),
           ),
         ),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
     act: (bloc) => bloc.add(const HistoryOverviewLoadNextPageTriggered()),
     expect: () => [
       _page(0, [WalletMockData.disclosureEvent], hasNextPage: true).copyWith(isLoadingMore: true),
@@ -114,7 +114,7 @@ void main() {
   );
 
   blocTest(
-    'HistoryOverviewLoadNextPageTriggered is ignored when hasNextPage is false',
+    'should ignore HistoryOverviewLoadNextPageTriggered when hasNextPage is false',
     build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: false),
     act: (bloc) => bloc.add(const HistoryOverviewLoadNextPageTriggered()),
@@ -122,7 +122,7 @@ void main() {
   );
 
   blocTest(
-    'HistoryOverviewLoadNextPageTriggered is ignored when already loading more',
+    'should ignore HistoryOverviewLoadNextPageTriggered when already loading more',
     build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true).copyWith(isLoadingMore: true),
     act: (bloc) => bloc.add(const HistoryOverviewLoadNextPageTriggered()),
@@ -130,9 +130,7 @@ void main() {
   );
 
   blocTest(
-    'next page load failure restores state without the loading indicator',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
-    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
+    'should restore the state without the loading indicator on next page load failure',
     setUp: () => when(
       getWalletEventsPageUseCase.invoke(
         page: anyNamed('page'),
@@ -140,6 +138,8 @@ void main() {
         currentPages: anyNamed('currentPages'),
       ),
     ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
     act: (bloc) => bloc.add(const HistoryOverviewLoadNextPageTriggered()),
     expect: () => [
       _page(0, [WalletMockData.disclosureEvent], hasNextPage: true).copyWith(isLoadingMore: true),
@@ -148,8 +148,7 @@ void main() {
   );
 
   blocTest(
-    'HistoryOverviewLoadTriggered requests the first page with an empty page window',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    'should request the first page with an empty page window on HistoryOverviewLoadTriggered',
     setUp: () =>
         when(
           getWalletEventsPageUseCase.invoke(
@@ -162,6 +161,7 @@ void main() {
             WalletEventsPage(pages: SplayTreeMap()..[0] = [WalletMockData.disclosureEvent], hasNextPage: false),
           ),
         ),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
     act: (bloc) => bloc.add(const HistoryOverviewLoadTriggered()),
     verify: (_) {
       final captured = verify(
@@ -176,9 +176,7 @@ void main() {
   );
 
   blocTest(
-    'HistoryOverviewLoadNextPageTriggered requests the next page using the current page window',
-    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
-    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
+    'should request the next page using the current page window on HistoryOverviewLoadNextPageTriggered',
     setUp: () =>
         when(
           getWalletEventsPageUseCase.invoke(
@@ -196,6 +194,8 @@ void main() {
             ),
           ),
         ),
+    build: () => HistoryOverviewBloc(getWalletEventsPageUseCase),
+    seed: () => _page(0, [WalletMockData.disclosureEvent], hasNextPage: true),
     act: (bloc) => bloc.add(const HistoryOverviewLoadNextPageTriggered()),
     verify: (_) {
       final captured = verify(

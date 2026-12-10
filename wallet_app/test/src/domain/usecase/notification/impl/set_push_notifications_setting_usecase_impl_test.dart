@@ -15,27 +15,25 @@ void main() {
     usecase = SetPushNotificationsSettingUseCaseImpl(mockNotificationRepository);
   });
 
-  group('invoke', () {
-    test('should call setShowNotificationsEnabled with true', () async {
-      when(
-        mockNotificationRepository.setPushNotificationsEnabled(enabled: true),
-      ).thenAnswer((_) async => Future.value());
+  test('should call setShowNotificationsEnabled with true', () async {
+    when(
+      mockNotificationRepository.setPushNotificationsEnabled(enabled: true),
+    ).thenAnswer((_) async => Future.value());
 
-      await usecase.invoke(enabled: true);
+    await usecase.invoke(enabled: true);
 
-      verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: true)).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: true)).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
+  });
 
-    test('should call setShowNotificationsEnabled with false', () async {
-      when(
-        mockNotificationRepository.setPushNotificationsEnabled(enabled: false),
-      ).thenAnswer((_) async => Future.value());
+  test('should call setShowNotificationsEnabled with false', () async {
+    when(
+      mockNotificationRepository.setPushNotificationsEnabled(enabled: false),
+    ).thenAnswer((_) async => Future.value());
 
-      await usecase.invoke(enabled: false);
+    await usecase.invoke(enabled: false);
 
-      verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: false)).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: false)).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
   });
 }

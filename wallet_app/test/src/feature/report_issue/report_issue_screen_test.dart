@@ -13,7 +13,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const ReportIssueScreen(options: ReportingOption.values),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ReportIssueScreen dark', (tester) async {
@@ -21,17 +21,18 @@ void main() {
         const ReportIssueScreen(options: ReportingOption.values),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('title and back button are shown', (tester) async {
+    testWidgets('should show the title and back button', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const ReportIssueScreen(options: ReportingOption.values));
 
       final l10n = await TestUtils.englishLocalizations;
       final titleFinder = find.text(l10n.reportIssueScreenTitle);
       final backButtonFinder = find.text(l10n.generalBottomBackCta);
+
       expect(titleFinder, findsOneWidget);
       expect(backButtonFinder, findsOneWidget);
     });

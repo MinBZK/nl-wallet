@@ -15,7 +15,7 @@ class MockPinBloc extends MockBloc<PinEvent, PinState> implements PinBloc {}
 
 void main() {
   group('widgets', () {
-    testWidgets('renders the correct title inside a PinPage', (tester) async {
+    testWidgets('should render the correct title inside a PinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         RenewPidConfirmPinToRetrievePage(
@@ -29,7 +29,7 @@ void main() {
       expect(find.text(l10n.renewPidConfirmPinPageTitle, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('invokes onPidRetrieved with the attributes when the pin is validated', (tester) async {
+    testWidgets('should invoke onPidRetrieved with the attributes when the pin is validated', (tester) async {
       final attributes = [WalletMockData.textDataAttribute];
       final bloc = MockPinBloc();
       whenListen(
@@ -50,7 +50,7 @@ void main() {
       expect(retrieved, attributes);
     });
 
-    testWidgets('invokes onRetrievePidFailed when the bloc emits an error state', (tester) async {
+    testWidgets('should invoke onRetrievePidFailed when the bloc emits an error state', (tester) async {
       final bloc = MockPinBloc();
       const error = PinValidateError(error: GenericError('error', sourceError: 'test'));
       whenListen(

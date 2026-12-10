@@ -40,68 +40,74 @@ void main() {
     repo = CorePinRepository(core, PinValidationErrorMapper());
   });
   group('pin validation', () {
-    test('checking invalid pin results in a thrown PinValidationError', () async {
+    test('should throw a PinValidationError when checking an invalid pin', () async {
       when(core.isValidPin(any)).thenAnswer((realInvocation) async => PinValidationResult.TooFewUniqueDigits);
       expect(() async => repo.validatePin('000000'), throwsA(isA<PinValidationError>()));
     });
 
-    test('checking a valid pin completes without throwing', () async {
+    test('should complete without throwing when checking a valid pin', () async {
       when(core.isValidPin(any)).thenAnswer((realInvocation) async => PinValidationResult.Ok);
       expect(repo.validatePin('112233'), completes);
     });
   });
 
-  test('call to checkPin is passed through to the core', () async {
+  test('should pass checkPin through to the core', () async {
     when(core.isRegistered()).thenAnswer((_) async => true);
     await repo.checkPin('123123');
+
     verify(core.checkPin('123123')).called(1);
   });
 
-  test('call to checkPin throws when not registered', () async {
+  test('should throw when calling checkPin while not registered', () async {
     await expectLater(() async => repo.checkPin('143245'), throwsA(isA<StateError>()));
   });
 
-  test('call to changePin is passed through to the core', () async {
+  test('should pass changePin through to the core', () async {
     when(core.isRegistered()).thenAnswer((_) async => true);
     await repo.changePin('123123', '321321');
+
     verify(core.changePin('123123', '321321')).called(1);
   });
 
-  test('call to changePin throws when not registered', () async {
+  test('should throw when calling changePin while not registered', () async {
     await expectLater(() async => repo.changePin('143242', '324942'), throwsA(isA<StateError>()));
   });
 
-  test('call to continueChangePin is passed through to the core', () async {
+  test('should pass continueChangePin through to the core', () async {
     when(core.isRegistered()).thenAnswer((_) async => true);
     await repo.continueChangePin('321321');
+
     verify(core.continueChangePin('321321')).called(1);
   });
 
-  test('call to continueChangePin throws when not registered', () async {
+  test('should throw when calling continueChangePin while not registered', () async {
     await expectLater(() async => repo.continueChangePin('324942'), throwsA(isA<StateError>()));
   });
 
-  test('call to createPinRecoveryRedirectUri is passed through to the core', () async {
+  test('should pass createPinRecoveryRedirectUri through to the core', () async {
     const uri = 'https://example.com';
     when(core.createPinRecoveryRedirectUri()).thenAnswer((_) async => uri);
     final result = await repo.createPinRecoveryRedirectUri();
+
     expect(result, uri);
     verify(core.createPinRecoveryRedirectUri()).called(1);
   });
 
-  test('call to continuePinRecovery is passed through to the core', () async {
+  test('should pass continuePinRecovery through to the core', () async {
     const uri = 'https://example.com/callback';
     await repo.continuePinRecovery(uri);
+
     verify(core.continuePinRecovery(uri)).called(1);
   });
 
-  test('call to completePinRecovery is passed through to the core', () async {
+  test('should pass completePinRecovery through to the core', () async {
     const pin = '123456';
     await repo.completePinRecovery(pin);
+
     verify(core.completePinRecovery(pin)).called(1);
   });
 
-  test('call to cancelPinRecovery is passed through to the core', () async {
+  test('should pass cancelPinRecovery through to the core', () async {
     await repo.cancelPinRecovery();
     verify(core.cancelPinRecovery()).called(1);
   });

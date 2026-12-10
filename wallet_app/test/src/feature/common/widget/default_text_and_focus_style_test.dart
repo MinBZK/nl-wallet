@@ -17,7 +17,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'widget states',
+      'widget states light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           Padding(
@@ -70,13 +70,13 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('default_text_and_focus_style/light');
+        await screenMatchesGolden('default_text_and_focus_style/default.light');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('child is visible', (tester) async {
+    testWidgets('should show the child', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DefaultTextAndFocusStyle(
           statesController: statesControllerDefault,
@@ -87,11 +87,12 @@ void main() {
 
       // Validate that the widget exists
       final textFinder = find.text('Title');
+
       expect(textFinder, findsOneWidget);
     });
   });
 
-  testWidgets('child is visible when textStyle is null', (tester) async {
+  testWidgets('should show the child when textStyle is null', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       DefaultTextAndFocusStyle(
         statesController: statesControllerDefault,
@@ -102,6 +103,7 @@ void main() {
 
     // Validate that the widget exists
     final textFinder = find.text('Title');
+
     expect(textFinder, findsOneWidget);
   });
 }

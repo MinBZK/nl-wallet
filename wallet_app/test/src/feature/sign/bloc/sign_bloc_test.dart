@@ -22,12 +22,12 @@ void main() {
     rejectSignAgreementUseCase = MockRejectSignAgreementUseCase();
   });
 
-  test('initial state is correct', () {
+  test('should have the correct initial state', () {
     expect(create().state, const SignLoadInProgress());
   });
 
   blocTest(
-    'when startSignUseCase fails, emit generic error',
+    'should emit generic error when startSignUseCase fails',
     setUp: () => when(
       startSignUseCase.invoke(any),
     ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
@@ -36,7 +36,7 @@ void main() {
   );
 
   blocTest(
-    'verify happy flow to up to SignSuccess',
+    'should complete the happy flow up to SignSuccess',
     setUp: () => when(startSignUseCase.invoke(any)).thenAnswer((_) async {
       return Result.success(
         StartSignReadyToSign(
@@ -49,13 +49,13 @@ void main() {
     }),
     build: create,
     act: (bloc) async {
-      await Future.delayed(const Duration(milliseconds: 25));
+      await pumpEventQueue();
       bloc.add(const SignOrganizationApproved());
-      await Future.delayed(const Duration(milliseconds: 25));
+      await pumpEventQueue();
       bloc.add(const SignAgreementChecked());
-      await Future.delayed(const Duration(milliseconds: 25));
+      await pumpEventQueue();
       bloc.add(const SignAgreementApproved());
-      await Future.delayed(const Duration(milliseconds: 25));
+      await pumpEventQueue();
       bloc.add(const SignPinConfirmed());
     },
     expect: () async => [
@@ -69,7 +69,7 @@ void main() {
   );
 
   blocTest(
-    'when SignStopRequested is added and cancel succeeds, emit SignStopped',
+    'should emit SignStopped when SignStopRequested is added and cancel succeeds',
     setUp: () {
       when(startSignUseCase.invoke(any)).thenAnswer(
         (_) async => Result.success(
@@ -85,7 +85,7 @@ void main() {
     },
     build: create,
     act: (bloc) async {
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignStopRequested());
     },
     expect: () => [
@@ -95,7 +95,7 @@ void main() {
   );
 
   blocTest(
-    'when SignStopRequested is added and error occurs, emit SignError',
+    'should emit SignError when SignStopRequested is added and error occurs',
     setUp: () {
       when(startSignUseCase.invoke(any)).thenAnswer(
         (_) async => Result.success(
@@ -113,7 +113,7 @@ void main() {
     },
     build: create,
     act: (bloc) async {
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignStopRequested());
     },
     expect: () => [
@@ -123,7 +123,7 @@ void main() {
   );
 
   blocTest(
-    'verify SignBackPressed from SignConfirmPin back to start (SignCheckOrganization)',
+    'should go back to start (SignCheckOrganization) on SignBackPressed from SignConfirmPin',
     setUp: () => when(startSignUseCase.invoke(any)).thenAnswer((_) async {
       return Result.success(
         StartSignReadyToSign(
@@ -136,17 +136,17 @@ void main() {
     }),
     build: create,
     act: (bloc) async {
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignOrganizationApproved());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignAgreementChecked());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignAgreementApproved());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignBackPressed());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignBackPressed());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const SignBackPressed());
     },
     expect: () => [

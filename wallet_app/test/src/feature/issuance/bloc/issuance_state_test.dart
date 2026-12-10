@@ -8,7 +8,7 @@ import '../../../mocks/wallet_mock_data.dart';
 void main() {
   final newCard = WalletMockData.card.copyWith(attestationId: null);
 
-  test('the offer advances from issuer confirmation through retrieval and review', () {
+  test('should advance the offer from issuer confirmation through retrieval and review', () {
     final states = [
       IssuanceConfirmIssuer(organization: WalletMockData.organization),
       IssuanceProvidePinToRetrieveCards(organization: WalletMockData.organization),
@@ -20,7 +20,7 @@ void main() {
     ]);
   });
 
-  test('the disclosure based offer advances through the same steps as the offer', () {
+  test('should advance the disclosure based offer through the same steps as the offer', () {
     final states = [
       IssuanceCheckOrganization(
         organization: WalletMockData.organization,

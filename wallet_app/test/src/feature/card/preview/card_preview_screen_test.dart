@@ -16,7 +16,7 @@ void main() {
       await screenMatchesGolden('card_preview.light');
     });
 
-    testGoldens('ltc5 ltc25 CardPreview - dark, landscape', (tester) async {
+    testGoldens('ltc5 ltc25 CardPreview - , dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         CardPreviewScreen(card: WalletMockData.altCard),
         brightness: Brightness.dark,

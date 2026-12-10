@@ -18,7 +18,7 @@ void main() {
   });
 
   blocTest(
-    'verify initial state without preloaded cards',
+    'should have the initial state without preloaded cards',
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
@@ -30,7 +30,7 @@ void main() {
   );
 
   blocTest(
-    'verify initial state with preloaded cards',
+    'should have the initial state with preloaded cards',
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
@@ -42,7 +42,7 @@ void main() {
   );
 
   blocTest(
-    'verify loading state',
+    'should emit the loading state',
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
@@ -53,7 +53,7 @@ void main() {
   );
 
   blocTest(
-    'verify no loading state when state is success',
+    'should emit the no loading state when state is success',
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
@@ -64,7 +64,7 @@ void main() {
   );
 
   blocTest(
-    'verify loading state when state is success but refresh is forced',
+    'should emit the loading state when state is success but refresh is forced',
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
@@ -75,16 +75,16 @@ void main() {
   );
 
   blocTest(
-    'verify cards and history are fetched through usecases',
+    'should fetch cards and history through usecases',
+    setUp: () {
+      when(observeWalletCardsUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.altCard]));
+      when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.disclosureEvent]));
+    },
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
       null,
     ),
-    setUp: () {
-      when(observeWalletCardsUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.altCard]));
-      when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.disclosureEvent]));
-    },
     act: (bloc) => bloc.add(const DashboardLoadTriggered()),
     expect: () => [
       const DashboardLoadInProgress(),
@@ -96,14 +96,14 @@ void main() {
   );
 
   blocTest(
-    'verify failure is emitted when history cant be loaded',
+    'should emit failure when history cant be loaded',
+    setUp: () =>
+        when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.error('failed to load history')),
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
       null,
     ),
-    setUp: () =>
-        when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.error('failed to load history')),
     act: (bloc) => bloc.add(const DashboardLoadTriggered()),
     expect: () => [
       const DashboardLoadInProgress(),
@@ -112,16 +112,16 @@ void main() {
   );
 
   blocTest(
-    'verify failure is emitted when cards cant be loaded',
+    'should emit failure when cards cant be loaded',
+    setUp: () {
+      when(observeWalletCardsUseCase.invoke()).thenAnswer((_) => Stream.error('Failed to load cards'));
+      when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.disclosureEvent]));
+    },
     build: () => DashboardBloc(
       observeWalletCardsUseCase,
       observeRecentWalletEventUseCase,
       null,
     ),
-    setUp: () {
-      when(observeWalletCardsUseCase.invoke()).thenAnswer((_) => Stream.error('Failed to load cards'));
-      when(observeRecentWalletEventUseCase.invoke()).thenAnswer((_) => Stream.value([WalletMockData.disclosureEvent]));
-    },
     act: (bloc) => bloc.add(const DashboardLoadTriggered()),
     expect: () => [
       const DashboardLoadInProgress(),

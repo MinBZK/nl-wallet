@@ -6,7 +6,7 @@ import '../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('text and link are exposed as separate nodes in reading order', (tester) async {
+    testWidgets('should expose the text and link as separate nodes in reading order', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       await tester.pumpWidgetWithAppWrapper(
         TextWithLink(
@@ -18,6 +18,7 @@ void main() {
       );
 
       final link = find.semantics.byLabel('example.org').evaluate().single;
+
       expect(link, isSemantics(isLink: true, isButton: false, hasTapAction: true, isFocusable: true));
       expect(link.getSemanticsData().linkUrl, Uri.parse('https://example.org'));
 
@@ -31,7 +32,7 @@ void main() {
       semanticsHandle.dispose();
     });
 
-    testWidgets('tapping the link triggers onLinkPressed', (tester) async {
+    testWidgets('should trigger onLinkPressed when tapping the link', (tester) async {
       bool isPressed = false;
       await tester.pumpWidgetWithAppWrapper(
         TextWithLink(
@@ -42,6 +43,7 @@ void main() {
       );
 
       await tester.tap(find.text('example.org', findRichText: true));
+
       expect(isPressed, isTrue);
     });
   });

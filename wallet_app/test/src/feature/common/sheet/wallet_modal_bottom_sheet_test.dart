@@ -31,17 +31,18 @@ void main() {
   }
 
   group('widgets', () {
-    testWidgets('scrim is not exposed to assistive technology', (tester) async {
+    testWidgets('should not expose the scrim to assistive technology', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpAndShowSheet(tester);
 
       final scrimLabel = MaterialLocalizations.of(tester.element(find.byKey(const Key('showSheet')))).scrimLabel;
+
       expect(find.text('Sheet content'), findsOneWidget);
       expect(find.bySemanticsLabel(scrimLabel), findsNothing);
       handle.dispose();
     });
 
-    testWidgets('tapping the scrim dismisses the sheet', (tester) async {
+    testWidgets('should dismiss the sheet when tapping the scrim', (tester) async {
       await pumpAndShowSheet(tester);
 
       await tester.tapAt(const Offset(10, 10));
@@ -50,7 +51,7 @@ void main() {
       expect(find.text('Sheet content'), findsNothing);
     });
 
-    testWidgets('tapping the scrim does not dismiss a non-dismissible sheet', (tester) async {
+    testWidgets('should not dismiss a non-dismissible sheet when tapping the scrim', (tester) async {
       await pumpAndShowSheet(tester, isDismissible: false);
 
       await tester.tapAt(const Offset(10, 10));

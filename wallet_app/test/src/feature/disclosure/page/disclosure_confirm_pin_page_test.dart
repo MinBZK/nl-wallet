@@ -20,7 +20,8 @@ void main() {
           onPinValidated: (_) {},
         ),
       );
-      await screenMatchesGolden('disclosure_confirm_pin/light');
+
+      await screenMatchesGolden('disclosure_confirm_pin/default.light');
     });
 
     testGoldens('ltc15 DisclosureConfirmPinPage light - landscape', (tester) async {
@@ -34,7 +35,8 @@ void main() {
         ),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('disclosure_confirm_pin/light.landscape');
+
+      await screenMatchesGolden('disclosure_confirm_pin/default.light.landscape');
     });
 
     testGoldens('ltc15 DisclosureConfirmPinPage dark', (tester) async {
@@ -48,12 +50,13 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('disclosure_confirm_pin/dark');
+
+      await screenMatchesGolden('disclosure_confirm_pin/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc15 DisclosureConfirmPinPage renders the correct title', (tester) async {
+    testWidgets('ltc15 should render the correct title in DisclosureConfirmPinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         DisclosureConfirmPinPage(

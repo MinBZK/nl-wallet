@@ -15,7 +15,7 @@ void main() {
     usecase = CommitIssuedPidUseCaseImpl(mockRepo);
   });
 
-  test('the transfer state is returned after committing the pid', () async {
+  test('should return the transfer state after committing the pid', () async {
     when(mockRepo.commitIssuedPid('123123')).thenAnswer((_) async => TransferState.available);
 
     final result = await usecase.invoke('123123');
@@ -25,7 +25,7 @@ void main() {
     verify(mockRepo.commitIssuedPid('123123')).called(1);
   });
 
-  test('errors from the repository are returned as error result', () async {
+  test('should return errors from the repository as error result', () async {
     when(mockRepo.commitIssuedPid('123123')).thenAnswer((_) async => throw Exception('error'));
 
     final result = await usecase.invoke('123123');

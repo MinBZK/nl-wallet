@@ -23,47 +23,47 @@ void main() {
       bloc = MockAppBlockedBloc();
     });
 
-    testGoldens('AppBlockedInitial state', (tester) async {
+    testGoldens('AppBlockedInitial state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
           AppBlockedInitial(),
         ),
       );
-      await screenMatchesGolden('app_blocked_initial');
+      await screenMatchesGolden('app_blocked_initial.light');
     });
 
-    testGoldens('AppBlockedError state', (tester) async {
+    testGoldens('AppBlockedError state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
           const AppBlockedError(),
         ),
       );
-      await screenMatchesGolden('app_blocked_error');
+      await screenMatchesGolden('app_blocked_error.light');
     });
 
-    testGoldens('AppBlockedSolutionCompromised state', (tester) async {
+    testGoldens('AppBlockedSolutionCompromised state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
           const AppBlockedSolutionCompromised(),
         ),
       );
-      await screenMatchesGolden('app_blocked_permanently');
+      await screenMatchesGolden('app_blocked_permanently.light');
     });
 
-    testGoldens('AppBlockedByUser state', (tester) async {
+    testGoldens('AppBlockedByUser state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
           const AppBlockedByUser(),
         ),
       );
-      await screenMatchesGolden('app_blocked_by_user');
+      await screenMatchesGolden('app_blocked_by_user.light');
     });
 
-    testGoldens('AppBlockedByAdmin state - can register new account', (tester) async {
+    testGoldens('AppBlockedByAdmin state - can register new account light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
@@ -78,10 +78,10 @@ void main() {
           RepositoryProvider<ResetWalletUseCase>(create: (_) => MockResetWalletUseCase()),
         ],
       );
-      await screenMatchesGolden('app_blocked_by_admin_can_register');
+      await screenMatchesGolden('app_blocked_by_admin_can_register.light');
     });
 
-    testGoldens('AppBlockedByAdmin state - cannot register new account', (tester) async {
+    testGoldens('AppBlockedByAdmin state - cannot register new account light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
@@ -93,10 +93,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('app_blocked_by_admin_cannot_register');
+      await screenMatchesGolden('app_blocked_by_admin_cannot_register.light');
     });
 
-    testGoldens('AppBlockedByAdmin state - dark mode', (tester) async {
+    testGoldens('AppBlockedByAdmin state dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
           bloc,
@@ -112,40 +112,40 @@ void main() {
           RepositoryProvider<ResetWalletUseCase>(create: (_) => MockResetWalletUseCase()),
         ],
       );
-      await screenMatchesGolden('app_blocked_by_admin_dark');
+      await screenMatchesGolden('app_blocked_by_admin.dark');
     });
   });
 
   group('getArgument', () {
-    test('returns argument when valid map with admin_request is provided', () {
+    test('should return argument when valid map with admin_request is provided', () {
       const settings = RouteSettings(arguments: {'reason': 'admin_request'});
       final result = AppBlockedScreen.getArgument(settings);
 
       expect(result, const AppBlockedScreenArgument(reason: RevocationReason.adminRequest));
     });
 
-    test('returns argument when valid map with user_request is provided', () {
+    test('should return argument when valid map with user_request is provided', () {
       const settings = RouteSettings(arguments: {'reason': 'user_request'});
       final result = AppBlockedScreen.getArgument(settings);
 
       expect(result, const AppBlockedScreenArgument(reason: RevocationReason.userRequest));
     });
 
-    test('returns argument with unknown reason when reason is missing', () {
+    test('should return argument with unknown reason when reason is missing', () {
       const settings = RouteSettings(arguments: <String, dynamic>{});
       final result = AppBlockedScreen.getArgument(settings);
 
       expect(result, const AppBlockedScreenArgument(reason: RevocationReason.unknown));
     });
 
-    test('returns null when arguments are null', () {
+    test('should return null when arguments are null', () {
       const settings = RouteSettings(arguments: null);
       final result = AppBlockedScreen.getArgument(settings);
 
       expect(result, isNull);
     });
 
-    test('returns null when reason is invalid', () {
+    test('should return null when reason is invalid', () {
       const settings = RouteSettings(arguments: {'reason': '_invalid_reason_'});
 
       final result = AppBlockedScreen.getArgument(settings);

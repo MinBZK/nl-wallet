@@ -13,19 +13,20 @@ void main() {
     repository = CoreBiometricRepository(mockTypedWalletCore);
   });
 
-  test('calling enableBiometricLogin enabled it on core', () async {
+  test('should enable biometric login on core when calling enableBiometricLogin', () async {
     await repository.enableBiometricLogin();
     verify(mockTypedWalletCore.setBiometricUnlock(enabled: true)).called(1);
   });
 
-  test('calling disableBiometricLogin disables it on core', () async {
+  test('should disable biometric login on core when calling disableBiometricLogin', () async {
     await repository.disableBiometricLogin();
     verify(mockTypedWalletCore.setBiometricUnlock(enabled: false)).called(1);
   });
 
-  test('biometric state is fetched through core', () async {
+  test('should fetch the biometric state through core', () async {
     when(mockTypedWalletCore.isBiometricLoginEnabled()).thenAnswer((_) async => true);
     final result = await repository.isBiometricLoginEnabled();
+
     expect(result, isTrue);
   });
 }

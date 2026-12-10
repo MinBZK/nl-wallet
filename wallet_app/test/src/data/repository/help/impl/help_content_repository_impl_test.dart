@@ -93,7 +93,7 @@ HelpContentRepositoryImpl _buildRepo(Map<String, String> assets) {
 
 void main() {
   group('getCategories', () {
-    test('builds the full category tree with EN translations', () async {
+    test('should build the full category tree with EN translations', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final categories = await repo.getCategories(const Locale('en'));
@@ -107,7 +107,7 @@ void main() {
       expect(category.subcategories, hasLength(2));
     });
 
-    test('applies NL translations when locale is NL', () async {
+    test('should apply NL translations when locale is NL', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final categories = await repo.getCategories(const Locale('nl'));
@@ -116,7 +116,7 @@ void main() {
       expect(categories.single.subcategories[0].title, 'Introductie');
     });
 
-    test('unknown locale falls back to EN translations', () async {
+    test('should fall back to EN translations for an unknown locale', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final categories = await repo.getCategories(const Locale('de'));
@@ -125,7 +125,7 @@ void main() {
       expect(categories.single.title, 'Getting started');
     });
 
-    test('parses a subcategory topic list in YAML order', () async {
+    test('should parse a subcategory topic list in YAML order', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final categories = await repo.getCategories(const Locale('en'));
@@ -134,7 +134,7 @@ void main() {
       expect(introduction.topics.map((t) => t.id), ['cannot_continue_demo', 'dont_know_wallet', 'what_is_wallet']);
     });
 
-    test('topic titles come from the selected locale', () async {
+    test('should take topic titles from the selected locale', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final en = await repo.getCategories(const Locale('en'));
@@ -144,15 +144,16 @@ void main() {
       expect(nl.single.subcategories[0].topics[0].title, 'Ik kan niet verder met de demo');
     });
 
-    test('subcategory with a single topic parses that topic', () async {
+    test('should parse the topic of a subcategory with a single topic', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
       final categories = await repo.getCategories(const Locale('en'));
 
       final digid = categories.single.subcategories.firstWhere((s) => s.id == 'digid');
+
       expect(digid.topics.map((t) => t.id), ['digid_does_not_open']);
     });
 
-    test('caches the parsed tree per locale — second call does not reparse YAML', () async {
+    test('should cache the parsed tree per locale and not reparse YAML on the second call', () async {
       var loadCount = 0;
       final bundle = _InMemoryAssetBundle({'assets/non-free/markdown/help/help.yaml': _kYaml});
       // Wrap the bundle to count YAML load calls.
@@ -167,7 +168,7 @@ void main() {
       expect(loadCount, 1, reason: 'YAML should be loaded once, cached thereafter');
     });
 
-    test('per-locale cache keeps EN and NL results independent', () async {
+    test('should keep EN and NL results independent in the per-locale cache', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       final enFirst = await repo.getCategories(const Locale('en'));
@@ -182,7 +183,7 @@ void main() {
   });
 
   group('getTopicBlocks', () {
-    test('loads the locale-specific markdown file and maps it to blocks', () async {
+    test('should load the locale-specific markdown file and maps it to blocks', () async {
       final repo = _buildRepo({
         'assets/non-free/markdown/help/help.yaml': _kYaml,
         'assets/non-free/markdown/help/en/what_is_wallet.md': _kTopicMarkdown,
@@ -198,7 +199,7 @@ void main() {
       expect((blocks[3] as TopicReferenceBlock).links.single.topicId, 'dont_know_wallet');
     });
 
-    test('uses the locale language code to select the markdown directory', () async {
+    test('should use the locale language code to select the markdown directory', () async {
       final repo = _buildRepo({
         'assets/non-free/markdown/help/help.yaml': _kYaml,
         'assets/non-free/markdown/help/nl/what_is_wallet.md': 'NL inhoud',
@@ -209,7 +210,7 @@ void main() {
       expect(blocks.single, const TopicParagraphBlock('NL inhoud'));
     });
 
-    test('propagates the bundle error when the markdown is missing', () async {
+    test('should propagate the bundle error when the markdown is missing', () async {
       final repo = _buildRepo({'assets/non-free/markdown/help/help.yaml': _kYaml});
 
       expect(

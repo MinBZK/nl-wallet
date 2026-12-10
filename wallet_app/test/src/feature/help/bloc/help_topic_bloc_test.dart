@@ -28,13 +28,13 @@ void main() {
   HelpTopicBloc buildBloc() => HelpTopicBloc(getHelpCategoriesUseCase, getHelpTopicBlocksUseCase, locale);
 
   blocTest<HelpTopicBloc, HelpTopicState>(
-    'initial state is HelpTopicInitial',
+    'should have HelpTopicInitial as initial state',
     build: buildBloc,
     verify: (bloc) => expect(bloc.state, isA<HelpTopicInitial>()),
   );
 
   blocTest<HelpTopicBloc, HelpTopicState>(
-    'emits [InProgress, LoadSuccess] when the usecase returns blocks',
+    'should emit [InProgress, LoadSuccess] when the usecase returns blocks',
     build: () {
       when(getHelpTopicBlocksUseCase.invoke(any, any)).thenAnswer(
         (_) async => const Result.success([
@@ -58,7 +58,7 @@ void main() {
   );
 
   blocTest<HelpTopicBloc, HelpTopicState>(
-    'emits [InProgress, LoadFailure] when the topic blocks usecase fails',
+    'should emit [InProgress, LoadFailure] when the topic blocks usecase fails',
     build: () {
       when(getHelpTopicBlocksUseCase.invoke(any, any)).thenAnswer(
         (_) async => const Result.error(GenericError('asset missing', sourceError: 'asset missing')),
@@ -73,7 +73,7 @@ void main() {
   );
 
   blocTest<HelpTopicBloc, HelpTopicState>(
-    'emits [InProgress, LoadFailure] when the categories usecase fails',
+    'should emit [InProgress, LoadFailure] when the categories usecase fails',
     build: () {
       when(getHelpCategoriesUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.error(GenericError('unsupported locale', sourceError: 'locale')),
@@ -88,18 +88,20 @@ void main() {
   );
 
   group('events', () {
-    test('HelpTopicLoadTriggered equality by topicId', () {
+    test('should compare HelpTopicLoadTriggered equality by topicId', () {
       const a = HelpTopicLoadTriggered('cid_one');
       const b = HelpTopicLoadTriggered('cid_one');
       const c = HelpTopicLoadTriggered('cid_two');
+
       expect(a, equals(b));
       expect(a, isNot(equals(c)));
     });
 
-    test('HelpTopicLoadTriggered equality considers visitedTopicIds', () {
+    test('should consider visitedTopicIds in HelpTopicLoadTriggered equality', () {
       const a = HelpTopicLoadTriggered('cid', visitedTopicIds: ['x']);
       const b = HelpTopicLoadTriggered('cid', visitedTopicIds: ['x']);
       const c = HelpTopicLoadTriggered('cid', visitedTopicIds: ['y']);
+
       expect(a, equals(b));
       expect(a, isNot(equals(c)));
     });
@@ -107,7 +109,7 @@ void main() {
 
   group('visited-topic filter', () {
     blocTest<HelpTopicBloc, HelpTopicState>(
-      'removes reference links whose target is on the visited chain',
+      'should remove reference links whose target is on the visited chain',
       build: () {
         when(getHelpTopicBlocksUseCase.invoke(any, any)).thenAnswer(
           (_) async => const Result.success([
@@ -136,7 +138,7 @@ void main() {
     );
 
     blocTest<HelpTopicBloc, HelpTopicState>(
-      'drops the reference block entirely when every link is filtered',
+      'should drop the reference block entirely when every link is filtered',
       build: () {
         when(getHelpTopicBlocksUseCase.invoke(any, any)).thenAnswer(
           (_) async => const Result.success([
@@ -157,7 +159,7 @@ void main() {
     );
 
     blocTest<HelpTopicBloc, HelpTopicState>(
-      'leaves blocks untouched when visited chain is empty',
+      'should leave blocks untouched when the visited chain is empty',
       build: () {
         when(getHelpTopicBlocksUseCase.invoke(any, any)).thenAnswer(
           (_) async => const Result.success([

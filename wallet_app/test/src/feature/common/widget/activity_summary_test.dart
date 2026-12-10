@@ -38,12 +38,12 @@ void main() {
   });
 
   group('mode', () {
-    test('when no activities are provided, the mode defaults to last month', () {
+    test('should default the mode to last month when no activities are provided', () {
       const summary = ActivitySummary(events: []);
       expect(summary.mode, ActivityDisplayMode.lastMonth);
     });
 
-    test('when all provided activities occurred today, the mode is today', () {
+    test('should use mode today when all provided activities occurred today', () {
       final summary = ActivitySummary(
         events: [
           WalletEvent.issuance(
@@ -63,7 +63,7 @@ void main() {
       expect(summary.mode, ActivityDisplayMode.today);
     });
 
-    test('when the provided activities include activities from the last week, the mode is lastWeek', () {
+    test('should use mode lastWeek when the provided activities include activities from the last week', () {
       final summary = ActivitySummary(
         events: [
           WalletEvent.issuance(
@@ -90,7 +90,7 @@ void main() {
     });
 
     test(
-      'when the provided activities only include activities from the more than a week ago, the mode is lastMonth',
+      'should use mode lastMonth when the provided activities only include activities from more than a week ago',
       () {
         final summary = ActivitySummary(
           events: [
@@ -112,21 +112,22 @@ void main() {
       },
     );
 
-    test('when the only activity is a deletion that happened today, the mode is today', () {
+    test('should use mode today when the only activity is a deletion that happened today', () {
       final summary = ActivitySummary(events: [deletionAt(clock.now())]);
       expect(summary.mode, ActivityDisplayMode.today);
     });
   });
 
   group('widgets', () {
-    testWidgets('empty state shows no activities', (tester) async {
+    testWidgets('should show no activities in the empty state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const ActivitySummary(events: []));
 
       final emptyFinder = find.text(l10n.activitySummaryEmpty);
+
       expect(emptyFinder, findsOneWidget);
     });
 
-    testWidgets('card added subtitle is shown', (tester) async {
+    testWidgets('should show the card added subtitle', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -143,10 +144,11 @@ void main() {
       final cardsAddedFinder = find.textContaining(
         l10n.activitySummaryCardsAdded(1, 1),
       );
+
       expect(cardsAddedFinder, findsOneWidget);
     });
 
-    testWidgets('multiple cards added subtitle is shown', (tester) async {
+    testWidgets('should show the multiple cards added subtitle', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -175,10 +177,11 @@ void main() {
       final cardsAddedFinder = find.textContaining(
         l10n.activitySummaryCardsAdded(3, 3),
       );
+
       expect(cardsAddedFinder, findsOneWidget);
     });
 
-    testWidgets('single card deleted subtitle is shown', (tester) async {
+    testWidgets('should show the single card deleted subtitle', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [deletionAt(clock.now())],
@@ -188,10 +191,11 @@ void main() {
       final cardsDeletedFinder = find.textContaining(
         l10n.activitySummaryCardsDeleted(1, 1),
       );
+
       expect(cardsDeletedFinder, findsOneWidget);
     });
 
-    testWidgets('multiple cards deleted subtitle is shown', (tester) async {
+    testWidgets('should show the multiple cards deleted subtitle', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -205,10 +209,11 @@ void main() {
       final cardsDeletedFinder = find.textContaining(
         l10n.activitySummaryCardsDeleted(3, 3),
       );
+
       expect(cardsDeletedFinder, findsOneWidget);
     });
 
-    testWidgets('cards added and deleted subtitles are both shown', (tester) async {
+    testWidgets('should show both the cards added and deleted subtitles', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -227,7 +232,7 @@ void main() {
       expect(find.textContaining(l10n.activitySummaryCardsDeleted(1, 1)), findsOneWidget);
     });
 
-    testWidgets('relevant organization name is shown', (tester) async {
+    testWidgets('should show the relevant organization name', (tester) async {
       final disclosureEvent = disclosureAt(clock.now());
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
@@ -238,10 +243,11 @@ void main() {
       final organizationFinder = find.textContaining(
         l10n.activitySummarySharedWith(disclosureEvent.relyingParty.displayName),
       );
+
       expect(organizationFinder, findsOneWidget);
     });
 
-    testWidgets('relevant organization name is only shown once (no duplicates)', (tester) async {
+    testWidgets('should only show the relevant organization name once (no duplicates)', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -255,10 +261,11 @@ void main() {
       final organizationFinder = find.textContaining(
         l10n.activitySummarySharedWith(WalletMockData.disclosureEvent.relyingParty.displayName),
       );
+
       expect(organizationFinder, findsOneWidget);
     });
 
-    testWidgets('all 3 relevant organization names are all shown', (tester) async {
+    testWidgets('should show all 3 relevant organization names', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -293,7 +300,9 @@ void main() {
       expect(orgZFinder, findsOneWidget);
     });
 
-    testWidgets('when there >3 relevant organizations, only write out the first two', (tester) async {
+    testWidgets('should only write out the first two organizations when there are >3 relevant organizations', (
+      tester,
+    ) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -342,15 +351,15 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('empty state', (tester) async {
+    testGoldens('empty state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ActivitySummary(events: []),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('activity_summary/empty');
+      await screenMatchesGolden('activity_summary/empty.light');
     });
 
-    testGoldens('single card added', (tester) async {
+    testGoldens('single card added light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -364,10 +373,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('activity_summary/single_card_added');
+      await screenMatchesGolden('activity_summary/single_card_added.light');
     });
 
-    testGoldens('multiple cards added', (tester) async {
+    testGoldens('multiple cards added light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -387,10 +396,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('activity_summary/multiple_cards_added');
+      await screenMatchesGolden('activity_summary/multiple_cards_added.light');
     });
 
-    testGoldens('single organization shared with', (tester) async {
+    testGoldens('single organization shared with light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -399,10 +408,10 @@ void main() {
         ),
         surfaceSize: Size(kGoldenSize.width, kGoldenSize.height + 22),
       );
-      await screenMatchesGolden('activity_summary/single_org_shared_with');
+      await screenMatchesGolden('activity_summary/single_org_shared_with.light');
     });
 
-    testGoldens('multiple organizations shared with', (tester) async {
+    testGoldens('multiple organizations shared with light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -422,10 +431,10 @@ void main() {
         ),
         surfaceSize: Size(kGoldenSize.width, kGoldenSize.height + 22),
       );
-      await screenMatchesGolden('activity_summary/multiple_orgs_shared_with');
+      await screenMatchesGolden('activity_summary/multiple_orgs_shared_with.light');
     });
 
-    testGoldens('more than three organizations shared with', (tester) async {
+    testGoldens('more than three organizations shared with light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [
@@ -449,10 +458,10 @@ void main() {
         ),
         surfaceSize: Size(kGoldenSize.width, kGoldenSize.height + 22),
       );
-      await screenMatchesGolden('activity_summary/more_than_three_orgs_shared_with');
+      await screenMatchesGolden('activity_summary/more_than_three_orgs_shared_with.light');
     });
 
-    testGoldens('all interactions - new cards, renewed cards, deleted cards, shared with, logged in at', (
+    testGoldens('all interactions - new cards, renewed cards, deleted cards, shared with, logged in at light', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -484,17 +493,17 @@ void main() {
         ),
         surfaceSize: Size(kGoldenSize.width, kGoldenSize.height + 88),
       );
-      await screenMatchesGolden('activity_summary/all_interactions');
+      await screenMatchesGolden('activity_summary/all_interactions.light');
     });
 
-    testGoldens('single card deleted', (tester) async {
+    testGoldens('single card deleted light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ActivitySummary(
           events: [deletionAt(clock.now())],
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('activity_summary/single_card_deleted');
+      await screenMatchesGolden('activity_summary/single_card_deleted.light');
     });
   });
 }

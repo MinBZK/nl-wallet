@@ -24,7 +24,7 @@ void main() {
     'goldens',
     () {
       testGoldens(
-        'ltc45 ChangePinInitial',
+        'ltc45 ChangePinInitial light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen()
@@ -39,12 +39,13 @@ void main() {
             providers: [RepositoryProvider<CheckPinUseCase>(create: (c) => MockCheckPinUseCase())],
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/initial.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinInitial Dark',
+        'ltc45 ChangePinInitial dark',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen()
@@ -60,12 +61,13 @@ void main() {
             brightness: Brightness.dark,
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/initial.dark');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinSelectNewPinInProgress',
+        'ltc45 ChangePinSelectNewPinInProgress light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -74,12 +76,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/select_new_pin.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinSelectNewPinInProgress - landscape',
+        'ltc45 ChangePinSelectNewPinInProgress light - landscape',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -89,12 +92,13 @@ void main() {
             surfaceSize: const Size(812, 375),
           );
           await tester.pumpAndSettle();
-          await screenMatchesGolden('change_pin/select_new_pin.landscape.light');
+
+          await screenMatchesGolden('change_pin/select_new_pin.light.landscape');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinSelectNewPinFailed - sequential',
+        'ltc45 ChangePinSelectNewPinFailed - sequential light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -103,12 +107,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/select_new_pin_failed.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinConfirmNewPinInProgress',
+        'ltc45 ChangePinConfirmNewPinInProgress light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -117,12 +122,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/confirm_new_pin.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinConfirmNewPinFailed - retry allowed',
+        'ltc45 ChangePinConfirmNewPinFailed - retry allowed light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -131,12 +137,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/confirm_new_pin_failed.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinConfirmNewPinFailed - retry not allowed',
+        'ltc45 ChangePinConfirmNewPinFailed - retry not allowed light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -145,12 +152,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/confirm_new_pin_failed_no_retry.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinUpdating',
+        'ltc45 ChangePinUpdating light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -159,12 +167,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/updating.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinGenericError',
+        'ltc45 ChangePinGenericError light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -173,12 +182,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/generic_error.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinError (NetworkError)',
+        'ltc45 ChangePinError (NetworkError) light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -189,12 +199,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/network_error.light');
         },
       );
 
       testGoldens(
-        'ltc45 ChangePinCompleted',
+        'ltc45 ChangePinCompleted light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -203,6 +214,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/completed.light');
         },
       );
@@ -218,6 +230,7 @@ void main() {
             brightness: Brightness.dark,
           );
           await tester.pumpAndSettle();
+
           await screenMatchesGolden('change_pin/completed.dark');
         },
       );
@@ -228,7 +241,7 @@ void main() {
     'widgets',
     () {
       testWidgets(
-        'ltc45 verify ChangePinInitial state shows correct title',
+        'ltc45 should show correct title for ChangePinInitial state',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen()
@@ -246,12 +259,13 @@ void main() {
 
           final l10n = await TestUtils.englishLocalizations;
           final titleFinder = find.text(l10n.changePinScreenEnterCurrentPinTitle);
+
           expect(titleFinder, findsOneWidget);
         },
       );
 
       testWidgets(
-        'ltc45 verify ChangePinSelectNewPinInProgress shows correct title',
+        'ltc45 should show correct title for ChangePinSelectNewPinInProgress',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -263,12 +277,13 @@ void main() {
 
           final l10n = await TestUtils.englishLocalizations;
           final titleFinder = find.text(l10n.changePinScreenSelectNewPinTitle);
+
           expect(titleFinder, findsOneWidget);
         },
       );
 
       testWidgets(
-        'ltc45 verify ChangePinConfirmNewPinInProgress shows correct title',
+        'ltc45 should show correct title for ChangePinConfirmNewPinInProgress',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -280,12 +295,13 @@ void main() {
 
           final l10n = await TestUtils.englishLocalizations;
           final titleFinder = find.text(l10n.changePinScreenConfirmNewPinTitle);
+
           expect(titleFinder, findsOneWidget);
         },
       );
 
       testWidgets(
-        'ltc45 verify ChangePinUpdating shows correct title & description',
+        'ltc45 should show correct title & description for ChangePinUpdating',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -298,13 +314,14 @@ void main() {
           final l10n = await TestUtils.englishLocalizations;
           final titleFinder = find.text(l10n.changePinScreenUpdatingTitle);
           final descriptionFinder = find.text(l10n.changePinScreenUpdatingDescription);
+
           expect(titleFinder, findsOneWidget);
           expect(descriptionFinder, findsOneWidget);
         },
       );
 
       testWidgets(
-        'ltc45 verify ChangePinCompleted shows correct title',
+        'ltc45 should show correct title for ChangePinCompleted',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(
@@ -317,13 +334,14 @@ void main() {
           final l10n = await TestUtils.englishLocalizations;
           final titleFinder = find.text(l10n.changePinScreenSuccessTitle);
           final descriptionFinder = find.text(l10n.changePinScreenSuccessDescription);
+
           expect(titleFinder, findsOneWidget);
           expect(descriptionFinder, findsOneWidget);
         },
       );
 
       testWidgets(
-        'ltc45 verify announcements of entered digits when selecting new pin',
+        'ltc45 should announce entered digits when selecting new pin',
         (tester) async {
           final mock = MockAnnouncementService();
           when(mock.announcementsEnabled).thenReturn(true);
@@ -346,7 +364,7 @@ void main() {
       );
 
       testWidgets(
-        'ltc45 verify announcements of entered digits when confirming new pin',
+        'ltc45 should announce entered digits when confirming new pin',
         (tester) async {
           final mock = MockAnnouncementService();
           when(mock.announcementsEnabled).thenReturn(true);
@@ -365,6 +383,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final l10n = await TestUtils.englishLocalizations;
+
           verify(mock.announceEnteredDigits(any, 2));
           verify(mock.announceEnteredDigits(any, 1));
           verify(mock.announce(l10n.setupSecurityScreenWCAGPinChosenAnnouncement));

@@ -34,7 +34,7 @@ void main() {
   });
 
   group('issueCardsForReview', () {
-    test('pin is forwarded to wallet core and the issued cards are returned', () async {
+    test('should forward the pin to wallet core and return the issued cards', () async {
       when(mockTypedWalletCore.issueCredentialsForReview(any)).thenAnswer(
         (_) async => const IssueCredentialsResult.ok([]),
       );
@@ -45,7 +45,7 @@ void main() {
       expect(cards, isEmpty);
     });
 
-    test('instruction error is thrown', () async {
+    test('should throw an instruction error', () async {
       const error = WalletInstructionError.blocked();
       when(mockTypedWalletCore.issueCredentialsForReview(any)).thenAnswer(
         (_) async => const IssueCredentialsResult.instructionError(error: error),
@@ -56,7 +56,7 @@ void main() {
   });
 
   group('discloseForIssuance', () {
-    test('no issuable attestations results in no cards', () async {
+    test('should return no cards when there are no issuable attestations', () async {
       when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
           DisclosureBasedIssuanceResult.noIssuableAttestations(),
@@ -68,7 +68,7 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('cards issued for review are mapped to wallet cards', () async {
+    test('should map cards issued for review to wallet cards', () async {
       when(mockAttestationMapper.mapList([CoreMockData.attestation])).thenReturn([WalletMockData.card]);
       when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
         (_) async => const DisclosureBasedIssuanceInstructionResult.ok(
@@ -83,7 +83,7 @@ void main() {
   });
 
   group('commitIssuedCards', () {
-    test('call is forwarded to wallet core', () async {
+    test('should forward the call to wallet core', () async {
       await repository.commitIssuedCards();
 
       verify(mockTypedWalletCore.commitIssuedCredentials()).called(1);
@@ -92,7 +92,7 @@ void main() {
 
   group('ui language', () {
     for (final languageCode in ['nl', 'en']) {
-      test('active language `$languageCode` is passed on when starting issuance from offer', () async {
+      test('should pass on the active language `$languageCode` when starting issuance from offer', () async {
         when(mockActiveLocaleProvider.activeLocale).thenReturn(Locale(languageCode));
         when(mockTypedWalletCore.startIssuanceFromOffer(any, any)).thenAnswer(
           (_) async => const IssuanceStartResult.authorizationUrl('https://example.org/auth'),
@@ -103,7 +103,7 @@ void main() {
         verify(mockTypedWalletCore.startIssuanceFromOffer('https://example.org/offer', languageCode)).called(1);
       });
 
-      test('active language `$languageCode` is passed on when continuing disclosure based issuance', () async {
+      test('should pass on the active language `$languageCode` when continuing disclosure based issuance', () async {
         when(mockActiveLocaleProvider.activeLocale).thenReturn(Locale(languageCode));
         when(mockTypedWalletCore.continueDisclosureBasedIssuance(any, any, any)).thenAnswer(
           (_) async => const DisclosureBasedIssuanceInstructionResult.ok(

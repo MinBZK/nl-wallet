@@ -13,7 +13,7 @@ import '../../test_util/test_utils.dart';
 import 'issuance_screen_test.dart';
 
 void main() {
-  testGoldens('ltc5 RequestDetailsContent Light', (tester) async {
+  testGoldens('ltc5 RequestDetailsContent light', (tester) async {
     // Test the _buildContent UI with valid issuance data
     await tester.pumpWidgetWithAppWrapper(
       const IssuanceRequestDetailsScreen().withState<IssuanceBloc, IssuanceState>(
@@ -25,10 +25,10 @@ void main() {
         ),
       ),
     );
-    await screenMatchesGolden('request_details/light');
+    await screenMatchesGolden('request_details/default.light');
   });
 
-  testGoldens('ltc5 RequestDetailsContent Dark', (tester) async {
+  testGoldens('ltc5 RequestDetailsContent dark', (tester) async {
     // Test the _buildContent UI with valid issuance data
     await tester.pumpWidgetWithAppWrapper(
       const IssuanceRequestDetailsScreen().withState<IssuanceBloc, IssuanceState>(
@@ -41,10 +41,10 @@ void main() {
       ),
       brightness: Brightness.dark,
     );
-    await screenMatchesGolden('request_details/dark');
+    await screenMatchesGolden('request_details/default.dark');
   });
 
-  testGoldens('ltc5 RequestDetailsContent Dark', (tester) async {
+  testGoldens('ltc5 RequestDetailsContent - select card sheet dark', (tester) async {
     // Test the _buildContent UI with valid issuance data
     await tester.pumpWidgetWithAppWrapper(
       const IssuanceRequestDetailsScreen().withState<IssuanceBloc, IssuanceState>(
@@ -71,7 +71,7 @@ void main() {
     await screenMatchesGolden('request_details/select_card_sheet.dark');
   });
 
-  testGoldens('ltc5 RequestDetailsError Light', (tester) async {
+  testGoldens('ltc5 RequestDetailsError light', (tester) async {
     // Test the _buildError UI with generic error state
     await tester.pumpWidgetWithAppWrapper(
       const IssuanceRequestDetailsScreen().withState<IssuanceBloc, IssuanceState>(

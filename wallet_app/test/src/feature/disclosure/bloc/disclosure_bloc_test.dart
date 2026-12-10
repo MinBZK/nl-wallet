@@ -42,14 +42,14 @@ void main() {
     when(observeCloseProximityConnectionUseCase.invoke()).thenAnswer((_) => const Stream.empty());
   });
 
-  test('initial state is correct', () {
+  test('should have the correct initial state', () {
     expect(create().state, const DisclosureInitial());
   });
 
   group('Start Disclosure', () {
     group('Same device', () {
       blocTest(
-        'when startDisclosure returns StartDisclosureReadyToDisclose for regular disclosure, the bloc emits DisclosureConfirmDataAttributes',
+        'should emit DisclosureConfirmDataAttributes when startDisclosure returns StartDisclosureReadyToDisclose for regular disclosure',
         setUp: () {
           when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
             return Result.success(emptyRequest(sessionType: .sameDevice, type: .regular));
@@ -61,7 +61,7 @@ void main() {
       );
 
       blocTest(
-        'when startDisclosure returns StartDisclosureReadyToDisclose for login type disclosure, the bloc emits DisclosureCheckOrganizationForLogin',
+        'should emit DisclosureCheckOrganizationForLogin when startDisclosure returns StartDisclosureReadyToDisclose for login type disclosure',
         setUp: () {
           when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
             return Result.success(emptyRequest(sessionType: .sameDevice, type: .login));
@@ -75,7 +75,7 @@ void main() {
 
     group('Cross device', () {
       blocTest(
-        'when startDisclosure returns StartDisclosureReadyToDisclose for regular disclosure, the bloc emits DisclosureCheckUrl',
+        'should emit DisclosureCheckUrl when startDisclosure returns StartDisclosureReadyToDisclose for regular disclosure',
         setUp: () {
           when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
             return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -87,7 +87,7 @@ void main() {
       );
 
       blocTest(
-        'when startDisclosure returns StartDisclosureReadyToDisclose for login type disclosure, the bloc emits DisclosureCheckUrl',
+        'should emit DisclosureCheckUrl when startDisclosure returns StartDisclosureReadyToDisclose for login type disclosure',
         setUp: () {
           when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
             return Result.success(emptyRequest(sessionType: .crossDevice, type: .login));
@@ -100,7 +100,7 @@ void main() {
     });
 
     blocTest(
-      'when startDisclosure returns StartDisclosureMissingAttributes, the bloc emits DisclosureMissingAttributes',
+      'should emit DisclosureMissingAttributes when startDisclosure returns StartDisclosureMissingAttributes',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(missingAttributesRequest(sessionType: .crossDevice));
@@ -112,7 +112,7 @@ void main() {
     );
 
     blocTest(
-      'startDisclosure is called with isQrCode set to true',
+      'should call startDisclosure with isQrCode set to true',
       setUp: () => when(
         startDisclosureUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
@@ -123,7 +123,7 @@ void main() {
     );
 
     blocTest(
-      'startDisclosure is called with isQrCode set to false',
+      'should call startDisclosure with isQrCode set to false',
       setUp: () => when(
         startDisclosureUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
@@ -136,7 +136,7 @@ void main() {
 
   group('Navigation & Flow', () {
     blocTest(
-      'when the user continues regular disclosure after checking the organization based on StartDisclosureReadyToDisclose, the bloc emits DisclosureConfirmDataAttributes',
+      'should emit DisclosureConfirmDataAttributes when the user continues regular disclosure after checking the organization based on StartDisclosureReadyToDisclose',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -146,14 +146,14 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
       },
       expect: () => [isA<DisclosureCheckUrl>(), isA<DisclosureConfirmDataAttributes>()],
     );
 
     blocTest(
-      'when the user continues login type disclosure after checking the organization based on StartDisclosureReadyToDisclose, the bloc emits DisclosureConfirmPin',
+      'should emit DisclosureConfirmPin when the user continues login type disclosure after checking the organization based on StartDisclosureReadyToDisclose',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .sameDevice, type: .login));
@@ -163,7 +163,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
       },
       expect: () => [
@@ -173,7 +173,7 @@ void main() {
     );
 
     blocTest(
-      'when the user opts to share the requested attributes, the bloc emits DisclosureConfirmPin',
+      'should emit DisclosureConfirmPin when the user opts to share the requested attributes',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -183,16 +183,16 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
         bloc.add(const DisclosureShareRequestedCardsApproved());
       },
-      skip: 2,
       expect: () => [isA<DisclosureConfirmPin>()],
+      skip: 2,
     );
 
     blocTest(
-      'when the user confirms the pin, the bloc emits DisclosureSuccess (regular)',
+      'should emit DisclosureSuccess (regular) when the user confirms the pin',
       setUp: () {
         when(getMostRecentWalletEventUseCase.invoke()).thenAnswer((_) async => WalletMockData.disclosureEvent);
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
@@ -203,12 +203,11 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosurePinConfirmed());
       },
-      skip: 3,
       expect: () => [
         isA<DisclosureSuccess>().having(
           (it) => it.style,
@@ -216,10 +215,11 @@ void main() {
           SuccessStyle.regular,
         ),
       ],
+      skip: 3,
     );
 
     blocTest(
-      'when the user confirms the pin, the bloc emits DisclosureSuccess (login)',
+      'should emit DisclosureSuccess (login) when the user confirms the pin',
       setUp: () {
         when(getMostRecentWalletEventUseCase.invoke()).thenAnswer((_) async => WalletMockData.disclosureEvent);
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
@@ -230,18 +230,18 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosurePinConfirmed(returnUrl: 'https://example.org'));
       },
-      skip: 2,
       expect: () => [
         isA<DisclosureSuccess>().having((it) => it.style, 'login type success', SuccessStyle.login),
       ],
+      skip: 2,
     );
 
     blocTest(
-      'when the user confirms the pin for same device without a return url, the bloc emits DisclosureSuccess (same device - no return url)',
+      'should emit DisclosureSuccess (same device - no return url) when the user confirms the pin for same device without a return url',
       setUp: () {
         when(getMostRecentWalletEventUseCase.invoke()).thenAnswer((_) async => WalletMockData.disclosureEvent);
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
@@ -252,11 +252,10 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosurePinConfirmed(returnUrl: null));
       },
-      skip: 2,
       expect: () => [
         isA<DisclosureSuccess>().having(
           (it) => it.style,
@@ -264,10 +263,11 @@ void main() {
           SuccessStyle.sameDeviceNoReturnUrl,
         ),
       ],
+      skip: 2,
     );
 
     blocTest(
-      'when the user confirms the pin, the bloc emits DisclosureSuccess (close_proximity)',
+      'should emit DisclosureSuccess (close_proximity) when the user confirms the pin',
       setUp: () {
         when(getMostRecentWalletEventUseCase.invoke()).thenAnswer((_) async => WalletMockData.disclosureEvent);
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
@@ -279,7 +279,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.closeProximity()));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosurePinConfirmed());
       },
@@ -295,7 +295,7 @@ void main() {
     );
 
     blocTest(
-      'when user presses back from the DisclosureConfirmDataAttributes state, the bloc emits DisclosureCheckUrl ',
+      'should emit DisclosureCheckUrl when user presses back from the DisclosureConfirmDataAttributes state',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -305,7 +305,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
         bloc.add(const DisclosureBackPressed());
       },
@@ -321,7 +321,7 @@ void main() {
     );
 
     blocTest(
-      'when user presses back from the DisclosureConfirmPin state, the bloc emits DisclosureConfirmDataAttributes ',
+      'should emit DisclosureConfirmDataAttributes when user presses back from the DisclosureConfirmPin state',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -331,12 +331,11 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosureBackPressed());
       },
-      skip: 1,
       expect: () => [
         isA<DisclosureConfirmDataAttributes>(),
         isA<DisclosureConfirmPin>(),
@@ -346,10 +345,11 @@ void main() {
           isTrue,
         ),
       ],
+      skip: 1,
     );
 
     blocTest(
-      'when user presses back from the DisclosureConfirmPin state for login type disclosure, the bloc emits DisclosureCheckOrganizationForLogin',
+      'should emit DisclosureCheckOrganizationForLogin when user presses back from the DisclosureConfirmPin state for login type disclosure',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .sameDevice, type: .login));
@@ -359,7 +359,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosureBackPressed());
       },
@@ -377,7 +377,7 @@ void main() {
 
   group('Card Selection', () {
     blocTest(
-      'card selection state is maintained when navigating back and forth between CheckUrl and ConfirmDataAttributes',
+      'should maintain the card selection state when navigating back and forth between CheckUrl and ConfirmDataAttributes',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(
@@ -399,11 +399,11 @@ void main() {
       act: (bloc) async {
         // 1. Start session → CheckUrl
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 2. Approve URL → ConfirmDataAttributes (initial state with default selection)
         bloc.add(const DisclosureUrlApproved());
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 3. Update selection of "disclosureCardRequestMultiCard"
         expect(
@@ -418,11 +418,11 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 4. Press back → CheckUrl
         bloc.add(const DisclosureBackPressed());
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 5. Approve URL again → ConfirmDataAttributes (should preserve selection)
         bloc.add(const DisclosureUrlApproved());
@@ -451,7 +451,7 @@ void main() {
     );
 
     blocTest(
-      'card selection state is maintained when navigating back from ConfirmPin to ConfirmDataAttributes',
+      'should maintain the card selection state when navigating back from ConfirmPin to ConfirmDataAttributes',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(
@@ -473,11 +473,11 @@ void main() {
       act: (bloc) async {
         // 1. Start session → CheckUrl
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 2. Approve URL → ConfirmDataAttributes (initial state with default selection)
         bloc.add(const DisclosureUrlApproved());
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 3. Update selection of "disclosureCardRequestMultiCard"
         expect(
@@ -492,15 +492,15 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 4. Proceed to ConfirmPin
         bloc.add(const DisclosureShareRequestedCardsApproved());
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
 
         // 5. Press back → ConfirmDataAttributes
         bloc.add(const DisclosureBackPressed());
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
       },
       expect: () {
         return [
@@ -528,7 +528,7 @@ void main() {
 
   group('Stopping & Cancelling', () {
     blocTest(
-      'when the user stops disclosure while checking the organization for ready to disclose, the bloc emits DisclosureStopped and cancels disclosure',
+      'should emit DisclosureStopped and cancels disclosure when the user stops disclosure while checking the organization for ready to disclose',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -538,7 +538,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureStopRequested());
       },
       expect: () => [isA<DisclosureCheckUrl>(), isA<DisclosureLoadInProgress>(), isA<DisclosureStopped>()],
@@ -546,14 +546,14 @@ void main() {
     );
 
     blocTest(
-      'when BLoC receives DisclosureCancelRequested event, the active session is cancelled',
+      'should cancel the active session when the BLoC receives a DisclosureCancelRequested event',
       build: create,
       act: (bloc) => bloc.add(const DisclosureCancelRequested()),
       verify: (bloc) => verify(cancelActiveSessionUseCase.invoke()).called(1),
     );
 
     blocTest(
-      'when the user stops disclosure while checking the organization for missing attributes, the bloc emits DisclosureStopped and cancels disclosure',
+      'should emit DisclosureStopped and cancels disclosure when the user stops disclosure while checking the organization for missing attributes',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(missingAttributesRequest(sessionType: .crossDevice));
@@ -563,7 +563,7 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureStopRequested());
       },
       expect: () => [
@@ -575,7 +575,7 @@ void main() {
     );
 
     blocTest(
-      'when the user leaves feedback when stopping, the bloc emits DisclosureLeftFeedback and disclosure is cancelled',
+      'should emit DisclosureLeftFeedback and disclosure is cancelled when the user leaves feedback when stopping',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .crossDevice, type: .regular));
@@ -585,19 +585,19 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.qrScan('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureReportPressed(option: ReportingOption.impersonatingOrganization));
       },
-      verify: (bloc) => verify(cancelActiveSessionUseCase.invoke()).called(greaterThan(0)),
       expect: () => [
         isA<DisclosureCheckUrl>(),
         isA<DisclosureLoadInProgress>(),
         isA<DisclosureLeftFeedback>(),
       ],
+      verify: (bloc) => verify(cancelActiveSessionUseCase.invoke()).called(greaterThan(0)),
     );
 
     blocTest(
-      'when disclosure is stopped and a returnUrl is provided, this returnUrl is available inside the stopped state',
+      'should make the returnUrl available inside the stopped state when disclosure is stopped and a returnUrl is provided',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .sameDevice, type: .login));
@@ -607,7 +607,7 @@ void main() {
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureStopRequested());
       },
       expect: () => [
@@ -624,7 +624,7 @@ void main() {
 
   group('Error Handling', () {
     blocTest(
-      'when startDisclosure fails, emit generic error',
+      'should emit generic error when startDisclosure fails',
       setUp: () => when(
         startDisclosureUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
@@ -637,7 +637,7 @@ void main() {
     );
 
     blocTest(
-      'when startDisclosure fails with network issue, emit DisclosureNetworkError(hasInternet: true)',
+      'should emit DisclosureNetworkError(hasInternet: true) when startDisclosure fails with network issue',
       setUp: () => when(
         startDisclosureUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(NetworkError(hasInternet: true, sourceError: 'test'))),
@@ -651,17 +651,16 @@ void main() {
     );
 
     blocTest(
-      'when startDisclosure fails with network issue and there is no internet, emit DisclosureNetworkError(hasInternet: false)',
+      'should emit DisclosureNetworkError(hasInternet: false) when startDisclosure fails with network issue and there is no internet',
       setUp: () {
         when(
           startDisclosureUseCase.invoke(any),
         ).thenAnswer((_) async => const Result.error(NetworkError(hasInternet: false, sourceError: 'test')));
         when(CoreErrorExtension.networkRepository.hasInternet()).thenAnswer((realInvocation) async {
-          await Future.delayed(const Duration(milliseconds: 100));
+          await pumpEventQueue();
           return false;
         });
       },
-      wait: const Duration(milliseconds: 150),
       build: create,
       act: (bloc) => bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink(''))),
       verify: (bloc) {
@@ -672,10 +671,10 @@ void main() {
     );
 
     blocTest(
-      'when a network error occurs while the user confirms the pin, the bloc emits DisclosureNetworkError',
+      'should emit DisclosureNetworkError when a network error occurs while the user confirms the pin',
       setUp: () {
         when(CoreErrorExtension.networkRepository.hasInternet()).thenAnswer((realInvocation) async {
-          await Future.delayed(const Duration(milliseconds: 100));
+          await pumpEventQueue();
           return false;
         });
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
@@ -686,18 +685,17 @@ void main() {
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
         // Give the bloc 25ms to process the previous event
-        await Future.delayed(const Duration(milliseconds: 25));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
         bloc.add(const DisclosureShareRequestedCardsApproved());
         bloc.add(const DisclosureConfirmPinFailed(error: NetworkError(hasInternet: false, sourceError: 'test')));
       },
-      wait: const Duration(milliseconds: 150),
-      skip: 4,
       expect: () => [isA<DisclosureError>().having((it) => it.error, 'Network error', isA<NetworkError>())],
+      skip: 4,
     );
 
     blocTest(
-      'when a CoreDisclosureSourceMismatchError(isCrossDevice=true) is thrown, emit the DisclosureExternalScannerError',
+      'should emit the DisclosureExternalScannerError when a CoreDisclosureSourceMismatchError(isCrossDevice=true) is thrown',
       setUp: () => when(startDisclosureUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.error(
           ExternalScannerError(
@@ -714,7 +712,7 @@ void main() {
     );
 
     blocTest(
-      'when a CoreExpiredSessionError is thrown when starting disclosure, emit DisclosureSessionExpired',
+      'should emit DisclosureSessionExpired when a CoreExpiredSessionError is thrown when starting disclosure',
       setUp: () => when(startDisclosureUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.error(
           SessionError(state: SessionState.expired, canRetry: true, sourceError: 'test'),
@@ -731,16 +729,16 @@ void main() {
     );
 
     blocTest(
-      'when a CoreExpiredSessionError is thrown when accepting disclosure, emit DisclosureSessionExpired',
+      'should emit DisclosureSessionExpired when a CoreExpiredSessionError is thrown when accepting disclosure',
       setUp: () => when(startDisclosureUseCase.invoke(any)).thenAnswer(
         (_) async => Result.success(emptyRequest(sessionType: .crossDevice, type: .regular)),
       ),
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(const Duration(milliseconds: 20));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
-        await Future.delayed(const Duration(milliseconds: 20));
+        await pumpEventQueue();
         bloc.add(
           const DisclosureConfirmPinFailed(
             error: SessionError(
@@ -770,7 +768,7 @@ void main() {
     );
 
     blocTest(
-      'when a CoreGenericError with a returnUrl is thrown, the bloc emits a GenericError that contains this returnUrl',
+      'should emit a GenericError that contains this returnUrl when a CoreGenericError with a returnUrl is thrown',
       setUp: () {
         return when(startDisclosureUseCase.invoke(any)).thenAnswer(
           (_) async => const Result.error(
@@ -791,16 +789,16 @@ void main() {
     );
 
     blocTest(
-      'when a CoreSessionCancelledError is thrown when accepting disclosure, emit DisclosureCancelledSessionError',
+      'should emit DisclosureCancelledSessionError when a CoreSessionCancelledError is thrown when accepting disclosure',
       setUp: () => when(startDisclosureUseCase.invoke(any)).thenAnswer(
         (_) async => Result.success(emptyRequest(sessionType: .crossDevice, type: .regular)),
       ),
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(const Duration(milliseconds: 20));
+        await pumpEventQueue();
         bloc.add(const DisclosureUrlApproved());
-        await Future.delayed(const Duration(milliseconds: 20));
+        await pumpEventQueue();
         bloc.add(
           const DisclosureConfirmPinFailed(
             error: SessionError(
@@ -830,7 +828,7 @@ void main() {
     );
 
     blocTest(
-      'when a RelyingPartyError is thrown, emit DisclosureRelyingPartyError',
+      'should emit DisclosureRelyingPartyError when a RelyingPartyError is thrown',
       setUp: () => when(startDisclosureUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.error(
           RelyingPartyError(
@@ -861,7 +859,7 @@ void main() {
     });
 
     blocTest(
-      'when session started with closeProximity, it observes ble events and emits DisclosureConfirmDataAttributes',
+      'should observe ble events and emit DisclosureConfirmDataAttributes when the session started with closeProximity',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(
@@ -883,7 +881,7 @@ void main() {
     );
 
     blocTest(
-      'when ble disconnected, emits DisclosureCloseProximityDisconnected',
+      'should emit DisclosureCloseProximityDisconnected when ble disconnected',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(
@@ -902,7 +900,7 @@ void main() {
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         bleEventController.add(const BleDisconnected());
       },
       expect: () => [
@@ -913,7 +911,7 @@ void main() {
     );
 
     blocTest(
-      'when ble error occurs, handles as application error',
+      'should handle a ble error as application error',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(
@@ -931,7 +929,7 @@ void main() {
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.deeplink('')));
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         bleEventController.add(const BleError(CoreGenericError('test')));
       },
       expect: () => [
@@ -942,7 +940,7 @@ void main() {
     );
 
     blocTest(
-      'when close proximity disconnected error occurs, emits DisclosureCloseProximityDisconnected',
+      'should emit DisclosureCloseProximityDisconnected when close proximity disconnected error occurs',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .closeProximity, type: .regular));
@@ -951,9 +949,9 @@ void main() {
       build: create,
       act: (bloc) async {
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.closeProximity()));
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         bloc.add(const DisclosureShareRequestedCardsApproved());
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         bloc.add(
           const DisclosureConfirmPinFailed(
             error: CloseProximityDisconnectedError(
@@ -971,7 +969,7 @@ void main() {
     );
 
     blocTest(
-      'proximity events are ignored when state is DisclosureSuccess',
+      'should ignore proximity events when state is DisclosureSuccess',
       build: create,
       seed: () => DisclosureSuccess(relyingParty: WalletMockData.organization, isCrossDevice: false),
       act: (bloc) => bloc.add(const DisclosureCloseProximityEventReceived(BleDisconnected())),
@@ -980,7 +978,7 @@ void main() {
     );
 
     blocTest(
-      'proximity events are ignored when state is an ErrorState',
+      'should ignore proximity events when state is an ErrorState',
       build: create,
       seed: () => const DisclosureError(error: GenericError('test', sourceError: 'test')),
       act: (bloc) => bloc.add(const DisclosureCloseProximityEventReceived(BleDisconnected())),
@@ -989,7 +987,7 @@ void main() {
     );
 
     blocTest(
-      'proximity events are ignored after pin validation started',
+      'should ignore proximity events after pin validation started',
       setUp: () {
         when(startDisclosureUseCase.invoke(any)).thenAnswer((_) async {
           return Result.success(emptyRequest(sessionType: .closeProximity, type: .regular));
@@ -1000,16 +998,16 @@ void main() {
       act: (bloc) async {
         // Trigger session start
         bloc.add(const DisclosureSessionStarted(StartDisclosureRequest.closeProximity()));
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         // Move to confirm pin page
         bloc.add(const DisclosureShareRequestedCardsApproved());
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         // Pretend user has entered a PIN
         bloc.add(const DisclosurePinValidationStarted());
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         // Trigger a disconnect event (should be ignored as user already entered PIN)
         bleEventController.add(const BleDisconnected());
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         // Notify BLoC about pin confirmation, triggering final success state
         bloc.add(const DisclosurePinConfirmed());
       },

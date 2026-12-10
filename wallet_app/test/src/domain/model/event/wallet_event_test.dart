@@ -5,7 +5,7 @@ import 'package:wallet/src/util/extension/string_extension.dart';
 import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  test('DeletionEvent', () {
+  test('should compare DeletionEvents and expose shared attributes', () {
     final event = WalletEvent.deletion(
       dateTime: DateTime(2024),
       status: EventStatus.success,
@@ -21,12 +21,13 @@ void main() {
       status: EventStatus.success,
       card: WalletMockData.card,
     );
+
     expect(event, identicalEvent);
     expect(event, isNot(equals(differentEvent)));
     expect(event.sharedAttributes, WalletMockData.card.attributes);
   });
 
-  test('DisclosureEvent', () {
+  test('should compare DisclosureEvents and expose shared attributes', () {
     final event = WalletEvent.disclosure(
       dateTime: DateTime(2024),
       status: EventStatus.success,
@@ -51,11 +52,12 @@ void main() {
       cards: [WalletMockData.card],
       type: DisclosureType.login,
     );
+
     expect(event, identicalEvent);
     expect(event, isNot(equals(differentEvent)));
   });
 
-  test('IssuanceEvent', () {
+  test('should compare IssuanceEvents and expose shared attributes', () {
     final event = WalletEvent.issuance(
       dateTime: DateTime(2024),
       status: EventStatus.success,
@@ -74,11 +76,12 @@ void main() {
       card: WalletMockData.card,
       eventType: IssuanceEventType.cardIssued,
     );
+
     expect(event, identicalEvent);
     expect(event, isNot(equals(differentEvent)));
   });
 
-  test('SignEvent', () {
+  test('should compare SignEvents and expose shared attributes', () {
     final event = WalletEvent.sign(
       dateTime: DateTime(2024),
       status: EventStatus.success,
@@ -97,6 +100,7 @@ void main() {
       relyingParty: WalletMockData.organization,
       document: WalletMockData.document,
     );
+
     expect(event, identicalEvent);
     expect(event, isNot(equals(differentEvent)));
   });

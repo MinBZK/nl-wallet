@@ -10,35 +10,35 @@ void main() {
   const kGoldenSize = Size(50, 50);
 
   group('goldens', () {
-    testGoldens('back button visible', (tester) async {
+    testGoldens('back button visible light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AnimatedVisibilityBackButton(visible: true),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('animated_visibility_back_button/light');
+      await screenMatchesGolden('animated_visibility_back_button/default.light');
     });
-    testGoldens('back button invisible', (tester) async {
+    testGoldens('back button invisible light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AnimatedVisibilityBackButton(visible: false),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('animated_visibility_back_button/light.invisible');
+      await screenMatchesGolden('animated_visibility_back_button/invisible.light');
     });
-    testGoldens('back button dark visible', (tester) async {
+    testGoldens('back button visible dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AnimatedVisibilityBackButton(visible: true),
         brightness: Brightness.dark,
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('animated_visibility_back_button/dark');
+      await screenMatchesGolden('animated_visibility_back_button/default.dark');
     });
-    testGoldens('back button dark invisible', (tester) async {
+    testGoldens('back button invisible dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AnimatedVisibilityBackButton(visible: false),
         brightness: Brightness.dark,
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('animated_visibility_back_button/dark.invisible');
+      await screenMatchesGolden('animated_visibility_back_button/invisible.dark');
     });
   });
 }

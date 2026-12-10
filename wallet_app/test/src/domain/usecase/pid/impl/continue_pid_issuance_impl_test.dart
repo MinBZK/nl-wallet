@@ -16,35 +16,35 @@ void main() {
     usecase = ContinuePidIssuanceUseCaseImpl(mockRepo);
   });
 
-  group('PidIssuance Status Verification', () {
-    test('PidIssuanceSuccess is emitted when the repository succeeds', () async {
-      const samplePidIssuanceUri = 'https://example.org';
-      when(mockRepo.continuePidIssuance(samplePidIssuanceUri)).thenAnswer((_) async {});
+  test('should return success when the repository succeeds', () async {
+    const samplePidIssuanceUri = 'https://example.org';
+    when(mockRepo.continuePidIssuance(samplePidIssuanceUri)).thenAnswer((_) async {});
 
-      final result = await usecase.invoke(samplePidIssuanceUri);
-      expect(result.hasError, isFalse);
-      verify(mockRepo.continuePidIssuance(samplePidIssuanceUri)).called(1);
-    });
+    final result = await usecase.invoke(samplePidIssuanceUri);
 
-    test('PidIssuanceError is emitted with the thrown redirectError', () async {
-      const samplePidIssuanceUri = 'https://example.org';
-      when(mockRepo.continuePidIssuance(samplePidIssuanceUri)).thenAnswer(
-        (_) async => throw const CoreRedirectUriError(
-          'expected error',
-          redirectError: RedirectError.accessDenied,
-        ),
-      );
+    expect(result.hasError, isFalse);
+    verify(mockRepo.continuePidIssuance(samplePidIssuanceUri)).called(1);
+  });
 
-      final result = await usecase.invoke(samplePidIssuanceUri);
-      expect(result.hasError, isTrue);
-      expect(
-        result.error,
-        isA<RedirectUriError>().having(
-          (error) => error.redirectError,
-          'type is accessDenied',
-          RedirectError.accessDenied,
-        ),
-      );
-    });
+  test('should emit PidIssuanceError with the thrown redirectError', () async {
+    const samplePidIssuanceUri = 'https://example.org';
+    when(mockRepo.continuePidIssuance(samplePidIssuanceUri)).thenAnswer(
+      (_) async => throw const CoreRedirectUriError(
+        'expected error',
+        redirectError: RedirectError.accessDenied,
+      ),
+    );
+
+    final result = await usecase.invoke(samplePidIssuanceUri);
+
+    expect(result.hasError, isTrue);
+    expect(
+      result.error,
+      isA<RedirectUriError>().having(
+        (error) => error.redirectError,
+        'type is accessDenied',
+        RedirectError.accessDenied,
+      ),
+    );
   });
 }

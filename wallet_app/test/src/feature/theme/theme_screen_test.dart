@@ -11,33 +11,35 @@ import '../../test_util/test_utils.dart';
 void main() {
   setUp(TestUtils.mockSensorsPlugin);
 
-  group('verify all tabs can be rendered', () {
-    testWidgets('button styles tab is shown', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
-      await tester.tap(find.text('Buttons'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ButtonStylesTab), findsOneWidget);
-    });
+  testWidgets('should show the button styles tab', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
+    await tester.tap(find.text('Buttons'));
+    await tester.pumpAndSettle();
 
-    testWidgets('text styles tab is shown', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
-      await tester.tap(find.text('TextStyles'));
-      await tester.pumpAndSettle();
-      expect(find.byType(TextStylesTab), findsOneWidget);
-    });
+    expect(find.byType(ButtonStylesTab), findsOneWidget);
+  });
 
-    testWidgets('color styles tab is shown', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
-      await tester.tap(find.text('Colors'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ColorStylesTab), findsOneWidget);
-    });
+  testWidgets('should show the text styles tab', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
+    await tester.tap(find.text('TextStyles'));
+    await tester.pumpAndSettle();
 
-    testWidgets('other styles tab is shown', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
-      await tester.tap(find.text('Other'));
-      await tester.pumpAndSettle();
-      expect(find.byType(OtherStylesTab), findsOneWidget);
-    });
+    expect(find.byType(TextStylesTab), findsOneWidget);
+  });
+
+  testWidgets('should show the color styles tab', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
+    await tester.tap(find.text('Colors'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ColorStylesTab), findsOneWidget);
+  });
+
+  testWidgets('should show the other styles tab', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(const ThemeScreen());
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OtherStylesTab), findsOneWidget);
   });
 }

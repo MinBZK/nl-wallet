@@ -16,24 +16,27 @@ void main() {
     usecase = AcceptDisclosureUseCaseImpl(mockRepo, []);
   });
 
-  test('when acceptDisclosure throws, result is error', () async {
+  test('should result in an error when acceptDisclosure throws', () async {
     when(mockRepo.acceptDisclosure(any, any)).thenAnswer((_) async => throw const CoreGenericError('expected error'));
     final result = await usecase.invoke('123123');
+
     expect(result.hasError, isTrue);
   });
 
-  test('when acceptDisclosure returns instruction error, result is error', () async {
+  test('should result in an error when acceptDisclosure returns an instruction error', () async {
     when(mockRepo.acceptDisclosure(any, any)).thenThrow(
       const WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
     );
     final result = await usecase.invoke('123123');
+
     expect(result.hasError, isTrue);
     expect(result.error, isA<CheckPinError>());
   });
 
-  test('when acceptDisclosure succeeds, result is ok', () async {
+  test('should result in ok when acceptDisclosure succeeds', () async {
     when(mockRepo.acceptDisclosure(any, any)).thenAnswer((_) async => 'https://example.org');
     final result = await usecase.invoke('123123');
+
     expect(result.hasError, isFalse);
     expect(result.value, 'https://example.org');
   });

@@ -17,7 +17,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Light',
+      'Icon, Label, Subtitle - Compact - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -34,7 +34,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Horizontal - Light',
+      'Icon, Label, Subtitle - Horizontal - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -51,7 +51,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Vertical - Light',
+      'Icon, Label, Subtitle - Vertical - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -68,7 +68,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Light - Scaled x3',
+      'Icon, Label, Subtitle - Compact - 3x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -81,12 +81,12 @@ void main() {
           brightness: Brightness.light,
           textScaleSize: 3,
         );
-        await screenMatchesGolden('list_item/icon.label.subtitle.compact.light.scaled');
+        await screenMatchesGolden('list_item/icon.label.subtitle.compact.light.3x');
       },
     );
 
     testGoldens(
-      'Image, Long Label, Long Subtitle - Horizontal - Light',
+      'Image, Long Label, Long Subtitle - Horizontal - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           ListItem(
@@ -105,7 +105,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Dark',
+      'Icon, Label, Subtitle - Compact - dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -122,7 +122,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Horizontal - Dark',
+      'Icon, Label, Subtitle - Horizontal - dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -139,7 +139,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Vertical - Dark',
+      'Icon, Label, Subtitle - Vertical - dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -156,7 +156,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Top Divider - Light',
+      'Icon, Label, Subtitle - Compact - Top Divider - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -174,7 +174,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Bottom Divider - Light',
+      'Icon, Label, Subtitle - Compact - Bottom Divider - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -192,7 +192,7 @@ void main() {
     );
 
     testGoldens(
-      'Icon, Label, Subtitle - Compact - Both Dividers - Light',
+      'Icon, Label, Subtitle - Compact - Both Dividers - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ListItem(
@@ -210,7 +210,7 @@ void main() {
     );
 
     testGoldens(
-      'Multi item (different styles)',
+      'Multi item (different styles) dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           Column(
@@ -247,7 +247,7 @@ void main() {
   });
 
   testGoldens(
-    'No Icon, Label, Subtitle - Compact - Light',
+    'No Icon, Label, Subtitle - Compact - light',
     (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ListItem(
@@ -264,7 +264,7 @@ void main() {
   );
 
   testGoldens(
-    'No Icon, Label, Subtitle - Horizontal - Light',
+    'No Icon, Label, Subtitle - Horizontal - light',
     (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ListItem(
@@ -281,7 +281,7 @@ void main() {
   );
 
   testGoldens(
-    'No Icon, Label, Subtitle - Vertical - Light',
+    'No Icon, Label, Subtitle - Vertical - light',
     (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ListItem(
@@ -298,7 +298,7 @@ void main() {
   );
 
   testGoldens(
-    'Icon, Label, Subtitle & Button - Vertical - Light',
+    'Icon, Label, Subtitle & Button - Vertical - light',
     (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ListItem(
@@ -319,7 +319,7 @@ void main() {
   );
 
   testGoldens(
-    'Icon, Label, Subtitle & Button - Vertical - Light & Focused',
+    'Icon, Label, Subtitle & Button - Vertical - & Focused light',
     (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ListItem(
@@ -337,11 +337,12 @@ void main() {
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
+
       await screenMatchesGolden('list_item/icon.label.subtitle.button.vertical.light.focused');
     },
   );
 
-  testWidgets('Verify compact constructor uses CompactListItem', (WidgetTester tester) async {
+  testWidgets('should use CompactListItem for the compact constructor', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ListItem.compact(
         label: Text('Label'),
@@ -354,7 +355,7 @@ void main() {
     expect(find.byType(VerticalListItem), findsNothing);
   });
 
-  testWidgets('Verify horizontal constructor uses HorizontalListItem', (WidgetTester tester) async {
+  testWidgets('should use HorizontalListItem for the horizontal constructor', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ListItem.horizontal(
         label: Text('Label'),
@@ -367,7 +368,7 @@ void main() {
     expect(find.byType(VerticalListItem), findsNothing);
   });
 
-  testWidgets('Verify vertical constructor uses VerticalListItem', (WidgetTester tester) async {
+  testWidgets('should use VerticalListItem for the vertical constructor', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ListItem.vertical(
         label: Text('Label'),

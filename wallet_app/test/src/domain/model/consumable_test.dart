@@ -2,22 +2,25 @@ import 'package:test/test.dart';
 import 'package:wallet/src/domain/model/consumable.dart';
 
 void main() {
-  test('unconsumed value should be available', () {
+  test('should make an unconsumed value available', () {
     const value = 'test';
     final wrapped = Consumable(value);
+
     expect(value, wrapped.value);
   });
 
-  test('consumed value should return null after consuming', () {
+  test('should return null for a consumed value after consuming', () {
     const value = 'test';
     final wrapped = Consumable(value);
     wrapped.value; // consume the value
+
     expect(wrapped.value, null);
   });
 
-  test('peeking value should not consume it', () {
+  test('should not consume a value when peeking', () {
     const value = 'test';
     final wrapped = Consumable(value);
+
     expect(value, wrapped.peek());
     expect(value, wrapped.value);
   });
