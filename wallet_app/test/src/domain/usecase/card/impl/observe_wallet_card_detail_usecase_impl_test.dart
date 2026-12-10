@@ -81,83 +81,82 @@ void main() {
     verifyNever(mockWalletEventRepository.readMostRecentIssuanceEvent(mockCard.attestationId!, EventStatus.success));
   }
 
-  group('invoke', () {
-    test('card detail usecase should enrich card data through event repository', () async {
-      // Emit cards through the stream to simulate real-time updates
-      mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
+  test('should enrich card data through the event repository', () async {
+    // Emit cards through the stream to simulate real-time updates
+    mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
 
-      // Execute the use case and capture the result
-      final detail = await usecase.invoke(mockCard.attestationId!).first;
+    // Execute the use case and capture the result
+    final detail = await usecase.invoke(mockCard.attestationId!).first;
 
-      // Assert the output combines card with correct events
-      expect(detail, mockDetail);
+    // Assert the output combines card with correct events
+    expect(detail, mockDetail);
 
-      // Verify repositories were consulted for the events
-      verifyHistoryRead(1);
-    });
+    // Verify repositories were consulted for the events
+    verifyHistoryRead(1);
+  });
 
-    test('history is not read while the wallet is locked', () async {
-      mockLockedStream.add(true);
-      mockWalletCardsStream.add([mockCard]);
+  test('should not read history while the wallet is locked', () async {
+    mockLockedStream.add(true);
+    mockWalletCardsStream.add([mockCard]);
 
-      final details = <WalletCardDetail>[];
-      final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
-      await pumpEventQueue();
+    final details = <WalletCardDetail>[];
+    final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
+    await pumpEventQueue();
 
-      expect(details, isEmpty);
-      verifyNoHistoryRead();
-      await subscription.cancel();
-    });
+    expect(details, isEmpty);
+    verifyNoHistoryRead();
+    await subscription.cancel();
+  });
 
-    test('card detail is refreshed once the wallet is unlocked', () async {
-      mockLockedStream.add(true);
-      mockWalletCardsStream.add([mockCard]);
+  test('should refresh the card detail once the wallet is unlocked', () async {
+    mockLockedStream.add(true);
+    mockWalletCardsStream.add([mockCard]);
 
-      final details = <WalletCardDetail>[];
-      final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
-      await pumpEventQueue();
-      mockLockedStream.add(false);
-      await pumpEventQueue();
+    final details = <WalletCardDetail>[];
+    final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
+    await pumpEventQueue();
+    mockLockedStream.add(false);
+    await pumpEventQueue();
 
-      expect(details, [mockDetail]);
-      verifyHistoryRead(1);
-      await subscription.cancel();
-    });
+    expect(details, [mockDetail]);
+    verifyHistoryRead(1);
+    await subscription.cancel();
+  });
 
-    test('card updates received while the wallet is locked do not read history', () async {
-      mockWalletCardsStream.add([mockCard]);
+  test('should not read history for card updates received while the wallet is locked', () async {
+    mockWalletCardsStream.add([mockCard]);
 
-      final details = <WalletCardDetail>[];
-      final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
-      await pumpEventQueue();
-      verifyHistoryRead(1);
-      clearInteractions(mockWalletEventRepository);
+    final details = <WalletCardDetail>[];
+    final subscription = usecase.invoke(mockCard.attestationId!).listen(details.add);
+    await pumpEventQueue();
+    verifyHistoryRead(1);
+    clearInteractions(mockWalletEventRepository);
 
-      mockLockedStream.add(true);
-      await pumpEventQueue();
-      mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
-      await pumpEventQueue();
+    mockLockedStream.add(true);
+    await pumpEventQueue();
+    mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
+    await pumpEventQueue();
 
-      expect(details, [mockDetail]);
-      verifyNoHistoryRead();
-      await subscription.cancel();
-    });
+    expect(details, [mockDetail]);
+    verifyNoHistoryRead();
+    await subscription.cancel();
+  });
 
-    test('history is not read after the subscription is cancelled', () async {
-      mockWalletCardsStream.add([mockCard]);
+  test('should not read history after the subscription is cancelled', () async {
+    mockWalletCardsStream.add([mockCard]);
 
-      final subscription = usecase.invoke(mockCard.attestationId!).listen(null);
-      await pumpEventQueue();
-      verifyHistoryRead(1);
-      clearInteractions(mockWalletEventRepository);
+    final subscription = usecase.invoke(mockCard.attestationId!).listen(null);
+    await pumpEventQueue();
+    verifyHistoryRead(1);
+    clearInteractions(mockWalletEventRepository);
 
-      await subscription.cancel();
-      mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
-      await pumpEventQueue();
+    await subscription.cancel();
+    mockWalletCardsStream.add([WalletMockData.altCard, mockCard]);
+    await pumpEventQueue();
 
-      verifyNoHistoryRead();
-      expect(mockWalletCardsStream.hasListener, isFalse);
-    });
+    verifyNoHistoryRead();
+
+    expect(mockWalletCardsStream.hasListener, isFalse);
   });
 
   group('pid', () {
@@ -210,30 +209,33 @@ void main() {
       mockWalletCardsStream.add([visiblePid, otherCard]);
     });
 
-    test('disclosure of only the hidden pid is exposed', () async {
+    test('should expose the disclosure when only the hidden pid was shared', () async {
       stubDisclosure(hiddenPid, newer);
       final detail = await usecase.invoke('sd-jwt').first;
+
       expect(detail.card, visiblePid);
       expect(detail.mostRecentSuccessfulDisclosure, newer);
     });
 
-    test('newest disclosure is exposed when the hidden pid was shared last', () async {
+    test('should expose the newest disclosure when the hidden pid was shared last', () async {
       stubDisclosure(visiblePid, older);
       stubDisclosure(hiddenPid, newer);
+
       expect((await usecase.invoke('sd-jwt').first).mostRecentSuccessfulDisclosure, newer);
     });
 
-    test('newest disclosure is exposed when the visible pid was shared last', () async {
+    test('should expose the newest disclosure when the visible pid was shared last', () async {
       stubDisclosure(visiblePid, newer);
       stubDisclosure(hiddenPid, older);
+
       expect((await usecase.invoke('sd-jwt').first).mostRecentSuccessfulDisclosure, newer);
     });
 
-    test('no disclosure is exposed when no pid was shared', () async {
+    test('should expose no disclosure when no pid was shared', () async {
       expect((await usecase.invoke('sd-jwt').first).mostRecentSuccessfulDisclosure, isNull);
     });
 
-    test('newest issuance is exposed when the hidden pid was issued last', () async {
+    test('should expose the newest issuance when the hidden pid was issued last', () async {
       final newest = issuanceAt(DateTime(2024, 1, 2), hiddenPid);
       when(
         mockWalletEventRepository.readMostRecentIssuanceEvent('sd-jwt', EventStatus.success),
@@ -241,10 +243,11 @@ void main() {
       when(
         mockWalletEventRepository.readMostRecentIssuanceEvent('mdoc', EventStatus.success),
       ).thenAnswer((_) async => newest);
+
       expect((await usecase.invoke('sd-jwt').first).mostRecentIssuance, newest);
     });
 
-    test('hidden pid is not consulted for a non-pid card', () async {
+    test('should not consult the hidden pid for a non-pid card', () async {
       stubDisclosure(hiddenPid, newer);
       expect((await usecase.invoke('other').first).mostRecentSuccessfulDisclosure, isNull);
       verifyNever(mockWalletCardRepository.readAll(filterDuplicatePids: false));

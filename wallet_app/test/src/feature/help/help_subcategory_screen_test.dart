@@ -10,7 +10,7 @@ import '../../test_util/golden_utils.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('renders subcategory title and a MenuItem for every topic', (tester) async {
+    testWidgets('should render subcategory title and a MenuItem for every topic', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         HelpSubcategoryScreen(subcategory: WalletMockData.helpIntroductionSubcategory),
       );
@@ -25,7 +25,7 @@ void main() {
       expect(find.byType(MenuItem), findsNWidgets(expectedTopics.length));
     });
 
-    testWidgets('tapping a topic pushes the helpTopicRoute', (tester) async {
+    testWidgets('should push helpTopicRoute when tapping a topic', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         HelpSubcategoryScreen(subcategory: WalletMockData.helpIntroductionSubcategory),
       );

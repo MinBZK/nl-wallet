@@ -55,7 +55,7 @@ final kSampleReadyToDiscloseResult = StartDisclosureReadyToDisclose(
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc15 DisclosureInitial Light', (tester) async {
+    testGoldens('ltc15 DisclosureInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -65,7 +65,7 @@ void main() {
       await screenMatchesGolden('initial.light');
     });
 
-    testGoldens('ltc15 DisclosureLoadInProgress Light', (tester) async {
+    testGoldens('ltc15 DisclosureLoadInProgress light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -75,7 +75,7 @@ void main() {
       await screenMatchesGolden('load_in_progress.light');
     });
 
-    testGoldens('ltc15 DisclosureCheckUrl Light', (tester) async {
+    testGoldens('ltc15 DisclosureCheckUrl light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -85,7 +85,7 @@ void main() {
       await screenMatchesGolden('check_url.light');
     });
 
-    testGoldens('ltc15 Stop Sheet Dark (on top of check organization for login)', (tester) async {
+    testGoldens('ltc15 Stop Sheet (on top of check organization for login) dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(startDisclosureResult: kSampleReadyToDiscloseResult),
@@ -105,7 +105,7 @@ void main() {
       await screenMatchesGolden('stop_sheet.login.dark');
     });
 
-    testGoldens('ltc15 Stop Sheet Dark (on top of check attributes)', (tester) async {
+    testGoldens('ltc15 Stop Sheet (on top of check attributes) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(startDisclosureResult: kSampleReadyToDiscloseResult),
@@ -125,7 +125,7 @@ void main() {
       await screenMatchesGolden('stop_sheet.confirm_attributes.light');
     });
 
-    testGoldens('ltc15 DisclosureCheckOrganizationForLogin Dark - single attribute', (tester) async {
+    testGoldens('ltc15 DisclosureCheckOrganizationForLogin - single attribute dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -141,7 +141,7 @@ void main() {
       await screenMatchesGolden('check_organization_single_attribute.dark');
     });
 
-    testGoldens('ltc15 DisclosureCheckOrganizationForLogin Dark - multiple attributes', (tester) async {
+    testGoldens('ltc15 DisclosureCheckOrganizationForLogin - multiple attributes dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -160,7 +160,7 @@ void main() {
       await screenMatchesGolden('check_organization_multiple_attributes.dark');
     });
 
-    testGoldens('ltc15 DisclosureCheckUrl Light - landscape', (tester) async {
+    testGoldens('ltc15 DisclosureCheckUrl light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -171,7 +171,7 @@ void main() {
       await screenMatchesGolden('check_url.light.landscape');
     });
 
-    testGoldens('ltc15 DisclosureGenericError Light', (tester) async {
+    testGoldens('ltc15 DisclosureGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -181,7 +181,7 @@ void main() {
       await screenMatchesGolden('generic_error.light');
     });
 
-    testGoldens('ltc15 DisclosureConfirmPin Light', (tester) async {
+    testGoldens('ltc15 DisclosureConfirmPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RepositoryProvider<AcceptDisclosureUseCase>.value(
           value: MockAcceptDisclosureUseCase(),
@@ -204,7 +204,7 @@ void main() {
       await screenMatchesGolden('confirm_pin.light');
     });
 
-    testGoldens('ltc15 DisclosureConfirmPin Light - Dutch - Small Device - 2x TextScaling (a11y)', (tester) async {
+    testGoldens('ltc15 DisclosureConfirmPin - Dutch - Small Device - 2x (a11y) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RepositoryProvider<AcceptDisclosureUseCase>.value(
           value: MockAcceptDisclosureUseCase(),
@@ -229,7 +229,7 @@ void main() {
       );
       await screenMatchesGolden('confirm_pin.light.a11y.nl');
     });
-    testGoldens('ltc15 DisclosureConfirmPin Dark - Dutch - Small Device - Landscape - 2x TextScaling (a11y)', (
+    testGoldens('ltc15 DisclosureConfirmPin - Dutch - Small Device - 2x (a11y) dark - landscape', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -258,7 +258,7 @@ void main() {
       await screenMatchesGolden('confirm_pin.dark.landscape.a11y.nl');
     });
 
-    testGoldens('ltc15 DisclosureConfirmPin Light - landscape', (tester) async {
+    testGoldens('ltc15 DisclosureConfirmPin light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RepositoryProvider<AcceptDisclosureUseCase>.value(
           value: MockAcceptDisclosureUseCase(),
@@ -282,7 +282,7 @@ void main() {
       await screenMatchesGolden('confirm_pin.light.landscape');
     });
 
-    testGoldens('ltc15 DisclosureMissingAttributes Light', (tester) async {
+    testGoldens('ltc15 DisclosureMissingAttributes light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -296,7 +296,7 @@ void main() {
       await screenMatchesGolden('missing_attributes.light');
     });
 
-    testGoldens('ltc15 DisclosureConfirmDataAttributes Dark', (tester) async {
+    testGoldens('ltc15 DisclosureConfirmDataAttributes dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -312,7 +312,7 @@ void main() {
       await screenMatchesGolden('confirm_data_attributes.dark');
     });
 
-    testGoldens('DisclosureConfirmDataAttributes - no purpose', (tester) async {
+    testGoldens('DisclosureConfirmDataAttributes - no purpose light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -327,7 +327,7 @@ void main() {
       await screenMatchesGolden('confirm_data_attributes.no_purpose.light');
     });
 
-    testGoldens('ltc15 DisclosureConfirmDataAttributes - full page', (tester) async {
+    testGoldens('ltc15 DisclosureConfirmDataAttributes - full page light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         surfaceSize: const Size(375, 1100 /* tall to fit all content */),
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -350,10 +350,10 @@ void main() {
           ),
         ],
       );
-      await screenMatchesGolden('confirm_data_attributes');
+      await screenMatchesGolden('confirm_data_attributes.light');
     });
 
-    testGoldens('ltc15 DisclosureSuccess Light', (tester) async {
+    testGoldens('ltc15 DisclosureSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -367,7 +367,7 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('ltc15 DisclosureSuccess Light (Login)', (tester) async {
+    testGoldens('ltc15 DisclosureSuccess (Login) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -382,7 +382,7 @@ void main() {
       await screenMatchesGolden('success.login.light');
     });
 
-    testGoldens('ltc15 DisclosureSuccess Light (Close Proximity)', (tester) async {
+    testGoldens('ltc15 DisclosureSuccess (Close Proximity) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -397,7 +397,7 @@ void main() {
       await screenMatchesGolden('success.close_proximity.light');
     });
 
-    testGoldens('ltc15 DisclosureSuccess Light (Same Device - No return url)', (tester) async {
+    testGoldens('ltc15 DisclosureSuccess (Same Device - No return url) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -412,7 +412,7 @@ void main() {
       await screenMatchesGolden('success.same_device.no_return_url.light');
     });
 
-    testGoldens('ltc15 DisclosureSuccess Light - with returnUrl', (tester) async {
+    testGoldens('ltc15 DisclosureSuccess - with returnUrl light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -427,7 +427,7 @@ void main() {
       await screenMatchesGolden('success.return_url.light');
     });
 
-    testGoldens('ltc15 DisclosureStopped Light', (tester) async {
+    testGoldens('ltc15 DisclosureStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -437,7 +437,7 @@ void main() {
       await screenMatchesGolden('stopped.light');
     });
 
-    testGoldens('ltc15 DisclosureStopped Dark - with return url', (tester) async {
+    testGoldens('ltc15 DisclosureStopped - with return url dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -451,7 +451,7 @@ void main() {
       await screenMatchesGolden('stopped.return_url.dark');
     });
 
-    testGoldens('ltc15 DisclosureLeftFeedback Light', (tester) async {
+    testGoldens('ltc15 DisclosureLeftFeedback light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -461,7 +461,7 @@ void main() {
       await screenMatchesGolden('left_feedback.light');
     });
 
-    testGoldens('ltc15 DisclosureCancelledSessionError Light', (tester) async {
+    testGoldens('ltc15 DisclosureCancelledSessionError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(startDisclosureResult: kSampleReadyToDiscloseResult),
@@ -473,7 +473,7 @@ void main() {
       await screenMatchesGolden('cancelled_session_error.light');
     });
 
-    testGoldens('ltc15 Disclosure Stop Sheet Light', (tester) async {
+    testGoldens('ltc15 Disclosure Stop Sheet light', (tester) async {
       // Inflate a state with showStopConfirmation = true.
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -489,7 +489,7 @@ void main() {
       await screenMatchesGolden('stop_sheet.light');
     });
 
-    testGoldens('ltc15 DisclosureSessionExpired Error Light', (tester) async {
+    testGoldens('ltc15 DisclosureSessionExpired Error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -508,7 +508,7 @@ void main() {
       await screenMatchesGolden('session_expired_error.light');
     });
 
-    testGoldens('ltc15 DisclosureExternalScannerError Error Light', (tester) async {
+    testGoldens('ltc15 DisclosureExternalScannerError Error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -520,7 +520,7 @@ void main() {
       await screenMatchesGolden('external_scanner_error.light');
     });
 
-    testGoldens('ltc15 DisclosureRelyingPartyError Error Light', (tester) async {
+    testGoldens('ltc15 DisclosureRelyingPartyError Error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -532,7 +532,7 @@ void main() {
       await screenMatchesGolden('relying_party_error.light');
     });
 
-    testGoldens('DisclosureCloseProximityDisconnected Error Light', (tester) async {
+    testGoldens('DisclosureCloseProximityDisconnected Error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -544,7 +544,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc15 history button is shown on the success page', (tester) async {
+    testWidgets('ltc15 should show the history button on the success page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -556,10 +556,11 @@ void main() {
         ),
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.disclosureSuccessPageShowHistoryCta), findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows the no internet error for DisclosureNetworkError(hasInternet=false)', (
+    testWidgets('ltc15 should show the no internet error for DisclosureNetworkError(hasInternet=false)', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -576,6 +577,7 @@ void main() {
 
       // Verify the 'no internet' checkOrgForLoginTitle is shown
       final noInternetHeadlineFinder = find.text(l10n.errorScreenNoInternetHeadline);
+
       expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'close' cta is shown
@@ -591,7 +593,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows the server error for DisclosureNetworkError(hasInternet=true)', (
+    testWidgets('ltc15 should show the server error for DisclosureNetworkError(hasInternet=true)', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -608,6 +610,7 @@ void main() {
 
       // Verify the 'no internet' checkOrgForLoginTitle is shown
       final noInternetHeadlineFinder = find.text(l10n.errorScreenServerHeadline);
+
       expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'close' cta is shown
@@ -623,7 +626,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows the generic error for CoreGenericError', (tester) async {
+    testWidgets('ltc15 should show the generic error for CoreGenericError', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -637,6 +640,7 @@ void main() {
 
       // Verify the 'something went wrong' checkOrgForLoginTitle is shown
       final headlineFinder = find.text(l10n.errorScreenGenericHeadline);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'close' cta is shown
@@ -652,7 +656,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows session expired for DisclosureSessionExpired', (tester) async {
+    testWidgets('ltc15 should show session expired for DisclosureSessionExpired', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -675,6 +679,7 @@ void main() {
 
       // Verify the 'session expired' checkOrgForLoginTitle is shown
       final headlineFinder = find.text(l10n.errorScreenSessionExpiredHeadline);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'close' cta is shown
@@ -690,7 +695,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows loading text for DisclosureInitial', (tester) async {
+    testWidgets('ltc15 should show loading text for DisclosureInitial', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -699,11 +704,12 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.disclosureLoadingTitle), findsOneWidget);
       expect(find.text(l10n.disclosureLoadingSubtitle), findsOneWidget);
     });
 
-    testWidgets('ltc15 DisclosureScreen shows loader for DisclosureLoadInProgress', (tester) async {
+    testWidgets('ltc15 should show a loader for DisclosureLoadInProgress', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
           MockDisclosureBloc(),
@@ -715,7 +721,7 @@ void main() {
     });
 
     testWidgets(
-      'DisclosureScreen navigates to OrganizationDetailScreen when show details is pressed',
+      'should navigate to OrganizationDetailScreen when show details is pressed',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -747,7 +753,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with OrganizationForLogin state shows OrganizationApprovePage with Login copy',
+      'should show OrganizationApprovePage with Login copy for the OrganizationForLogin state',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -762,6 +768,7 @@ void main() {
         );
 
         final l10n = await TestUtils.englishLocalizations;
+
         expect(find.byType(OrganizationApprovePage), findsOneWidget);
         final loginTitle = l10n.organizationApprovePageLoginTitle(WalletMockData.organization.displayName);
         expect(find.text(loginTitle), findsOneWidget);
@@ -769,7 +776,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with OrganizationForLogin navigates to LoginDetailScreen when show details is pressed',
+      'should navigate to LoginDetailScreen when show details is pressed for OrganizationForLogin',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -801,6 +808,7 @@ void main() {
         final l10n = await TestUtils.englishLocalizations;
         await tester.tap(find.text(l10n.organizationApprovePageMoreInfoLoginCta));
         await tester.pumpAndSettle();
+
         expect(find.byType(LoginDetailScreen), findsOneWidget);
         expect(find.textContaining(WalletMockData.organization.displayName), findsWidgets);
         expect(find.text(l10n.privacySectionTitle), findsOneWidget);
@@ -809,7 +817,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with DisclosureMissingAttributes displays the missing attributes in details sheet',
+      'should display the missing attributes in the details sheet for DisclosureMissingAttributes',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -836,7 +844,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with DisclosureConfirmDataAttributes displays the attributes',
+      'should display the attributes for DisclosureConfirmDataAttributes',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -859,7 +867,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with DisclosureConfirmPin shows the PinKeyboard',
+      'should show the PinKeyboard for DisclosureConfirmPin',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -879,7 +887,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen with DisclosureStopped shows the stopped page',
+      'should show the stopped page for DisclosureStopped',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
@@ -893,7 +901,7 @@ void main() {
     );
 
     testWidgets(
-      'DisclosureScreen shows DisclosureStopSheet when stop is pressed',
+      'should show DisclosureStopSheet when stop is pressed',
       (tester) async {
         final mockDisclosureBloc = MockDisclosureBloc(startDisclosureResult: kSampleReadyToDiscloseResult);
         await tester.pumpWidgetWithAppWrapper(

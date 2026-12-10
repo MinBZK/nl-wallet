@@ -16,15 +16,12 @@ void main() {
     usecase = GetPidRenewalUrlUseCaseImpl(mockRepo);
   });
 
-  group('PidRenewal Url', () {
-    test('pid renewal url should be fetched through the Repository', () async {
-      // Setup: Mock url response
-      when(mockRepo.getPidRenewalUrl()).thenAnswer((_) async => _kMockUrl);
-      // Act: Invoke the use case to fetch the PID renewal url
-      final url = await usecase.invoke();
-      // Verify: repo called and expected url returned
-      verify(mockRepo.getPidRenewalUrl());
-      expect(url.value, _kMockUrl);
-    });
+  test('should fetch the pid renewal url through the Repository', () async {
+    when(mockRepo.getPidRenewalUrl()).thenAnswer((_) async => _kMockUrl);
+
+    final url = await usecase.invoke();
+
+    verify(mockRepo.getPidRenewalUrl());
+    expect(url.value, _kMockUrl);
   });
 }

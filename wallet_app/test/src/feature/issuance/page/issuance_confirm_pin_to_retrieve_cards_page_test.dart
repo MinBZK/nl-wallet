@@ -18,7 +18,7 @@ void main() {
           onConfirmWithPinFailed: (_, _) {},
         ),
       );
-      await screenMatchesGolden('issuance_confirm_pin_to_retrieve_cards/light');
+      await screenMatchesGolden('issuance_confirm_pin_to_retrieve_cards/default.light');
     });
 
     testGoldens('Confirm page dark', (tester) async {
@@ -30,12 +30,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('issuance_confirm_pin_to_retrieve_cards/dark');
+      await screenMatchesGolden('issuance_confirm_pin_to_retrieve_cards/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('renders the correct title', (tester) async {
+    testWidgets('should render the correct title', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinToRetrieveCardsPage(

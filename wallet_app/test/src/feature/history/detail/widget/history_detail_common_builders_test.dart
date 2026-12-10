@@ -11,7 +11,7 @@ import '../../../../mocks/wallet_mock_data.dart';
 import '../../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('buildStatusHeader', (WidgetTester tester) async {
+  testWidgets('should build the status header', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildStatusHeader(
@@ -23,11 +23,12 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.byType(WalletEventStatusHeader), findsOneWidget);
     expect(find.text(l10n.historyDetailScreenIssuanceCardExpiredTitle), findsOneWidget);
   });
 
-  testWidgets('buildPurpose', (WidgetTester tester) async {
+  testWidgets('should build the purpose', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildPurpose(
@@ -39,11 +40,12 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.historyDetailScreenPurposeTitle), findsOneWidget);
     expect(find.text(WalletMockData.disclosureEvent.purpose.testValue), findsOneWidget);
   });
 
-  testWidgets('buildPurpose is hidden when purpose is empty', (WidgetTester tester) async {
+  testWidgets('should hide the purpose when the purpose is empty', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildPurpose(
@@ -55,10 +57,11 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.historyDetailScreenPurposeTitle), findsNothing);
   });
 
-  testWidgets('buildPurpose is hidden when purpose text is blank', (WidgetTester tester) async {
+  testWidgets('should hide the purpose when the purpose text is blank', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildPurpose(
@@ -70,10 +73,11 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.historyDetailScreenPurposeTitle), findsNothing);
   });
 
-  testWidgets('buildSharedAttributes', (WidgetTester tester) async {
+  testWidgets('should build the shared attributes', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildSharedAttributes(
@@ -85,13 +89,14 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.byType(SharedAttributesCard), findsNWidgets(WalletMockData.disclosureEvent.cards.length));
     expect(find.text(l10n.historyDetailScreenSharedAttributesTitle), findsOneWidget);
     final totalNrOfAttributes = WalletMockData.disclosureEvent.sharedAttributes.length;
     expect(find.textContaining(totalNrOfAttributes.toString()), findsOneWidget);
   });
 
-  testWidgets('buildRequestedAttributes', (WidgetTester tester) async {
+  testWidgets('should build the requested attributes', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildRequestedAttributes(
@@ -103,13 +108,14 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.byType(SharedAttributesCard), findsNWidgets(WalletMockData.disclosureEvent.cards.length));
     expect(find.text(l10n.requestDetailsScreenAttributesTitle), findsOneWidget);
     final totalNrOfAttributes = WalletMockData.disclosureEvent.sharedAttributes.length;
     expect(find.textContaining(totalNrOfAttributes.toString()), findsOneWidget);
   });
 
-  testWidgets('buildPolicy', (WidgetTester tester) async {
+  testWidgets('should build the policy', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildPolicy(
@@ -121,11 +127,12 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.privacySectionTitle), findsOneWidget);
     expect(find.text(l10n.privacySectionCta), findsOneWidget);
   });
 
-  testWidgets('buildPolicy hides the section without a privacy policy url', (WidgetTester tester) async {
+  testWidgets('should hide the policy section without a privacy policy url', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildPolicy(
@@ -137,11 +144,12 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.privacySectionTitle), findsNothing);
     expect(find.byType(Divider), findsNothing);
   });
 
-  testWidgets('buildAboutOrganization', (WidgetTester tester) async {
+  testWidgets('should build the about organization section', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildAboutOrganization(
@@ -153,10 +161,11 @@ void main() {
     );
 
     final orgDisplayName = WalletMockData.disclosureEvent.relyingParty.displayName;
+
     expect(find.textContaining(orgDisplayName), findsOneWidget);
   });
 
-  testWidgets('buildShowDetails', (WidgetTester tester) async {
+  testWidgets('should build the show details section', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (context) => RequestDetailCommonBuilders.buildShowDetails(
@@ -168,10 +177,11 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.historyDetailScreenShowDetailsCta), findsOneWidget);
   });
 
-  testWidgets('buildReportIssue', (WidgetTester tester) async {
+  testWidgets('should build the report issue section', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(
       _WidgetTestWrapper(
         widgetBuilder: (c) => RequestDetailCommonBuilders.buildReportIssue(c, side: DividerSide.bottom),
@@ -179,6 +189,7 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.historyDetailScreenReportIssueCta), findsOneWidget);
   });
 }

@@ -8,7 +8,7 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc43 Light Test', (tester) async {
+    testGoldens('ltc43 Test light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedByUpdateScreen(),
       );
@@ -17,7 +17,7 @@ void main() {
       await screenMatchesGolden('blocked.light');
     });
 
-    testGoldens('ltc43 Dark Test', (tester) async {
+    testGoldens('ltc43 Test dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedByUpdateScreen(),
         brightness: Brightness.dark,
@@ -29,7 +29,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc43 Title is shown', (tester) async {
+    testWidgets('ltc43 should show the title', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppBlockedByUpdateScreen(),
       );
@@ -37,6 +37,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
 
       final titleFinder = find.textContaining(l10n.appBlockedByUpdateScreenTitle, findRichText: true);
+
       expect(titleFinder, findsOneWidget);
     });
   });

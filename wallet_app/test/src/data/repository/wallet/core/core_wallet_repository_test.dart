@@ -43,11 +43,11 @@ void main() {
   });
 
   group('locked state', () {
-    test('locked defaults to true', () async {
+    test('should default locked to true', () async {
       expect(await repo.isLockedStream.first, true);
     });
 
-    test('locked state is updated when unlocked', () async {
+    test('should update the locked state when unlocked', () async {
       // Setup to make sure wallet is registered and can be unlocked
       await repo.createWallet(_kValidPin);
       await repo.lockWallet();
@@ -56,7 +56,7 @@ void main() {
       await repo.unlockWallet(_kValidPin);
     });
 
-    test('locked state is updated when locked', () async {
+    test('should update the locked state when locked', () async {
       // Setup to make sure wallet is registered and can is unlocked
       await repo.createWallet(_kValidPin);
 
@@ -64,45 +64,46 @@ void main() {
       await repo.lockWallet();
     });
 
-    test('locked state is not updated when incorrect pin is provided', () async {
+    test('should not update the locked state when an incorrect pin is provided', () async {
       unawaited(expectLater(repo.isLockedStream, emitsInOrder([true])));
       await repo.createWallet('invalid');
     });
 
-    test('unlocking is not possible when not registered', () async {
+    test('should not be possible to unlock when not registered', () async {
       expect(() => repo.unlockWallet(_kValidPin), throwsStateError);
     });
   });
 
   group('registered state', () {
-    test('registered state defaults to false', () async {
+    test('should default the registered state to false', () async {
       final registered = await repo.isRegistered();
       expect(registered, false);
     });
-    test('registered is true after wallet creation', () async {
+    test('should be registered after wallet creation', () async {
       await repo.createWallet(_kValidPin);
 
       final registered = await repo.isRegistered();
+
       expect(registered, true);
     });
   });
 
   group('wallet creation', () {
-    test('wallet is unlocked after registration', () async {
+    test('should be unlocked after registration', () async {
       unawaited(expectLater(repo.isLockedStream, emitsInOrder([true, false])));
       await repo.createWallet(_kValidPin);
     });
   });
 
   group('reset wallet', () {
-    test('wallet reset is passed on to core', () async {
+    test('should pass a wallet reset on to core', () async {
       await repo.resetWallet();
       verify(core.resetWallet()).called(1);
     });
   });
 
   group('leftover attempts', () {
-    test('result exposes correct amount of leftover pin attempts', () async {
+    test('should expose the correct amount of leftover pin attempts in the result', () async {
       await repo.createWallet(_kValidPin);
       await repo.lockWallet();
 
@@ -122,21 +123,23 @@ void main() {
         ),
       );
       final result = await repo.unlockWallet('invalid');
+
       expect(result, expected);
     });
 
-    test('when locking fails, the app exits', () async {
+    test('should exit the app when locking fails', () async {
       await repo.createWallet(_kValidPin);
       when(core.lockWallet()).thenAnswer((realInvocation) async => throw 'failed to lock');
       var exitCodeUsed = -1;
       repo.exit = (code) => exitCodeUsed = code;
       await repo.lockWallet();
+
       expect(exitCodeUsed, 1);
     });
   });
 
   group('contains pid', () {
-    test('when wallet contains pid the method returns true', () async {
+    test('should return true when the wallet contains pid', () async {
       const samplePidCard = AttestationPresentation(
         identity: AttestationIdentity.fixed(id: '0'),
         attestationType: 'pid',
@@ -148,29 +151,33 @@ void main() {
       );
       when(core.observeCards()).thenAnswer((_) => Stream.value([samplePidCard]));
       final result = await repo.containsPid();
+
       expect(result, isTrue);
     });
 
-    test('when wallet does not contain pid the method returns false', () async {
+    test('should return false when the wallet does not contain pid', () async {
       when(core.observeCards()).thenAnswer((_) => Stream.value([]));
       final result = await repo.containsPid();
+
       expect(result, isFalse);
     });
   });
 
-  test('call to unlockWalletWithBiometrics is passed through to the core', () async {
+  test('should pass unlockWalletWithBiometrics through to the core', () async {
     when(core.isRegistered()).thenAnswer((_) async => true);
     await repo.unlockWalletWithBiometrics();
+
     verify(core.unlockWithBiometrics()).called(1);
   });
 
-  test('call to unlockWalletWithBiometrics throws when not registered', () async {
+  test('should throw when calling unlockWalletWithBiometrics while not registered', () async {
     await expectLater(() async => repo.unlockWalletWithBiometrics(), throwsA(isA<StateError>()));
   });
 
-  test('when observeCards returns an empty stream it will return false and not get stuck', () async {
+  test('should return false and not get stuck when observeCards returns an empty stream', () async {
     when(core.isRegistered()).thenAnswer((_) async => true);
     when(core.observeCards()).thenAnswer((_) => PublishSubject());
+
     await expectLater(await repo.containsPid(), isFalse);
   });
 }

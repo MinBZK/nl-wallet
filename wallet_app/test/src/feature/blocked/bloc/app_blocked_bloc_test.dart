@@ -14,68 +14,62 @@ void main() {
     mockGetWalletStateUseCase = MockGetWalletStateUseCase();
   });
 
-  group('AppBlockedBloc', () {
-    blocTest<AppBlockedBloc, AppBlockedState>(
-      'emits [AppBlockedInitial, AppBlockedByUser] when reason is userRequest',
-      build: () => AppBlockedBloc(mockGetWalletStateUseCase),
-      act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.userRequest)),
-      wait: const Duration(milliseconds: 500),
-      expect: () => [
-        AppBlockedInitial(),
-        const AppBlockedByUser(),
-      ],
-    );
+  blocTest<AppBlockedBloc, AppBlockedState>(
+    'should emit [AppBlockedInitial, AppBlockedByUser] when reason is userRequest',
+    build: () => AppBlockedBloc(mockGetWalletStateUseCase),
+    act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.userRequest)),
+    expect: () => [
+      AppBlockedInitial(),
+      const AppBlockedByUser(),
+    ],
+  );
 
-    blocTest<AppBlockedBloc, AppBlockedState>(
-      'emits [AppBlockedInitial, AppBlockedByAdmin] when reason is adminRequest',
-      setUp: () {
-        when(mockGetWalletStateUseCase.invoke()).thenAnswer(
-          (_) async => const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
-        );
-      },
-      build: () => AppBlockedBloc(mockGetWalletStateUseCase),
-      act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.adminRequest)),
-      wait: const Duration(milliseconds: 500),
-      expect: () => [
-        AppBlockedInitial(),
-        const AppBlockedByAdmin(
-          WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
-        ),
-      ],
-      verify: (_) => verify(mockGetWalletStateUseCase.invoke()).called(1),
-    );
+  blocTest<AppBlockedBloc, AppBlockedState>(
+    'should emit [AppBlockedInitial, AppBlockedByAdmin] when reason is adminRequest',
+    setUp: () {
+      when(mockGetWalletStateUseCase.invoke()).thenAnswer(
+        (_) async => const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
+      );
+    },
+    build: () => AppBlockedBloc(mockGetWalletStateUseCase),
+    act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.adminRequest)),
+    expect: () => [
+      AppBlockedInitial(),
+      const AppBlockedByAdmin(
+        WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
+      ),
+    ],
+    verify: (_) => verify(mockGetWalletStateUseCase.invoke()).called(1),
+  );
 
-    blocTest<AppBlockedBloc, AppBlockedState>(
-      'emits [AppBlockedInitial, AppBlockedByAdmin] when reason is unknown',
-      setUp: () {
-        when(mockGetWalletStateUseCase.invoke()).thenAnswer(
-          (_) async => const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
-        );
-      },
-      build: () => AppBlockedBloc(mockGetWalletStateUseCase),
-      act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.unknown)),
-      wait: const Duration(milliseconds: 500),
-      expect: () => [
-        AppBlockedInitial(),
-        const AppBlockedByAdmin(
-          WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
-        ),
-      ],
-      verify: (_) => verify(mockGetWalletStateUseCase.invoke()).called(1),
-    );
+  blocTest<AppBlockedBloc, AppBlockedState>(
+    'should emit [AppBlockedInitial, AppBlockedByAdmin] when reason is unknown',
+    setUp: () {
+      when(mockGetWalletStateUseCase.invoke()).thenAnswer(
+        (_) async => const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
+      );
+    },
+    build: () => AppBlockedBloc(mockGetWalletStateUseCase),
+    act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.unknown)),
+    expect: () => [
+      AppBlockedInitial(),
+      const AppBlockedByAdmin(
+        WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: true),
+      ),
+    ],
+    verify: (_) => verify(mockGetWalletStateUseCase.invoke()).called(1),
+  );
 
-    blocTest<AppBlockedBloc, AppBlockedState>(
-      'emits [AppBlockedInitial, AppBlockedError] when getWalletStateUseCase throws',
-      setUp: () {
-        when(mockGetWalletStateUseCase.invoke()).thenThrow(Exception('Wallet not blocked'));
-      },
-      build: () => AppBlockedBloc(mockGetWalletStateUseCase),
-      act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.adminRequest)),
-      wait: const Duration(milliseconds: 500),
-      expect: () => [
-        AppBlockedInitial(),
-        const AppBlockedError(),
-      ],
-    );
-  });
+  blocTest<AppBlockedBloc, AppBlockedState>(
+    'should emit [AppBlockedInitial, AppBlockedError] when getWalletStateUseCase throws',
+    setUp: () {
+      when(mockGetWalletStateUseCase.invoke()).thenThrow(Exception('Wallet not blocked'));
+    },
+    build: () => AppBlockedBloc(mockGetWalletStateUseCase),
+    act: (bloc) => bloc.add(const AppBlockedLoadTriggered(reason: RevocationReason.adminRequest)),
+    expect: () => [
+      AppBlockedInitial(),
+      const AppBlockedError(),
+    ],
+  );
 }

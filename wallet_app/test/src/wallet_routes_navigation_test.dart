@@ -115,28 +115,26 @@ import 'mocks/wallet_mock_data.dart';
 import 'mocks/wallet_mocks.dart';
 
 void main() {
-  group('WalletRoutes Navigation', () {
-    final allRoutes = WalletRoutes.allRoutes;
+  final allRoutes = WalletRoutes.allRoutes;
 
-    for (final routeName in allRoutes) {
-      testWidgets('should pump $routeName without errors', (tester) async {
-        final arguments = _getMockArgumentsForRoute(routeName);
-        final settings = RouteSettings(name: routeName, arguments: arguments);
+  for (final routeName in allRoutes) {
+    testWidgets('should pump $routeName without errors', (tester) async {
+      final arguments = _getMockArgumentsForRoute(routeName);
+      final settings = RouteSettings(name: routeName, arguments: arguments);
 
-        final route = WalletRoutes.routeFactory(settings);
+      final route = WalletRoutes.routeFactory(settings);
 
-        await tester.pumpWidgetWithAppWrapper(
-          Builder(builder: (route as MaterialPageRoute).builder),
-          providers: _getRequiredProviders(),
-        );
+      await tester.pumpWidgetWithAppWrapper(
+        Builder(builder: (route as MaterialPageRoute).builder),
+        providers: _getRequiredProviders(),
+      );
 
-        // Basic verification that the route pumped something
-        if (route.settings.name != WalletRoutes.splashRoute) {
-          expect(find.byType(Scaffold, skipOffstage: false), findsAny);
-        }
-      });
-    }
-  });
+      // Basic verification that the route pumped something
+      if (route.settings.name != WalletRoutes.splashRoute) {
+        expect(find.byType(Scaffold, skipOffstage: false), findsAny);
+      }
+    });
+  }
 }
 
 Object? _getMockArgumentsForRoute(String routeName) {

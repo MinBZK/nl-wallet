@@ -47,7 +47,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light',
+      'ErrorDetailsSheet light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ErrorDetailsSheet()
@@ -56,12 +56,13 @@ void main() {
           surfaceSize: kGoldenSize,
         );
         await tester.pumpAndSettle();
-        await screenMatchesGolden('error_details_sheet/light');
+
+        await screenMatchesGolden('error_details_sheet/default.light');
       },
     );
 
     testGoldens(
-      'light - with application error',
+      'with application error light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           ErrorDetailsSheet(
@@ -75,12 +76,13 @@ void main() {
           surfaceSize: const Size(350, 320),
         );
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('error_details_sheet/application_error.light');
       },
     );
 
     testGoldens(
-      'light - with technical error details',
+      'with technical error details light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ErrorDetailsSheet(
@@ -95,12 +97,13 @@ void main() {
           surfaceSize: const Size(350, 420),
         );
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('error_details_sheet/technical_error_details.light');
       },
     );
 
     testGoldens(
-      'dark',
+      'ErrorDetailsSheet dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ErrorDetailsSheet()
@@ -110,13 +113,14 @@ void main() {
           brightness: Brightness.dark,
         );
         await tester.pumpAndSettle();
-        await screenMatchesGolden('error_details_sheet/dark');
+
+        await screenMatchesGolden('error_details_sheet/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('version widgets are visible', (tester) async {
+    testWidgets('should show the version widgets', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ErrorDetailsSheet()
             .withDependency<GetVersionStringUseCase>((c) => getVersionStringUseCase)
@@ -127,12 +131,13 @@ void main() {
       final stringVersionFinder = find.byType(StringVersionText);
       final osVersionFinder = find.byType(OsVersionText);
       final configVersionFinder = find.byType(ConfigVersionText);
+
       expect(stringVersionFinder, findsOneWidget);
       expect(osVersionFinder, findsOneWidget);
       expect(configVersionFinder, findsOneWidget);
     });
 
-    testWidgets('technical error details are shown when enabled', (tester) async {
+    testWidgets('should show technical error details when enabled', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ErrorDetailsSheet(
               error: GenericError(
@@ -150,7 +155,7 @@ void main() {
       expect(find.textContaining('data: {key: value}', findRichText: true), findsOneWidget);
     });
 
-    testWidgets('technical error details are hidden when disabled', (tester) async {
+    testWidgets('should hide technical error details when disabled', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ErrorDetailsSheet(
               error: GenericError(
@@ -170,7 +175,7 @@ void main() {
       expect(find.textContaining('(CoreGenericError)', findRichText: true), findsNothing);
     });
 
-    testWidgets('non-core source errors are described with their message', (tester) async {
+    testWidgets('should describe non-core source errors with their message', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ErrorDetailsSheet(
               error: GenericError('Raw error message', sourceError: Exception('Some exception message')),

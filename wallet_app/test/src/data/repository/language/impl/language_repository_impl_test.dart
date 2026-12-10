@@ -22,6 +22,7 @@ void main() {
     test('should emit updated locale when it is set', () async {
       const nlLocale = Locale('nl');
       const enLocale = Locale('en');
+
       expect(languageRepository.preferredLocale, emitsInOrder([isNull, nlLocale, enLocale]));
       await languageRepository.setPreferredLocale(nlLocale);
       await languageRepository.setPreferredLocale(enLocale);
@@ -30,6 +31,7 @@ void main() {
     test('should not emit null locale if locale was previously set', () async {
       const nlLocale = Locale('nl');
       await languageRepository.setPreferredLocale(nlLocale);
+
       expect(languageRepository.preferredLocale, emitsInOrder([nlLocale]));
     });
   });

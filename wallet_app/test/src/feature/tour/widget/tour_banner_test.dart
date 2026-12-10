@@ -11,18 +11,18 @@ const tourBannerSize = Size(390, 76);
 void main() {
   group('goldens', () {
     testGoldens(
-      'light',
+      'TourBanner light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const TourBanner(),
           surfaceSize: tourBannerSize,
         );
-        await screenMatchesGolden('light');
+        await screenMatchesGolden('default.light');
       },
     );
 
     testGoldens(
-      'light focused',
+      'focused light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const TourBanner(),
@@ -30,36 +30,37 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('focused.light');
+
+        await screenMatchesGolden('default.light.focused');
       },
     );
 
     testGoldens(
-      'light scaled',
+      'TourBanner 2x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const TourBanner(),
           surfaceSize: const Size(390, 208),
           textScaleSize: 2,
         );
-        await screenMatchesGolden('scaled.light');
+        await screenMatchesGolden('default.light.2x');
       },
     );
 
     testGoldens(
-      'dark',
+      'TourBanner dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const TourBanner(),
           brightness: Brightness.dark,
           surfaceSize: tourBannerSize,
         );
-        await screenMatchesGolden('dark');
+        await screenMatchesGolden('default.dark');
       },
     );
 
     testGoldens(
-      'dark focused',
+      'focused dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const TourBanner(),
@@ -68,18 +69,20 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('focused.dark');
+
+        await screenMatchesGolden('default.dark.focused');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('ltc14 banner shows title', (tester) async {
+    testWidgets('ltc14 should show the title in the banner', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourBanner(),
       );
       final l10n = await TestUtils.englishLocalizations;
       final widgetFinder = find.text(l10n.tourBannerTitle);
+
       expect(widgetFinder, findsOneWidget);
     });
   });

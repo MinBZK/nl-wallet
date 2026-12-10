@@ -7,57 +7,59 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 
 void main() {
-  group('WalletEventTitleFormatter', () {
-    testWidgets('DeletionEvent returns the card title', (tester) async {
-      late String formatted;
-      await tester.pumpWidgetWithAppWrapper(
-        Builder(
-          builder: (context) {
-            formatted = WalletEventTitleFormatter.format(context, WalletMockData.deletionEvent);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(formatted, WalletMockData.card.title.testValue);
-    });
+  testWidgets('should return the card title for DeletionEvent', (tester) async {
+    late String formatted;
+    await tester.pumpWidgetWithAppWrapper(
+      Builder(
+        builder: (context) {
+          formatted = WalletEventTitleFormatter.format(context, WalletMockData.deletionEvent);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
 
-    testWidgets('DisclosureEvent returns the relying party display name', (tester) async {
-      late String formatted;
-      await tester.pumpWidgetWithAppWrapper(
-        Builder(
-          builder: (context) {
-            formatted = WalletEventTitleFormatter.format(context, WalletMockData.disclosureEvent);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(formatted, WalletMockData.organization.displayName);
-    });
+    expect(formatted, WalletMockData.card.title.testValue);
+  });
 
-    testWidgets('IssuanceEvent returns the card title', (tester) async {
-      late String formatted;
-      await tester.pumpWidgetWithAppWrapper(
-        Builder(
-          builder: (context) {
-            formatted = WalletEventTitleFormatter.format(context, WalletMockData.issuanceEvent);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(formatted, WalletMockData.card.title.testValue);
-    });
+  testWidgets('should return the relying party display name for DisclosureEvent', (tester) async {
+    late String formatted;
+    await tester.pumpWidgetWithAppWrapper(
+      Builder(
+        builder: (context) {
+          formatted = WalletEventTitleFormatter.format(context, WalletMockData.disclosureEvent);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
 
-    testWidgets('SignEvent returns the relying party display name', (tester) async {
-      late String formatted;
-      await tester.pumpWidgetWithAppWrapper(
-        Builder(
-          builder: (context) {
-            formatted = WalletEventTitleFormatter.format(context, WalletMockData.signEvent);
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      expect(formatted, WalletMockData.organization.displayName);
-    });
+    expect(formatted, WalletMockData.organization.displayName);
+  });
+
+  testWidgets('should return the card title for IssuanceEvent', (tester) async {
+    late String formatted;
+    await tester.pumpWidgetWithAppWrapper(
+      Builder(
+        builder: (context) {
+          formatted = WalletEventTitleFormatter.format(context, WalletMockData.issuanceEvent);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+
+    expect(formatted, WalletMockData.card.title.testValue);
+  });
+
+  testWidgets('should return the relying party display name for SignEvent', (tester) async {
+    late String formatted;
+    await tester.pumpWidgetWithAppWrapper(
+      Builder(
+        builder: (context) {
+          formatted = WalletEventTitleFormatter.format(context, WalletMockData.signEvent);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+
+    expect(formatted, WalletMockData.organization.displayName);
   });
 }

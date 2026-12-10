@@ -16,7 +16,7 @@ class MockCardDataBloc extends MockBloc<CardDataEvent, CardDataState> implements
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc25 CardDataLoadSuccess Light', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -26,7 +26,7 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess Dark', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -37,7 +37,7 @@ void main() {
       await screenMatchesGolden('success.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - validSoon', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - validSoon dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -47,10 +47,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.valid.soon');
+      await screenMatchesGolden('status.valid.soon.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - valid', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - valid dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -60,10 +60,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.valid');
+      await screenMatchesGolden('status.valid.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - expiresSoon', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - expiresSoon dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -73,10 +73,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.expires.soon');
+      await screenMatchesGolden('status.expires.soon.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - expired', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - expired dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -86,10 +86,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.expired');
+      await screenMatchesGolden('status.expired.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - revoked', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - revoked dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -97,10 +97,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.revoked');
+      await screenMatchesGolden('status.revoked.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - corrupted', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - corrupted dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -108,10 +108,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.corrupted');
+      await screenMatchesGolden('status.corrupted.dark');
     });
 
-    testGoldens('ltc25 CardDataLoadSuccess status - undetermined', (tester) async {
+    testGoldens('ltc25 CardDataLoadSuccess status - undetermined dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -119,10 +119,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('status.undetermined');
+      await screenMatchesGolden('status.undetermined.dark');
     });
 
-    testGoldens('ltc25 CardDataInitial state', (tester) async {
+    testGoldens('ltc25 CardDataInitial state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -132,7 +132,7 @@ void main() {
       await screenMatchesGolden('initial.light');
     });
 
-    testGoldens('ltc25 CardDataLoadInProgress state', (tester) async {
+    testGoldens('ltc25 CardDataLoadInProgress state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -142,7 +142,7 @@ void main() {
       await screenMatchesGolden('loading.light');
     });
 
-    testGoldens('ltc25 CardDataLoadFailure state', (tester) async {
+    testGoldens('ltc25 CardDataLoadFailure state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -154,7 +154,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc25 card title is visible', (tester) async {
+    testWidgets('ltc25 should show the card title', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -170,12 +170,13 @@ void main() {
       final valueFinder = find.text(
         AttributeValueFormatter.formatWithLocale(const Locale('en'), WalletMockData.textDataAttribute.value),
       );
+
       expect(titleFinder, findsAtLeastNWidgets(1));
       expect(labelFinder, findsOneWidget);
       expect(valueFinder, findsOneWidget);
     });
 
-    testWidgets('ltc25 error is rendered when card cant be loaded', (tester) async {
+    testWidgets('ltc25 should render an error when the card cant be loaded', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -187,11 +188,14 @@ void main() {
 
       final errorFinder = find.text(l10n.errorScreenGenericDescription);
       final ctaFinder = find.text(l10n.generalRetry);
+
       expect(errorFinder, findsAtLeastNWidgets(1));
       expect(ctaFinder, findsOneWidget);
     });
 
-    testWidgets('revoked status is exposed as one labelled announcement, not by icon and colour only', (tester) async {
+    testWidgets('should expose the revoked status as one labelled announcement, not by icon and colour only', (
+      tester,
+    ) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardDataScreen(cardTitle: 'Card Title').withState<CardDataBloc, CardDataState>(
           MockCardDataBloc(),
@@ -202,6 +206,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
 
       final statusSemantics = tester.getSemantics(find.text(l10n.cardStatusMetadataCardDataScreenRevoked));
+
       expect(
         statusSemantics,
         matchesSemantics(

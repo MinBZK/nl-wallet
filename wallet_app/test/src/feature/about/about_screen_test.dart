@@ -31,7 +31,7 @@ void main() {
           RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
         ],
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc28 about light - landscape', (tester) async {
@@ -43,7 +43,7 @@ void main() {
         ],
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('light.landscape');
+      await screenMatchesGolden('default.light.landscape');
     });
 
     testGoldens('ltc28 about dark', (tester) async {
@@ -55,12 +55,12 @@ void main() {
           RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
         ],
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc28 about the app title is visible', (tester) async {
+    testWidgets('ltc28 should show the about the app title', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
@@ -70,10 +70,11 @@ void main() {
 
       // Validate that the widget exists
       final widgetFinder = find.text(l10n.aboutScreenTitle);
+
       expect(widgetFinder, findsOneWidget);
     });
 
-    testWidgets('ltc28 only the url in the description is exposed as a link', (tester) async {
+    testWidgets('ltc28 should expose only the url in the description as a link', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
@@ -85,6 +86,7 @@ void main() {
 
       final url = l10n.aboutScreenDescriptionLink;
       final linkFinder = find.semantics.byFlag(SemanticsFlag.isLink);
+
       expect(linkFinder, findsOne);
       final link = linkFinder.evaluate().single;
       expect(link, isSemantics(label: url, isLink: true, isButton: false, hasTapAction: true));
@@ -97,7 +99,7 @@ void main() {
       semanticsHandle.dispose();
     });
 
-    testWidgets('ltc28 app version and config are separate semantics nodes', (tester) async {
+    testWidgets('ltc28 should expose the app version and config as separate semantics nodes', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
@@ -110,11 +112,12 @@ void main() {
       final configSemantics = tester.getSemantics(
         find.textContaining(l10n.generalConfigVersionText, findRichText: true),
       );
+
       expect(versionSemantics.label, isNot(contains(l10n.generalConfigVersionText)));
       expect(configSemantics.label, isNot(contains(l10n.generalVersionText)));
     });
 
-    testWidgets('ltc28 activating the link opens the url', (tester) async {
+    testWidgets('ltc28 should open the url when activating the link', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       final launchedUrls = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(

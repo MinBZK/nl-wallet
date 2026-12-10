@@ -8,7 +8,7 @@ import 'package:wallet/src/domain/usecase/biometrics/impl/get_available_biometri
 import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
-  test('[android] returns face when strong & face type biometrics is available', () async {
+  test('should return face on Android when strong & face type biometrics is available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
@@ -18,10 +18,11 @@ void main() {
       TargetPlatform.android,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.face);
   });
 
-  test('[android] returns finger when strong & finger type biometrics is available', () async {
+  test('should return finger on Android when strong & finger type biometrics is available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
@@ -31,10 +32,11 @@ void main() {
       TargetPlatform.android,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.fingerprint);
   });
 
-  test('[android] returns some when all biometric types are available', () async {
+  test('should return some on Android when all biometric types are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => BiometricType.values);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -42,10 +44,11 @@ void main() {
       TargetPlatform.android,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.some);
   });
 
-  test('[android] returns none when strong type biometrics are not available', () async {
+  test('should return none on Android when strong type biometrics are not available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer(
       (_) async => [
@@ -61,10 +64,11 @@ void main() {
     );
 
     final result = await usecase.invoke();
+
     expect(result, Biometrics.none);
   });
 
-  test('[android] returns none when no biometrics are available', () async {
+  test('should return none on Android when no biometrics are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => []);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -73,10 +77,11 @@ void main() {
     );
 
     final result = await usecase.invoke();
+
     expect(result, Biometrics.none);
   });
 
-  test('[android] returns some when only strong biometrics are available', () async {
+  test('should return some on Android when only strong biometrics are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.strong]);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -85,10 +90,11 @@ void main() {
     );
 
     final result = await usecase.invoke();
+
     expect(result, Biometrics.some);
   });
 
-  test('[iOS] returns face when face type biometrics is available', () async {
+  test('should return face on iOS when face type biometrics is available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.face]);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -96,10 +102,11 @@ void main() {
       TargetPlatform.iOS,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.face);
   });
 
-  test('[iOS] returns finger when fingerprint type biometrics is available', () async {
+  test('should return finger on iOS when fingerprint type biometrics is available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.fingerprint]);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -107,10 +114,11 @@ void main() {
       TargetPlatform.iOS,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.fingerprint);
   });
 
-  test('[iOS] returns some when all biometric types are available', () async {
+  test('should return some on iOS when all biometric types are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => BiometricType.values);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -118,10 +126,11 @@ void main() {
       TargetPlatform.iOS,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.some);
   });
 
-  test('[iOS] returns some when only face and finger biometric types are available', () async {
+  test('should return some on iOS when only face and finger biometric types are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
@@ -131,10 +140,11 @@ void main() {
       TargetPlatform.iOS,
     );
     final result = await usecase.invoke();
+
     expect(result, Biometrics.some);
   });
 
-  test('[iOS] returns none when no biometrics are available', () async {
+  test('should return none on iOS when no biometrics are available', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => []);
     final usecase = GetAvailableBiometricsUseCaseImpl(
@@ -143,6 +153,7 @@ void main() {
     );
 
     final result = await usecase.invoke();
+
     expect(result, Biometrics.none);
   });
 }

@@ -36,7 +36,7 @@ void main() {
   );
 
   blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-    'ltc61 ltc64 verify initial state',
+    'ltc61 ltc64 should have the initial state',
     build: createBloc,
     verify: (bloc) => expect(bloc.state, const WalletTransferIntroduction()),
   );
@@ -45,8 +45,7 @@ void main() {
     const qrData = 'test_qr_data';
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 happy path',
-      build: createBloc,
+      'ltc61 ltc64 should complete the happy path',
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(mockObserveTransferSessionStateUseCase.invoke()).thenAnswer(
@@ -59,6 +58,7 @@ void main() {
           ]),
         );
       },
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -71,11 +71,11 @@ void main() {
     );
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 prepare transfer fails with GenericError',
-      build: createBloc,
+      'ltc61 ltc64 should handle prepare transfer failing with GenericError',
       setUp: () => when(
         mockInitWalletTransferUseCase.invoke(),
       ).thenAnswer((_) async => const Result.error(GenericError('prepare_fail', sourceError: 'prepare'))),
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -84,11 +84,11 @@ void main() {
     );
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 prepare transfer fails with NetworkError',
-      build: createBloc,
+      'ltc61 ltc64 should handle prepare transfer failing with NetworkError',
       setUp: () => when(mockInitWalletTransferUseCase.invoke()).thenAnswer(
         (_) async => const Result.error(NetworkError(hasInternet: false, sourceError: 'prepare_fail_network')),
       ),
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -99,8 +99,7 @@ void main() {
     );
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 status stream emits WalletTransferStatus.error after scan',
-      build: createBloc,
+      'ltc61 ltc64 should handle the status stream emitting WalletTransferStatus.error after scan',
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(mockObserveTransferSessionStateUseCase.invoke()).thenAnswer(
@@ -110,6 +109,7 @@ void main() {
           ]),
         );
       },
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -119,14 +119,14 @@ void main() {
     );
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 status stream itself throws an exception after scan',
-      build: createBloc,
+      'ltc61 ltc64 should handle the status stream itself throwing an exception after scan',
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(
           mockObserveTransferSessionStateUseCase.invoke(),
         ).thenAnswer((_) => Stream.error(Exception('Stream failed')));
       },
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -136,8 +136,7 @@ void main() {
     );
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 when status stream throws NetworkError emit WalletTransferNetworkError',
-      build: createBloc,
+      'ltc61 ltc64 should emit WalletTransferNetworkError when the status stream throws NetworkError',
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(
@@ -146,6 +145,7 @@ void main() {
           (_) => Stream.error(const NetworkError(hasInternet: false, sourceError: CoreNetworkError('network error'))),
         );
       },
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferOptInEvent()),
       expect: () => [
         const WalletTransferLoadingQrData(),
@@ -156,7 +156,7 @@ void main() {
   });
 
   blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-    'ltc61 ltc64 WalletTransferOptOutEvent calls skip use case and emits nothing',
+    'ltc61 ltc64 should call the skip use case and emit nothing on WalletTransferOptOutEvent',
     build: createBloc,
     act: (bloc) => bloc.add(const WalletTransferOptOutEvent()),
     expect: () => [],
@@ -168,8 +168,7 @@ void main() {
   group('WalletTransferStopRequestedEvent', () {
     const qrData = 'test_qr_data_for_stop';
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-      'ltc61 ltc64 from WalletTransferAwaitingQrScan state',
-      build: createBloc,
+      'ltc61 ltc64 should handle events from the WalletTransferAwaitingQrScan state',
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         // Let status stream emit waitingForScan to reach the desired state
@@ -178,10 +177,11 @@ void main() {
         ).thenAnswer((_) => Stream.value(TransferSessionState.created).asBroadcastStream());
         when(mockCancelWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
       },
+      build: createBloc,
       act: (bloc) async {
         bloc.add(const WalletTransferOptInEvent());
         await untilCalled(mockObserveTransferSessionStateUseCase.invoke()); // Ensure OptIn processing starts
-        await Future.delayed(Duration.zero); // Allow stream to emit and bloc to process
+        await pumpEventQueue(); // Allow stream to emit and bloc to process
         bloc.add(const WalletTransferStopRequestedEvent());
       },
       expect: () => [
@@ -196,7 +196,7 @@ void main() {
   });
 
   blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
-    'ltc61 ltc64 WalletTransferRestartEvent emits WalletTransferIntroduction with didGoBack true',
+    'ltc61 ltc64 should emit WalletTransferIntroduction with didGoBack true on WalletTransferRestartEvent',
     build: createBloc,
     act: (bloc) => bloc.add(const WalletTransferRestartEvent()),
     expect: () => [const WalletTransferIntroduction(didGoBack: true)],
@@ -206,17 +206,17 @@ void main() {
     const qrData = 'test_qr_data_for_back';
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
       'ltc61 ltc64 should navigate from WalletTransferAwaitingQrScan state (canGoBack is true)',
-      build: createBloc,
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(
           mockObserveTransferSessionStateUseCase.invoke(),
         ).thenAnswer((_) => Stream.value(TransferSessionState.created).asBroadcastStream());
       },
+      build: createBloc,
       act: (bloc) async {
         bloc.add(const WalletTransferOptInEvent());
         await untilCalled(mockObserveTransferSessionStateUseCase.invoke());
-        await Future.delayed(Duration.zero);
+        await pumpEventQueue();
         bloc.add(const WalletTransferBackPressedEvent());
       },
       expect: () => [
@@ -228,7 +228,6 @@ void main() {
 
     blocTest<WalletTransferTargetBloc, WalletTransferTargetState>(
       'ltc61 ltc64 should not navigate from WalletTransferTransferring state (canGoBack is false)',
-      build: createBloc,
       setUp: () {
         when(mockInitWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(qrData));
         when(mockObserveTransferSessionStateUseCase.invoke()).thenAnswer(
@@ -241,16 +240,17 @@ void main() {
         when(
           mockReceiveWalletTransferUseCase.invoke(),
         ).thenAnswer((_) async {
-          await Future.delayed(const Duration(milliseconds: 5));
+          await pumpEventQueue();
           return const Result.success(null);
         });
       },
+      build: createBloc,
       act: (bloc) async {
         bloc.add(const WalletTransferOptInEvent());
         await untilCalled(mockObserveTransferSessionStateUseCase.invoke());
-        await Future.delayed(Duration.zero); // ensure transferring state is reached
+        await pumpEventQueue(); // ensure transferring state is reached
         bloc.add(const WalletTransferBackPressedEvent());
-        await Future.delayed(const Duration(milliseconds: 5)); // ensure success state is reached
+        await pumpEventQueue(); // ensure success state is reached
       },
       expect: () => [
         // only initial opt-in states, no change from back press
@@ -264,7 +264,7 @@ void main() {
   });
 
   blocTest(
-    'ltc61 ltc64  verify autolock is re-enabled when bloc is closed',
+    'ltc61 ltc64 should re-enable autolock when the bloc is closed',
     setUp: () => reset(mockAutoLockService),
     build: createBloc,
     verify: (bloc) {

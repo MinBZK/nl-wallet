@@ -18,13 +18,13 @@ void main() {
     SharedPreferences.resetStatic();
   });
 
-  test('invoke calls walletRepository.reset', () async {
+  test('should call walletRepository.reset', () async {
     // Setup
     SharedPreferences.setMockInitialValues({'test': true});
     final prefs = await SharedPreferences.getInstance();
+
     expect(prefs.containsKey('test'), isTrue); // Verify setup succeeded
 
-    // Act
     await resetWalletUseCase.invoke();
 
     // Verify
@@ -34,20 +34,16 @@ void main() {
     expect(prefs.containsKey('test'), isFalse);
   });
 
-  test('invoke completes successfully when walletRepository.reset completes', () async {
-    // Act
+  test('should complete successfully when walletRepository.reset completes', () async {
     final future = resetWalletUseCase.invoke();
 
-    // Assert
     // Expect that the future returned by invoke() completes without an error.
     await expectLater(future, completes);
   });
 
-  test('invoke throws StateError when walletRepository.reset throws', () async {
-    // Arrange
+  test('should throw StateError when walletRepository.reset throws', () async {
     when(mockWalletRepository.resetWallet()).thenThrow(Exception('Failed to reset wallet'));
 
-    // Act
     final future = resetWalletUseCase.invoke();
 
     // Assert a StateError (which crashes the app) is thrown. As resetting is crucial and not allowed to fail.

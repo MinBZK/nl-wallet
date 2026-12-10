@@ -18,26 +18,26 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => ChangePinBloc(Mocks.create(), Mocks.create()),
     verify: (bloc) => expect(bloc.state, isA<ChangePinInitial>()),
   );
 
   blocTest(
-    'verify providing current pin emits ChangePinSelectNewPinInProgress',
+    'should emit ChangePinSelectNewPinInProgress when providing current pin',
     build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) => bloc.add(const ChangePinCurrentPinValidated('000111')),
     expect: () => [const ChangePinSelectNewPinInProgress(0)],
   );
 
   blocTest(
-    'verify providing invalid new pin emits ChangePinSelectNewPinFailed',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should emit ChangePinSelectNewPinFailed when providing invalid new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer(
       (_) async => const Result.error(
         ValidatePinError(PinValidationError.sequentialDigits, sourceError: 'test'),
       ),
     ),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('123456'));
       bloc.provideInvalidPin();
@@ -54,9 +54,9 @@ void main() {
   );
 
   blocTest(
-    'verify providing valid new pin emits ChangePinSelectNewPinFailed',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should emit ChangePinSelectNewPinFailed when providing valid new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
@@ -73,15 +73,14 @@ void main() {
   );
 
   blocTest(
-    'verify confirming new pin with a different pin results in ChangePinConfirmNewPinFailed',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should result in ChangePinConfirmNewPinFailed when confirming new pin with a different pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.provideInvalidPin();
     },
-    skip: 6 /* skip setting up new pin */,
     expect: () => [
       const ChangePinConfirmNewPinInProgress(0),
       const ChangePinConfirmNewPinInProgress(1),
@@ -91,19 +90,19 @@ void main() {
       const ChangePinConfirmNewPinInProgress(5),
       const ChangePinConfirmNewPinFailed(retryAllowed: true),
     ],
+    skip: 6 /* skip setting up new pin */,
   );
 
   blocTest(
-    'verify retying the confirm new pin step is only allowed once',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should only allow retrying the confirm new pin step once',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.provideInvalidPin();
       bloc.provideInvalidPin();
     },
-    skip: 12 /* skip setting up new pin and first confirmation round */,
     expect: () => [
       const ChangePinConfirmNewPinFailed(retryAllowed: true),
       const ChangePinConfirmNewPinInProgress(1),
@@ -113,72 +112,73 @@ void main() {
       const ChangePinConfirmNewPinInProgress(5),
       const ChangePinConfirmNewPinFailed(retryAllowed: false),
     ],
+    skip: 12 /* skip setting up new pin and first confirmation round */,
   );
 
   blocTest(
-    'verify successful pin change leads to updating and completed state',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should lead to updating and completed state when successful pin change',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.provideValidPin();
     },
-    skip: 12 /* skip setting up new pin and confirming pin */,
     expect: () => [
       ChangePinUpdating(),
       ChangePinCompleted(),
     ],
+    skip: 12 /* skip setting up new pin and confirming pin */,
   );
 
   blocTest(
-    'verify unsuccessful pin change (network error) leads to ChangePinError(NetworkError) followed by a reset to ChangePinInitial',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should lead to ChangePinError(NetworkError) followed by a reset to ChangePinInitial when unsuccessful pin change (network error)',
     setUp: () {
       when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         changePinUseCase.invoke(any, any),
       ).thenAnswer((_) async => const Result.error(NetworkError(hasInternet: true, sourceError: 'test')));
     },
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.provideValidPin();
     },
-    skip: 12 /* skip setting up new pin and confirming pin */,
     expect: () => [
       ChangePinUpdating(),
       const ChangePinError(error: NetworkError(hasInternet: true, sourceError: 'test')),
       const ChangePinInitial(didGoBack: true),
     ],
+    skip: 12 /* skip setting up new pin and confirming pin */,
   );
 
   blocTest(
-    'verify unsuccessful pin change (generic error) leads to ChangePinGenericError followed by a reset to ChangePinInitial',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should lead to ChangePinGenericError followed by a reset to ChangePinInitial when unsuccessful pin change (generic error)',
     setUp: () {
       when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         changePinUseCase.invoke(any, any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test')));
     },
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.provideValidPin();
     },
-    skip: 12 /* skip setting up new pin and confirming pin */,
     expect: () => [
       ChangePinUpdating(),
       isA<ChangePinError>(),
       const ChangePinInitial(didGoBack: true),
     ],
+    skip: 12 /* skip setting up new pin and confirming pin */,
   );
 
   blocTest(
-    'verify pressing back from new pin setup returns to ChangePinInitial',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should return to ChangePinInitial when pressing back from new pin setup',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.add(const PinDigitPressed(0));
@@ -192,27 +192,27 @@ void main() {
   );
 
   blocTest(
-    'verify pressing back from new pin confirmation returns to ChangePinSelectNewPinInProgress',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should return to ChangePinSelectNewPinInProgress when pressing back from new pin confirmation',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
       bloc.add(const PinDigitPressed(0));
       bloc.add(ChangePinBackPressed());
     },
-    skip: 6 /* skip setting up the new pin */,
     expect: () => [
       const ChangePinConfirmNewPinInProgress(0),
       const ChangePinConfirmNewPinInProgress(1),
       const ChangePinSelectNewPinInProgress(0, didGoBack: true),
     ],
+    skip: 6 /* skip setting up the new pin */,
   );
 
   blocTest(
-    'verify backspace key removes the last entered digit while entering new pin',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should remove the last entered digit on backspace while entering new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.add(const PinDigitPressed(0));
@@ -232,9 +232,9 @@ void main() {
   );
 
   blocTest(
-    'verify backspace key removes the last entered digit while entering new pin',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should remove the last entered digit on backspace while entering new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
@@ -244,7 +244,6 @@ void main() {
       bloc.add(PinBackspacePressed());
       bloc.add(PinBackspacePressed());
     },
-    skip: 6 /* skip setting up the new pin */,
     expect: () => [
       const ChangePinConfirmNewPinInProgress(0),
       const ChangePinConfirmNewPinInProgress(1),
@@ -253,12 +252,13 @@ void main() {
       const ChangePinConfirmNewPinInProgress(2, afterBackspacePressed: true),
       const ChangePinConfirmNewPinInProgress(1, afterBackspacePressed: true),
     ],
+    skip: 6 /* skip setting up the new pin */,
   );
 
   blocTest(
-    'verify holding backspace key removes all entered digits while entering new pin',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should remove all entered digits when holding backspace while entering new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.add(const PinDigitPressed(0));
@@ -278,9 +278,9 @@ void main() {
   );
 
   blocTest(
-    'verify holding backspace key removes all entered digits while confirming new pin',
-    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
+    'should remove all entered digits when holding backspace while confirming new pin',
     setUp: () => when(checkIsValidPinUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null)),
+    build: () => ChangePinBloc(checkIsValidPinUseCase, changePinUseCase),
     act: (bloc) {
       bloc.add(const ChangePinCurrentPinValidated('000111'));
       bloc.provideValidPin();
@@ -290,7 +290,6 @@ void main() {
       bloc.add(const PinDigitPressed(3));
       bloc.add(PinClearPressed());
     },
-    skip: 6 /* skip setting up the new pin */,
     expect: () => [
       const ChangePinConfirmNewPinInProgress(0),
       const ChangePinConfirmNewPinInProgress(1),
@@ -299,6 +298,7 @@ void main() {
       const ChangePinConfirmNewPinInProgress(4),
       const ChangePinConfirmNewPinInProgress(0, afterBackspacePressed: true),
     ],
+    skip: 6 /* skip setting up the new pin */,
   );
 }
 

@@ -13,34 +13,34 @@ const kReleaseGoldenSize = Size(350, 330);
 
 void main() {
   group('goldens', () {
-    testGoldens('light (debug build, with copy action)', (tester) async {
+    testGoldens('(debug build, with copy action) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('invariant_error_details_sheet/light');
+      await screenMatchesGolden('invariant_error_details_sheet/default.light');
     });
 
-    testGoldens('dark', (tester) async {
+    testGoldens('InvariantErrorDetailsSheet dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode),
         surfaceSize: kGoldenSize,
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('invariant_error_details_sheet/dark');
+      await screenMatchesGolden('invariant_error_details_sheet/default.dark');
     });
 
-    testGoldens('light (non-debug build, without copy action)', (tester) async {
+    testGoldens('(non-debug build, without copy action) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode, showCopyButton: false),
         surfaceSize: kReleaseGoldenSize,
       );
-      await screenMatchesGolden('invariant_error_details_sheet/light_non_debug');
+      await screenMatchesGolden('invariant_error_details_sheet/non_debug.light');
     });
   });
 
   group('widgets', () {
-    testWidgets('shows the error code', (tester) async {
+    testWidgets('should show the error code', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode),
         surfaceSize: kGoldenSize,
@@ -49,7 +49,7 @@ void main() {
       expect(find.textContaining(kMockErrorCode), findsOneWidget);
     });
 
-    testWidgets('shows the developer copy action in debug builds', (tester) async {
+    testWidgets('should show the developer copy action in debug builds', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode),
@@ -61,7 +61,7 @@ void main() {
       expect(find.byType(SecondaryButton), findsOneWidget);
     });
 
-    testWidgets('hides the copy action in non-debug builds', (tester) async {
+    testWidgets('should hide the copy action in non-debug builds', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorDetailsSheet(code: kMockErrorCode, showCopyButton: false),
         surfaceSize: kReleaseGoldenSize,
@@ -70,7 +70,7 @@ void main() {
       expect(find.byType(SecondaryButton), findsNothing);
     });
 
-    testWidgets('copies the error code to the clipboard when copy is tapped', (tester) async {
+    testWidgets('should copy the error code to the clipboard when copy is tapped', (tester) async {
       MethodCall? clipboardCall;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') clipboardCall = call;

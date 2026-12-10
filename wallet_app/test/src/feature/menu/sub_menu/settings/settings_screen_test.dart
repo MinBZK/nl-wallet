@@ -25,7 +25,7 @@ void main() {
           Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
         ],
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     }, skip: Environment.enableWrprcStrictModeToggle);
 
     testGoldens('ltc27 SettingsScreen dark - landscape', (tester) async {
@@ -38,12 +38,12 @@ void main() {
           Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
         ],
       );
-      await screenMatchesGolden('dark.landscape');
+      await screenMatchesGolden('default.dark.landscape');
     }, skip: Environment.enableWrprcStrictModeToggle);
   });
 
   group('widgets', () {
-    testWidgets('ltc27 clicking change language navigates to the correct route', (tester) async {
+    testWidgets('ltc27 should navigate to the correct route when clicking change language', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [
@@ -60,7 +60,7 @@ void main() {
       expect(find.text(WalletRoutes.changeLanguageRoute, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('clicking change pin navigates to the correct route', (tester) async {
+    testWidgets('should navigate to the correct route when clicking change pin', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [
@@ -77,7 +77,7 @@ void main() {
       expect(find.text(WalletRoutes.changePinRoute, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('clicking biometrics navigates to the correct route', (tester) async {
+    testWidgets('should navigate to the correct route when clicking biometrics', (tester) async {
       final mockBiometricsUseCase = MockGetSupportedBiometricsUseCase();
       when(mockBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.face);
 
@@ -97,7 +97,7 @@ void main() {
       expect(find.text(WalletRoutes.biometricsSettingsRoute, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('clicking transfer wallet navigates to the correct route', (tester) async {
+    testWidgets('should navigate to the correct route when clicking transfer wallet', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [
@@ -114,7 +114,7 @@ void main() {
       expect(find.text(WalletRoutes.walletTransferFaqRoute, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('clicking manage notifications navigates to the correct route', (tester) async {
+    testWidgets('should navigate to the correct route when clicking manage notifications', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [
@@ -131,7 +131,7 @@ void main() {
       expect(find.text(WalletRoutes.manageNotificationsRoute, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('clicking clear data shows reset wallet dialog', (tester) async {
+    testWidgets('should show the reset wallet dialog when clicking clear data', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [
@@ -149,7 +149,7 @@ void main() {
       expect(find.text(l10n.resetWalletDialogTitle), findsOneWidget);
     });
 
-    testWidgets('clicking review revocation code navigates to the correct route', (tester) async {
+    testWidgets('should navigate to the correct route when clicking review revocation code', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SettingsScreen(),
         providers: [

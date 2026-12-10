@@ -16,7 +16,7 @@ void main() {
     'goldens',
     () {
       testGoldens(
-        'light missing text attribute',
+        'missing text attribute light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             AttributeRow(
@@ -27,12 +27,12 @@ void main() {
             ),
             surfaceSize: kGoldenSize,
           );
-          await screenMatchesGolden('attribute_row/light.requested.text');
+          await screenMatchesGolden('attribute_row/requested.text.light');
         },
       );
 
       testGoldens(
-        'light data text attribute',
+        'data text attribute light',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             AttributeRow(
@@ -44,12 +44,12 @@ void main() {
             ),
             surfaceSize: kGoldenSize,
           );
-          await screenMatchesGolden('attribute_row/light.data.text');
+          await screenMatchesGolden('attribute_row/data.text.light');
         },
       );
 
       testGoldens(
-        'dark null data text attribute',
+        'null data text attribute dark',
         (tester) async {
           await tester.pumpWidgetWithAppWrapper(
             AttributeRow(
@@ -62,14 +62,14 @@ void main() {
             surfaceSize: kGoldenSize,
             brightness: Brightness.dark,
           );
-          await screenMatchesGolden('attribute_row/dark.data.null_value');
+          await screenMatchesGolden('attribute_row/data.null_value.dark');
         },
       );
     },
   );
 
   group('widgets', () {
-    testWidgets('Label and value are visible', (tester) async {
+    testWidgets('should show Label and value', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         AttributeRow(
           attribute: DataAttribute.untranslated(
@@ -83,11 +83,12 @@ void main() {
       // Validate that the button exists
       final labelFinder = find.text('L');
       final valueFinder = find.text('V');
+
       expect(labelFinder, findsOneWidget);
       expect(valueFinder, findsOneWidget);
     });
 
-    testWidgets('Null values are rendered with the cardValueNull translation', (tester) async {
+    testWidgets('should render null values with the cardValueNull translation', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         AttributeRow(
           attribute: DataAttribute.untranslated(
@@ -103,6 +104,7 @@ void main() {
       // Validate that the widgets exist
       final labelFinder = find.text('Null');
       final valueFinder = find.text(l10n.cardValueNull);
+
       expect(labelFinder, findsOneWidget);
       expect(valueFinder, findsOneWidget);
     });

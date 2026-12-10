@@ -46,7 +46,7 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('OrganizationDetailSuccess light - natural person', (tester) async {
+    testGoldens('OrganizationDetailSuccess - natural person light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         OrganizationDetailScreen(
           onReportIssuePressed: () {},
@@ -119,7 +119,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('organization details are visible', (tester) async {
+    testWidgets('should show the organization details', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -132,6 +132,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final title = l10n.organizationDetailScreenTitle(WalletMockData.organization.displayName);
+
       expect(find.text(title), findsOneWidget);
       expect(find.text(WalletMockData.organization.description!.testValue), findsOneWidget);
       expect(find.text(WalletMockData.organization.legalName), findsOneWidget);
@@ -148,7 +149,7 @@ void main() {
       expect(find.text(l10n.organizationDetailScreenWebsiteInfo), findsNothing);
     });
 
-    testWidgets('a public body is shown as a government organization', (tester) async {
+    testWidgets('should show a public body as a government organization', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -160,10 +161,11 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.organizationDetailScreenOrganizationTypeGovernment), findsOneWidget);
     });
 
-    testWidgets('a natural person is shown with name and identification number labels', (tester) async {
+    testWidgets('should show a natural person with name and identification number labels', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -175,6 +177,7 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.organizationDetailScreenNaturalPersonNameInfo), findsOneWidget);
       expect(find.text(WalletMockData.naturalPersonOrganization.legalName), findsOneWidget);
       expect(find.text(l10n.organizationDetailScreenNaturalPersonIdInfo), findsOneWidget);
@@ -182,7 +185,7 @@ void main() {
       expect(find.text(l10n.organizationDetailScreenOrganizationIdInfo), findsNothing);
     });
 
-    testWidgets('an email support address is shown without the mailto scheme', (tester) async {
+    testWidgets('should show an email support address without the mailto scheme', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -196,7 +199,7 @@ void main() {
       expect(find.text('support@example.org'), findsOneWidget);
     });
 
-    testWidgets('missing WRPRC details show unavailable content without links', (tester) async {
+    testWidgets('should show unavailable content without links for missing WRPRC details', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -209,6 +212,7 @@ void main() {
       );
       final l10n = await TestUtils.englishLocalizations;
       final unavailable = find.text(l10n.organizationDetailScreenNotAvailable, findRichText: true);
+
       expect(unavailable, findsNWidgets(5));
       expect(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.link == true), findsNothing);
       expect(find.text(kWrprcSupportUnavailableUri), findsNothing);
@@ -218,7 +222,7 @@ void main() {
       expect(find.text('Netherlands'), findsOneWidget);
     });
 
-    testWidgets('organization type is hidden when it is unknown', (tester) async {
+    testWidgets('should hide the organization type when it is unknown', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const OrganizationDetailScreen().withState<OrganizationDetailBloc, OrganizationDetailState>(
           MockOrganizationDetailBloc(),
@@ -230,10 +234,13 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.organizationDetailScreenCategoryInfo), findsNothing);
     });
 
-    testWidgets('url rows expose their title as label and the displayed url as value of a link', (tester) async {
+    testWidgets('should expose the title of url rows as label and the displayed url as value of a link', (
+      tester,
+    ) async {
       final semanticsHandle = tester.ensureSemantics();
       final organization = WalletMockData.organization.copyWith(webUri: 'https://example.org/web');
       await tester.pumpWidgetWithAppWrapper(
@@ -258,11 +265,12 @@ void main() {
         expect(row.getSemanticsData().value, url.replaceAll('https://', ''));
         expect(row.getSemanticsData().linkUrl, Uri.parse(url));
       }
+
       expect(find.semantics.byLabel(RegExp('https://')), findsNothing);
       semanticsHandle.dispose();
     });
 
-    testWidgets('onReportIssuePressed callback is triggered when button is clicked', (tester) async {
+    testWidgets('should trigger the onReportIssuePressed callback when button is clicked', (tester) async {
       bool isCalled = false;
       await tester.pumpWidgetWithAppWrapper(
         OrganizationDetailScreen(
@@ -279,12 +287,13 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final reportIssueButtonFinder = find.text(l10n.organizationDetailScreenReportIssueCta);
+
       expect(reportIssueButtonFinder, findsOneWidget);
       await tester.tap(reportIssueButtonFinder);
       expect(isCalled, isTrue);
     });
 
-    testWidgets('activating a url row opens its url', (tester) async {
+    testWidgets('should open the url when activating a url row', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       final launchedUrls = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(

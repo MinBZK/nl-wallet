@@ -41,7 +41,7 @@ void main() {
       await screenMatchesGolden('success.light.landscape');
     });
 
-    testGoldens('ltc24 DashboardLoadSuccess light - landscape - scrolled', (tester) async {
+    testGoldens('ltc24 DashboardLoadSuccess - scrolled light - landscape', (tester) async {
       await _pumpSuccessWithVersionState(
         tester,
         state: VersionStateOk(),
@@ -89,32 +89,32 @@ void main() {
     });
 
     group('VersionState goldens', () {
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateNotify', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateNotify light', (tester) async {
         await _pumpSuccessWithVersionState(tester, state: VersionStateNotify());
         await screenMatchesGolden('success.notify.light');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateNotify', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateNotify dark', (tester) async {
         await _pumpSuccessWithVersionState(tester, state: VersionStateNotify(), brightness: Brightness.dark);
         await screenMatchesGolden('success.notify.dark');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateRecommend', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateRecommend light', (tester) async {
         await _pumpSuccessWithVersionState(tester, state: VersionStateRecommend());
         await screenMatchesGolden('success.recommend.light');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateRecommend', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateRecommend dark', (tester) async {
         await _pumpSuccessWithVersionState(tester, state: VersionStateRecommend(), brightness: Brightness.dark);
         await screenMatchesGolden('success.recommend.dark');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateWarn (10 days)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 days) light', (tester) async {
         await _pumpSuccessWithVersionState(tester, state: VersionStateWarn(timeUntilBlocked: const Duration(days: 10)));
         await screenMatchesGolden('success.warn.10days.light');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateWarn (10 days)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 days) dark', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(days: 10)),
@@ -123,7 +123,7 @@ void main() {
         await screenMatchesGolden('success.warn.10days.dark');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateWarn (10 hours)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 hours) light', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(hours: 10)),
@@ -131,7 +131,7 @@ void main() {
         await screenMatchesGolden('success.warn.10hours.light');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateWarn (10 hours)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 hours) dark', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(hours: 10)),
@@ -140,7 +140,7 @@ void main() {
         await screenMatchesGolden('success.warn.10hours.dark');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateWarn (10 minutes)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 minutes) light', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(minutes: 10)),
@@ -148,16 +148,16 @@ void main() {
         await screenMatchesGolden('success.warn.10minutes.light');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - VersionStateWarn (10 minutes)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 minutes) - 2x light', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(minutes: 10)),
           textScaleSize: 2,
         );
-        await screenMatchesGolden('success.warn.10minutes.light.scaled_2x');
+        await screenMatchesGolden('success.warn.10minutes.light.2x');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - Cards', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - Cards light', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateOk(),
@@ -169,19 +169,20 @@ void main() {
           500,
           scrollable: scrollableFinder.first,
         );
-        await screenMatchesGolden('success.ok.cards.light.scaled_2x');
+
+        await screenMatchesGolden('success.ok.cards.light.2x');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess light - scaled 3x', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - 3x light', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateOk(),
           textScaleSize: 3,
         );
-        await screenMatchesGolden('success.ok.light.scaled_3x');
+        await screenMatchesGolden('success.ok.light.3x');
       });
 
-      testGoldens('ltc24 DashboardLoadSuccess dark - VersionStateWarn (10 minutes)', (tester) async {
+      testGoldens('ltc24 DashboardLoadSuccess - VersionStateWarn (10 minutes) dark', (tester) async {
         await _pumpSuccessWithVersionState(
           tester,
           state: VersionStateWarn(timeUntilBlocked: const Duration(minutes: 10)),
@@ -195,7 +196,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc24 cards are visible', (tester) async {
+    testWidgets('ltc24 should show the cards', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const DashboardScreen().withState<DashboardBloc, DashboardState>(
           MockDashboardBloc(),
@@ -219,11 +220,12 @@ void main() {
       // Validate that the widget exists
       final cardTitleFinder = find.text(WalletMockData.card.title.testValue);
       final altCardTitleFinder = find.text(WalletMockData.altCard.title.testValue);
+
       expect(cardTitleFinder, findsOneWidget);
       expect(altCardTitleFinder, findsOneWidget);
     });
 
-    testWidgets('ltc24 clicking the help icon navigates to the help overview', (tester) async {
+    testWidgets('ltc24 should navigate to the help overview when clicking the help icon', (tester) async {
       await _pumpSuccessWithVersionState(tester, state: VersionStateOk());
 
       await tester.tap(find.byType(HelpIconButton));
@@ -232,11 +234,12 @@ void main() {
       expect(find.text(WalletRoutes.helpOverviewRoute), findsOneWidget);
     });
 
-    testWidgets('ltc24 the menu label fits in the app bar when the text is scaled up', (tester) async {
+    testWidgets('ltc24 should fit the menu label in the app bar when the text is scaled up', (tester) async {
       await _pumpSuccessWithVersionState(tester, state: VersionStateOk(), textScaleSize: 3);
 
       final l10n = await TestUtils.englishLocalizations;
       final label = tester.renderObject<RenderBox>(find.text(l10n.dashboardScreenTitle));
+
       expect(label.size, label.getDryLayout(const BoxConstraints()));
     });
   });

@@ -3,35 +3,35 @@ import 'package:wallet/src/util/extension/string_extension.dart';
 
 void main() {
   group('capitalize', () {
-    test('lowercase string returns capitalized first character', () async {
+    test('should capitalize the first character of a lowercase string', () async {
       expect('hello world'.capitalize, 'Hello world');
     });
 
-    test('capitalized string returns unmodified', () async {
+    test('should return a capitalized string unmodified', () async {
       expect('Hello world'.capitalize, 'Hello world');
     });
 
-    test('empty string returns empty string', () async {
+    test('should return an empty string for an empty string', () async {
       expect(''.capitalize, '');
     });
   });
 
   group('removeLastChar', () {
-    test('non-empty string returns removed last character', () async {
+    test('should remove the last character of a non-empty string', () async {
       expect('Hello world'.removeLastChar, 'Hello worl');
     });
 
-    test('empty string returns empty string', () async {
+    test('should return an empty string for an empty string', () async {
       expect(''.removeLastChar, '');
     });
   });
 
   group('addSpaceSuffix', () {
-    test('non-empty string returns added space suffix', () async {
+    test('should add a space suffix to a non-empty string', () async {
       expect('Hello world'.addSpaceSuffix, 'Hello world ');
     });
 
-    test('empty string returns empty string', () async {
+    test('should return an empty string for an empty string', () async {
       expect(''.addSpaceSuffix, '');
     });
   });

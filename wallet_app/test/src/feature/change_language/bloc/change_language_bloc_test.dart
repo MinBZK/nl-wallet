@@ -17,7 +17,7 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => ChangeLanguageBloc(languageRepository, defaultLocaleProvider),
     verify: (bloc) {
       expect(bloc.state, ChangeLanguageInitial());
@@ -25,15 +25,15 @@ void main() {
   );
 
   blocTest(
-    'verify loaded state',
-    build: () => ChangeLanguageBloc(languageRepository, defaultLocaleProvider),
-    act: (bloc) => bloc.add(ChangeLanguageLoadTriggered()),
+    'should emit the loaded state',
     setUp: () {
       when(
         languageRepository.getAvailableLocales(),
       ).thenAnswer((_) => Future.value([const Locale('nl'), const Locale('en')]));
       when(languageRepository.preferredLocale).thenAnswer((_) => Stream.value(null));
     },
+    build: () => ChangeLanguageBloc(languageRepository, defaultLocaleProvider),
+    act: (bloc) => bloc.add(ChangeLanguageLoadTriggered()),
     expect: () => [
       const ChangeLanguageSuccess(
         selectedLocale: Locale('en'),
@@ -46,18 +46,18 @@ void main() {
   );
 
   blocTest(
-    'verify updated locale state',
-    build: () => ChangeLanguageBloc(languageRepository, defaultLocaleProvider),
-    act: (bloc) async {
-      bloc.add(ChangeLanguageLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 100));
-      bloc.add(const ChangeLanguageLocaleSelected(Locale('nl')));
-    },
+    'should emit the updated locale state',
     setUp: () {
       when(
         languageRepository.getAvailableLocales(),
       ).thenAnswer((_) => Future.value([const Locale('nl'), const Locale('en')]));
       when(languageRepository.preferredLocale).thenAnswer((_) => Stream.value(null));
+    },
+    build: () => ChangeLanguageBloc(languageRepository, defaultLocaleProvider),
+    act: (bloc) async {
+      bloc.add(ChangeLanguageLoadTriggered());
+      await pumpEventQueue();
+      bloc.add(const ChangeLanguageLocaleSelected(Locale('nl')));
     },
     expect: () => [
       const ChangeLanguageSuccess(

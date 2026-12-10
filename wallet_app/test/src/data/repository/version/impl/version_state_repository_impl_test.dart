@@ -18,12 +18,13 @@ void main() {
     versionStateRepository = VersionStateRepositoryImpl(mockCore, mapper);
   });
 
-  test('verify that VersionStateRepository fetches configuration through wallet_core', () async {
+  test('should fetch the configuration through wallet_core', () async {
     when(mockCore.observeVersionState()).thenAnswer(
       (_) => Stream.value(const FlutterVersionState_Block()),
     );
 
     final versionState = await versionStateRepository.observeVersionState().first;
+
     expect(
       versionState,
       VersionStateBlock(),

@@ -42,7 +42,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light text',
+      'text light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           CustomScrollView(
@@ -58,11 +58,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('history_section_sliver/light');
+        await screenMatchesGolden('history_section_sliver/default.light');
       },
     );
     testGoldens(
-      'dark text',
+      'text dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           CustomScrollView(
@@ -79,13 +79,13 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('history_section_sliver/dark');
+        await screenMatchesGolden('history_section_sliver/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('header and items are visible', (tester) async {
+    testWidgets('should show the header and items', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         CustomScrollView(
           slivers: [
@@ -105,13 +105,14 @@ void main() {
       final attribFinder1 = find.text('January 1');
       final attribFinder2 = find.text('January 2');
       final attribFinder3 = find.text('January 3');
+
       expect(headerFinder, findsOneWidget);
       expect(attribFinder1, findsOneWidget);
       expect(attribFinder2, findsOneWidget);
       expect(attribFinder3, findsOneWidget);
     });
 
-    testWidgets('each row is exposed as a single named button, without an unnamed wrapper button', (tester) async {
+    testWidgets('should expose each row as a single named button, without an unnamed wrapper button', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       await tester.pumpWidgetWithAppWrapper(
         CustomScrollView(
@@ -128,6 +129,7 @@ void main() {
       );
 
       final buttons = find.semantics.byFlag(SemanticsFlag.isButton).evaluate().toList();
+
       expect(buttons, hasLength(mockAttributes.length));
       for (final (i, button) in buttons.indexed) {
         expect(button, isSemantics(isButton: true, isFocusable: true, hasTapAction: true));
@@ -136,7 +138,7 @@ void main() {
       semanticsHandle.dispose();
     });
 
-    testWidgets('month header is exposed as a heading', (tester) async {
+    testWidgets('should expose the month header as a heading', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       await tester.pumpWidgetWithAppWrapper(
         CustomScrollView(

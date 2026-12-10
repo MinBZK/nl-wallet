@@ -11,7 +11,7 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('MaintenanceScreen Light - Single day', (tester) async {
+    testGoldens('MaintenanceScreen - Single day light', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -26,7 +26,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Dark - Single day', (tester) async {
+    testGoldens('MaintenanceScreen - Single day dark', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -42,7 +42,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Light Landscape - Single day', (tester) async {
+    testGoldens('MaintenanceScreen - Single day light - landscape', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -58,7 +58,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Dark Landscape - Single day', (tester) async {
+    testGoldens('MaintenanceScreen - Single day dark - landscape', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -75,7 +75,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Light Scaled Text - Single day', (tester) async {
+    testGoldens('MaintenanceScreen - Single day - 1.3x light', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -87,11 +87,11 @@ void main() {
           MaintenanceScreen(maintenanceWindow: maintenance),
           textScaleSize: 1.3,
         );
-        await screenMatchesGolden('single_day.light.scaled_text');
+        await screenMatchesGolden('single_day.light.1_3x');
       });
     });
 
-    testGoldens('MaintenanceScreen Light - Multi day (Overnight)', (tester) async {
+    testGoldens('MaintenanceScreen - Multi day (Overnight) light', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));
@@ -107,7 +107,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Dark - Multi day (Overnight)', (tester) async {
+    testGoldens('MaintenanceScreen - Multi day (Overnight) dark', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));
@@ -124,7 +124,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Light Landscape - Multi day (Overnight)', (tester) async {
+    testGoldens('MaintenanceScreen - Multi day (Overnight) light - landscape', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));
@@ -141,7 +141,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Dark Landscape - Multi day (Overnight)', (tester) async {
+    testGoldens('MaintenanceScreen - Multi day (Overnight) dark - landscape', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));
@@ -159,7 +159,7 @@ void main() {
       });
     });
 
-    testGoldens('MaintenanceScreen Light Scaled Text - Multi day (Overnight)', (tester) async {
+    testGoldens('MaintenanceScreen - Multi day (Overnight) - 1.3x light', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));
@@ -172,13 +172,13 @@ void main() {
           MaintenanceScreen(maintenanceWindow: maintenance),
           textScaleSize: 1.3,
         );
-        await screenMatchesGolden('multi_day.light.scaled_text');
+        await screenMatchesGolden('multi_day.light.1_3x');
       });
     });
   });
 
   group('widgets', () {
-    testWidgets('Title is displayed', (tester) async {
+    testWidgets('should display the title', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -195,7 +195,7 @@ void main() {
       });
     });
 
-    testWidgets('Description is displayed for single day maintenance', (tester) async {
+    testWidgets('should display the description for single day maintenance', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 10, 30)), () async {
         final now = clock.now();
         final maintenance = MaintenanceWindow(
@@ -211,7 +211,7 @@ void main() {
       });
     });
 
-    testWidgets('Description is displayed for multi-day maintenance', (tester) async {
+    testWidgets('should display the description for multi-day maintenance', (tester) async {
       await withClock(Clock.fixed(DateTime(2025, 1, 15, 22, 00)), () async {
         final today = clock.now();
         final tomorrow = today.add(const Duration(days: 1));

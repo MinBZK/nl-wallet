@@ -25,7 +25,7 @@ void main() {
           onConfirmWithPinFailed: (_, _) {},
         ),
       );
-      await screenMatchesGolden('issuance_confirm_pin/light');
+      await screenMatchesGolden('issuance_confirm_pin/default.light');
     });
 
     testGoldens('Confirm page dark', (tester) async {
@@ -37,12 +37,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('issuance_confirm_pin/dark');
+      await screenMatchesGolden('issuance_confirm_pin/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('IssuanceConfirmPinPage renders the correct title & subtitle', (tester) async {
+    testWidgets('should render the correct title & subtitle in IssuanceConfirmPinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
@@ -59,7 +59,7 @@ void main() {
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('renders a custom title when provided', (tester) async {
+    testWidgets('should render a custom title when provided', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
           bloc: PinBloc(Mocks.create()),
@@ -70,12 +70,13 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(PinPage), findsOneWidget);
       expect(find.text('Custom title', findRichText: true), findsOneWidget);
       expect(find.text(l10n.issuanceConfirmPinPageTitle, findRichText: true), findsNothing);
     });
 
-    testWidgets('invokes onPinValidated with the issued cards when the pin is validated', (tester) async {
+    testWidgets('should invoke onPinValidated with the issued cards when the pin is validated', (tester) async {
       final expected = [WalletMockData.card];
       final bloc = _MockPinBloc();
       whenListen(
@@ -96,7 +97,7 @@ void main() {
       expect(result, expected);
     });
 
-    testWidgets('invokes onConfirmWithPinFailed when the bloc emits an error state', (tester) async {
+    testWidgets('should invoke onConfirmWithPinFailed when the bloc emits an error state', (tester) async {
       final bloc = _MockPinBloc();
       const error = PinValidateError(error: GenericError('error', sourceError: 'test'));
       whenListen(bloc, Stream.fromIterable([error]), initialState: const PinEntryInProgress(0));

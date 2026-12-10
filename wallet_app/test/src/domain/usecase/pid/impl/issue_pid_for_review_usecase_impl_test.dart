@@ -16,7 +16,7 @@ void main() {
     usecase = IssuePidForReviewUseCaseImpl(mockRepo);
   });
 
-  test('the attributes of the issued pid are returned', () async {
+  test('should return the attributes of the issued pid', () async {
     when(mockRepo.issuePidForReview('123123')).thenAnswer((_) async => [WalletMockData.textDataAttribute]);
 
     final result = await usecase.invoke('123123');
@@ -25,7 +25,7 @@ void main() {
     expect(result.value, [WalletMockData.textDataAttribute]);
   });
 
-  test('errors from the repository are returned as error result', () async {
+  test('should return errors from the repository as error result', () async {
     when(mockRepo.issuePidForReview('123123')).thenAnswer((_) async => throw Exception('error'));
 
     final result = await usecase.invoke('123123');

@@ -26,11 +26,11 @@ void main() {
   group('array', () {
     final array = ArrayValue([const StringValue('A'), DateValue(DateTime(2024, 10, 5))]);
 
-    test('is spread over bulleted lines by default', () {
+    test('should be spread over bulleted lines by default', () {
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, array), '  • A\n  • 5-10-2024');
     });
 
-    test('is joined with a comma when inline', () {
+    test('should be joined with a comma when inline', () {
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, array, inline: true), 'A, 5-10-2024');
     });
   });
@@ -41,26 +41,26 @@ void main() {
       'issue_date': DateValue(DateTime(2017, 2, 23)),
     });
 
-    test('puts every entry on its own line by default', () {
+    test('should put every entry on its own line by default', () {
       expect(
         AttributeValueFormatter.formatWithLocale(_kLocale, map),
         'Voertuigcategorie: B\nAfgiftedatum: 23-2-2017',
       );
     });
 
-    test('is joined with a comma when inline', () {
+    test('should be joined with a comma when inline', () {
       expect(
         AttributeValueFormatter.formatWithLocale(_kLocale, map, inline: true),
         'Voertuigcategorie: B, Afgiftedatum: 23-2-2017',
       );
     });
 
-    test('an unknown key is rendered as provided by the core', () {
+    test('should render an unknown key as provided by the core', () {
       const unknown = MapValue({'some_unmapped_key': StringValue('B')});
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, unknown), 'some_unmapped_key: B');
     });
 
-    test('translates the keys of an mVRC vehicle owner, nested address included', () {
+    test('should translate the keys of an mVRC vehicle owner, nested address included', () {
       expect(
         AttributeValueFormatter.formatWithLocale(_kLocale, _kVehicleOwner, inline: true),
         'Achternaam: Jansen, '
@@ -72,7 +72,7 @@ void main() {
       );
     });
 
-    test('a key that only groups its entries is rendered without a label', () {
+    test('should render a key that only groups its entries without a label', () {
       expect(AttributeValueFormatter.formatMapKey(_kLocale, 'full_address'), isNull);
       expect(
         AttributeValueFormatter.formatWithLocale(_kLocale, _kVehicleOwner),
@@ -87,7 +87,7 @@ void main() {
   });
 
   group('nesting', () {
-    test('inline propagates into nested values', () {
+    test('should propagate inline into nested values', () {
       const nested = ArrayValue([
         MapValue({'code': StringValue('AM')}),
         MapValue({'code': StringValue('B')}),
@@ -95,9 +95,10 @@ void main() {
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, nested, inline: true), 'code: AM, code: B');
     });
 
-    test('an empty nested collection is formatted rather than skipped', () {
+    test('should format an empty nested collection rather than skip it', () {
       const nested = ArrayValue([ArrayValue([])]);
       final l10n = AttributeValueFormatter.formatWithLocale(_kLocale, const ArrayValue([]));
+
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, nested, inline: true), l10n);
     });
   });

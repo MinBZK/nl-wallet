@@ -39,7 +39,7 @@ class MockIssuanceBloc extends MockBloc<IssuanceEvent, IssuanceState> implements
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc5 IssuanceInitial Light', (tester) async {
+    testGoldens('ltc5 IssuanceInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -49,7 +49,7 @@ void main() {
       await screenMatchesGolden('initial.light');
     });
 
-    testGoldens('ltc5 IssuanceInitial Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceInitial dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -61,7 +61,7 @@ void main() {
       await screenMatchesGolden('initial.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceLoadInProgress Light', (tester) async {
+    testGoldens('ltc5 IssuanceLoadInProgress light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -71,7 +71,7 @@ void main() {
       await screenMatchesGolden('loading.light');
     });
 
-    testGoldens('ltc5 IssuanceLoadInProgress Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceLoadInProgress dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -83,7 +83,7 @@ void main() {
       await screenMatchesGolden('loading.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceCheckOrganization Light', (tester) async {
+    testGoldens('ltc5 IssuanceCheckOrganization light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -97,7 +97,7 @@ void main() {
       await screenMatchesGolden('check_organization.light');
     });
 
-    testGoldens('ltc5 IssuanceCheckOrganization Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceCheckOrganization dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -123,7 +123,7 @@ void main() {
       await screenMatchesGolden('authenticate_with_issuer.light');
     });
 
-    testGoldens('ltc5 IssuanceMissingAttributes Light', (tester) async {
+    testGoldens('ltc5 IssuanceMissingAttributes light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -136,7 +136,7 @@ void main() {
       await screenMatchesGolden('missing_attributes.light');
     });
 
-    testGoldens('ltc5 IssuanceMissingAttributes Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceMissingAttributes dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -151,7 +151,7 @@ void main() {
       await screenMatchesGolden('missing_attributes.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceProvidePinForDisclosure Light', (tester) async {
+    testGoldens('ltc5 IssuanceProvidePinForDisclosure light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -164,7 +164,7 @@ void main() {
       await screenMatchesGolden('provide_pin.disclosure.light');
     });
 
-    testGoldens('ltc5 IssuanceProvidePinForDisclosure Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceProvidePinForDisclosure dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -179,7 +179,7 @@ void main() {
       await screenMatchesGolden('provide_pin.disclosure.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - Single card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - Single card light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -191,7 +191,7 @@ void main() {
       await screenMatchesGolden('review_card.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Light Scaled - Single card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - Single card - 2x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -202,10 +202,10 @@ void main() {
         surfaceSize: const Size(375, 1000 /* tall enough to show the whole card */),
         textScaleSize: 2,
       );
-      await screenMatchesGolden('review_card.light.scaled');
+      await screenMatchesGolden('review_card.light.2x');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - New and updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - New and updated cards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -220,7 +220,7 @@ void main() {
       await screenMatchesGolden('review_new_and_updated_cards.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Light - Only updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - Only updated cards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -235,7 +235,7 @@ void main() {
       await screenMatchesGolden('review_updated_cards.light');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Dark Landscape - Only updated cards', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - Only updated cards dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -252,7 +252,7 @@ void main() {
       await screenMatchesGolden('review_updated_cards.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceReviewRetrievedCards Dark Landscape - Multi card', (tester) async {
+    testGoldens('ltc5 IssuanceReviewRetrievedCards - Multi card dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -269,7 +269,7 @@ void main() {
       await screenMatchesGolden('review_multi_cards.dark.landscape');
     });
 
-    testGoldens('IssuanceConfirmIssuer Light', (tester) async {
+    testGoldens('IssuanceConfirmIssuer light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -279,7 +279,7 @@ void main() {
       await screenMatchesGolden('confirm_issuer.light');
     });
 
-    testGoldens('IssuanceConfirmIssuer Dark Landscape', (tester) async {
+    testGoldens('IssuanceConfirmIssuer dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -291,7 +291,7 @@ void main() {
       await screenMatchesGolden('confirm_issuer.dark.landscape');
     });
 
-    testGoldens('IssuanceProvidePinToRetrieveCards Light', (tester) async {
+    testGoldens('IssuanceProvidePinToRetrieveCards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -304,7 +304,7 @@ void main() {
       await screenMatchesGolden('provide_pin.retrieve_cards.light');
     });
 
-    testGoldens('IssuanceReviewRetrievedCards Light', (tester) async {
+    testGoldens('IssuanceReviewRetrievedCards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -314,7 +314,7 @@ void main() {
       await screenMatchesGolden('review_retrieved_cards.light');
     });
 
-    testGoldens('ltc5 IssuanceCompleted Light - Single card', (tester) async {
+    testGoldens('ltc5 IssuanceCompleted - Single card light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -327,7 +327,7 @@ void main() {
       await screenMatchesGolden('completed.light');
     });
 
-    testGoldens('ltc5 IssuanceCompleted Dark Landscape - Multi card, No returnUrl', (tester) async {
+    testGoldens('ltc5 IssuanceCompleted - Multi card, No returnUrl dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -375,7 +375,7 @@ void main() {
       await screenMatchesGolden('stop_sheet.light');
     });
 
-    testGoldens('ltc5 IssuanceStopped Light', (tester) async {
+    testGoldens('ltc5 IssuanceStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -385,7 +385,7 @@ void main() {
       await screenMatchesGolden('stopped.light');
     });
 
-    testGoldens('ltc5 IssuanceStopped Light - with return url', (tester) async {
+    testGoldens('ltc5 IssuanceStopped - with return url light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -395,7 +395,7 @@ void main() {
       await screenMatchesGolden('stopped.return_url.light');
     });
 
-    testGoldens('ltc5 IssuanceStopped Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceStopped dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -407,7 +407,7 @@ void main() {
       await screenMatchesGolden('stopped.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceGenericError Light', (tester) async {
+    testGoldens('ltc5 IssuanceGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -419,7 +419,7 @@ void main() {
       await screenMatchesGolden('error.light');
     });
 
-    testGoldens('ltc5 IssuanceGenericError Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceGenericError dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -433,7 +433,7 @@ void main() {
       await screenMatchesGolden('error.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceNoCardsRetrieved Light', (tester) async {
+    testGoldens('ltc5 IssuanceNoCardsRetrieved light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -445,7 +445,7 @@ void main() {
       await screenMatchesGolden('no_cards_retrieved.light');
     });
 
-    testGoldens('ltc5 IssuanceNoCardsRetrieved Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceNoCardsRetrieved dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -459,7 +459,7 @@ void main() {
       await screenMatchesGolden('no_cards_retrieved.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceExternalScannerError Light', (tester) async {
+    testGoldens('ltc5 IssuanceExternalScannerError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -469,7 +469,7 @@ void main() {
       await screenMatchesGolden('external_scanner_error.light');
     });
 
-    testGoldens('ltc5 IssuanceExternalScannerError Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceExternalScannerError dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -481,7 +481,7 @@ void main() {
       await screenMatchesGolden('external_scanner_error.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceNetworkError Light - no internet', (tester) async {
+    testGoldens('ltc5 IssuanceNetworkError - no internet light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -491,7 +491,7 @@ void main() {
       await screenMatchesGolden('network_error.light');
     });
 
-    testGoldens('ltc5 IssuanceNetworkError Dark Landscape - internet available', (tester) async {
+    testGoldens('ltc5 IssuanceNetworkError - internet available dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -503,7 +503,7 @@ void main() {
       await screenMatchesGolden('network_error.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceSessionExpired Light', (tester) async {
+    testGoldens('ltc5 IssuanceSessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -518,7 +518,7 @@ void main() {
       await screenMatchesGolden('session_expired.light');
     });
 
-    testGoldens('ltc5 IssuanceSessionExpired Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceSessionExpired dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -535,7 +535,7 @@ void main() {
       await screenMatchesGolden('session_expired.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceCancelledSessionError Light', (tester) async {
+    testGoldens('ltc5 IssuanceCancelledSessionError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -547,7 +547,7 @@ void main() {
       await screenMatchesGolden('cancelled_session_error.light');
     });
 
-    testGoldens('IssuanceRelyingPartyError Light', (tester) async {
+    testGoldens('IssuanceRelyingPartyError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -559,7 +559,7 @@ void main() {
       await screenMatchesGolden('relying_party_error.light');
     });
 
-    testGoldens('IssuancePreAuthorizedCodeExpiredError Light', (tester) async {
+    testGoldens('IssuancePreAuthorizedCodeExpiredError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -569,7 +569,7 @@ void main() {
       await screenMatchesGolden('pre_authorized_code_expired_error.light');
     });
 
-    testGoldens('IssuancePreAuthorizedCodeExpiredError Dark Landscape', (tester) async {
+    testGoldens('IssuancePreAuthorizedCodeExpiredError dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -581,7 +581,7 @@ void main() {
       await screenMatchesGolden('pre_authorized_code_expired_error.dark.landscape');
     });
 
-    testGoldens('ltc5 IssuanceCancelledSessionError Dark Landscape', (tester) async {
+    testGoldens('ltc5 IssuanceCancelledSessionError dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -597,7 +597,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('expired qr code error shows a close button instead of a help button', (tester) async {
+    testWidgets('should show a close button instead of a help button for an expired qr code error', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -608,7 +608,7 @@ void main() {
       expect(find.byType(CloseIconButton), findsOneWidget);
     });
 
-    testWidgets('ltc5 continue cta is visible when issuance is completed', (tester) async {
+    testWidgets('ltc5 should show the continue cta when issuance is completed', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -618,42 +618,46 @@ void main() {
         ),
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.walletPersonalizeSuccessPageContinueCta), findsOneWidget);
     });
 
-    testWidgets('ltc5 Pressing show details on check organization page opens request details screen', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
-          MockIssuanceBloc(),
-          IssuanceCheckOrganization(
-            organization: WalletMockData.organization,
-            purpose: 'sample purpose'.untranslated,
-            cardRequests: [WalletMockData.discloseCardRequestSingleCard],
+    testWidgets(
+      'ltc5 should open the request details screen when pressing show details on the check organization page',
+      (tester) async {
+        await tester.pumpWidgetWithAppWrapper(
+          const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
+            MockIssuanceBloc(),
+            IssuanceCheckOrganization(
+              organization: WalletMockData.organization,
+              purpose: 'sample purpose'.untranslated,
+              cardRequests: [WalletMockData.discloseCardRequestSingleCard],
+            ),
           ),
-        ),
-        providers: [
-          RepositoryProvider<WalletRepository>(
-            create: (_) {
-              final mock = MockWalletRepository();
-              when(mock.isLockedStream).thenAnswer((_) => Stream.value(false));
-              return mock;
-            },
-          ),
-          RepositoryProvider<IsWalletInitializedUseCase>(create: (_) => MockIsWalletInitializedUseCase()),
-          RepositoryProvider<IsBiometricLoginEnabledUseCase>(create: (_) => MockIsBiometricLoginEnabledUseCase()),
-          RepositoryProvider<BiometricUnlockManager>(create: (_) => MockBiometricUnlockManager()),
-          RepositoryProvider<UnlockWalletWithPinUseCase>(create: (_) => MockUnlockWalletWithPinUseCase()),
-        ],
-      );
+          providers: [
+            RepositoryProvider<WalletRepository>(
+              create: (_) {
+                final mock = MockWalletRepository();
+                when(mock.isLockedStream).thenAnswer((_) => Stream.value(false));
+                return mock;
+              },
+            ),
+            RepositoryProvider<IsWalletInitializedUseCase>(create: (_) => MockIsWalletInitializedUseCase()),
+            RepositoryProvider<IsBiometricLoginEnabledUseCase>(create: (_) => MockIsBiometricLoginEnabledUseCase()),
+            RepositoryProvider<BiometricUnlockManager>(create: (_) => MockBiometricUnlockManager()),
+            RepositoryProvider<UnlockWalletWithPinUseCase>(create: (_) => MockUnlockWalletWithPinUseCase()),
+          ],
+        );
 
-      // Press the show details button
-      await tester.tap(find.byKey(kShowDetailsButtonKey));
-      await tester.pumpAndSettle();
+        // Press the show details button
+        await tester.tap(find.byKey(kShowDetailsButtonKey));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(IssuanceRequestDetailsScreen), findsOneWidget);
-    });
+        expect(find.byType(IssuanceRequestDetailsScreen), findsOneWidget);
+      },
+    );
 
-    testWidgets('ltc5 When user rejects cards on review page, the stop sheet is shown', (tester) async {
+    testWidgets('ltc5 should show the stop sheet when the user rejects cards on the review page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -668,9 +672,10 @@ void main() {
       // Verify the expected stop sheet description text is shown
       final l10n = await TestUtils.englishLocalizations;
       final organizationName = WalletMockData.card.issuer.displayName;
+
       expect(find.text(l10n.issuanceStopSheetDescription(organizationName), findRichText: true), findsOneWidget);
     });
-    testWidgets('Confirm issuer page shows the issuer and approves on accept', (tester) async {
+    testWidgets('should show the issuer and approve on accept on the confirm issuer page', (tester) async {
       final bloc = MockIssuanceBloc();
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
@@ -681,6 +686,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final organizationName = WalletMockData.organization.displayName;
+
       expect(find.text(l10n.issuanceConfirmIssuerPageTitle(organizationName), findRichText: true), findsAtLeast(1));
 
       await tester.tap(find.byKey(kConfirmIssuerAcceptButtonKey));
@@ -689,7 +695,7 @@ void main() {
       mocktail.verify(() => bloc.add(const IssuanceIssuerApproved())).called(1);
     });
 
-    testWidgets('When user accepts on the review retrieved cards page, IssuanceRetrievedCardsApproved is added', (
+    testWidgets('should add IssuanceRetrievedCardsApproved when the user accepts on the review retrieved cards page', (
       tester,
     ) async {
       final bloc = MockIssuanceBloc();
@@ -706,7 +712,7 @@ void main() {
       mocktail.verify(() => bloc.add(const IssuanceRetrievedCardsApproved())).called(1);
     });
 
-    testWidgets('When user declines on the review retrieved cards page, the stop sheet is shown', (tester) async {
+    testWidgets('should show the stop sheet when the user declines on the review retrieved cards page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -719,10 +725,11 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final organizationName = WalletMockData.organization.displayName;
+
       expect(find.text(l10n.issuanceStopSheetDescription(organizationName), findRichText: true), findsOneWidget);
     });
 
-    testWidgets('When user declines on confirm issuer page, the stop sheet is shown', (tester) async {
+    testWidgets('should show the stop sheet when the user declines on the confirm issuer page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
           MockIssuanceBloc(),
@@ -735,6 +742,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final organizationName = WalletMockData.organization.displayName;
+
       expect(find.text(l10n.issuanceStopSheetDescription(organizationName), findRichText: true), findsOneWidget);
     });
   });

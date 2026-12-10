@@ -10,7 +10,7 @@ void main() {
     mapper = FlutterVersionStateMapper();
   });
 
-  test('FlutterVersionStateMapper maps to the expected values', () {
+  test('should map FlutterVersionStateMapper to the expected values', () {
     const warningSeconds = 980;
 
     expect(mapper.map(const FlutterVersionState.ok()), VersionStateOk());

@@ -20,7 +20,7 @@ void main() {
     );
   });
 
-  test('verify that ConfigurationRepository fetches configuration through wallet_core', () async {
+  test('should fetch the configuration through wallet_core', () async {
     when(mockCore.observeConfig()).thenAnswer(
       (_) => Stream.value(
         const FlutterConfiguration(
@@ -36,6 +36,7 @@ void main() {
     );
 
     final config = await configurationRepository.observeAppConfiguration.first;
+
     expect(
       config,
       WalletMockData.flutterAppConfiguration,

@@ -11,7 +11,7 @@ import '../../../test_util/golden_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('TerminalScreen - general error (uses old golden from .legacy() factory)', (tester) async {
+    testGoldens('TerminalScreen - general error (uses old golden from .legacy factory) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         TerminalPage(
           title: 'Title',
@@ -30,10 +30,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('terminal/legacy');
+      await screenMatchesGolden('terminal/legacy.light');
     });
 
-    testGoldens('TerminalPage - 0 buttons', (tester) async {
+    testGoldens('TerminalPage - 0 buttons light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TerminalPage(
           title: 'Title',
@@ -41,10 +41,10 @@ void main() {
           illustration: PageIllustration(asset: WalletAssets.svg_digid),
         ),
       );
-      await screenMatchesGolden('terminal/0_buttons');
+      await screenMatchesGolden('terminal/0_buttons.light');
     });
 
-    testGoldens('TerminalPage - 1 button', (tester) async {
+    testGoldens('TerminalPage - 1 button light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         TerminalPage(
           title: 'Title',
@@ -56,10 +56,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('terminal/1_button');
+      await screenMatchesGolden('terminal/1_button.light');
     });
 
-    testGoldens('TerminalPage - 2 buttons', (tester) async {
+    testGoldens('TerminalPage - 2 buttons light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         TerminalPage(
           title: 'Title',
@@ -75,10 +75,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('terminal/2_buttons');
+      await screenMatchesGolden('terminal/2_buttons.light');
     });
 
-    testGoldens('TerminalPage - 2 buttons - horizontal', (tester) async {
+    testGoldens('TerminalPage - 2 buttons - horizontal light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         TerminalPage(
           title: 'Title',
@@ -95,10 +95,10 @@ void main() {
           preferVerticalButtonLayout: false,
         ),
       );
-      await screenMatchesGolden('terminal/2_buttons_horizontal');
+      await screenMatchesGolden('terminal/2_buttons_horizontal.light');
     });
 
-    testGoldens('TerminalPage - 2 buttons - horizontal', (tester) async {
+    testGoldens('TerminalPage - 2 buttons - horizontal dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         TerminalPage(
           title: 'Title',

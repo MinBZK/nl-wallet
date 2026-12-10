@@ -7,7 +7,7 @@ import '../../../test_util/golden_utils.dart';
 import '../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('BlePermissionDialog shows expected copy', (tester) async {
+  testWidgets('should show the expected copy in BlePermissionDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const BlePermissionDialog(),
     );
@@ -27,10 +27,10 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'BlePermissionDialog',
+      'BlePermissionDialog light',
       (tester) async {
         await DialogUtils.pumpDialog(tester, BlePermissionDialog.show);
-        await screenMatchesGolden('ble_permission_dialog');
+        await screenMatchesGolden('ble_permission_dialog.light');
       },
     );
   });

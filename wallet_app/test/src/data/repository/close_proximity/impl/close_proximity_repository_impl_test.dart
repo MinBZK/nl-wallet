@@ -24,126 +24,126 @@ void main() {
     repository = CloseProximityRepositoryImpl(mockTypedWalletCore, mockMapper, settings);
   });
 
-  group('CloseProximityRepositoryImpl', () {
-    test('only an enabled build may honor a saved strict-mode opt-out', () async {
-      when(settings.getWrprcStrictMode()).thenAnswer((_) async => false);
-      await repository.startCloseProximityDisclosure();
-      verify(
-        mockTypedWalletCore.startCloseProximityDisclosure(
-          wrprcStrictMode: !Environment.enableWrprcStrictModeToggle,
-          callback: anyNamed('callback'),
-        ),
-      ).called(1);
-      if (!Environment.enableWrprcStrictModeToggle) verifyZeroInteractions(settings);
+  test('should only honor a saved strict-mode opt-out on an enabled build', () async {
+    when(settings.getWrprcStrictMode()).thenAnswer((_) async => false);
+    await repository.startCloseProximityDisclosure();
+
+    verify(
+      mockTypedWalletCore.startCloseProximityDisclosure(
+        wrprcStrictMode: !Environment.enableWrprcStrictModeToggle,
+        callback: anyNamed('callback'),
+      ),
+    ).called(1);
+    if (!Environment.enableWrprcStrictModeToggle) verifyZeroInteractions(settings);
+  });
+
+  test('should call core and emit events on startCloseProximityDisclosure', () async {
+    const engagement = 'mdoc:engagement_data';
+
+    // Capture the callback passed to the core
+    late FutureOr<void> Function(core.CloseProximityDisclosureFlutterUpdate) capturedCallback;
+    when(
+      mockTypedWalletCore.startCloseProximityDisclosure(
+        wrprcStrictMode: true,
+        callback: anyNamed('callback'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedCallback = invocation.namedArguments[#callback];
+      return engagement;
     });
 
-    test('startCloseProximityDisclosure calls core and emits events', () async {
-      const engagement = 'mdoc:engagement_data';
+    final observedEvents = <BleConnectionEvent>[];
+    final subscription = repository.observeBleConnectionEvents().listen(observedEvents.add);
 
-      // Capture the callback passed to the core
-      late FutureOr<void> Function(core.CloseProximityDisclosureFlutterUpdate) capturedCallback;
-      when(
-        mockTypedWalletCore.startCloseProximityDisclosure(
-          wrprcStrictMode: true,
-          callback: anyNamed('callback'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedCallback = invocation.namedArguments[#callback];
-        return engagement;
-      });
+    final engagementResult = await repository.startCloseProximityDisclosure();
 
-      final observedEvents = <BleConnectionEvent>[];
-      final subscription = repository.observeBleConnectionEvents().listen(observedEvents.add);
+    expect(engagementResult, engagement);
+    verify(mockTypedWalletCore.startCloseProximityDisclosure(wrprcStrictMode: true, callback: anyNamed('callback')))
+        .called(1);
 
-      final engagementResult = await repository.startCloseProximityDisclosure();
+    // Verify initial BleAdvertising event is emitted
+    await Future.microtask(() {});
+    expect(observedEvents, contains(const BleAdvertising(engagement)));
 
-      expect(engagementResult, engagement);
-      verify(mockTypedWalletCore.startCloseProximityDisclosure(wrprcStrictMode: true, callback: anyNamed('callback')))
-          .called(1);
+    // Simulate core update
+    const update = core.CloseProximityDisclosureFlutterUpdate.connected();
+    const mappedEvent = BleConnected();
+    when(mockMapper.map(update)).thenReturn(mappedEvent);
 
-      // Verify initial BleAdvertising event is emitted
-      await Future.microtask(() {});
-      expect(observedEvents, contains(const BleAdvertising(engagement)));
+    // Push Connected into the captured callback
+    await capturedCallback(update);
 
-      // Simulate core update
-      const update = core.CloseProximityDisclosureFlutterUpdate.connected();
-      const mappedEvent = BleConnected();
-      when(mockMapper.map(update)).thenReturn(mappedEvent);
+    // Verify the mapped update is emitted
+    expect(observedEvents, contains(mappedEvent));
 
-      // Push Connected into the captured callback
-      await capturedCallback(update);
+    await subscription.cancel();
+  });
 
-      // Verify the mapped update is emitted
-      expect(observedEvents, contains(mappedEvent));
+  test('should return a stream of events from observeBleConnectionEvents', () async {
+    final stream = repository.observeBleConnectionEvents();
+    expect(stream, isA<Stream<BleConnectionEvent>>());
+  });
 
-      await subscription.cancel();
+  test('should correctly map and emit multiple core updates', () async {
+    const engagement = 'mdoc:engagement_data';
+    late FutureOr<void> Function(core.CloseProximityDisclosureFlutterUpdate) capturedCallback;
+
+    when(
+      mockTypedWalletCore.startCloseProximityDisclosure(
+        wrprcStrictMode: true,
+        callback: anyNamed('callback'),
+      ),
+    ).thenAnswer((invocation) async {
+      capturedCallback = invocation.namedArguments[#callback];
+      return engagement;
     });
 
-    test('observeBleConnectionEvents returns a stream of events', () async {
-      final stream = repository.observeBleConnectionEvents();
-      expect(stream, isA<Stream<BleConnectionEvent>>());
-    });
+    final observedEvents = <BleConnectionEvent>[];
+    final subscription = repository.observeBleConnectionEvents().listen(observedEvents.add);
 
-    test('multiple core updates are correctly mapped and emitted', () async {
-      const engagement = 'mdoc:engagement_data';
-      late FutureOr<void> Function(core.CloseProximityDisclosureFlutterUpdate) capturedCallback;
+    await repository.startCloseProximityDisclosure();
 
-      when(
-        mockTypedWalletCore.startCloseProximityDisclosure(
-          wrprcStrictMode: true,
-          callback: anyNamed('callback'),
-        ),
-      ).thenAnswer((invocation) async {
-        capturedCallback = invocation.namedArguments[#callback];
-        return engagement;
-      });
-
-      final observedEvents = <BleConnectionEvent>[];
-      final subscription = repository.observeBleConnectionEvents().listen(observedEvents.add);
-
-      await repository.startCloseProximityDisclosure();
-
-      // Define updates and their expected mappings
-      const genericError = CoreGenericError('test');
-      const genericJsonError = '{"type":"Generic", "description":"test"}';
-      final updates = [
-        (const core.CloseProximityDisclosureFlutterUpdate.connected(), const BleConnected()),
-        (const core.CloseProximityDisclosureFlutterUpdate.deviceRequestReceived(), const BleDeviceRequestReceived()),
-        (const core.CloseProximityDisclosureFlutterUpdate.disconnected(), const BleDisconnected()),
-        (
-          const core.CloseProximityDisclosureFlutterUpdate.errored(error: genericJsonError),
-          const BleError(genericError),
-        ),
-      ];
-
-      // Publish all updates into the captured callback
-      for (final (update, expectedEvent) in updates) {
-        when(mockMapper.map(update)).thenReturn(expectedEvent);
-        await capturedCallback(update);
-      }
-
-      // Verify these updates are emitted in order (with initial advertising event)
-      await Future.microtask(() {});
-      expect(observedEvents, [
-        const BleAdvertising(engagement),
-        const BleConnected(),
-        const BleDeviceRequestReceived(),
-        const BleDisconnected(),
+    // Define updates and their expected mappings
+    const genericError = CoreGenericError('test');
+    const genericJsonError = '{"type":"Generic", "description":"test"}';
+    final updates = [
+      (const core.CloseProximityDisclosureFlutterUpdate.connected(), const BleConnected()),
+      (const core.CloseProximityDisclosureFlutterUpdate.deviceRequestReceived(), const BleDeviceRequestReceived()),
+      (const core.CloseProximityDisclosureFlutterUpdate.disconnected(), const BleDisconnected()),
+      (
+        const core.CloseProximityDisclosureFlutterUpdate.errored(error: genericJsonError),
         const BleError(genericError),
-      ]);
+      ),
+    ];
 
-      await subscription.cancel();
-    });
+    // Publish all updates into the captured callback
+    for (final (update, expectedEvent) in updates) {
+      when(mockMapper.map(update)).thenReturn(expectedEvent);
+      await capturedCallback(update);
+    }
 
-    test('startCloseProximityDisclosure propagates error from core', () async {
-      when(
-        mockTypedWalletCore.startCloseProximityDisclosure(
-          wrprcStrictMode: true,
-          callback: anyNamed('callback'),
-        ),
-      ).thenThrow(Exception('Core error'));
+    // Verify these updates are emitted in order (with initial advertising event)
+    await Future.microtask(() {});
 
-      expect(() => repository.startCloseProximityDisclosure(), throwsException);
-    });
+    expect(observedEvents, [
+      const BleAdvertising(engagement),
+      const BleConnected(),
+      const BleDeviceRequestReceived(),
+      const BleDisconnected(),
+      const BleError(genericError),
+    ]);
+
+    await subscription.cancel();
+  });
+
+  test('should propagate the error from core on startCloseProximityDisclosure', () async {
+    when(
+      mockTypedWalletCore.startCloseProximityDisclosure(
+        wrprcStrictMode: true,
+        callback: anyNamed('callback'),
+      ),
+    ).thenThrow(Exception('Core error'));
+
+    expect(() => repository.startCloseProximityDisclosure(), throwsException);
   });
 }

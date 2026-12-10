@@ -17,70 +17,68 @@ void main() {
     usecase = ObserveDashboardNotificationsUseCaseImpl(mockNotificationRepository);
   });
 
-  group('invoke', () {
-    test('should return a stream of WalletBanner for dashboard notifications', () async {
-      final appNotifications = [
-        WalletMockData.dashboardCardExpiresSoonNotification,
-        WalletMockData.dashboardCardExpiredNotification,
-        WalletMockData.osCardExpiresSoonNotification,
-      ];
+  test('should return a stream of WalletBanner for dashboard notifications', () async {
+    final appNotifications = [
+      WalletMockData.dashboardCardExpiresSoonNotification,
+      WalletMockData.dashboardCardExpiredNotification,
+      WalletMockData.osCardExpiresSoonNotification,
+    ];
 
-      when(mockNotificationRepository.observeNotifications()).thenAnswer(
-        (_) => Stream.value(appNotifications),
-      );
+    when(mockNotificationRepository.observeNotifications()).thenAnswer(
+      (_) => Stream.value(appNotifications),
+    );
 
-      final expectedBanners = [
-        CardExpiresSoonBanner(
-          card: WalletMockData.dashboardCardExpiresSoonNotification.type.card,
-          expiresAt: WalletMockData.expiresIn30Days,
-        ),
-        CardExpiredBanner(card: WalletMockData.card),
-      ];
+    final expectedBanners = [
+      CardExpiresSoonBanner(
+        card: WalletMockData.dashboardCardExpiresSoonNotification.type.card,
+        expiresAt: WalletMockData.expiresIn30Days,
+      ),
+      CardExpiredBanner(card: WalletMockData.card),
+    ];
 
-      await expectLater(
-        usecase.invoke(),
-        emitsInOrder([
-          expectedBanners,
-        ]),
-      );
+    await expectLater(
+      usecase.invoke(),
+      emitsInOrder([
+        expectedBanners,
+      ]),
+    );
 
-      verify(mockNotificationRepository.observeNotifications()).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    verify(mockNotificationRepository.observeNotifications()).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
+  });
 
-    test('should return an empty list if no dashboard notifications are present', () async {
-      final appNotifications = [
-        WalletMockData.osCardExpiresSoonNotification,
-        WalletMockData.osCardExpiredNotification,
-      ];
+  test('should return an empty list if no dashboard notifications are present', () async {
+    final appNotifications = [
+      WalletMockData.osCardExpiresSoonNotification,
+      WalletMockData.osCardExpiredNotification,
+    ];
 
-      when(mockNotificationRepository.observeNotifications()).thenAnswer((_) => Stream.value(appNotifications));
+    when(mockNotificationRepository.observeNotifications()).thenAnswer((_) => Stream.value(appNotifications));
 
-      await expectLater(
-        usecase.invoke(),
-        emitsInOrder([
-          [],
-        ]),
-      );
+    await expectLater(
+      usecase.invoke(),
+      emitsInOrder([
+        [],
+      ]),
+    );
 
-      verify(mockNotificationRepository.observeNotifications()).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    verify(mockNotificationRepository.observeNotifications()).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
+  });
 
-    test('should return an empty list if notification stream is empty', () async {
-      when(mockNotificationRepository.observeNotifications()).thenAnswer(
-        (_) => Stream.value([]),
-      );
+  test('should return an empty list if notification stream is empty', () async {
+    when(mockNotificationRepository.observeNotifications()).thenAnswer(
+      (_) => Stream.value([]),
+    );
 
-      await expectLater(
-        usecase.invoke(),
-        emitsInOrder([
-          [],
-        ]),
-      );
+    await expectLater(
+      usecase.invoke(),
+      emitsInOrder([
+        [],
+      ]),
+    );
 
-      verify(mockNotificationRepository.observeNotifications()).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    verify(mockNotificationRepository.observeNotifications()).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
   });
 }

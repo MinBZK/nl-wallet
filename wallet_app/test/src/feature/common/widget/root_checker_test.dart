@@ -6,7 +6,7 @@ import '../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('the child is rendered when no root is detected', (tester) async {
+    testWidgets('should render the child when no root is detected', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RootChecker(
           child: const Text('no root'),
@@ -18,7 +18,7 @@ void main() {
       expect(find.text('no root'), findsOneWidget);
     });
 
-    testWidgets('the child is NOT rendered when root is detected', (tester) async {
+    testWidgets('should NOT render the child when root is detected', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         RootChecker(
           child: const Text('no root'),
@@ -30,7 +30,7 @@ void main() {
       expect(find.text('no root'), findsNothing);
     });
 
-    testWidgets('root is re-evaluated on resume', (tester) async {
+    testWidgets('should re-evaluate root on resume', (tester) async {
       int rootCheckCount = 0;
       await tester.pumpWidgetWithAppWrapper(
         RootChecker(

@@ -15,31 +15,35 @@ void main() {
     mapper = ImageMapper();
   });
 
-  test('validate svg mapper', () {
+  test('should validate svg mapper', () {
     final svg = MockSanitizedSvg();
     when(svg.xml()).thenReturn('<svg></svg>');
     final input = Image.svg(svg: svg);
     const expectedOutput = SvgImage('<svg></svg>');
+
     expect(mapper.map(input), expectedOutput);
   });
 
-  test('validate png mapper', () {
+  test('should validate png mapper', () {
     final data = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
     final input = Image.png(data: data);
     final expectedOutput = AppMemoryImage(data);
+
     expect(mapper.map(input), expectedOutput);
   });
 
-  test('validate jpeg mapper', () {
+  test('should validate jpeg mapper', () {
     final data = Uint8List.fromList([0xFF, 0xD8, 0xFF]);
     final input = Image.jpeg(data: data);
     final expectedOutput = AppMemoryImage(data);
+
     expect(mapper.map(input), expectedOutput);
   });
 
-  test('validate asset mapper', () {
+  test('should validate asset mapper', () {
     const input = Image.asset(path: '/path');
     const expectedOutput = AppAssetImage('/path');
+
     expect(mapper.map(input), expectedOutput);
   });
 }

@@ -10,7 +10,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light sliver divider',
+      'sliver divider light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const CustomScrollView(
@@ -18,11 +18,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('sliver_divider/light');
+        await screenMatchesGolden('sliver_divider/default.light');
       },
     );
     testGoldens(
-      'dark sliver divider',
+      'sliver divider dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const CustomScrollView(
@@ -31,11 +31,11 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('sliver_divider/dark');
+        await screenMatchesGolden('sliver_divider/default.dark');
       },
     );
     testGoldens(
-      'light sliver divider',
+      'sliver divider indented light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const CustomScrollView(
@@ -49,7 +49,7 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('sliver_divider/light.indented');
+        await screenMatchesGolden('sliver_divider/indented.light');
       },
     );
   });

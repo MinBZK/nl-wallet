@@ -4,7 +4,7 @@ import 'package:wallet/src/domain/model/configuration/maintenance_window.dart';
 
 void main() {
   group('isCurrentlyInMaintenance', () {
-    test('returns true when current time is within maintenance window', () {
+    test('should return true when current time is within maintenance window', () {
       final fixedTime = DateTime.utc(2025, 1, 15, 10, 30);
       final startTime = DateTime.utc(2025, 1, 15, 10, 0);
       final endTime = DateTime.utc(2025, 1, 15, 11, 0);
@@ -21,7 +21,7 @@ void main() {
       expect(result, isTrue);
     });
 
-    test('returns false when current time is before maintenance window', () {
+    test('should return false when current time is before maintenance window', () {
       final fixedTime = DateTime.utc(2025, 1, 15, 9, 30);
       final startTime = DateTime.utc(2025, 1, 15, 10, 0);
       final endTime = DateTime.utc(2025, 1, 15, 11, 0);
@@ -38,7 +38,7 @@ void main() {
       expect(result, isFalse);
     });
 
-    test('returns false when current time is after maintenance window', () {
+    test('should return false when current time is after maintenance window', () {
       final fixedTime = DateTime.utc(2025, 1, 15, 11, 30);
       final startTime = DateTime.utc(2025, 1, 15, 10, 0);
       final endTime = DateTime.utc(2025, 1, 15, 11, 0);
@@ -55,7 +55,7 @@ void main() {
       expect(result, isFalse);
     });
 
-    test('returns true when current time equals start time', () {
+    test('should return true when current time equals start time', () {
       final fixedTime = DateTime.utc(2025, 1, 15, 10, 0);
       final startTime = DateTime.utc(2025, 1, 15, 10, 0);
       final endTime = DateTime.utc(2025, 1, 15, 11, 0);
@@ -72,7 +72,7 @@ void main() {
       expect(result, isTrue);
     });
 
-    test('returns false when current time equals end time (exclusive)', () {
+    test('should return false when current time equals end time (exclusive)', () {
       final fixedTime = DateTime.utc(2025, 1, 15, 11, 0);
       final startTime = DateTime.utc(2025, 1, 15, 10, 0);
       final endTime = DateTime.utc(2025, 1, 15, 11, 0);
@@ -89,7 +89,7 @@ void main() {
       expect(result, isFalse);
     });
 
-    test('handles timezone-aware datetime correctly', () {
+    test('should handle timezone-aware datetime correctly', () {
       final fixedTime = DateTime(2025, 1, 15, 10, 30).toUtc();
       final startTime = DateTime(2025, 1, 15, 10, 0).toUtc();
       final endTime = DateTime(2025, 1, 15, 11, 0).toUtc();
@@ -108,7 +108,7 @@ void main() {
   });
 
   group('isValid', () {
-    test('returns true when start is before end', () {
+    test('should return true when start is before end', () {
       final startTime = DateTime(2025, 1, 15, 10, 0);
       final endTime = DateTime(2025, 1, 15, 11, 0);
 
@@ -120,7 +120,7 @@ void main() {
       expect(window.isValid, isTrue);
     });
 
-    test('returns false when start equals end', () {
+    test('should return false when start equals end', () {
       final time = DateTime(2025, 1, 15, 10, 0);
 
       final window = MaintenanceWindow(
@@ -131,7 +131,7 @@ void main() {
       expect(window.isValid, isFalse);
     });
 
-    test('returns false when start is after end', () {
+    test('should return false when start is after end', () {
       final startTime = DateTime(2025, 1, 15, 11, 0);
       final endTime = DateTime(2025, 1, 15, 10, 0);
 
@@ -143,7 +143,7 @@ void main() {
       expect(window.isValid, isFalse);
     });
 
-    test('returns true for multi-day maintenance window', () {
+    test('should return true for multi-day maintenance window', () {
       final startTime = DateTime(2025, 1, 15, 22, 0);
       final endTime = DateTime(2025, 1, 16, 4, 0);
 
@@ -157,7 +157,7 @@ void main() {
   });
 
   group('equality', () {
-    test('two windows with same times are equal', () {
+    test('should be equal for two windows with the same times', () {
       final startTime = DateTime(2025, 1, 15, 10, 0);
       final endTime = DateTime(2025, 1, 15, 11, 0);
 
@@ -174,7 +174,7 @@ void main() {
       expect(window1, equals(window2));
     });
 
-    test('two windows with different times are not equal', () {
+    test('should not be equal for two windows with different times', () {
       final startTime1 = DateTime(2025, 1, 15, 10, 0);
       final endTime1 = DateTime(2025, 1, 15, 11, 0);
       final startTime2 = DateTime(2025, 1, 15, 10, 30);

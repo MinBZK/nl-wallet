@@ -17,168 +17,168 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
     verify: (bloc) => expect(bloc.state, SplashInitial()),
   );
 
   blocTest(
-    'if mockGetWalletStateUseCase throws, app initialization should fail',
+    'should fail app initialization if mockGetWalletStateUseCase throws',
     setUp: () => when(mockGetWalletStateUseCase.invoke()).thenThrow(StateError('error')),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     errors: () => [isA<StateError>()],
   );
 
   blocTest(
-    'Verify user redirected to onboarding when wallet state is WalletStateRegistration',
+    'should redirect the user to onboarding when wallet state is WalletStateRegistration',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateUnregistered()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.onboarding)],
   );
 
   blocTest(
-    'verify user is redirected to revocationCode when wallet state is WalletStateEmpty and revocation code is not yet saved',
+    'should redirect the user to revocationCode when wallet state is WalletStateEmpty and revocation code is not yet saved',
     setUp: () {
       when(mockGetWalletStateUseCase.invoke()).thenAnswer((_) async => const WalletStateEmpty());
       when(mockGetRevocationCodeSavedUseCase.invoke()).thenAnswer((_) async => const Result.success(false));
     },
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.revocationCode)],
   );
 
   blocTest(
-    'verify user is redirected to pidRetrieval when wallet state is WalletStateEmpty and revocation code is saved',
+    'should redirect the user to pidRetrieval when wallet state is WalletStateEmpty and revocation code is saved',
     setUp: () {
       when(mockGetWalletStateUseCase.invoke()).thenAnswer((_) async => const WalletStateEmpty());
       when(mockGetRevocationCodeSavedUseCase.invoke()).thenAnswer((_) async => const Result.success(true));
     },
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.pidRetrieval)],
   );
 
   blocTest(
-    'verify user is also redirected to pidRetrieval when wallet state is WalletStateLocked with substate of WalletStateEmpty',
+    'should also redirect the user to pidRetrieval when wallet state is WalletStateLocked with substate of WalletStateEmpty',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateLocked(WalletStateEmpty())),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.pidRetrieval)],
   );
 
   blocTest(
-    'verify user is redirected to dashboard when wallet state is WalletStateReady',
+    'should redirect the user to dashboard when wallet state is WalletStateReady',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateReady()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.dashboard)],
   );
 
   blocTest(
-    'verify user is also redirected to dashboard when wallet state is WalletStateLocked with substate of WalletStateReady',
+    'should also redirect the user to dashboard when wallet state is WalletStateLocked with substate of WalletStateReady',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateLocked(WalletStateReady())),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.dashboard)],
   );
 
   blocTest(
-    'verify user is redirected to transfer when wallet state is WalletStateTransferPossible',
+    'should redirect the user to transfer when wallet state is WalletStateTransferPossible',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateTransferPossible()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.transfer)],
   );
 
   blocTest(
-    'verify user is redirected to transfer when wallet state is WalletStateTransferring with destination role',
+    'should redirect the user to transfer when wallet state is WalletStateTransferring with destination role',
     setUp: () => when(mockGetWalletStateUseCase.invoke()).thenAnswer(
       (_) async => const WalletStateTransferring(TransferRole.destination),
     ),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.transfer)],
   );
 
   blocTest(
-    'verify user is redirected to dashboard when wallet state is WalletStateTransferring with source role',
+    'should redirect the user to dashboard when wallet state is WalletStateTransferring with source role',
     setUp: () => when(mockGetWalletStateUseCase.invoke()).thenAnswer(
       (_) async => const WalletStateTransferring(TransferRole.source),
     ),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.dashboard)],
   );
 
   blocTest(
-    'verify user is redirected to blocked when wallet state is WalletStateWalletBlocked(blockedByWalletProvider)',
+    'should redirect the user to blocked when wallet state is WalletStateWalletBlocked(blockedByWalletProvider)',
     setUp: () => when(mockGetWalletStateUseCase.invoke()).thenAnswer(
       (_) async => const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: false),
     ),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.blocked)],
   );
 
   blocTest(
-    'verify user is NOT redirected to blocked when wallet state is WalletStateWalletBlocked(requiresAppUpdate)',
+    'should NOT redirect the user to blocked when wallet state is WalletStateWalletBlocked(requiresAppUpdate)',
     setUp: () => when(mockGetWalletStateUseCase.invoke()).thenAnswer(
       (_) async => const WalletStateBlocked(BlockedReason.requiresAppUpdate, canRegisterNewAccount: false),
     ),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.none)],
   );
 
   blocTest(
-    'verify user is redirected to recoverSession when wallet state is WalletStateDisclosure',
+    'should redirect the user to recoverSession when wallet state is WalletStateDisclosure',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateInDisclosureFlow()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.recoverSession)],
   );
 
   blocTest(
-    'verify user is redirected to recoverSession when wallet state is WalletStateIssuance',
+    'should redirect the user to recoverSession when wallet state is WalletStateIssuance',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateInIssuanceFlow()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.recoverSession)],
   );
 
   blocTest(
-    'verify user is redirected to dashboard when wallet state is WalletStatePinChange',
+    'should redirect the user to dashboard when wallet state is WalletStatePinChange',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateInPinChangeFlow()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.dashboard)],
   );
 
   blocTest(
-    'verify user is redirected to pinRecovery when wallet state is WalletStateInPinRecoveryFlow',
+    'should redirect the user to pinRecovery when wallet state is WalletStateInPinRecoveryFlow',
     setUp: () => when(
       mockGetWalletStateUseCase.invoke(),
     ).thenAnswer((_) async => const WalletStateInPinRecoveryFlow()),
-    act: (bloc) => bloc.add(const InitSplashEvent()),
     build: () => SplashBloc(mockGetWalletStateUseCase, mockGetRevocationCodeSavedUseCase),
+    act: (bloc) => bloc.add(const InitSplashEvent()),
     expect: () => [const SplashLoaded(.pinRecovery)],
   );
 }
