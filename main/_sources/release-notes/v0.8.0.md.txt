@@ -24,6 +24,11 @@
 - The Issuer now has an HTTP endpoint that serves Pre-Authorized Credential
   Offers. The PACF demo issuer makes use of this, serving an initial Credential
   Offer to its users that is by reference instead of by value.
+- The demo screen of the wallet app now has a settings button that opens a new
+  "Demo settings" screen. It has a "Test moving NL Wallet" switch, which is off
+  by default, so after setting up the wallet the user is no longer offered to
+  transfer from another wallet. When it is switched on, the transfer option is
+  offered as before.
 
 ## Upgrading
 
