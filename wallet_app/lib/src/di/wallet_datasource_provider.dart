@@ -6,7 +6,9 @@ import '../data/source/impl/wallet_datasource_impl.dart';
 import '../data/source/wallet_datasource.dart';
 import '../data/store/active_locale_provider.dart';
 import '../data/store/close_proximity_settings_store.dart';
+import '../data/store/demo_settings_store.dart';
 import '../data/store/impl/active_localization_delegate.dart';
+import '../data/store/impl/demo_settings_store_impl.dart';
 import '../data/store/impl/language_store_impl.dart';
 import '../data/store/impl/notification_settings_store_impl.dart';
 import '../data/store/impl/revocation_code_store_impl.dart';
@@ -45,6 +47,9 @@ class WalletDataSourceProvider extends StatelessWidget {
         ),
         RepositoryProvider<CloseProximitySettingsStore>(
           create: (context) => CloseProximitySettingsStore(SharedPreferences.getInstance),
+        ),
+        RepositoryProvider<DemoSettingsStore>(
+          create: (context) => DemoSettingsStoreImpl(SharedPreferences.getInstance),
         ),
         RepositoryProvider<NotificationSettingsStore>(
           create: (context) => NotificationSettingsStoreImpl(SharedPreferences.getInstance),

@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wallet/src/feature/demo/demo_screen.dart';
 import 'package:wallet/src/navigation/wallet_routes.dart';
 
@@ -39,6 +38,19 @@ void main() {
   });
 
   group('widget', () {
+    test('should register the route as public', () {
+      expect(WalletRoutes.publicRoutes, contains(WalletRoutes.demoRoute));
+    });
+
+    testWidgets('should navigate to demo settings when the settings button is pressed', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(const DemoScreen());
+
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text(WalletRoutes.demoSettingsRoute), findsOneWidget);
+    });
+
     testWidgets('ltc12 should navigate to introduction when continue is pressed', (WidgetTester tester) async {
       await tester.pumpWidgetWithAppWrapper(const DemoScreen());
 

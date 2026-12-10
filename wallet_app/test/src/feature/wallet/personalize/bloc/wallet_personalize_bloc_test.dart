@@ -17,6 +17,8 @@ void main() {
   late MockCancelSessionUseCase mockCancelSessionUseCase;
   late MockContinuePidIssuanceUseCase mockContinuePidIssuanceUseCase;
   late MockIsWalletInitializedWithPidUseCase mockIsWalletInitializedWithPidUseCase;
+  late MockSkipWalletTransferUseCase mockSkipWalletTransferUseCase;
+  late MockIsDemoTransferEnabledUseCase mockIsDemoTransferEnabledUseCase;
 
   setUp(() async {
     mockGetWalletCardsUseCase = MockGetWalletCardsUseCase();
@@ -24,6 +26,9 @@ void main() {
     mockCancelSessionUseCase = MockCancelSessionUseCase();
     mockContinuePidIssuanceUseCase = MockContinuePidIssuanceUseCase();
     mockIsWalletInitializedWithPidUseCase = MockIsWalletInitializedWithPidUseCase();
+    mockSkipWalletTransferUseCase = MockSkipWalletTransferUseCase();
+    mockIsDemoTransferEnabledUseCase = MockIsDemoTransferEnabledUseCase();
+    when(mockIsDemoTransferEnabledUseCase.invoke()).thenAnswer((_) async => const Result.success(false));
   });
 
   blocTest(
@@ -34,6 +39,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     verify: (bloc) => expect(bloc.state, const WalletPersonalizeInitial()),
   );
@@ -49,6 +56,8 @@ void main() {
         mockCancelSessionUseCase,
         mockContinuePidIssuanceUseCase,
         mockIsWalletInitializedWithPidUseCase,
+        mockSkipWalletTransferUseCase,
+        mockIsDemoTransferEnabledUseCase,
       ),
       throwsA(isA<StateError>()),
     );
@@ -66,6 +75,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     verify: (bloc) {
       expect(bloc.state, WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false));
@@ -75,6 +86,7 @@ void main() {
   blocTest(
     'ltc1 should complete the successful path to pid issuance - with wallet transfer option',
     setUp: () {
+      when(mockIsDemoTransferEnabledUseCase.invoke()).thenAnswer((_) async => const Result.success(true));
       when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
       when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('pid_issuance_url'));
     },
@@ -84,6 +96,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(WalletPersonalizeLoginWithDigidClicked());
@@ -105,6 +119,79 @@ void main() {
   );
 
   blocTest(
+    'ltc1 should skip transfer when it is available but disabled in demo settings',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockSkipWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
+    },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.available)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
+    ],
+    verify: (_) => verify(mockSkipWalletTransferUseCase.invoke()).called(1),
+  );
+
+  blocTest(
+    'ltc1 should still offer the transfer option when skipping a disabled transfer fails',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockSkipWalletTransferUseCase.invoke()).thenAnswer(
+        (_) async => const Result.error(GenericError('failed to skip transfer', sourceError: 'test')),
+      );
+    },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.available)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: true),
+    ],
+    verify: (_) => verify(mockSkipWalletTransferUseCase.invoke()).called(1),
+  );
+
+  blocTest(
+    'ltc1 should not invoke skip when transfer is unavailable and disabled',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+    },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.unavailable)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
+    ],
+    verify: (_) => verifyNever(mockSkipWalletTransferUseCase.invoke()),
+  );
+
+  blocTest(
     'ltc1 should handle the getting issuance url error path',
     setUp: () {
       when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
@@ -118,6 +205,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(WalletPersonalizeLoginWithDigidClicked());
@@ -142,6 +231,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -178,6 +269,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -215,6 +308,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -239,6 +334,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -272,6 +369,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -308,6 +407,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
@@ -327,6 +428,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     seed: () => const WalletPersonalizeConfirmPinToRetrieve(),
     act: (bloc) => bloc..add(WalletPersonalizeBackPressed()),
@@ -342,6 +445,8 @@ void main() {
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     seed: () => const WalletPersonalizeDigidVerified(),
     act: (bloc) => bloc..add(const WalletPersonalizeStopPressed()),

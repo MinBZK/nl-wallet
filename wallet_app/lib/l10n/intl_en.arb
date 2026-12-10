@@ -1,6 +1,6 @@
 {
     "@@locale": "en",
-    "@@last_modified": "2026-12-01T13:33:07+01:00",
+    "@@last_modified": "2026-12-07T12:28:45+01:00",
     "aboutScreenDescription": "With NL Wallet, you can easily and safely use different digital services. NL Wallet is developed by the Dutch government.\n\nLearn more about NL Wallet and what you can use it for at {url}.",
     "aboutScreenDescriptionLink": "edi.pleio.nl",
     "@aboutScreenDescriptionLink": {
@@ -365,6 +365,11 @@
     "demoScreenContinueCta": "Start demo app",
     "demoScreenMoreInfoCta": "Read more at edi.pleio.nl",
     "demoScreenTitle": "Demo version NL Wallet",
+    "demoSettingsScreenDescription": "Choose what you want to test in the demo version of NL Wallet.",
+    "demoSettingsScreenTitle": "Demo settings",
+    "demoSettingsScreenTransferDescription": "Do you want to test how to move an existing NL Wallet to another phone? Turn on this option.\n\nDepending on the BSN you choose, you will also see the steps to move your NL Wallet.",
+    "demoSettingsScreenTransferTitle": "Move NL Wallet",
+    "demoSettingsScreenTransferToggle": "Test moving NL Wallet",
     "detailsIncorrectScreenDescription": "Contact the organization that issued your card(s).\n\nHave you already updated your details? It may take some time for the changes to appear.",
     "detailsIncorrectScreenTitle": "Are your details incorrect?",
     "developerSettingsScreenDisclaimer": "These settings are only for developers. You do not need to change these settings to use NL Wallet.\n\nThey will not be available in the final version of the app.",
@@ -828,7 +833,7 @@
             }
         }
     },
-    "issuanceRequestedAttributesDescription": "To receive your cards, you will share {nrOfAttributes} details so {organization} can be sure it's really you.",
+    "issuanceRequestedAttributesDescription": "Share your {nrOfAttributes} to receive your card(s). This helps {organization} confirm that it's really you.",
     "@issuanceRequestedAttributesDescription": {
         "placeholders": {
             "nrOfAttributes": {
@@ -983,14 +988,6 @@
     "menuScreenSettingsCta": "Settings and security",
     "menuScreenShareAppCta": "Let others try NL Wallet",
     "menuScreenShareAppMessage": "Try out the public demo of NL Wallet: {url}",
-    "@menuScreenShareAppMessage": {
-        "placeholders": {
-            "url": {
-                "example": "https://edi.pleio.nl/page/view/1f612830-d590-43cb-ab38-543a79fc53cb/nl-wallet-public-demo-page",
-                "type": "String"
-            }
-        }
-    },
     "menuScreenTitle": "Menu",
     "menuScreenTourCta": "See how NL Wallet works",
     "menuScreenWCAGPageAnnouncement": "Menu in list {count} items",

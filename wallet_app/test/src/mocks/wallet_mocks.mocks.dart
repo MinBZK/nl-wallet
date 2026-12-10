@@ -4,8 +4,8 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i11;
-import 'dart:collection' as _i124;
-import 'dart:ffi' as _i73;
+import 'dart:collection' as _i125;
+import 'dart:ffi' as _i74;
 import 'dart:ui' as _i9;
 
 import 'package:bluetooth/bluetooth.dart' as _i55;
@@ -13,19 +13,19 @@ import 'package:cupertino_ui/cupertino_ui.dart' as _i2;
 import 'package:flutter/foundation.dart' as _i3;
 import 'package:flutter/rendering.dart' as _i48;
 import 'package:flutter/scheduler.dart' as _i5;
-import 'package:flutter_local_notifications/flutter_local_notifications.dart' as _i58;
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' as _i72;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart' as _i59;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' as _i73;
 import 'package:internet_connection_checker/internet_connection_checker.dart' as _i4;
 import 'package:listen/src/listen.dart' as _i16;
-import 'package:local_auth/src/local_auth.dart' as _i60;
-import 'package:local_auth_android/local_auth_android.dart' as _i61;
-import 'package:local_auth_darwin/local_auth_darwin.dart' as _i62;
-import 'package:local_auth_windows/local_auth_windows.dart' as _i63;
-import 'package:mobile_scanner/mobile_scanner.dart' as _i99;
+import 'package:local_auth/src/local_auth.dart' as _i61;
+import 'package:local_auth_android/local_auth_android.dart' as _i62;
+import 'package:local_auth_darwin/local_auth_darwin.dart' as _i63;
+import 'package:local_auth_windows/local_auth_windows.dart' as _i64;
+import 'package:mobile_scanner/mobile_scanner.dart' as _i100;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i13;
-import 'package:permission_handler/permission_handler.dart' as _i87;
-import 'package:timezone/timezone.dart' as _i59;
+import 'package:permission_handler/permission_handler.dart' as _i88;
+import 'package:timezone/timezone.dart' as _i60;
 import 'package:video_player/src/closed_caption_file.dart' as _i15;
 import 'package:video_player/video_player.dart' as _i6;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart' as _i14;
@@ -39,7 +39,7 @@ import 'package:wallet/src/data/repository/event/wallet_event_repository.dart' a
 import 'package:wallet/src/data/repository/help/help_content_repository.dart' as _i23;
 import 'package:wallet/src/data/repository/issuance/issuance_repository.dart' as _i26;
 import 'package:wallet/src/data/repository/language/language_repository.dart' as _i28;
-import 'package:wallet/src/data/repository/network/network_repository.dart' as _i135;
+import 'package:wallet/src/data/repository/network/network_repository.dart' as _i137;
 import 'package:wallet/src/data/repository/notification/notification_repository.dart' as _i29;
 import 'package:wallet/src/data/repository/pid/pid_repository.dart' as _i31;
 import 'package:wallet/src/data/repository/pin/pin_repository.dart' as _i33;
@@ -51,137 +51,140 @@ import 'package:wallet/src/data/repository/wallet/wallet_repository.dart' as _i4
 import 'package:wallet/src/data/service/announcement_service.dart' as _i47;
 import 'package:wallet/src/data/service/auto_lock_service.dart' as _i53;
 import 'package:wallet/src/data/service/event/app_event_coordinator.dart' as _i50;
-import 'package:wallet/src/data/service/local_notification_service.dart' as _i64;
-import 'package:wallet/src/data/service/navigation_service.dart' as _i65;
-import 'package:wallet/src/data/service/semantics_event_service.dart' as _i70;
+import 'package:wallet/src/data/service/local_notification_service.dart' as _i65;
+import 'package:wallet/src/data/service/navigation_service.dart' as _i66;
+import 'package:wallet/src/data/service/semantics_event_service.dart' as _i71;
 import 'package:wallet/src/data/source/wallet_datasource.dart' as _i45;
 import 'package:wallet/src/data/store/active_locale_provider.dart' as _i46;
-import 'package:wallet/src/data/store/close_proximity_settings_store.dart' as _i168;
-import 'package:wallet/src/data/store/notification_settings_store.dart' as _i68;
-import 'package:wallet/src/data/store/revocation_code_store.dart' as _i69;
+import 'package:wallet/src/data/store/close_proximity_settings_store.dart' as _i171;
+import 'package:wallet/src/data/store/demo_settings_store.dart' as _i58;
+import 'package:wallet/src/data/store/notification_settings_store.dart' as _i69;
+import 'package:wallet/src/data/store/revocation_code_store.dart' as _i70;
 import 'package:wallet/src/domain/app_event/app_event_listener.dart' as _i51;
 import 'package:wallet/src/domain/model/attribute/attribute.dart' as _i32;
 import 'package:wallet/src/domain/model/card/wallet_card.dart' as _i8;
 import 'package:wallet/src/domain/model/close_proximity/ble_connection_event.dart' as _i57;
 import 'package:wallet/src/domain/model/configuration/flutter_app_configuration.dart' as _i21;
-import 'package:wallet/src/domain/model/configuration/maintenance_state.dart' as _i141;
-import 'package:wallet/src/domain/model/disclosure/start_disclosure_request.dart' as _i171;
+import 'package:wallet/src/domain/model/configuration/maintenance_state.dart' as _i143;
+import 'package:wallet/src/domain/model/disclosure/start_disclosure_request.dart' as _i174;
 import 'package:wallet/src/domain/model/event/wallet_event.dart' as _i42;
-import 'package:wallet/src/domain/model/event/wallet_events_page.dart' as _i123;
+import 'package:wallet/src/domain/model/event/wallet_events_page.dart' as _i124;
 import 'package:wallet/src/domain/model/help/help_category.dart' as _i24;
 import 'package:wallet/src/domain/model/help/topic_block.dart' as _i25;
 import 'package:wallet/src/domain/model/issuance/start_issuance_result.dart' as _i27;
-import 'package:wallet/src/domain/model/navigation/navigation_request.dart' as _i66;
+import 'package:wallet/src/domain/model/navigation/navigation_request.dart' as _i67;
 import 'package:wallet/src/domain/model/notification/app_notification.dart' as _i30;
-import 'package:wallet/src/domain/model/notification/os_notification.dart' as _i143;
+import 'package:wallet/src/domain/model/notification/os_notification.dart' as _i145;
 import 'package:wallet/src/domain/model/organization.dart' as _i7;
 import 'package:wallet/src/domain/model/permission/permission_check_result.dart' as _i12;
-import 'package:wallet/src/domain/model/result/result.dart' as _i77;
-import 'package:wallet/src/domain/model/start_sign_result/start_sign_result.dart' as _i175;
-import 'package:wallet/src/domain/model/tour/tour_video.dart' as _i104;
+import 'package:wallet/src/domain/model/result/result.dart' as _i78;
+import 'package:wallet/src/domain/model/start_sign_result/start_sign_result.dart' as _i178;
+import 'package:wallet/src/domain/model/tour/tour_video.dart' as _i105;
 import 'package:wallet/src/domain/model/transfer/transfer_session_state.dart' as _i37;
-import 'package:wallet/src/domain/model/update/update_notification.dart' as _i67;
+import 'package:wallet/src/domain/model/update/update_notification.dart' as _i68;
 import 'package:wallet/src/domain/model/update/version_state.dart' as _i39;
-import 'package:wallet/src/domain/model/wallet_card_detail.dart' as _i150;
+import 'package:wallet/src/domain/model/wallet_card_detail.dart' as _i152;
 import 'package:wallet/src/domain/model/wallet_state.dart' as _i44;
-import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart' as _i130;
-import 'package:wallet/src/domain/usecase/biometrics/biometric_authentication_result.dart' as _i159;
-import 'package:wallet/src/domain/usecase/biometrics/biometrics.dart' as _i106;
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart' as _i105;
-import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart' as _i116;
-import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart' as _i127;
-import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart' as _i158;
-import 'package:wallet/src/domain/usecase/biometrics/set_biometrics_usecase.dart' as _i162;
-import 'package:wallet/src/domain/usecase/card/delete_wallet_card_usecase.dart' as _i101;
-import 'package:wallet/src/domain/usecase/card/get_pid_cards_usecase.dart' as _i110;
-import 'package:wallet/src/domain/usecase/card/get_wallet_card_usecase.dart' as _i118;
-import 'package:wallet/src/domain/usecase/card/get_wallet_cards_usecase.dart' as _i119;
-import 'package:wallet/src/domain/usecase/card/observe_wallet_card_detail_usecase.dart' as _i149;
-import 'package:wallet/src/domain/usecase/card/observe_wallet_card_usecase.dart' as _i151;
-import 'package:wallet/src/domain/usecase/card/observe_wallet_cards_usecase.dart' as _i152;
-import 'package:wallet/src/domain/usecase/close_proximity/observe_close_proximity_connection_usecase.dart' as _i136;
-import 'package:wallet/src/domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart' as _i169;
-import 'package:wallet/src/domain/usecase/configuration/observe_configuration_expired_usecase.dart' as _i137;
-import 'package:wallet/src/domain/usecase/disclosure/accept_disclosure_usecase.dart' as _i76;
-import 'package:wallet/src/domain/usecase/disclosure/start_disclosure_usecase.dart' as _i170;
-import 'package:wallet/src/domain/usecase/event/get_most_recent_wallet_event_usecase.dart' as _i109;
-import 'package:wallet/src/domain/usecase/event/get_wallet_events_for_card_usecase.dart' as _i120;
-import 'package:wallet/src/domain/usecase/event/get_wallet_events_page_usecase.dart' as _i122;
-import 'package:wallet/src/domain/usecase/event/get_wallet_events_pid_usecase.dart' as _i121;
-import 'package:wallet/src/domain/usecase/event/observe_recent_wallet_events_usecase.dart' as _i145;
-import 'package:wallet/src/domain/usecase/help/get_help_categories_usecase.dart' as _i107;
-import 'package:wallet/src/domain/usecase/help/get_help_topic_blocks_usecase.dart' as _i108;
-import 'package:wallet/src/domain/usecase/issuance/commit_issued_cards_usecase.dart' as _i89;
-import 'package:wallet/src/domain/usecase/issuance/continue_issuance_usecase.dart' as _i93;
-import 'package:wallet/src/domain/usecase/issuance/issue_cards_for_review_usecase.dart' as _i128;
-import 'package:wallet/src/domain/usecase/issuance/start_issuance_usecase.dart' as _i172;
-import 'package:wallet/src/domain/usecase/maintenance/observe_maintenance_state_usecase.dart' as _i140;
-import 'package:wallet/src/domain/usecase/navigation/check_navigation_prerequisites_usecase.dart' as _i85;
-import 'package:wallet/src/domain/usecase/navigation/perform_pre_navigation_actions_usecase.dart' as _i155;
-import 'package:wallet/src/domain/usecase/notification/observe_dashboard_notifications_usecase.dart' as _i138;
-import 'package:wallet/src/domain/usecase/notification/observe_os_notifications_usecase.dart' as _i142;
-import 'package:wallet/src/domain/usecase/notification/observe_push_notifications_setting_usecase.dart' as _i144;
-import 'package:wallet/src/domain/usecase/notification/set_direct_os_notification_callback_usecase.dart' as _i163;
-import 'package:wallet/src/domain/usecase/notification/set_push_notifications_setting_usecase.dart' as _i164;
-import 'package:wallet/src/domain/usecase/permission/check_permission_usecase.dart' as _i86;
-import 'package:wallet/src/domain/usecase/permission/request_permission_usecase.dart' as _i160;
-import 'package:wallet/src/domain/usecase/pid/check_is_pid.dart' as _i83;
-import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart' as _i90;
-import 'package:wallet/src/domain/usecase/pid/continue_pid_issuance_usecase.dart' as _i94;
-import 'package:wallet/src/domain/usecase/pid/get_pid_issuance_url_usecase.dart' as _i111;
-import 'package:wallet/src/domain/usecase/pid/get_pid_renewal_url_usecase.dart' as _i112;
-import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart' as _i129;
-import 'package:wallet/src/domain/usecase/pin/cancel_pin_recovery_usecase.dart' as _i80;
-import 'package:wallet/src/domain/usecase/pin/change_pin_usecase.dart' as _i82;
-import 'package:wallet/src/domain/usecase/pin/check_is_valid_pin_usecase.dart' as _i84;
-import 'package:wallet/src/domain/usecase/pin/check_pin_usecase.dart' as _i88;
-import 'package:wallet/src/domain/usecase/pin/complete_pin_recovery_usecase.dart' as _i91;
-import 'package:wallet/src/domain/usecase/pin/continue_pin_recovery_usecase.dart' as _i95;
-import 'package:wallet/src/domain/usecase/pin/create_pin_recovery_url_usecase.dart' as _i96;
-import 'package:wallet/src/domain/usecase/pin/disclose_for_issuance_usecase.dart' as _i102;
-import 'package:wallet/src/domain/usecase/pin/unlock_wallet_with_pin_usecase.dart' as _i178;
-import 'package:wallet/src/domain/usecase/qr/decode_qr_usecase.dart' as _i98;
-import 'package:wallet/src/domain/usecase/revocation/get_registration_revocation_code_usecase.dart' as _i113;
-import 'package:wallet/src/domain/usecase/revocation/get_revocation_code_saved_usecase.dart' as _i114;
-import 'package:wallet/src/domain/usecase/revocation/get_revocation_code_usecase.dart' as _i115;
-import 'package:wallet/src/domain/usecase/revocation/set_revocation_code_saved_usecase.dart' as _i165;
-import 'package:wallet/src/domain/usecase/session/cancel_session_usecase.dart' as _i79;
-import 'package:wallet/src/domain/usecase/sign/accept_sign_agreement_usecase.dart' as _i78;
-import 'package:wallet/src/domain/usecase/sign/reject_sign_agreement_usecase.dart' as _i157;
-import 'package:wallet/src/domain/usecase/sign/start_sign_usecase.dart' as _i174;
-import 'package:wallet/src/domain/usecase/tour/fetch_tour_videos_usecase.dart' as _i103;
-import 'package:wallet/src/domain/usecase/tour/observe_show_tour_banner_usecase.dart' as _i146;
-import 'package:wallet/src/domain/usecase/tour/tour_overview_viewed_usecase.dart' as _i177;
-import 'package:wallet/src/domain/usecase/transfer/cancel_wallet_transfer_usecase.dart' as _i81;
-import 'package:wallet/src/domain/usecase/transfer/confirm_wallet_transfer_usecase.dart' as _i92;
-import 'package:wallet/src/domain/usecase/transfer/init_wallet_transfer_usecase.dart' as _i126;
-import 'package:wallet/src/domain/usecase/transfer/observe_transfer_session_state_usecase.dart' as _i147;
-import 'package:wallet/src/domain/usecase/transfer/pair_wallet_transfer_usecase.dart' as _i154;
-import 'package:wallet/src/domain/usecase/transfer/receive_wallet_transfer_usecase.dart' as _i156;
-import 'package:wallet/src/domain/usecase/transfer/skip_wallet_transfer_usecase.dart' as _i167;
-import 'package:wallet/src/domain/usecase/transfer/start_wallet_transfer_usecase.dart' as _i176;
-import 'package:wallet/src/domain/usecase/update/observe_version_state_usecase.dart' as _i148;
-import 'package:wallet/src/domain/usecase/uri/decode_uri_usecase.dart' as _i100;
-import 'package:wallet/src/domain/usecase/version/get_version_string_usecase.dart' as _i117;
-import 'package:wallet/src/domain/usecase/wallet/create_wallet_usecase.dart' as _i97;
-import 'package:wallet/src/domain/usecase/wallet/get_wallet_state_usecase.dart' as _i125;
-import 'package:wallet/src/domain/usecase/wallet/is_wallet_initialized_with_pid_usecase.dart' as _i131;
-import 'package:wallet/src/domain/usecase/wallet/is_wallet_registered_and_unlocked_usecase.dart' as _i132;
-import 'package:wallet/src/domain/usecase/wallet/lock_wallet_usecase.dart' as _i133;
-import 'package:wallet/src/domain/usecase/wallet/move_to_ready_state_usecase.dart' as _i134;
-import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart' as _i153;
-import 'package:wallet/src/domain/usecase/wallet/reset_wallet_usecase.dart' as _i161;
-import 'package:wallet/src/domain/usecase/wallet/setup_mocked_wallet_usecase.dart' as _i166;
-import 'package:wallet/src/feature/banner/wallet_banner.dart' as _i139;
-import 'package:wallet/src/feature/issuance/argument/issuance_screen_argument.dart' as _i173;
+import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart' as _i132;
+import 'package:wallet/src/domain/usecase/biometrics/biometric_authentication_result.dart' as _i161;
+import 'package:wallet/src/domain/usecase/biometrics/biometrics.dart' as _i107;
+import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart' as _i106;
+import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart' as _i117;
+import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart' as _i128;
+import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart' as _i160;
+import 'package:wallet/src/domain/usecase/biometrics/set_biometrics_usecase.dart' as _i164;
+import 'package:wallet/src/domain/usecase/card/delete_wallet_card_usecase.dart' as _i102;
+import 'package:wallet/src/domain/usecase/card/get_pid_cards_usecase.dart' as _i111;
+import 'package:wallet/src/domain/usecase/card/get_wallet_card_usecase.dart' as _i119;
+import 'package:wallet/src/domain/usecase/card/get_wallet_cards_usecase.dart' as _i120;
+import 'package:wallet/src/domain/usecase/card/observe_wallet_card_detail_usecase.dart' as _i151;
+import 'package:wallet/src/domain/usecase/card/observe_wallet_card_usecase.dart' as _i153;
+import 'package:wallet/src/domain/usecase/card/observe_wallet_cards_usecase.dart' as _i154;
+import 'package:wallet/src/domain/usecase/close_proximity/observe_close_proximity_connection_usecase.dart' as _i138;
+import 'package:wallet/src/domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart' as _i172;
+import 'package:wallet/src/domain/usecase/configuration/observe_configuration_expired_usecase.dart' as _i139;
+import 'package:wallet/src/domain/usecase/demo/is_demo_transfer_enabled_usecase.dart' as _i129;
+import 'package:wallet/src/domain/usecase/demo/set_demo_transfer_enabled_usecase.dart' as _i165;
+import 'package:wallet/src/domain/usecase/disclosure/accept_disclosure_usecase.dart' as _i77;
+import 'package:wallet/src/domain/usecase/disclosure/start_disclosure_usecase.dart' as _i173;
+import 'package:wallet/src/domain/usecase/event/get_most_recent_wallet_event_usecase.dart' as _i110;
+import 'package:wallet/src/domain/usecase/event/get_wallet_events_for_card_usecase.dart' as _i121;
+import 'package:wallet/src/domain/usecase/event/get_wallet_events_page_usecase.dart' as _i123;
+import 'package:wallet/src/domain/usecase/event/get_wallet_events_pid_usecase.dart' as _i122;
+import 'package:wallet/src/domain/usecase/event/observe_recent_wallet_events_usecase.dart' as _i147;
+import 'package:wallet/src/domain/usecase/help/get_help_categories_usecase.dart' as _i108;
+import 'package:wallet/src/domain/usecase/help/get_help_topic_blocks_usecase.dart' as _i109;
+import 'package:wallet/src/domain/usecase/issuance/commit_issued_cards_usecase.dart' as _i90;
+import 'package:wallet/src/domain/usecase/issuance/continue_issuance_usecase.dart' as _i94;
+import 'package:wallet/src/domain/usecase/issuance/issue_cards_for_review_usecase.dart' as _i130;
+import 'package:wallet/src/domain/usecase/issuance/start_issuance_usecase.dart' as _i175;
+import 'package:wallet/src/domain/usecase/maintenance/observe_maintenance_state_usecase.dart' as _i142;
+import 'package:wallet/src/domain/usecase/navigation/check_navigation_prerequisites_usecase.dart' as _i86;
+import 'package:wallet/src/domain/usecase/navigation/perform_pre_navigation_actions_usecase.dart' as _i157;
+import 'package:wallet/src/domain/usecase/notification/observe_dashboard_notifications_usecase.dart' as _i140;
+import 'package:wallet/src/domain/usecase/notification/observe_os_notifications_usecase.dart' as _i144;
+import 'package:wallet/src/domain/usecase/notification/observe_push_notifications_setting_usecase.dart' as _i146;
+import 'package:wallet/src/domain/usecase/notification/set_direct_os_notification_callback_usecase.dart' as _i166;
+import 'package:wallet/src/domain/usecase/notification/set_push_notifications_setting_usecase.dart' as _i167;
+import 'package:wallet/src/domain/usecase/permission/check_permission_usecase.dart' as _i87;
+import 'package:wallet/src/domain/usecase/permission/request_permission_usecase.dart' as _i162;
+import 'package:wallet/src/domain/usecase/pid/check_is_pid.dart' as _i84;
+import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart' as _i91;
+import 'package:wallet/src/domain/usecase/pid/continue_pid_issuance_usecase.dart' as _i95;
+import 'package:wallet/src/domain/usecase/pid/get_pid_issuance_url_usecase.dart' as _i112;
+import 'package:wallet/src/domain/usecase/pid/get_pid_renewal_url_usecase.dart' as _i113;
+import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart' as _i131;
+import 'package:wallet/src/domain/usecase/pin/cancel_pin_recovery_usecase.dart' as _i81;
+import 'package:wallet/src/domain/usecase/pin/change_pin_usecase.dart' as _i83;
+import 'package:wallet/src/domain/usecase/pin/check_is_valid_pin_usecase.dart' as _i85;
+import 'package:wallet/src/domain/usecase/pin/check_pin_usecase.dart' as _i89;
+import 'package:wallet/src/domain/usecase/pin/complete_pin_recovery_usecase.dart' as _i92;
+import 'package:wallet/src/domain/usecase/pin/continue_pin_recovery_usecase.dart' as _i96;
+import 'package:wallet/src/domain/usecase/pin/create_pin_recovery_url_usecase.dart' as _i97;
+import 'package:wallet/src/domain/usecase/pin/disclose_for_issuance_usecase.dart' as _i103;
+import 'package:wallet/src/domain/usecase/pin/unlock_wallet_with_pin_usecase.dart' as _i181;
+import 'package:wallet/src/domain/usecase/qr/decode_qr_usecase.dart' as _i99;
+import 'package:wallet/src/domain/usecase/revocation/get_registration_revocation_code_usecase.dart' as _i114;
+import 'package:wallet/src/domain/usecase/revocation/get_revocation_code_saved_usecase.dart' as _i115;
+import 'package:wallet/src/domain/usecase/revocation/get_revocation_code_usecase.dart' as _i116;
+import 'package:wallet/src/domain/usecase/revocation/set_revocation_code_saved_usecase.dart' as _i168;
+import 'package:wallet/src/domain/usecase/session/cancel_session_usecase.dart' as _i80;
+import 'package:wallet/src/domain/usecase/sign/accept_sign_agreement_usecase.dart' as _i79;
+import 'package:wallet/src/domain/usecase/sign/reject_sign_agreement_usecase.dart' as _i159;
+import 'package:wallet/src/domain/usecase/sign/start_sign_usecase.dart' as _i177;
+import 'package:wallet/src/domain/usecase/tour/fetch_tour_videos_usecase.dart' as _i104;
+import 'package:wallet/src/domain/usecase/tour/observe_show_tour_banner_usecase.dart' as _i148;
+import 'package:wallet/src/domain/usecase/tour/tour_overview_viewed_usecase.dart' as _i180;
+import 'package:wallet/src/domain/usecase/transfer/cancel_wallet_transfer_usecase.dart' as _i82;
+import 'package:wallet/src/domain/usecase/transfer/confirm_wallet_transfer_usecase.dart' as _i93;
+import 'package:wallet/src/domain/usecase/transfer/init_wallet_transfer_usecase.dart' as _i127;
+import 'package:wallet/src/domain/usecase/transfer/observe_transfer_session_state_usecase.dart' as _i149;
+import 'package:wallet/src/domain/usecase/transfer/pair_wallet_transfer_usecase.dart' as _i156;
+import 'package:wallet/src/domain/usecase/transfer/receive_wallet_transfer_usecase.dart' as _i158;
+import 'package:wallet/src/domain/usecase/transfer/skip_wallet_transfer_usecase.dart' as _i170;
+import 'package:wallet/src/domain/usecase/transfer/start_wallet_transfer_usecase.dart' as _i179;
+import 'package:wallet/src/domain/usecase/update/observe_version_state_usecase.dart' as _i150;
+import 'package:wallet/src/domain/usecase/uri/decode_uri_usecase.dart' as _i101;
+import 'package:wallet/src/domain/usecase/version/get_version_string_usecase.dart' as _i118;
+import 'package:wallet/src/domain/usecase/wallet/create_wallet_usecase.dart' as _i98;
+import 'package:wallet/src/domain/usecase/wallet/get_wallet_state_usecase.dart' as _i126;
+import 'package:wallet/src/domain/usecase/wallet/is_wallet_initialized_with_pid_usecase.dart' as _i133;
+import 'package:wallet/src/domain/usecase/wallet/is_wallet_registered_and_unlocked_usecase.dart' as _i134;
+import 'package:wallet/src/domain/usecase/wallet/lock_wallet_usecase.dart' as _i135;
+import 'package:wallet/src/domain/usecase/wallet/move_to_ready_state_usecase.dart' as _i136;
+import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart' as _i155;
+import 'package:wallet/src/domain/usecase/wallet/reset_wallet_usecase.dart' as _i163;
+import 'package:wallet/src/domain/usecase/wallet/setup_mocked_wallet_usecase.dart' as _i169;
+import 'package:wallet/src/feature/banner/wallet_banner.dart' as _i141;
+import 'package:wallet/src/feature/issuance/argument/issuance_screen_argument.dart' as _i176;
 import 'package:wallet/src/util/manager/biometric_unlock_manager.dart' as _i54;
 import 'package:wallet/src/util/mapper/context_mapper.dart' as _i17;
 import 'package:wallet/src/util/mapper/mapper.dart' as _i18;
 import 'package:wallet/src/wallet_core/error/core_error.dart' as _i52;
-import 'package:wallet/src/wallet_core/typed/typed_wallet_core.dart' as _i71;
+import 'package:wallet/src/wallet_core/typed/typed_wallet_core.dart' as _i72;
 import 'package:wallet_core/core.dart' as _i10;
-import 'package:workmanager/src/workmanager_impl.dart' as _i74;
-import 'package:workmanager_platform_interface/workmanager_platform_interface.dart' as _i75;
+import 'package:workmanager/src/workmanager_impl.dart' as _i75;
+import 'package:workmanager_platform_interface/workmanager_platform_interface.dart' as _i76;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -2724,15 +2727,34 @@ class MockCloseProximityRepository extends _i1.Mock implements _i56.CloseProximi
   ) as _i11.Stream<_i57.BleConnectionEvent>);
 }
 
+/// A class which mocks [DemoSettingsStore].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockDemoSettingsStore extends _i1.Mock implements _i58.DemoSettingsStore {
+  @override
+  _i11.Future<bool> getEnableTransfer() => (super.noSuchMethod(
+    Invocation.method(#getEnableTransfer, []),
+    returnValue: _i11.Future<bool>.value(false),
+    returnValueForMissingStub: _i11.Future<bool>.value(false),
+  ) as _i11.Future<bool>);
+
+  @override
+  _i11.Future<void> setEnableTransfer({required bool? enabled}) => (super.noSuchMethod(
+    Invocation.method(#setEnableTransfer, [], {#enabled: enabled}),
+    returnValue: _i11.Future<void>.value(),
+    returnValueForMissingStub: _i11.Future<void>.value(),
+  ) as _i11.Future<void>);
+}
+
 /// A class which mocks [FlutterLocalNotificationsPlugin].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.FlutterLocalNotificationsPlugin {
+class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i59.FlutterLocalNotificationsPlugin {
   @override
   _i11.Future<bool?> initialize({
-    required _i58.InitializationSettings? settings,
-    _i58.DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
-    _i58.DidReceiveBackgroundNotificationResponseCallback? onDidReceiveBackgroundNotificationResponse,
+    required _i59.InitializationSettings? settings,
+    _i59.DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+    _i59.DidReceiveBackgroundNotificationResponseCallback? onDidReceiveBackgroundNotificationResponse,
   }) => (super.noSuchMethod(
     Invocation.method(#initialize, [], {
       #settings: settings,
@@ -2744,18 +2766,18 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   ) as _i11.Future<bool?>);
 
   @override
-  _i11.Future<_i58.NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() => (super.noSuchMethod(
+  _i11.Future<_i59.NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() => (super.noSuchMethod(
     Invocation.method(#getNotificationAppLaunchDetails, []),
-    returnValue: _i11.Future<_i58.NotificationAppLaunchDetails?>.value(),
-    returnValueForMissingStub: _i11.Future<_i58.NotificationAppLaunchDetails?>.value(),
-  ) as _i11.Future<_i58.NotificationAppLaunchDetails?>);
+    returnValue: _i11.Future<_i59.NotificationAppLaunchDetails?>.value(),
+    returnValueForMissingStub: _i11.Future<_i59.NotificationAppLaunchDetails?>.value(),
+  ) as _i11.Future<_i59.NotificationAppLaunchDetails?>);
 
   @override
   _i11.Future<void> show({
     required int? id,
     String? title,
     String? body,
-    _i58.NotificationDetails? notificationDetails,
+    _i59.NotificationDetails? notificationDetails,
     String? payload,
   }) => (super.noSuchMethod(
     Invocation.method(#show, [], {
@@ -2793,13 +2815,13 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   @override
   _i11.Future<void> zonedSchedule({
     required int? id,
-    required _i59.TZDateTime? scheduledDate,
-    required _i58.NotificationDetails? notificationDetails,
-    required _i58.AndroidScheduleMode? androidScheduleMode,
+    required _i60.TZDateTime? scheduledDate,
+    required _i59.NotificationDetails? notificationDetails,
+    required _i59.AndroidScheduleMode? androidScheduleMode,
     String? title,
     String? body,
     String? payload,
-    _i58.DateTimeComponents? matchDateTimeComponents,
+    _i59.DateTimeComponents? matchDateTimeComponents,
   }) => (super.noSuchMethod(
     Invocation.method(#zonedSchedule, [], {
       #id: id,
@@ -2818,9 +2840,9 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   @override
   _i11.Future<void> periodicallyShow({
     required int? id,
-    required _i58.RepeatInterval? repeatInterval,
-    required _i58.NotificationDetails? notificationDetails,
-    required _i58.AndroidScheduleMode? androidScheduleMode,
+    required _i59.RepeatInterval? repeatInterval,
+    required _i59.NotificationDetails? notificationDetails,
+    required _i59.AndroidScheduleMode? androidScheduleMode,
     String? title,
     String? body,
     String? payload,
@@ -2842,10 +2864,10 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   _i11.Future<void> periodicallyShowWithDuration({
     required int? id,
     required Duration? repeatDurationInterval,
-    required _i58.NotificationDetails? notificationDetails,
+    required _i59.NotificationDetails? notificationDetails,
     String? title,
     String? body,
-    _i58.AndroidScheduleMode? androidScheduleMode = _i58.AndroidScheduleMode.exact,
+    _i59.AndroidScheduleMode? androidScheduleMode = _i59.AndroidScheduleMode.exact,
     String? payload,
   }) => (super.noSuchMethod(
     Invocation.method(#periodicallyShowWithDuration, [], {
@@ -2862,15 +2884,15 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<List<_i58.PendingNotificationRequest>> pendingNotificationRequests() => (super.noSuchMethod(
+  _i11.Future<List<_i59.PendingNotificationRequest>> pendingNotificationRequests() => (super.noSuchMethod(
     Invocation.method(#pendingNotificationRequests, []),
-    returnValue: _i11.Future<List<_i58.PendingNotificationRequest>>.value(
-      <_i58.PendingNotificationRequest>[],
+    returnValue: _i11.Future<List<_i59.PendingNotificationRequest>>.value(
+      <_i59.PendingNotificationRequest>[],
     ),
-    returnValueForMissingStub: _i11.Future<List<_i58.PendingNotificationRequest>>.value(
-      <_i58.PendingNotificationRequest>[],
+    returnValueForMissingStub: _i11.Future<List<_i59.PendingNotificationRequest>>.value(
+      <_i59.PendingNotificationRequest>[],
     ),
-  ) as _i11.Future<List<_i58.PendingNotificationRequest>>);
+  ) as _i11.Future<List<_i59.PendingNotificationRequest>>);
 
   @override
   _i11.Future<bool?> openAppNotificationSettings() => (super.noSuchMethod(
@@ -2880,21 +2902,21 @@ class MockFlutterLocalNotificationsPlugin extends _i1.Mock implements _i58.Flutt
   ) as _i11.Future<bool?>);
 
   @override
-  _i11.Future<List<_i58.ActiveNotification>> getActiveNotifications() => (super.noSuchMethod(
+  _i11.Future<List<_i59.ActiveNotification>> getActiveNotifications() => (super.noSuchMethod(
     Invocation.method(#getActiveNotifications, []),
-    returnValue: _i11.Future<List<_i58.ActiveNotification>>.value(
-      <_i58.ActiveNotification>[],
+    returnValue: _i11.Future<List<_i59.ActiveNotification>>.value(
+      <_i59.ActiveNotification>[],
     ),
-    returnValueForMissingStub: _i11.Future<List<_i58.ActiveNotification>>.value(
-      <_i58.ActiveNotification>[],
+    returnValueForMissingStub: _i11.Future<List<_i59.ActiveNotification>>.value(
+      <_i59.ActiveNotification>[],
     ),
-  ) as _i11.Future<List<_i58.ActiveNotification>>);
+  ) as _i11.Future<List<_i59.ActiveNotification>>);
 }
 
 /// A class which mocks [LocalAuthentication].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockLocalAuthentication extends _i1.Mock implements _i60.LocalAuthentication {
+class MockLocalAuthentication extends _i1.Mock implements _i61.LocalAuthentication {
   @override
   _i11.Future<bool> get canCheckBiometrics => (super.noSuchMethod(
     Invocation.getter(#canCheckBiometrics),
@@ -2905,10 +2927,10 @@ class MockLocalAuthentication extends _i1.Mock implements _i60.LocalAuthenticati
   @override
   _i11.Future<bool> authenticate({
     required String? localizedReason,
-    Iterable<_i61.AuthMessages>? authMessages = const [
-      _i62.IOSAuthMessages(),
-      _i61.AndroidAuthMessages(),
-      _i63.WindowsAuthMessages(),
+    Iterable<_i62.AuthMessages>? authMessages = const [
+      _i63.IOSAuthMessages(),
+      _i62.AndroidAuthMessages(),
+      _i64.WindowsAuthMessages(),
     ],
     bool? biometricOnly = false,
     bool? sensitiveTransaction = true,
@@ -2940,23 +2962,23 @@ class MockLocalAuthentication extends _i1.Mock implements _i60.LocalAuthenticati
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<List<_i61.BiometricType>> getAvailableBiometrics() => (super.noSuchMethod(
+  _i11.Future<List<_i62.BiometricType>> getAvailableBiometrics() => (super.noSuchMethod(
     Invocation.method(#getAvailableBiometrics, []),
-    returnValue: _i11.Future<List<_i61.BiometricType>>.value(
-      <_i61.BiometricType>[],
+    returnValue: _i11.Future<List<_i62.BiometricType>>.value(
+      <_i62.BiometricType>[],
     ),
-    returnValueForMissingStub: _i11.Future<List<_i61.BiometricType>>.value(
-      <_i61.BiometricType>[],
+    returnValueForMissingStub: _i11.Future<List<_i62.BiometricType>>.value(
+      <_i62.BiometricType>[],
     ),
-  ) as _i11.Future<List<_i61.BiometricType>>);
+  ) as _i11.Future<List<_i62.BiometricType>>);
 }
 
 /// A class which mocks [LocalNotificationService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockLocalNotificationService extends _i1.Mock implements _i64.LocalNotificationService {
+class MockLocalNotificationService extends _i1.Mock implements _i65.LocalNotificationService {
   @override
-  void onDidReceiveNotificationResponse(_i58.NotificationResponse? details) => super.noSuchMethod(
+  void onDidReceiveNotificationResponse(_i59.NotificationResponse? details) => super.noSuchMethod(
     Invocation.method(#onDidReceiveNotificationResponse, [details]),
     returnValueForMissingStub: null,
   );
@@ -2971,7 +2993,7 @@ class MockLocalNotificationService extends _i1.Mock implements _i64.LocalNotific
 /// A class which mocks [NavigationService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockNavigationService extends _i1.Mock implements _i65.NavigationService {
+class MockNavigationService extends _i1.Mock implements _i66.NavigationService {
   @override
   bool get hasQueuedRequest => (super.noSuchMethod(
     Invocation.getter(#hasQueuedRequest),
@@ -2987,7 +3009,7 @@ class MockNavigationService extends _i1.Mock implements _i65.NavigationService {
 
   @override
   _i11.Future<void> handleNavigationRequest(
-    _i66.NavigationRequest? request, {
+    _i67.NavigationRequest? request, {
     bool? queueIfNotReady = false,
   }) => (super.noSuchMethod(
     Invocation.method(
@@ -3008,7 +3030,7 @@ class MockNavigationService extends _i1.Mock implements _i65.NavigationService {
 
   @override
   _i11.Future<void> showDialog(
-    _i65.WalletDialogType? type, {
+    _i66.WalletDialogType? type, {
     bool? dismissOpenDialogs = false,
   }) => (super.noSuchMethod(
     Invocation.method(
@@ -3022,7 +3044,7 @@ class MockNavigationService extends _i1.Mock implements _i65.NavigationService {
 
   @override
   _i11.Future<void> processUpdateNotification(
-    _i67.UpdateNotification? notification,
+    _i68.UpdateNotification? notification,
   ) => (super.noSuchMethod(
     Invocation.method(#processUpdateNotification, [notification]),
     returnValue: _i11.Future<void>.value(),
@@ -3033,7 +3055,7 @@ class MockNavigationService extends _i1.Mock implements _i65.NavigationService {
 /// A class which mocks [NotificationSettingsStore].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockNotificationSettingsStore extends _i1.Mock implements _i68.NotificationSettingsStore {
+class MockNotificationSettingsStore extends _i1.Mock implements _i69.NotificationSettingsStore {
   @override
   _i11.Future<bool?> getShowNotificationRequestFlag() => (super.noSuchMethod(
     Invocation.method(#getShowNotificationRequestFlag, []),
@@ -3079,7 +3101,7 @@ class MockNotificationSettingsStore extends _i1.Mock implements _i68.Notificatio
 /// A class which mocks [RevocationCodeStore].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockRevocationCodeStore extends _i1.Mock implements _i69.RevocationCodeStore {
+class MockRevocationCodeStore extends _i1.Mock implements _i70.RevocationCodeStore {
   @override
   _i11.Future<bool> getRevocationCodeSavedFlag() => (super.noSuchMethod(
     Invocation.method(#getRevocationCodeSavedFlag, []),
@@ -3098,7 +3120,7 @@ class MockRevocationCodeStore extends _i1.Mock implements _i69.RevocationCodeSto
 /// A class which mocks [SemanticsEventService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSemanticsEventService extends _i1.Mock implements _i70.SemanticsEventService {
+class MockSemanticsEventService extends _i1.Mock implements _i71.SemanticsEventService {
   @override
   _i11.Stream<_i9.SemanticsActionEvent> get actionEventStream => (super.noSuchMethod(
     Invocation.getter(#actionEventStream),
@@ -3110,7 +3132,7 @@ class MockSemanticsEventService extends _i1.Mock implements _i70.SemanticsEventS
 /// A class which mocks [TypedWalletCore].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockTypedWalletCore extends _i1.Mock implements _i71.TypedWalletCore {
+class MockTypedWalletCore extends _i1.Mock implements _i72.TypedWalletCore {
   @override
   _i11.Stream<bool> get isLocked => (super.noSuchMethod(
     Invocation.getter(#isLocked),
@@ -3119,7 +3141,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i71.TypedWalletCore {
   ) as _i11.Stream<bool>);
 
   @override
-  void setErrorListener(_i71.CoreErrorListener? listener) => super.noSuchMethod(
+  void setErrorListener(_i72.CoreErrorListener? listener) => super.noSuchMethod(
     Invocation.method(#setErrorListener, [listener]),
     returnValueForMissingStub: null,
   );
@@ -3803,37 +3825,37 @@ class MockTypedWalletCore extends _i1.Mock implements _i71.TypedWalletCore {
 /// See the documentation for Mockito's code generation for more information.
 class MockWalletCoreApi extends _i1.Mock implements _i10.WalletCoreApi {
   @override
-  _i72.RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_SanitizedSvg => (super.noSuchMethod(
+  _i73.RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_SanitizedSvg => (super.noSuchMethod(
     Invocation.getter(#rust_arc_increment_strong_count_SanitizedSvg),
-    returnValue: (_i73.Pointer<_i73.Void> __p0) {},
-    returnValueForMissingStub: (_i73.Pointer<_i73.Void> __p0) {},
-  ) as _i72.RustArcIncrementStrongCountFnType);
+    returnValue: (_i74.Pointer<_i74.Void> __p0) {},
+    returnValueForMissingStub: (_i74.Pointer<_i74.Void> __p0) {},
+  ) as _i73.RustArcIncrementStrongCountFnType);
 
   @override
-  _i72.RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_SanitizedSvg => (super.noSuchMethod(
+  _i73.RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_SanitizedSvg => (super.noSuchMethod(
     Invocation.getter(#rust_arc_decrement_strong_count_SanitizedSvg),
-    returnValue: (_i73.Pointer<_i73.Void> __p0) {},
-    returnValueForMissingStub: (_i73.Pointer<_i73.Void> __p0) {},
-  ) as _i72.RustArcDecrementStrongCountFnType);
+    returnValue: (_i74.Pointer<_i74.Void> __p0) {},
+    returnValueForMissingStub: (_i74.Pointer<_i74.Void> __p0) {},
+  ) as _i73.RustArcDecrementStrongCountFnType);
 
   @override
-  _i73.Pointer<_i73.NativeFunction<_i73.Void Function(_i73.Pointer<_i73.Void>)>>
+  _i74.Pointer<_i74.NativeFunction<_i74.Void Function(_i74.Pointer<_i74.Void>)>>
   get rust_arc_decrement_strong_count_SanitizedSvgPtr => (super.noSuchMethod(
     Invocation.getter(#rust_arc_decrement_strong_count_SanitizedSvgPtr),
-    returnValue: _i13.dummyValue<_i73.Pointer<_i73.NativeFunction<_i73.Void Function(_i73.Pointer<_i73.Void>)>>>(
+    returnValue: _i13.dummyValue<_i74.Pointer<_i74.NativeFunction<_i74.Void Function(_i74.Pointer<_i74.Void>)>>>(
       this,
       Invocation.getter(
         #rust_arc_decrement_strong_count_SanitizedSvgPtr,
       ),
     ),
     returnValueForMissingStub: _i13
-        .dummyValue<_i73.Pointer<_i73.NativeFunction<_i73.Void Function(_i73.Pointer<_i73.Void>)>>>(
+        .dummyValue<_i74.Pointer<_i74.NativeFunction<_i74.Void Function(_i74.Pointer<_i74.Void>)>>>(
           this,
           Invocation.getter(
             #rust_arc_decrement_strong_count_SanitizedSvgPtr,
           ),
         ),
-  ) as _i73.Pointer<_i73.NativeFunction<_i73.Void Function(_i73.Pointer<_i73.Void>)>>);
+  ) as _i74.Pointer<_i74.NativeFunction<_i74.Void Function(_i74.Pointer<_i74.Void>)>>);
 
   @override
   String crateModelsImageSanitizedSvgXml({
@@ -4709,7 +4731,7 @@ class MockWalletCoreApi extends _i1.Mock implements _i10.WalletCoreApi {
 /// A class which mocks [Workmanager].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
+class MockWorkmanager extends _i1.Mock implements _i75.Workmanager {
   @override
   _i11.Future<void> initialize(
     Function? callbackDispatcher, {
@@ -4726,8 +4748,8 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
 
   @override
   void executeTask(
-    _i74.BackgroundTaskHandler? backgroundTaskHandler, {
-    _i74.BackgroundTaskStoppedHandler? onTaskStopped,
+    _i75.BackgroundTaskHandler? backgroundTaskHandler, {
+    _i75.BackgroundTaskStoppedHandler? onTaskStopped,
   }) => super.noSuchMethod(
     Invocation.method(
       #executeTask,
@@ -4743,13 +4765,13 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
     String? taskName, {
     Map<String, dynamic>? inputData,
     Duration? initialDelay,
-    _i75.Constraints? constraints,
-    _i75.ExistingWorkPolicy? existingWorkPolicy,
-    _i75.BackoffPolicy? backoffPolicy,
+    _i76.Constraints? constraints,
+    _i76.ExistingWorkPolicy? existingWorkPolicy,
+    _i76.BackoffPolicy? backoffPolicy,
     Duration? backoffPolicyDelay,
     String? tag,
-    _i75.OutOfQuotaPolicy? outOfQuotaPolicy,
-    _i75.ForegroundServiceConfig? foregroundServiceConfig,
+    _i76.OutOfQuotaPolicy? outOfQuotaPolicy,
+    _i76.ForegroundServiceConfig? foregroundServiceConfig,
     bool? expedited = false,
   }) => (super.noSuchMethod(
     Invocation.method(
@@ -4780,12 +4802,12 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
     Duration? flexInterval,
     Map<String, dynamic>? inputData,
     Duration? initialDelay,
-    _i75.Constraints? constraints,
-    _i75.ExistingPeriodicWorkPolicy? existingWorkPolicy,
-    _i75.BackoffPolicy? backoffPolicy,
+    _i76.Constraints? constraints,
+    _i76.ExistingPeriodicWorkPolicy? existingWorkPolicy,
+    _i76.BackoffPolicy? backoffPolicy,
     Duration? backoffPolicyDelay,
     String? tag,
-    _i75.ForegroundServiceConfig? foregroundServiceConfig,
+    _i76.ForegroundServiceConfig? foregroundServiceConfig,
   }) => (super.noSuchMethod(
     Invocation.method(
       #registerPeriodicTask,
@@ -4815,11 +4837,11 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i75.WorkInfo?> getWorkInfo(String? uniqueName) => (super.noSuchMethod(
+  _i11.Future<_i76.WorkInfo?> getWorkInfo(String? uniqueName) => (super.noSuchMethod(
     Invocation.method(#getWorkInfo, [uniqueName]),
-    returnValue: _i11.Future<_i75.WorkInfo?>.value(),
-    returnValueForMissingStub: _i11.Future<_i75.WorkInfo?>.value(),
-  ) as _i11.Future<_i75.WorkInfo?>);
+    returnValue: _i11.Future<_i76.WorkInfo?>.value(),
+    returnValueForMissingStub: _i11.Future<_i76.WorkInfo?>.value(),
+  ) as _i11.Future<_i76.WorkInfo?>);
 
   @override
   _i11.Future<void> registerProcessingTask(
@@ -4827,7 +4849,7 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
     String? taskName, {
     Duration? initialDelay,
     Map<String, dynamic>? inputData,
-    _i75.Constraints? constraints,
+    _i76.Constraints? constraints,
   }) => (super.noSuchMethod(
     Invocation.method(
       #registerProcessingTask,
@@ -4848,7 +4870,7 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
     String? taskName, {
     Duration? initialDelay,
     Map<String, dynamic>? inputData,
-    _i75.Constraints? constraints,
+    _i76.Constraints? constraints,
   }) => (super.noSuchMethod(
     Invocation.method(
       #registerHealthResearchTask,
@@ -4926,7 +4948,7 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<void> setProgressListener(_i75.ProgressListener? listener) => (super.noSuchMethod(
+  _i11.Future<void> setProgressListener(_i76.ProgressListener? listener) => (super.noSuchMethod(
     Invocation.method(#setProgressListener, [listener]),
     returnValue: _i11.Future<void>.value(),
     returnValueForMissingStub: _i11.Future<void>.value(),
@@ -4936,366 +4958,366 @@ class MockWorkmanager extends _i1.Mock implements _i74.Workmanager {
 /// A class which mocks [AcceptDisclosureUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAcceptDisclosureUseCase extends _i1.Mock implements _i76.AcceptDisclosureUseCase {
+class MockAcceptDisclosureUseCase extends _i1.Mock implements _i77.AcceptDisclosureUseCase {
   @override
-  _i11.Future<_i77.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValue: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String?>>);
+  ) as _i11.Future<_i78.Result<String?>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [AcceptSignAgreementUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAcceptSignAgreementUseCase extends _i1.Mock implements _i78.AcceptSignAgreementUseCase {
+class MockAcceptSignAgreementUseCase extends _i1.Mock implements _i79.AcceptSignAgreementUseCase {
   @override
-  _i11.Future<_i77.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValue: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String?>>);
+  ) as _i11.Future<_i78.Result<String?>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CancelSessionUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCancelSessionUseCase extends _i1.Mock implements _i79.CancelSessionUseCase {
+class MockCancelSessionUseCase extends _i1.Mock implements _i80.CancelSessionUseCase {
   @override
-  _i11.Future<_i77.Result<String?>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String?>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValue: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String?>>);
+  ) as _i11.Future<_i78.Result<String?>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CancelPinRecoveryUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCancelPinRecoveryUseCase extends _i1.Mock implements _i80.CancelPinRecoveryUseCase {
+class MockCancelPinRecoveryUseCase extends _i1.Mock implements _i81.CancelPinRecoveryUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CancelWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCancelWalletTransferUseCase extends _i1.Mock implements _i81.CancelWalletTransferUseCase {
+class MockCancelWalletTransferUseCase extends _i1.Mock implements _i82.CancelWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ChangePinUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockChangePinUseCase extends _i1.Mock implements _i82.ChangePinUseCase {
+class MockChangePinUseCase extends _i1.Mock implements _i83.ChangePinUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? oldPin, String? newPin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? oldPin, String? newPin) => (super.noSuchMethod(
     Invocation.method(#invoke, [oldPin, newPin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [oldPin, newPin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [oldPin, newPin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CheckIsPidUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCheckIsPidUseCase extends _i1.Mock implements _i83.CheckIsPidUseCase {
+class MockCheckIsPidUseCase extends _i1.Mock implements _i84.CheckIsPidUseCase {
   @override
-  _i11.Future<_i77.Result<bool>> invoke(_i8.WalletCard? card) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<bool>> invoke(_i8.WalletCard? card) => (super.noSuchMethod(
     Invocation.method(#invoke, [card]),
-    returnValue: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(
+    returnValue: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(
         this,
         Invocation.method(#invoke, [card]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(
         this,
         Invocation.method(#invoke, [card]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<bool>>);
+  ) as _i11.Future<_i78.Result<bool>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CheckIsValidPinUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCheckIsValidPinUseCase extends _i1.Mock implements _i84.CheckIsValidPinUseCase {
+class MockCheckIsValidPinUseCase extends _i1.Mock implements _i85.CheckIsValidPinUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CheckNavigationPrerequisitesUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCheckNavigationPrerequisitesUseCase extends _i1.Mock implements _i85.CheckNavigationPrerequisitesUseCase {
+class MockCheckNavigationPrerequisitesUseCase extends _i1.Mock implements _i86.CheckNavigationPrerequisitesUseCase {
   @override
-  _i11.Future<bool> invoke(List<_i66.NavigationPrerequisite>? prerequisites) => (super.noSuchMethod(
+  _i11.Future<bool> invoke(List<_i67.NavigationPrerequisite>? prerequisites) => (super.noSuchMethod(
     Invocation.method(#invoke, [prerequisites]),
     returnValue: _i11.Future<bool>.value(false),
     returnValueForMissingStub: _i11.Future<bool>.value(false),
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CheckPermissionUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCheckPermissionUseCase extends _i1.Mock implements _i86.CheckPermissionUseCase {
+class MockCheckPermissionUseCase extends _i1.Mock implements _i87.CheckPermissionUseCase {
   @override
   _i11.Future<_i12.PermissionCheckResult> invoke(
-    List<_i87.Permission>? permissions,
+    List<_i88.Permission>? permissions,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [permissions]),
     returnValue: _i11.Future<_i12.PermissionCheckResult>.value(
@@ -5313,779 +5335,779 @@ class MockCheckPermissionUseCase extends _i1.Mock implements _i86.CheckPermissio
   ) as _i11.Future<_i12.PermissionCheckResult>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CheckPinUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCheckPinUseCase extends _i1.Mock implements _i88.CheckPinUseCase {
+class MockCheckPinUseCase extends _i1.Mock implements _i89.CheckPinUseCase {
   @override
-  _i11.Future<_i77.Result<dynamic>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<dynamic>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<dynamic>>.value(
-      _i13.dummyValue<_i77.Result<dynamic>>(
+    returnValue: _i11.Future<_i78.Result<dynamic>>.value(
+      _i13.dummyValue<_i78.Result<dynamic>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<dynamic>>.value(
-      _i13.dummyValue<_i77.Result<dynamic>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<dynamic>>.value(
+      _i13.dummyValue<_i78.Result<dynamic>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<dynamic>>);
+  ) as _i11.Future<_i78.Result<dynamic>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CommitIssuedCardsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCommitIssuedCardsUseCase extends _i1.Mock implements _i89.CommitIssuedCardsUseCase {
+class MockCommitIssuedCardsUseCase extends _i1.Mock implements _i90.CommitIssuedCardsUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CommitIssuedPidUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCommitIssuedPidUseCase extends _i1.Mock implements _i90.CommitIssuedPidUseCase {
+class MockCommitIssuedPidUseCase extends _i1.Mock implements _i91.CommitIssuedPidUseCase {
   @override
-  _i11.Future<_i77.Result<_i31.TransferState>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i31.TransferState>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<_i31.TransferState>>.value(
-      _i13.dummyValue<_i77.Result<_i31.TransferState>>(
+    returnValue: _i11.Future<_i78.Result<_i31.TransferState>>.value(
+      _i13.dummyValue<_i78.Result<_i31.TransferState>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i31.TransferState>>.value(
-      _i13.dummyValue<_i77.Result<_i31.TransferState>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i31.TransferState>>.value(
+      _i13.dummyValue<_i78.Result<_i31.TransferState>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i31.TransferState>>);
+  ) as _i11.Future<_i78.Result<_i31.TransferState>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CompletePinRecoveryUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCompletePinRecoveryUseCase extends _i1.Mock implements _i91.CompletePinRecoveryUseCase {
+class MockCompletePinRecoveryUseCase extends _i1.Mock implements _i92.CompletePinRecoveryUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ConfirmWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockConfirmWalletTransferUseCase extends _i1.Mock implements _i92.ConfirmWalletTransferUseCase {
+class MockConfirmWalletTransferUseCase extends _i1.Mock implements _i93.ConfirmWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ContinueIssuanceUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockContinueIssuanceUseCase extends _i1.Mock implements _i93.ContinueIssuanceUseCase {
+class MockContinueIssuanceUseCase extends _i1.Mock implements _i94.ContinueIssuanceUseCase {
   @override
-  _i11.Future<_i77.Result<_i7.Organization>> invoke(String? uri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i7.Organization>> invoke(String? uri) => (super.noSuchMethod(
     Invocation.method(#invoke, [uri]),
-    returnValue: _i11.Future<_i77.Result<_i7.Organization>>.value(
-      _i13.dummyValue<_i77.Result<_i7.Organization>>(
+    returnValue: _i11.Future<_i78.Result<_i7.Organization>>.value(
+      _i13.dummyValue<_i78.Result<_i7.Organization>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i7.Organization>>.value(
-      _i13.dummyValue<_i77.Result<_i7.Organization>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i7.Organization>>.value(
+      _i13.dummyValue<_i78.Result<_i7.Organization>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i7.Organization>>);
+  ) as _i11.Future<_i78.Result<_i7.Organization>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ContinuePidIssuanceUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockContinuePidIssuanceUseCase extends _i1.Mock implements _i94.ContinuePidIssuanceUseCase {
+class MockContinuePidIssuanceUseCase extends _i1.Mock implements _i95.ContinuePidIssuanceUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? uri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? uri) => (super.noSuchMethod(
     Invocation.method(#invoke, [uri]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ContinuePinRecoveryUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockContinuePinRecoveryUseCase extends _i1.Mock implements _i95.ContinuePinRecoveryUseCase {
+class MockContinuePinRecoveryUseCase extends _i1.Mock implements _i96.ContinuePinRecoveryUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? uri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? uri) => (super.noSuchMethod(
     Invocation.method(#invoke, [uri]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CreatePinRecoveryRedirectUriUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCreatePinRecoveryRedirectUriUseCase extends _i1.Mock implements _i96.CreatePinRecoveryRedirectUriUseCase {
+class MockCreatePinRecoveryRedirectUriUseCase extends _i1.Mock implements _i97.CreatePinRecoveryRedirectUriUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CreateWalletUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCreateWalletUseCase extends _i1.Mock implements _i97.CreateWalletUseCase {
+class MockCreateWalletUseCase extends _i1.Mock implements _i98.CreateWalletUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [DecodeQrUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockDecodeQrUseCase extends _i1.Mock implements _i98.DecodeQrUseCase {
+class MockDecodeQrUseCase extends _i1.Mock implements _i99.DecodeQrUseCase {
   @override
-  _i11.Future<_i77.Result<_i66.NavigationRequest>> invoke(
-    _i99.Barcode? barcode,
+  _i11.Future<_i78.Result<_i67.NavigationRequest>> invoke(
+    _i100.Barcode? barcode,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [barcode]),
-    returnValue: _i11.Future<_i77.Result<_i66.NavigationRequest>>.value(
-      _i13.dummyValue<_i77.Result<_i66.NavigationRequest>>(
+    returnValue: _i11.Future<_i78.Result<_i67.NavigationRequest>>.value(
+      _i13.dummyValue<_i78.Result<_i67.NavigationRequest>>(
         this,
         Invocation.method(#invoke, [barcode]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i66.NavigationRequest>>.value(
-      _i13.dummyValue<_i77.Result<_i66.NavigationRequest>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i67.NavigationRequest>>.value(
+      _i13.dummyValue<_i78.Result<_i67.NavigationRequest>>(
         this,
         Invocation.method(#invoke, [barcode]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i66.NavigationRequest>>);
+  ) as _i11.Future<_i78.Result<_i67.NavigationRequest>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [DecodeUriUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockDecodeUriUseCase extends _i1.Mock implements _i100.DecodeUriUseCase {
+class MockDecodeUriUseCase extends _i1.Mock implements _i101.DecodeUriUseCase {
   @override
-  _i11.Future<_i77.Result<_i66.NavigationRequest>> invoke(Uri? uri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i67.NavigationRequest>> invoke(Uri? uri) => (super.noSuchMethod(
     Invocation.method(#invoke, [uri]),
-    returnValue: _i11.Future<_i77.Result<_i66.NavigationRequest>>.value(
-      _i13.dummyValue<_i77.Result<_i66.NavigationRequest>>(
+    returnValue: _i11.Future<_i78.Result<_i67.NavigationRequest>>.value(
+      _i13.dummyValue<_i78.Result<_i67.NavigationRequest>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i66.NavigationRequest>>.value(
-      _i13.dummyValue<_i77.Result<_i66.NavigationRequest>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i67.NavigationRequest>>.value(
+      _i13.dummyValue<_i78.Result<_i67.NavigationRequest>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i66.NavigationRequest>>);
+  ) as _i11.Future<_i78.Result<_i67.NavigationRequest>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [DeleteWalletCardUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockDeleteWalletCardUseCase extends _i1.Mock implements _i101.DeleteWalletCardUseCase {
+class MockDeleteWalletCardUseCase extends _i1.Mock implements _i102.DeleteWalletCardUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [DiscloseForIssuanceUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockDiscloseForIssuanceUseCase extends _i1.Mock implements _i102.DiscloseForIssuanceUseCase {
+class MockDiscloseForIssuanceUseCase extends _i1.Mock implements _i103.DiscloseForIssuanceUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i8.WalletCard>>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i8.WalletCard>>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i8.WalletCard>>>);
+  ) as _i11.Future<_i78.Result<List<_i8.WalletCard>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [FetchTourVideosUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockFetchTourVideosUseCase extends _i1.Mock implements _i103.FetchTourVideosUseCase {
+class MockFetchTourVideosUseCase extends _i1.Mock implements _i104.FetchTourVideosUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i104.TourVideo>>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i105.TourVideo>>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<List<_i104.TourVideo>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i104.TourVideo>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i105.TourVideo>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i105.TourVideo>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i104.TourVideo>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i104.TourVideo>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i105.TourVideo>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i105.TourVideo>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i104.TourVideo>>>);
+  ) as _i11.Future<_i78.Result<List<_i105.TourVideo>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetAvailableBiometricsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetAvailableBiometricsUseCase extends _i1.Mock implements _i105.GetAvailableBiometricsUseCase {
+class MockGetAvailableBiometricsUseCase extends _i1.Mock implements _i106.GetAvailableBiometricsUseCase {
   @override
-  _i11.Future<_i106.Biometrics> invoke() => (super.noSuchMethod(
+  _i11.Future<_i107.Biometrics> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i106.Biometrics>.value(_i106.Biometrics.face),
-    returnValueForMissingStub: _i11.Future<_i106.Biometrics>.value(
-      _i106.Biometrics.face,
+    returnValue: _i11.Future<_i107.Biometrics>.value(_i107.Biometrics.face),
+    returnValueForMissingStub: _i11.Future<_i107.Biometrics>.value(
+      _i107.Biometrics.face,
     ),
-  ) as _i11.Future<_i106.Biometrics>);
+  ) as _i11.Future<_i107.Biometrics>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetHelpCategoriesUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetHelpCategoriesUseCase extends _i1.Mock implements _i107.GetHelpCategoriesUseCase {
+class MockGetHelpCategoriesUseCase extends _i1.Mock implements _i108.GetHelpCategoriesUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i24.HelpCategory>>> invoke(
+  _i11.Future<_i78.Result<List<_i24.HelpCategory>>> invoke(
     _i9.Locale? locale,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [locale]),
-    returnValue: _i11.Future<_i77.Result<List<_i24.HelpCategory>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i24.HelpCategory>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i24.HelpCategory>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i24.HelpCategory>>>(
         this,
         Invocation.method(#invoke, [locale]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i24.HelpCategory>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i24.HelpCategory>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i24.HelpCategory>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i24.HelpCategory>>>(
         this,
         Invocation.method(#invoke, [locale]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i24.HelpCategory>>>);
+  ) as _i11.Future<_i78.Result<List<_i24.HelpCategory>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetHelpTopicBlocksUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetHelpTopicBlocksUseCase extends _i1.Mock implements _i108.GetHelpTopicBlocksUseCase {
+class MockGetHelpTopicBlocksUseCase extends _i1.Mock implements _i109.GetHelpTopicBlocksUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i25.TopicBlock>>> invoke(
+  _i11.Future<_i78.Result<List<_i25.TopicBlock>>> invoke(
     String? topicId,
     _i9.Locale? locale,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [topicId, locale]),
-    returnValue: _i11.Future<_i77.Result<List<_i25.TopicBlock>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i25.TopicBlock>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i25.TopicBlock>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i25.TopicBlock>>>(
         this,
         Invocation.method(#invoke, [topicId, locale]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i25.TopicBlock>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i25.TopicBlock>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i25.TopicBlock>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i25.TopicBlock>>>(
         this,
         Invocation.method(#invoke, [topicId, locale]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i25.TopicBlock>>>);
+  ) as _i11.Future<_i78.Result<List<_i25.TopicBlock>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetMostRecentWalletEventUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetMostRecentWalletEventUseCase extends _i1.Mock implements _i109.GetMostRecentWalletEventUseCase {
+class MockGetMostRecentWalletEventUseCase extends _i1.Mock implements _i110.GetMostRecentWalletEventUseCase {
   @override
   _i11.Future<_i42.WalletEvent?> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6094,535 +6116,535 @@ class MockGetMostRecentWalletEventUseCase extends _i1.Mock implements _i109.GetM
   ) as _i11.Future<_i42.WalletEvent?>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetPidCardsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetPidCardsUseCase extends _i1.Mock implements _i110.GetPidCardsUseCase {
+class MockGetPidCardsUseCase extends _i1.Mock implements _i111.GetPidCardsUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i8.WalletCard>>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i8.WalletCard>>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i8.WalletCard>>>);
+  ) as _i11.Future<_i78.Result<List<_i8.WalletCard>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetPidIssuanceUrlUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetPidIssuanceUrlUseCase extends _i1.Mock implements _i111.GetPidIssuanceUrlUseCase {
+class MockGetPidIssuanceUrlUseCase extends _i1.Mock implements _i112.GetPidIssuanceUrlUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetPidRenewalUrlUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetPidRenewalUrlUseCase extends _i1.Mock implements _i112.GetPidRenewalUrlUseCase {
+class MockGetPidRenewalUrlUseCase extends _i1.Mock implements _i113.GetPidRenewalUrlUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetRegistrationRevocationCodeUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetRegistrationRevocationCodeUseCase extends _i1.Mock implements _i113.GetRegistrationRevocationCodeUseCase {
+class MockGetRegistrationRevocationCodeUseCase extends _i1.Mock implements _i114.GetRegistrationRevocationCodeUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetRevocationCodeSavedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetRevocationCodeSavedUseCase extends _i1.Mock implements _i114.GetRevocationCodeSavedUseCase {
+class MockGetRevocationCodeSavedUseCase extends _i1.Mock implements _i115.GetRevocationCodeSavedUseCase {
   @override
-  _i11.Future<_i77.Result<bool>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<bool>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<bool>>);
+  ) as _i11.Future<_i78.Result<bool>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetRevocationCodeUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetRevocationCodeUseCase extends _i1.Mock implements _i115.GetRevocationCodeUseCase {
+class MockGetRevocationCodeUseCase extends _i1.Mock implements _i116.GetRevocationCodeUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetSupportedBiometricsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetSupportedBiometricsUseCase extends _i1.Mock implements _i116.GetSupportedBiometricsUseCase {
+class MockGetSupportedBiometricsUseCase extends _i1.Mock implements _i117.GetSupportedBiometricsUseCase {
   @override
-  _i11.Future<_i106.Biometrics> invoke() => (super.noSuchMethod(
+  _i11.Future<_i107.Biometrics> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i106.Biometrics>.value(_i106.Biometrics.face),
-    returnValueForMissingStub: _i11.Future<_i106.Biometrics>.value(
-      _i106.Biometrics.face,
+    returnValue: _i11.Future<_i107.Biometrics>.value(_i107.Biometrics.face),
+    returnValueForMissingStub: _i11.Future<_i107.Biometrics>.value(
+      _i107.Biometrics.face,
     ),
-  ) as _i11.Future<_i106.Biometrics>);
+  ) as _i11.Future<_i107.Biometrics>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetVersionStringUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetVersionStringUseCase extends _i1.Mock implements _i117.GetVersionStringUseCase {
+class MockGetVersionStringUseCase extends _i1.Mock implements _i118.GetVersionStringUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletCardUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletCardUseCase extends _i1.Mock implements _i118.GetWalletCardUseCase {
+class MockGetWalletCardUseCase extends _i1.Mock implements _i119.GetWalletCardUseCase {
   @override
-  _i11.Future<_i77.Result<_i8.WalletCard>> invoke(String? attestationId) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i8.WalletCard>> invoke(String? attestationId) => (super.noSuchMethod(
     Invocation.method(#invoke, [attestationId]),
-    returnValue: _i11.Future<_i77.Result<_i8.WalletCard>>.value(
-      _i13.dummyValue<_i77.Result<_i8.WalletCard>>(
+    returnValue: _i11.Future<_i78.Result<_i8.WalletCard>>.value(
+      _i13.dummyValue<_i78.Result<_i8.WalletCard>>(
         this,
         Invocation.method(#invoke, [attestationId]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i8.WalletCard>>.value(
-      _i13.dummyValue<_i77.Result<_i8.WalletCard>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i8.WalletCard>>.value(
+      _i13.dummyValue<_i78.Result<_i8.WalletCard>>(
         this,
         Invocation.method(#invoke, [attestationId]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i8.WalletCard>>);
+  ) as _i11.Future<_i78.Result<_i8.WalletCard>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletCardsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletCardsUseCase extends _i1.Mock implements _i119.GetWalletCardsUseCase {
+class MockGetWalletCardsUseCase extends _i1.Mock implements _i120.GetWalletCardsUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i8.WalletCard>>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i8.WalletCard>>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i8.WalletCard>>>);
+  ) as _i11.Future<_i78.Result<List<_i8.WalletCard>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletEventsForCardUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletEventsForCardUseCase extends _i1.Mock implements _i120.GetWalletEventsForCardUseCase {
+class MockGetWalletEventsForCardUseCase extends _i1.Mock implements _i121.GetWalletEventsForCardUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i42.WalletEvent>>> invoke(
+  _i11.Future<_i78.Result<List<_i42.WalletEvent>>> invoke(
     String? attestationId,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [attestationId]),
-    returnValue: _i11.Future<_i77.Result<List<_i42.WalletEvent>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i42.WalletEvent>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i42.WalletEvent>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i42.WalletEvent>>>(
         this,
         Invocation.method(#invoke, [attestationId]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i42.WalletEvent>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i42.WalletEvent>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i42.WalletEvent>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i42.WalletEvent>>>(
         this,
         Invocation.method(#invoke, [attestationId]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i42.WalletEvent>>>);
+  ) as _i11.Future<_i78.Result<List<_i42.WalletEvent>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletEventsForPidUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletEventsForPidUseCase extends _i1.Mock implements _i121.GetWalletEventsForPidUseCase {
+class MockGetWalletEventsForPidUseCase extends _i1.Mock implements _i122.GetWalletEventsForPidUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i42.WalletEvent>>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i42.WalletEvent>>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<List<_i42.WalletEvent>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i42.WalletEvent>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i42.WalletEvent>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i42.WalletEvent>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i42.WalletEvent>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i42.WalletEvent>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i42.WalletEvent>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i42.WalletEvent>>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i42.WalletEvent>>>);
+  ) as _i11.Future<_i78.Result<List<_i42.WalletEvent>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletEventsPageUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletEventsPageUseCase extends _i1.Mock implements _i122.GetWalletEventsPageUseCase {
+class MockGetWalletEventsPageUseCase extends _i1.Mock implements _i123.GetWalletEventsPageUseCase {
   @override
-  _i11.Future<_i77.Result<_i123.WalletEventsPage>> invoke({
+  _i11.Future<_i78.Result<_i124.WalletEventsPage>> invoke({
     required int? page,
     required int? pageSize,
-    required _i124.SplayTreeMap<int, List<_i42.WalletEvent>>? currentPages,
+    required _i125.SplayTreeMap<int, List<_i42.WalletEvent>>? currentPages,
   }) => (super.noSuchMethod(
     Invocation.method(#invoke, [], {
       #page: page,
       #pageSize: pageSize,
       #currentPages: currentPages,
     }),
-    returnValue: _i11.Future<_i77.Result<_i123.WalletEventsPage>>.value(
-      _i13.dummyValue<_i77.Result<_i123.WalletEventsPage>>(
+    returnValue: _i11.Future<_i78.Result<_i124.WalletEventsPage>>.value(
+      _i13.dummyValue<_i78.Result<_i124.WalletEventsPage>>(
         this,
         Invocation.method(#invoke, [], {
           #page: page,
@@ -6631,8 +6653,8 @@ class MockGetWalletEventsPageUseCase extends _i1.Mock implements _i122.GetWallet
         }),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i123.WalletEventsPage>>.value(
-      _i13.dummyValue<_i77.Result<_i123.WalletEventsPage>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i124.WalletEventsPage>>.value(
+      _i13.dummyValue<_i78.Result<_i124.WalletEventsPage>>(
         this,
         Invocation.method(#invoke, [], {
           #page: page,
@@ -6641,33 +6663,33 @@ class MockGetWalletEventsPageUseCase extends _i1.Mock implements _i122.GetWallet
         }),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i123.WalletEventsPage>>);
+  ) as _i11.Future<_i78.Result<_i124.WalletEventsPage>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [GetWalletStateUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetWalletStateUseCase extends _i1.Mock implements _i125.GetWalletStateUseCase {
+class MockGetWalletStateUseCase extends _i1.Mock implements _i126.GetWalletStateUseCase {
   @override
   _i11.Future<_i44.WalletState> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6680,72 +6702,72 @@ class MockGetWalletStateUseCase extends _i1.Mock implements _i125.GetWalletState
   ) as _i11.Future<_i44.WalletState>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [InitWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockInitWalletTransferUseCase extends _i1.Mock implements _i126.InitWalletTransferUseCase {
+class MockInitWalletTransferUseCase extends _i1.Mock implements _i127.InitWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IsBiometricLoginEnabledUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIsBiometricLoginEnabledUseCase extends _i1.Mock implements _i127.IsBiometricLoginEnabledUseCase {
+class MockIsBiometricLoginEnabledUseCase extends _i1.Mock implements _i128.IsBiometricLoginEnabledUseCase {
   @override
   _i11.Future<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6754,114 +6776,150 @@ class MockIsBiometricLoginEnabledUseCase extends _i1.Mock implements _i127.IsBio
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
+}
+
+/// A class which mocks [IsDemoTransferEnabledUseCase].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockIsDemoTransferEnabledUseCase extends _i1.Mock implements _i129.IsDemoTransferEnabledUseCase {
+  @override
+  _i11.Future<_i78.Result<bool>> invoke() => (super.noSuchMethod(
+    Invocation.method(#invoke, []),
+    returnValue: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
+    ),
+    returnValueForMissingStub: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
+    ),
+  ) as _i11.Future<_i78.Result<bool>>);
+
+  @override
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
+    _i11.Future<T> Function()? future,
+    String? errorDescription,
+  ) => (super.noSuchMethod(
+    Invocation.method(#tryCatch, [future, errorDescription]),
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
+        this,
+        Invocation.method(#tryCatch, [future, errorDescription]),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
+        this,
+        Invocation.method(#tryCatch, [future, errorDescription]),
+      ),
+    ),
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IssueCardsForReviewUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIssueCardsForReviewUseCase extends _i1.Mock implements _i128.IssueCardsForReviewUseCase {
+class MockIssueCardsForReviewUseCase extends _i1.Mock implements _i130.IssueCardsForReviewUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i8.WalletCard>>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i8.WalletCard>>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i8.WalletCard>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i8.WalletCard>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i8.WalletCard>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i8.WalletCard>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i8.WalletCard>>>);
+  ) as _i11.Future<_i78.Result<List<_i8.WalletCard>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IssuePidForReviewUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIssuePidForReviewUseCase extends _i1.Mock implements _i129.IssuePidForReviewUseCase {
+class MockIssuePidForReviewUseCase extends _i1.Mock implements _i131.IssuePidForReviewUseCase {
   @override
-  _i11.Future<_i77.Result<List<_i32.Attribute>>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<List<_i32.Attribute>>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<List<_i32.Attribute>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i32.Attribute>>>(
+    returnValue: _i11.Future<_i78.Result<List<_i32.Attribute>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i32.Attribute>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<List<_i32.Attribute>>>.value(
-      _i13.dummyValue<_i77.Result<List<_i32.Attribute>>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<List<_i32.Attribute>>>.value(
+      _i13.dummyValue<_i78.Result<List<_i32.Attribute>>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<List<_i32.Attribute>>>);
+  ) as _i11.Future<_i78.Result<List<_i32.Attribute>>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IsWalletInitializedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIsWalletInitializedUseCase extends _i1.Mock implements _i130.IsWalletInitializedUseCase {
+class MockIsWalletInitializedUseCase extends _i1.Mock implements _i132.IsWalletInitializedUseCase {
   @override
   _i11.Future<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6870,30 +6928,30 @@ class MockIsWalletInitializedUseCase extends _i1.Mock implements _i130.IsWalletI
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IsWalletInitializedWithPidUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIsWalletInitializedWithPidUseCase extends _i1.Mock implements _i131.IsWalletInitializedWithPidUseCase {
+class MockIsWalletInitializedWithPidUseCase extends _i1.Mock implements _i133.IsWalletInitializedWithPidUseCase {
   @override
   _i11.Future<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6902,30 +6960,30 @@ class MockIsWalletInitializedWithPidUseCase extends _i1.Mock implements _i131.Is
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [IsWalletRegisteredAndUnlockedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIsWalletRegisteredAndUnlockedUseCase extends _i1.Mock implements _i132.IsWalletRegisteredAndUnlockedUseCase {
+class MockIsWalletRegisteredAndUnlockedUseCase extends _i1.Mock implements _i134.IsWalletRegisteredAndUnlockedUseCase {
   @override
   _i11.Future<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6934,30 +6992,30 @@ class MockIsWalletRegisteredAndUnlockedUseCase extends _i1.Mock implements _i132
   ) as _i11.Future<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [LockWalletUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockLockWalletUseCase extends _i1.Mock implements _i133.LockWalletUseCase {
+class MockLockWalletUseCase extends _i1.Mock implements _i135.LockWalletUseCase {
   @override
   _i11.Future<void> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -6966,66 +7024,66 @@ class MockLockWalletUseCase extends _i1.Mock implements _i133.LockWalletUseCase 
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [MoveToReadyStateUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockMoveToReadyStateUseCase extends _i1.Mock implements _i134.MoveToReadyStateUseCase {
+class MockMoveToReadyStateUseCase extends _i1.Mock implements _i136.MoveToReadyStateUseCase {
   @override
-  _i11.Future<_i77.Result<bool>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<bool>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<bool>>.value(
-      _i13.dummyValue<_i77.Result<bool>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<bool>>.value(
+      _i13.dummyValue<_i78.Result<bool>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<bool>>);
+  ) as _i11.Future<_i78.Result<bool>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [NetworkRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockNetworkRepository extends _i1.Mock implements _i135.NetworkRepository {
+class MockNetworkRepository extends _i1.Mock implements _i137.NetworkRepository {
   @override
   _i11.Future<bool> hasInternet() => (super.noSuchMethod(
     Invocation.method(#hasInternet, []),
@@ -7038,7 +7096,7 @@ class MockNetworkRepository extends _i1.Mock implements _i135.NetworkRepository 
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockObserveCloseProximityConnectionUseCase extends _i1.Mock
-    implements _i136.ObserveCloseProximityConnectionUseCase {
+    implements _i138.ObserveCloseProximityConnectionUseCase {
   @override
   _i11.Stream<_i57.BleConnectionEvent> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7047,30 +7105,30 @@ class MockObserveCloseProximityConnectionUseCase extends _i1.Mock
   ) as _i11.Stream<_i57.BleConnectionEvent>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveConfigurationExpiredUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveConfigurationExpiredUseCase extends _i1.Mock implements _i137.ObserveConfigurationExpiredUseCase {
+class MockObserveConfigurationExpiredUseCase extends _i1.Mock implements _i139.ObserveConfigurationExpiredUseCase {
   @override
   _i11.Stream<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7079,129 +7137,129 @@ class MockObserveConfigurationExpiredUseCase extends _i1.Mock implements _i137.O
   ) as _i11.Stream<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveDashboardNotificationsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveDashboardNotificationsUseCase extends _i1.Mock implements _i138.ObserveDashboardNotificationsUseCase {
+class MockObserveDashboardNotificationsUseCase extends _i1.Mock implements _i140.ObserveDashboardNotificationsUseCase {
   @override
-  _i11.Stream<List<_i139.WalletBanner>> invoke() => (super.noSuchMethod(
+  _i11.Stream<List<_i141.WalletBanner>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Stream<List<_i139.WalletBanner>>.empty(),
-    returnValueForMissingStub: _i11.Stream<List<_i139.WalletBanner>>.empty(),
-  ) as _i11.Stream<List<_i139.WalletBanner>>);
+    returnValue: _i11.Stream<List<_i141.WalletBanner>>.empty(),
+    returnValueForMissingStub: _i11.Stream<List<_i141.WalletBanner>>.empty(),
+  ) as _i11.Stream<List<_i141.WalletBanner>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveMaintenanceStateUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveMaintenanceStateUseCase extends _i1.Mock implements _i140.ObserveMaintenanceStateUseCase {
+class MockObserveMaintenanceStateUseCase extends _i1.Mock implements _i142.ObserveMaintenanceStateUseCase {
   @override
-  _i11.Stream<_i141.MaintenanceState> invoke() => (super.noSuchMethod(
+  _i11.Stream<_i143.MaintenanceState> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Stream<_i141.MaintenanceState>.empty(),
-    returnValueForMissingStub: _i11.Stream<_i141.MaintenanceState>.empty(),
-  ) as _i11.Stream<_i141.MaintenanceState>);
+    returnValue: _i11.Stream<_i143.MaintenanceState>.empty(),
+    returnValueForMissingStub: _i11.Stream<_i143.MaintenanceState>.empty(),
+  ) as _i11.Stream<_i143.MaintenanceState>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveOsNotificationsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveOsNotificationsUseCase extends _i1.Mock implements _i142.ObserveOsNotificationsUseCase {
+class MockObserveOsNotificationsUseCase extends _i1.Mock implements _i144.ObserveOsNotificationsUseCase {
   @override
-  _i11.Stream<List<_i143.OsNotification>> invoke({
+  _i11.Stream<List<_i145.OsNotification>> invoke({
     bool? respectUserSetting = true,
   }) => (super.noSuchMethod(
     Invocation.method(#invoke, [], {#respectUserSetting: respectUserSetting}),
-    returnValue: _i11.Stream<List<_i143.OsNotification>>.empty(),
-    returnValueForMissingStub: _i11.Stream<List<_i143.OsNotification>>.empty(),
-  ) as _i11.Stream<List<_i143.OsNotification>>);
+    returnValue: _i11.Stream<List<_i145.OsNotification>>.empty(),
+    returnValueForMissingStub: _i11.Stream<List<_i145.OsNotification>>.empty(),
+  ) as _i11.Stream<List<_i145.OsNotification>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObservePushNotificationsSettingUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockObservePushNotificationsSettingUseCase extends _i1.Mock
-    implements _i144.ObservePushNotificationsSettingUseCase {
+    implements _i146.ObservePushNotificationsSettingUseCase {
   @override
   _i11.Stream<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7210,30 +7268,30 @@ class MockObservePushNotificationsSettingUseCase extends _i1.Mock
   ) as _i11.Stream<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveRecentWalletEventsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveRecentWalletEventsUseCase extends _i1.Mock implements _i145.ObserveRecentWalletEventsUseCase {
+class MockObserveRecentWalletEventsUseCase extends _i1.Mock implements _i147.ObserveRecentWalletEventsUseCase {
   @override
   _i11.Stream<List<_i42.WalletEvent>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7242,30 +7300,30 @@ class MockObserveRecentWalletEventsUseCase extends _i1.Mock implements _i145.Obs
   ) as _i11.Stream<List<_i42.WalletEvent>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveShowTourBannerUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveShowTourBannerUseCase extends _i1.Mock implements _i146.ObserveShowTourBannerUseCase {
+class MockObserveShowTourBannerUseCase extends _i1.Mock implements _i148.ObserveShowTourBannerUseCase {
   @override
   _i11.Stream<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7274,30 +7332,30 @@ class MockObserveShowTourBannerUseCase extends _i1.Mock implements _i146.Observe
   ) as _i11.Stream<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveTransferSessionStateUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveTransferSessionStateUseCase extends _i1.Mock implements _i147.ObserveTransferSessionStateUseCase {
+class MockObserveTransferSessionStateUseCase extends _i1.Mock implements _i149.ObserveTransferSessionStateUseCase {
   @override
   _i11.Stream<_i37.TransferSessionState> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7306,30 +7364,30 @@ class MockObserveTransferSessionStateUseCase extends _i1.Mock implements _i147.O
   ) as _i11.Stream<_i37.TransferSessionState>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveVersionStateUsecase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveVersionStateUsecase extends _i1.Mock implements _i148.ObserveVersionStateUsecase {
+class MockObserveVersionStateUsecase extends _i1.Mock implements _i150.ObserveVersionStateUsecase {
   @override
   _i11.Stream<_i39.VersionState> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7338,62 +7396,62 @@ class MockObserveVersionStateUsecase extends _i1.Mock implements _i148.ObserveVe
   ) as _i11.Stream<_i39.VersionState>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveWalletCardDetailUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveWalletCardDetailUseCase extends _i1.Mock implements _i149.ObserveWalletCardDetailUseCase {
+class MockObserveWalletCardDetailUseCase extends _i1.Mock implements _i151.ObserveWalletCardDetailUseCase {
   @override
-  _i11.Stream<_i150.WalletCardDetail> invoke(String? cardId) => (super.noSuchMethod(
+  _i11.Stream<_i152.WalletCardDetail> invoke(String? cardId) => (super.noSuchMethod(
     Invocation.method(#invoke, [cardId]),
-    returnValue: _i11.Stream<_i150.WalletCardDetail>.empty(),
-    returnValueForMissingStub: _i11.Stream<_i150.WalletCardDetail>.empty(),
-  ) as _i11.Stream<_i150.WalletCardDetail>);
+    returnValue: _i11.Stream<_i152.WalletCardDetail>.empty(),
+    returnValueForMissingStub: _i11.Stream<_i152.WalletCardDetail>.empty(),
+  ) as _i11.Stream<_i152.WalletCardDetail>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveWalletCardUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveWalletCardUseCase extends _i1.Mock implements _i151.ObserveWalletCardUseCase {
+class MockObserveWalletCardUseCase extends _i1.Mock implements _i153.ObserveWalletCardUseCase {
   @override
   _i11.Stream<_i8.WalletCard> invoke(String? cardId) => (super.noSuchMethod(
     Invocation.method(#invoke, [cardId]),
@@ -7402,30 +7460,30 @@ class MockObserveWalletCardUseCase extends _i1.Mock implements _i151.ObserveWall
   ) as _i11.Stream<_i8.WalletCard>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveWalletCardsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveWalletCardsUseCase extends _i1.Mock implements _i152.ObserveWalletCardsUseCase {
+class MockObserveWalletCardsUseCase extends _i1.Mock implements _i154.ObserveWalletCardsUseCase {
   @override
   _i11.Stream<List<_i8.WalletCard>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7434,30 +7492,30 @@ class MockObserveWalletCardsUseCase extends _i1.Mock implements _i152.ObserveWal
   ) as _i11.Stream<List<_i8.WalletCard>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ObserveWalletLockedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveWalletLockedUseCase extends _i1.Mock implements _i153.ObserveWalletLockedUseCase {
+class MockObserveWalletLockedUseCase extends _i1.Mock implements _i155.ObserveWalletLockedUseCase {
   @override
   _i11.Stream<bool> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7466,221 +7524,221 @@ class MockObserveWalletLockedUseCase extends _i1.Mock implements _i153.ObserveWa
   ) as _i11.Stream<bool>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [PairWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockPairWalletTransferUseCase extends _i1.Mock implements _i154.PairWalletTransferUseCase {
+class MockPairWalletTransferUseCase extends _i1.Mock implements _i156.PairWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke(String? uri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke(String? uri) => (super.noSuchMethod(
     Invocation.method(#invoke, [uri]),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [uri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [PerformPreNavigationActionsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockPerformPreNavigationActionsUseCase extends _i1.Mock implements _i155.PerformPreNavigationActionsUseCase {
+class MockPerformPreNavigationActionsUseCase extends _i1.Mock implements _i157.PerformPreNavigationActionsUseCase {
   @override
-  _i11.Future<void> invoke(List<_i66.PreNavigationAction>? actions) => (super.noSuchMethod(
+  _i11.Future<void> invoke(List<_i67.PreNavigationAction>? actions) => (super.noSuchMethod(
     Invocation.method(#invoke, [actions]),
     returnValue: _i11.Future<void>.value(),
     returnValueForMissingStub: _i11.Future<void>.value(),
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ReceiveWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockReceiveWalletTransferUseCase extends _i1.Mock implements _i156.ReceiveWalletTransferUseCase {
+class MockReceiveWalletTransferUseCase extends _i1.Mock implements _i158.ReceiveWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [RejectSignAgreementUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockRejectSignAgreementUseCase extends _i1.Mock implements _i157.RejectSignAgreementUseCase {
+class MockRejectSignAgreementUseCase extends _i1.Mock implements _i159.RejectSignAgreementUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [RequestBiometricsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockRequestBiometricsUseCase extends _i1.Mock implements _i158.RequestBiometricsUseCase {
+class MockRequestBiometricsUseCase extends _i1.Mock implements _i160.RequestBiometricsUseCase {
   @override
-  _i11.Future<_i77.Result<_i159.BiometricAuthenticationResult>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i161.BiometricAuthenticationResult>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<_i159.BiometricAuthenticationResult>>.value(
-      _i13.dummyValue<_i77.Result<_i159.BiometricAuthenticationResult>>(
+    returnValue: _i11.Future<_i78.Result<_i161.BiometricAuthenticationResult>>.value(
+      _i13.dummyValue<_i78.Result<_i161.BiometricAuthenticationResult>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i159.BiometricAuthenticationResult>>.value(
-      _i13.dummyValue<_i77.Result<_i159.BiometricAuthenticationResult>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i161.BiometricAuthenticationResult>>.value(
+      _i13.dummyValue<_i78.Result<_i161.BiometricAuthenticationResult>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i159.BiometricAuthenticationResult>>);
+  ) as _i11.Future<_i78.Result<_i161.BiometricAuthenticationResult>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [RequestPermissionUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockRequestPermissionUseCase extends _i1.Mock implements _i160.RequestPermissionUseCase {
+class MockRequestPermissionUseCase extends _i1.Mock implements _i162.RequestPermissionUseCase {
   @override
   _i11.Future<_i12.PermissionCheckResult> invoke(
-    List<_i87.Permission>? permissions,
+    List<_i88.Permission>? permissions,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [permissions]),
     returnValue: _i11.Future<_i12.PermissionCheckResult>.value(
@@ -7698,30 +7756,30 @@ class MockRequestPermissionUseCase extends _i1.Mock implements _i160.RequestPerm
   ) as _i11.Future<_i12.PermissionCheckResult>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [ResetWalletUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockResetWalletUseCase extends _i1.Mock implements _i161.ResetWalletUseCase {
+class MockResetWalletUseCase extends _i1.Mock implements _i163.ResetWalletUseCase {
   @override
   _i11.Future<void> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7730,104 +7788,146 @@ class MockResetWalletUseCase extends _i1.Mock implements _i161.ResetWalletUseCas
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SetBiometricsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSetBiometricsUseCase extends _i1.Mock implements _i162.SetBiometricsUseCase {
+class MockSetBiometricsUseCase extends _i1.Mock implements _i164.SetBiometricsUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke({required bool? enable}) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke({required bool? enable}) => (super.noSuchMethod(
     Invocation.method(#invoke, [], {#enable: enable}),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [], {#enable: enable}),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [], {#enable: enable}),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
+}
+
+/// A class which mocks [SetDemoTransferEnabledUseCase].
+///
+/// See the documentation for Mockito's code generation for more information.
+class MockSetDemoTransferEnabledUseCase extends _i1.Mock implements _i165.SetDemoTransferEnabledUseCase {
+  @override
+  _i11.Future<_i78.Result<void>> invoke({required bool? enabled}) => (super.noSuchMethod(
+    Invocation.method(#invoke, [], {#enabled: enabled}),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
+        this,
+        Invocation.method(#invoke, [], {#enabled: enabled}),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
+        this,
+        Invocation.method(#invoke, [], {#enabled: enabled}),
+      ),
+    ),
+  ) as _i11.Future<_i78.Result<void>>);
+
+  @override
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
+    _i11.Future<T> Function()? future,
+    String? errorDescription,
+  ) => (super.noSuchMethod(
+    Invocation.method(#tryCatch, [future, errorDescription]),
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
+        this,
+        Invocation.method(#tryCatch, [future, errorDescription]),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
+        this,
+        Invocation.method(#tryCatch, [future, errorDescription]),
+      ),
+    ),
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SetDirectOsNotificationCallbackUsecase].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockSetDirectOsNotificationCallbackUsecase extends _i1.Mock
-    implements _i163.SetDirectOsNotificationCallbackUsecase {
+    implements _i166.SetDirectOsNotificationCallbackUsecase {
   @override
-  void invoke(dynamic Function(_i143.OsNotification)? callback) => super.noSuchMethod(
+  void invoke(dynamic Function(_i145.OsNotification)? callback) => super.noSuchMethod(
     Invocation.method(#invoke, [callback]),
     returnValueForMissingStub: null,
   );
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SetPushNotificationsSettingUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSetPushNotificationsSettingUseCase extends _i1.Mock implements _i164.SetPushNotificationsSettingUseCase {
+class MockSetPushNotificationsSettingUseCase extends _i1.Mock implements _i167.SetPushNotificationsSettingUseCase {
   @override
   _i11.Future<void> invoke({required bool? enabled}) => (super.noSuchMethod(
     Invocation.method(#invoke, [], {#enabled: enabled}),
@@ -7836,72 +7936,72 @@ class MockSetPushNotificationsSettingUseCase extends _i1.Mock implements _i164.S
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SetRevocationCodeSavedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSetRevocationCodeSavedUseCase extends _i1.Mock implements _i165.SetRevocationCodeSavedUseCase {
+class MockSetRevocationCodeSavedUseCase extends _i1.Mock implements _i168.SetRevocationCodeSavedUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke({required bool? saved}) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke({required bool? saved}) => (super.noSuchMethod(
     Invocation.method(#invoke, [], {#saved: saved}),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [], {#saved: saved}),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(
         this,
         Invocation.method(#invoke, [], {#saved: saved}),
       ),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SetupMockedWalletUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSetupMockedWalletUseCase extends _i1.Mock implements _i166.SetupMockedWalletUseCase {
+class MockSetupMockedWalletUseCase extends _i1.Mock implements _i169.SetupMockedWalletUseCase {
   @override
   _i11.Future<void> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7910,66 +8010,66 @@ class MockSetupMockedWalletUseCase extends _i1.Mock implements _i166.SetupMocked
   ) as _i11.Future<void>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [SkipWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSkipWalletTransferUseCase extends _i1.Mock implements _i167.SkipWalletTransferUseCase {
+class MockSkipWalletTransferUseCase extends _i1.Mock implements _i170.SkipWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [CloseProximitySettingsStore].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCloseProximitySettingsStore extends _i1.Mock implements _i168.CloseProximitySettingsStore {
+class MockCloseProximitySettingsStore extends _i1.Mock implements _i171.CloseProximitySettingsStore {
   @override
   _i11.Future<bool> getWrprcStrictMode() => (super.noSuchMethod(
     Invocation.method(#getWrprcStrictMode, []),
@@ -7988,106 +8088,106 @@ class MockCloseProximitySettingsStore extends _i1.Mock implements _i168.ClosePro
 /// A class which mocks [StartCloseProximityDisclosureUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockStartCloseProximityDisclosureUseCase extends _i1.Mock implements _i169.StartCloseProximityDisclosureUseCase {
+class MockStartCloseProximityDisclosureUseCase extends _i1.Mock implements _i172.StartCloseProximityDisclosureUseCase {
   @override
-  _i11.Future<_i77.Result<String>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValue: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String>>.value(
-      _i13.dummyValue<_i77.Result<String>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String>>.value(
+      _i13.dummyValue<_i78.Result<String>>(
         this,
         Invocation.method(#invoke, []),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String>>);
+  ) as _i11.Future<_i78.Result<String>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [StartDisclosureUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockStartDisclosureUseCase extends _i1.Mock implements _i170.StartDisclosureUseCase {
+class MockStartDisclosureUseCase extends _i1.Mock implements _i173.StartDisclosureUseCase {
   @override
-  _i11.Future<_i77.Result<_i22.StartDisclosureResult>> invoke(
-    _i171.StartDisclosureRequest? request,
+  _i11.Future<_i78.Result<_i22.StartDisclosureResult>> invoke(
+    _i174.StartDisclosureRequest? request,
   ) => (super.noSuchMethod(
     Invocation.method(#invoke, [request]),
-    returnValue: _i11.Future<_i77.Result<_i22.StartDisclosureResult>>.value(
-      _i13.dummyValue<_i77.Result<_i22.StartDisclosureResult>>(
+    returnValue: _i11.Future<_i78.Result<_i22.StartDisclosureResult>>.value(
+      _i13.dummyValue<_i78.Result<_i22.StartDisclosureResult>>(
         this,
         Invocation.method(#invoke, [request]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i22.StartDisclosureResult>>.value(
-      _i13.dummyValue<_i77.Result<_i22.StartDisclosureResult>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i22.StartDisclosureResult>>.value(
+      _i13.dummyValue<_i78.Result<_i22.StartDisclosureResult>>(
         this,
         Invocation.method(#invoke, [request]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i22.StartDisclosureResult>>);
+  ) as _i11.Future<_i78.Result<_i22.StartDisclosureResult>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [StartIssuanceUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockStartIssuanceUseCase extends _i1.Mock implements _i172.StartIssuanceUseCase {
+class MockStartIssuanceUseCase extends _i1.Mock implements _i175.StartIssuanceUseCase {
   @override
-  _i11.Future<_i77.Result<_i27.StartIssuanceResult>> invoke(
+  _i11.Future<_i78.Result<_i27.StartIssuanceResult>> invoke(
     String? issuanceUri, {
     bool? isQrCode = false,
-    required _i173.IssuanceType? type,
+    required _i176.IssuanceType? type,
   }) => (super.noSuchMethod(
     Invocation.method(
       #invoke,
       [issuanceUri],
       {#isQrCode: isQrCode, #type: type},
     ),
-    returnValue: _i11.Future<_i77.Result<_i27.StartIssuanceResult>>.value(
-      _i13.dummyValue<_i77.Result<_i27.StartIssuanceResult>>(
+    returnValue: _i11.Future<_i78.Result<_i27.StartIssuanceResult>>.value(
+      _i13.dummyValue<_i78.Result<_i27.StartIssuanceResult>>(
         this,
         Invocation.method(
           #invoke,
@@ -8096,8 +8196,8 @@ class MockStartIssuanceUseCase extends _i1.Mock implements _i172.StartIssuanceUs
         ),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i27.StartIssuanceResult>>.value(
-      _i13.dummyValue<_i77.Result<_i27.StartIssuanceResult>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i27.StartIssuanceResult>>.value(
+      _i13.dummyValue<_i78.Result<_i27.StartIssuanceResult>>(
         this,
         Invocation.method(
           #invoke,
@@ -8106,181 +8206,181 @@ class MockStartIssuanceUseCase extends _i1.Mock implements _i172.StartIssuanceUs
         ),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i27.StartIssuanceResult>>);
+  ) as _i11.Future<_i78.Result<_i27.StartIssuanceResult>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [StartSignUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockStartSignUseCase extends _i1.Mock implements _i174.StartSignUseCase {
+class MockStartSignUseCase extends _i1.Mock implements _i177.StartSignUseCase {
   @override
-  _i11.Future<_i77.Result<_i175.StartSignResult>> invoke(String? signUri) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<_i178.StartSignResult>> invoke(String? signUri) => (super.noSuchMethod(
     Invocation.method(#invoke, [signUri]),
-    returnValue: _i11.Future<_i77.Result<_i175.StartSignResult>>.value(
-      _i13.dummyValue<_i77.Result<_i175.StartSignResult>>(
+    returnValue: _i11.Future<_i78.Result<_i178.StartSignResult>>.value(
+      _i13.dummyValue<_i78.Result<_i178.StartSignResult>>(
         this,
         Invocation.method(#invoke, [signUri]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<_i175.StartSignResult>>.value(
-      _i13.dummyValue<_i77.Result<_i175.StartSignResult>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<_i178.StartSignResult>>.value(
+      _i13.dummyValue<_i78.Result<_i178.StartSignResult>>(
         this,
         Invocation.method(#invoke, [signUri]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<_i175.StartSignResult>>);
+  ) as _i11.Future<_i78.Result<_i178.StartSignResult>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [StartWalletTransferUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockStartWalletTransferUseCase extends _i1.Mock implements _i176.StartWalletTransferUseCase {
+class MockStartWalletTransferUseCase extends _i1.Mock implements _i179.StartWalletTransferUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [TourOverviewViewedUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockTourOverviewViewedUseCase extends _i1.Mock implements _i177.TourOverviewViewedUseCase {
+class MockTourOverviewViewedUseCase extends _i1.Mock implements _i180.TourOverviewViewedUseCase {
   @override
-  _i11.Future<_i77.Result<void>> invoke() => (super.noSuchMethod(
+  _i11.Future<_i78.Result<void>> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
-    returnValue: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValue: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<void>>.value(
-      _i13.dummyValue<_i77.Result<void>>(this, Invocation.method(#invoke, [])),
+    returnValueForMissingStub: _i11.Future<_i78.Result<void>>.value(
+      _i13.dummyValue<_i78.Result<void>>(this, Invocation.method(#invoke, [])),
     ),
-  ) as _i11.Future<_i77.Result<void>>);
+  ) as _i11.Future<_i78.Result<void>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
 
 /// A class which mocks [UnlockWalletWithPinUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockUnlockWalletWithPinUseCase extends _i1.Mock implements _i178.UnlockWalletWithPinUseCase {
+class MockUnlockWalletWithPinUseCase extends _i1.Mock implements _i181.UnlockWalletWithPinUseCase {
   @override
-  _i11.Future<_i77.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
+  _i11.Future<_i78.Result<String?>> invoke(String? pin) => (super.noSuchMethod(
     Invocation.method(#invoke, [pin]),
-    returnValue: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValue: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<String?>>.value(
-      _i13.dummyValue<_i77.Result<String?>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<String?>>.value(
+      _i13.dummyValue<_i78.Result<String?>>(
         this,
         Invocation.method(#invoke, [pin]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<String?>>);
+  ) as _i11.Future<_i78.Result<String?>>);
 
   @override
-  _i11.Future<_i77.Result<T>> tryCatch<T>(
+  _i11.Future<_i78.Result<T>> tryCatch<T>(
     _i11.Future<T> Function()? future,
     String? errorDescription,
   ) => (super.noSuchMethod(
     Invocation.method(#tryCatch, [future, errorDescription]),
-    returnValue: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValue: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-    returnValueForMissingStub: _i11.Future<_i77.Result<T>>.value(
-      _i13.dummyValue<_i77.Result<T>>(
+    returnValueForMissingStub: _i11.Future<_i78.Result<T>>.value(
+      _i13.dummyValue<_i78.Result<T>>(
         this,
         Invocation.method(#tryCatch, [future, errorDescription]),
       ),
     ),
-  ) as _i11.Future<_i77.Result<T>>);
+  ) as _i11.Future<_i78.Result<T>>);
 }
