@@ -10,9 +10,6 @@ const CODE_VERIFIER_LENGTH: usize = 128;
 /// This represents a code verifier and code challenge pair for
 /// a PKCE exchange.
 pub trait PkcePair {
-    /// The code challenge method implemented by this pair.
-    const CODE_CHALLENGE_METHOD: &'static str = "INVALID";
-
     /// Randomly generate a PKCE code verifier and its accompanying challenge.
     fn generate() -> Self
     where
@@ -36,8 +33,6 @@ pub struct S256PkcePair {
 }
 
 impl PkcePair for S256PkcePair {
-    const CODE_CHALLENGE_METHOD: &'static str = "S256";
-
     fn generate() -> Self
     where
         Self: Sized,
