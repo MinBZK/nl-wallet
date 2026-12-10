@@ -28,7 +28,6 @@ use wallet_provider_persistence::test::db_from_setup;
 
 const WITHDRAWAL_COMMENT: &str = "no longer needed";
 const REVIEW_COMMENT: &str = "review comment";
-const EXECUTION_DETAILS: &str = "execution details";
 
 /// An admin portal user.
 struct User {
@@ -173,7 +172,6 @@ impl TestDatabase {
             task_id: id,
             executed_at,
             execution_successful,
-            execution_details: EXECUTION_DETAILS.to_string(),
         };
         admin_task::store_execution_result(&self.db, execution).await
     }
@@ -420,7 +418,6 @@ async fn test_store_execution_result_sets_execution_fields(
         AdminTask {
             executed_at: Some(minutes(5)),
             execution_successful: Some(execution_successful),
-            execution_details: Some(EXECUTION_DETAILS.to_string()),
             ..approved
         }
     );

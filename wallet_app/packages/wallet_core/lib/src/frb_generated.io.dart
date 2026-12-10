@@ -209,9 +209,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   PlatformInt64 dco_decode_isize(dynamic raw);
 
   @protected
-  IssuanceContinueResult dco_decode_issuance_continue_result(dynamic raw);
-
-  @protected
   IssuanceStartResult dco_decode_issuance_start_result(dynamic raw);
 
   @protected
@@ -546,9 +543,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
-
-  @protected
-  IssuanceContinueResult sse_decode_issuance_continue_result(SseDeserializer deserializer);
 
   @protected
   IssuanceStartResult sse_decode_issuance_start_result(SseDeserializer deserializer);
@@ -1428,15 +1422,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
       wireObj.tag = 0;
       return;
     }
-    if (apiObj is DisclosureBasedIssuanceResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 1;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
     if (apiObj is DisclosureBasedIssuanceResult_IssuedForReview) {
       var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 2;
+      wireObj.tag = 1;
       wireObj.kind.IssuedForReview.field0 = pre_field0;
       return;
     }
@@ -1560,25 +1548,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   }
 
   @protected
-  void cst_api_fill_to_wire_issuance_continue_result(
-    IssuanceContinueResult apiObj,
-    wire_cst_issuance_continue_result wireObj,
-  ) {
-    if (apiObj is IssuanceContinueResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 0;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
-    if (apiObj is IssuanceContinueResult_NoPreviews) {
-      var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
-      wireObj.tag = 1;
-      wireObj.kind.NoPreviews.issuer = pre_issuer;
-      return;
-    }
-  }
-
-  @protected
   void cst_api_fill_to_wire_issuance_start_result(IssuanceStartResult apiObj, wire_cst_issuance_start_result wireObj) {
     if (apiObj is IssuanceStartResult_AuthorizationUrl) {
       var pre_field0 = cst_encode_String(apiObj.field0);
@@ -1586,16 +1555,10 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
       wireObj.kind.AuthorizationUrl.field0 = pre_field0;
       return;
     }
-    if (apiObj is IssuanceStartResult_Previews) {
-      var pre_field0 = cst_encode_list_attestation_presentation(apiObj.field0);
-      wireObj.tag = 1;
-      wireObj.kind.Previews.field0 = pre_field0;
-      return;
-    }
-    if (apiObj is IssuanceStartResult_NoPreviews) {
+    if (apiObj is IssuanceStartResult_Authorized) {
       var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
-      wireObj.tag = 2;
-      wireObj.kind.NoPreviews.issuer = pre_issuer;
+      wireObj.tag = 1;
+      wireObj.kind.Authorized.issuer = pre_issuer;
       return;
     }
   }
@@ -2243,9 +2206,6 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_issuance_continue_result(IssuanceContinueResult self, SseSerializer serializer);
-
-  @protected
   void sse_encode_issuance_start_result(IssuanceStartResult self, SseSerializer serializer);
 
   @protected
@@ -2487,44 +2447,6 @@ class WalletCoreWire implements BaseWire {
           ffi.Pointer<wire_cst_list_prim_u_8_strict>,
         )
       >();
-
-  void wire__crate__api__full__accept_issuance(
-    int port_,
-    ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
-  ) {
-    return _wire__crate__api__full__accept_issuance(port_, pin);
-  }
-
-  late final _wire__crate__api__full__accept_issuancePtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.Void Function(
-            ffi.Int64,
-            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
-          )
-        >
-      >('frbgen_wallet_core_wire__crate__api__full__accept_issuance');
-  late final _wire__crate__api__full__accept_issuance = _wire__crate__api__full__accept_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
-
-  void wire__crate__api__full__accept_pid_issuance(
-    int port_,
-    ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
-  ) {
-    return _wire__crate__api__full__accept_pid_issuance(port_, pin);
-  }
-
-  late final _wire__crate__api__full__accept_pid_issuancePtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.Void Function(
-            ffi.Int64,
-            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
-          )
-        >
-      >('frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance');
-  late final _wire__crate__api__full__accept_pid_issuance = _wire__crate__api__full__accept_pid_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
   void wire__crate__api__full__cancel_pin_recovery(int port_) {
     return _wire__crate__api__full__cancel_pin_recovery(port_);
@@ -2804,11 +2726,13 @@ class WalletCoreWire implements BaseWire {
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_16_loose> selected_indices,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> pin,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> ui_language,
   ) {
     return _wire__crate__api__full__continue_disclosure_based_issuance(
       port_,
       selected_indices,
       pin,
+      ui_language,
     );
   }
 
@@ -2818,6 +2742,7 @@ class WalletCoreWire implements BaseWire {
           ffi.Void Function(
             ffi.Int64,
             ffi.Pointer<wire_cst_list_prim_u_16_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
@@ -2830,6 +2755,7 @@ class WalletCoreWire implements BaseWire {
             void Function(
               int,
               ffi.Pointer<wire_cst_list_prim_u_16_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
               ffi.Pointer<wire_cst_list_prim_u_8_strict>,
             )
           >();
@@ -3459,8 +3385,13 @@ class WalletCoreWire implements BaseWire {
   void wire__crate__api__full__start_issuance_from_offer(
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> offer_uri,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> ui_language,
   ) {
-    return _wire__crate__api__full__start_issuance_from_offer(port_, offer_uri);
+    return _wire__crate__api__full__start_issuance_from_offer(
+      port_,
+      offer_uri,
+      ui_language,
+    );
   }
 
   late final _wire__crate__api__full__start_issuance_from_offerPtr =
@@ -3469,11 +3400,18 @@ class WalletCoreWire implements BaseWire {
           ffi.Void Function(
             ffi.Int64,
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
       >('frbgen_wallet_core_wire__crate__api__full__start_issuance_from_offer');
   late final _wire__crate__api__full__start_issuance_from_offer = _wire__crate__api__full__start_issuance_from_offerPtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+      .asFunction<
+        void Function(
+          int,
+          ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+        )
+      >();
 
   void wire__crate__api__full__transfer_wallet(int port_) {
     return _wire__crate__api__full__transfer_wallet(port_);
@@ -4269,17 +4207,11 @@ final class wire_cst_list_attestation_presentation extends ffi.Struct {
   external int len;
 }
 
-final class wire_cst_DisclosureBasedIssuanceResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
 final class wire_cst_DisclosureBasedIssuanceResult_IssuedForReview extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
 }
 
 final class DisclosureBasedIssuanceResultKind extends ffi.Union {
-  external wire_cst_DisclosureBasedIssuanceResult_Previews Previews;
-
   external wire_cst_DisclosureBasedIssuanceResult_IssuedForReview IssuedForReview;
 }
 
@@ -4631,45 +4563,18 @@ final class wire_cst_flutter_version_state extends ffi.Struct {
   external FlutterVersionStateKind kind;
 }
 
-final class wire_cst_IssuanceContinueResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
-final class wire_cst_IssuanceContinueResult_NoPreviews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_organization> issuer;
-}
-
-final class IssuanceContinueResultKind extends ffi.Union {
-  external wire_cst_IssuanceContinueResult_Previews Previews;
-
-  external wire_cst_IssuanceContinueResult_NoPreviews NoPreviews;
-}
-
-final class wire_cst_issuance_continue_result extends ffi.Struct {
-  @ffi.Int32()
-  external int tag;
-
-  external IssuanceContinueResultKind kind;
-}
-
 final class wire_cst_IssuanceStartResult_AuthorizationUrl extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> field0;
 }
 
-final class wire_cst_IssuanceStartResult_Previews extends ffi.Struct {
-  external ffi.Pointer<wire_cst_list_attestation_presentation> field0;
-}
-
-final class wire_cst_IssuanceStartResult_NoPreviews extends ffi.Struct {
+final class wire_cst_IssuanceStartResult_Authorized extends ffi.Struct {
   external ffi.Pointer<wire_cst_organization> issuer;
 }
 
 final class IssuanceStartResultKind extends ffi.Union {
   external wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
 
-  external wire_cst_IssuanceStartResult_Previews Previews;
-
-  external wire_cst_IssuanceStartResult_NoPreviews NoPreviews;
+  external wire_cst_IssuanceStartResult_Authorized Authorized;
 }
 
 final class wire_cst_issuance_start_result extends ffi.Struct {

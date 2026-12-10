@@ -70,7 +70,7 @@ impl CredentialOfferContainer {
 /// Authorization Code flow, the Pre-Authorized Code Flow or both.
 ///
 /// https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CredentialOffer {
     /// The URL of the Credential Issuer, as defined in Section 12.2.1, from which the Wallet is requested to obtain
     /// one or more Credentials. The Wallet uses it to obtain the Credential Issuer's Metadata following the steps
@@ -124,7 +124,7 @@ impl CredentialOffer {
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-4>
 #[skip_serializing_none]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Grants {
     pub authorization_code: Option<GrantAuthorizationCode>,
 
@@ -156,7 +156,7 @@ impl Grants {
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-5.1.1>
 #[skip_serializing_none]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct GrantAuthorizationCode {
     /// String value created by the Credential Issuer and opaque to the Wallet that is used to bind the subsequent
     /// Authorization Request with a context set up during previous process steps. If the Wallet decides to use the
@@ -184,7 +184,7 @@ impl GrantAuthorizationCode {
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-5.2.1>
 #[skip_serializing_none]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrantPreAuthorizedCode {
     /// The code representing the Credential Issuer's authorization for the Wallet to obtain Credentials of a certain
     /// type. This code MUST be short lived and single use. If the Wallet decides to use the Pre-Authorized Code Flow,
@@ -224,7 +224,7 @@ impl GrantPreAuthorizedCode {
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-5.2.2.2.1>
 #[skip_serializing_none]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PreAuthTransactionCode {
     /// String specifying the input character set.
     pub input_mode: Option<PreAuthTransactionCodeInputMode>,

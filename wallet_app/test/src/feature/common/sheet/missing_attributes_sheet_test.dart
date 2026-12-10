@@ -15,7 +15,7 @@ const kGoldenSize = Size(350, 291);
 void main() {
   group('goldens', () {
     testGoldens(
-      'light - single attribute',
+      'single attribute light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MissingAttributesSheet(
@@ -28,12 +28,13 @@ void main() {
           surfaceSize: const Size(350, 250),
         );
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('missing_attributes_sheet/single_attribute.light');
       },
     );
 
     testGoldens(
-      'light - multiple attributes',
+      'multiple attributes light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MissingAttributesSheet(
@@ -52,12 +53,13 @@ void main() {
           surfaceSize: kGoldenSize,
         );
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('missing_attributes_sheet/multiple_attributes.light');
       },
     );
 
     testGoldens(
-      'dark - multiple attributes',
+      'multiple attributes dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MissingAttributesSheet(
@@ -77,13 +79,14 @@ void main() {
           brightness: Brightness.dark,
         );
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('missing_attributes_sheet/multiple_attributes.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('displays title and attributes correctly', (tester) async {
+    testWidgets('should display title and attributes correctly', (tester) async {
       final missingAttributes = [
         MissingAttribute(
           label: {const Locale('en'): 'First Name'},
@@ -102,6 +105,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       // Validate that title widgets exist
       final titleWidgets = find.byType(TitleText);
+
       expect(titleWidgets, findsAtLeastNWidgets(2)); // Main title + attributes title
       expect(find.text(l10n.missingAttributesSheetTitle), findsOneWidget);
       expect(find.text(l10n.missingAttributesSheetAttributesTitle), findsOneWidget);
@@ -116,7 +120,7 @@ void main() {
       expect(find.text(l10n.generalClose), findsOneWidget);
     });
 
-    testWidgets('close button dismisses sheet', (tester) async {
+    testWidgets('should close button dismisses sheet', (tester) async {
       bool sheetDismissed = false;
 
       await tester.pumpWidgetWithAppWrapper(
@@ -158,7 +162,7 @@ void main() {
       expect(sheetDismissed, true);
     });
 
-    testWidgets('displays correct number of attributes', (tester) async {
+    testWidgets('should display correct number of attributes', (tester) async {
       final missingAttributes = [
         MissingAttribute(label: {const Locale('en'): 'Attribute 1'}),
         MissingAttribute(label: {const Locale('en'): 'Attribute 2'}),
@@ -178,7 +182,7 @@ void main() {
       }
     });
 
-    testWidgets('can handle empty attributes list', (tester) async {
+    testWidgets('should be able to handle empty attributes list', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const MissingAttributesSheet(
           missingAttributes: [],

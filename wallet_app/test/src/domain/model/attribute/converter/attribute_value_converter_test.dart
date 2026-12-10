@@ -43,22 +43,24 @@ void main() {
       test(name, () {
         final encoded = jsonEncode(converter.toJson(input));
         final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+
         expect(converter.fromJson(decoded), input);
       });
     });
   });
 
-  test('a map keeps the order of its keys', () {
+  test('should keep the order of the keys of a map', () {
     final input = MapValue({
       'vehicle_category_code': const StringValue('B'),
       'issue_date': DateValue(DateTime(2017, 2, 23)),
       'expiry_date': DateValue(DateTime(2024, 10, 20)),
     });
     final result = converter.fromJson(jsonDecode(jsonEncode(converter.toJson(input))) as Map<String, dynamic>);
+
     expect((result as MapValue).value.keys, input.value.keys);
   });
 
-  test('decoding an unsupported type throws', () {
+  test('should throw when decoding an unsupported type', () {
     expect(
       () => converter.fromJson({'type': 'non-existent-type'}),
       throwsA(isA<UnsupportedError>()),

@@ -29,7 +29,7 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -41,7 +41,7 @@ void main() {
   );
 
   blocTest(
-    'verify BiometricSettingsLoaded state',
+    'should emit the BiometricSettingsLoaded state',
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -54,14 +54,7 @@ void main() {
   );
 
   blocTest(
-    'When supported biometrics cant be fetched, emit BiometricSettingsError',
-    build: () => BiometricSettingsBloc(
-      getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
-      setBiometricsUseCase,
-      isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
-    ),
+    'should emit BiometricSettingsError when supported biometrics cant be fetched',
     setUp: () {
       when(getSupportedBiometricsUseCase.invoke()).thenAnswer(
         (_) async => throw GenericError(
@@ -70,12 +63,6 @@ void main() {
         ),
       );
     },
-    act: (bloc) => bloc.add(const BiometricLoadTriggered()),
-    expect: () => [const BiometricSettingsError()],
-  );
-
-  blocTest(
-    'verify BiometricSettingsConfirmPin state shows up when user enables biometrics',
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -83,17 +70,30 @@ void main() {
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
     ),
+    act: (bloc) => bloc.add(const BiometricLoadTriggered()),
+    expect: () => [const BiometricSettingsError()],
+  );
+
+  blocTest(
+    'should emit the BiometricSettingsConfirmPin state when the user enables biometrics',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
       when(requestBiometricsUsecase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
+    build: () => BiometricSettingsBloc(
+      getSupportedBiometricsUseCase,
+      getAvailableBiometricsUseCase,
+      setBiometricsUseCase,
+      isBiometricLoginEnabledUseCase,
+      requestBiometricsUsecase,
+    ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
     },
     expect: () => [
       const BiometricSettingsLoaded(biometricLoginEnabled: false),
@@ -103,14 +103,7 @@ void main() {
   );
 
   blocTest(
-    'biometrics stays enabled after successful confirmation with pin',
-    build: () => BiometricSettingsBloc(
-      getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
-      setBiometricsUseCase,
-      isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
-    ),
+    'should keep biometrics enabled after successful confirmation with pin',
     setUp: () {
       bool biometricsEnabled = false;
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => biometricsEnabled);
@@ -122,13 +115,20 @@ void main() {
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
+    build: () => BiometricSettingsBloc(
+      getSupportedBiometricsUseCase,
+      getAvailableBiometricsUseCase,
+      setBiometricsUseCase,
+      isBiometricLoginEnabledUseCase,
+      requestBiometricsUsecase,
+    ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockEnabledWithPin());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricLoadTriggered()); // Reload and make sure update came through
     },
     expect: () => [
@@ -144,7 +144,13 @@ void main() {
   );
 
   blocTest(
-    'biometrics falls back to disabled after unsuccessful confirmation with pin',
+    'should fall back to disabled biometrics after unsuccessful confirmation with pin',
+    setUp: () {
+      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
+      when(requestBiometricsUsecase.invoke()).thenAnswer(
+        (_) async => const Result.success(BiometricAuthenticationResult.success),
+      );
+    },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -152,17 +158,11 @@ void main() {
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
     ),
-    setUp: () {
-      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
-        (_) async => const Result.success(BiometricAuthenticationResult.success),
-      );
-    },
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered()); // Initial load
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled()); // Enable toggle
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricLoadTriggered()); // Reload after (here unsuccessful) pin confirmation
     },
     expect: () => [
@@ -176,7 +176,13 @@ void main() {
   );
 
   blocTest(
-    'verify biometrics can be disabled without entering pin',
+    'should disable biometrics without entering pin',
+    setUp: () {
+      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => true);
+      when(requestBiometricsUsecase.invoke()).thenAnswer(
+        (_) async => const Result.success(BiometricAuthenticationResult.success),
+      );
+    },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -184,17 +190,11 @@ void main() {
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
     ),
-    setUp: () {
-      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => true);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
-        (_) async => const Result.success(BiometricAuthenticationResult.success),
-      );
-    },
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
     },
     expect: () => [
       const BiometricSettingsLoaded(biometricLoginEnabled: true),
@@ -206,7 +206,13 @@ void main() {
   );
 
   blocTest(
-    'verify locked out state is triggrered',
+    'should emit the locked out state',
+    setUp: () {
+      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
+      when(requestBiometricsUsecase.invoke()).thenAnswer(
+        (_) async => const Result.success(BiometricAuthenticationResult.lockedOut),
+      );
+    },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -214,17 +220,11 @@ void main() {
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
     ),
-    setUp: () {
-      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
-        (_) async => const Result.success(BiometricAuthenticationResult.lockedOut),
-      );
-    },
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
     },
     expect: () => [
       const BiometricSettingsLoaded(biometricLoginEnabled: false),
@@ -235,7 +235,13 @@ void main() {
   );
 
   blocTest(
-    'verify locked out state is setupRequired',
+    'should emit the setupRequired state when locked out',
+    setUp: () {
+      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
+      when(requestBiometricsUsecase.invoke()).thenAnswer(
+        (_) async => const Result.success(BiometricAuthenticationResult.setupRequired),
+      );
+    },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
       getAvailableBiometricsUseCase,
@@ -243,17 +249,11 @@ void main() {
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
     ),
-    setUp: () {
-      when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
-        (_) async => const Result.success(BiometricAuthenticationResult.setupRequired),
-      );
-    },
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       bloc.add(const BiometricUnlockToggled());
-      await Future.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
     },
     expect: () => [
       const BiometricSettingsLoaded(biometricLoginEnabled: false),

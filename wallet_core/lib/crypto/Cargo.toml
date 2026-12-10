@@ -11,16 +11,11 @@ workspace = true
 doctest = false
 
 [features]
-# Include examples from the ISO specification
-examples = ["dep:anyhow", "dep:hex", "dep:hex-literal"]
 # Include code for generating certificates and keys
 generate = ["der/derive", "der/oid", "dep:time", "rcgen/aws_lc_rs", "rcgen/x509-parser"]
-# Include mock implementations and constructors for testing
-mock = ["dep:parking_lot", "dep:rand_core", "derive_more/constructor"]
-# Implement SecureEcdsaKey and EphemeralEcdsaKey on p256 key
-mock_secure_keys = []
-# Expose AES-SIV test vectors
-test = ["dep:hex-literal"]
+# Include examples from the ISO specification, mock implementations, AES-SIV test vectors and implement
+# SecureEcdsaKey and EphemeralEcdsaKey on p256 keys
+test = ["dep:anyhow", "dep:hex", "dep:hex-literal", "dep:parking_lot", "dep:rand_core", "derive_more/constructor"]
 
 [dependencies]
 aes-gcm.workspace = true
@@ -84,4 +79,4 @@ time.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 http_utils = { path = "../http_utils", features = ["httpmock"] }
-utils = { path = "../utils", features = ["mock_time"] }
+utils = { path = "../utils", features = ["test"] }

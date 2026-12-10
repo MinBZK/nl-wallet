@@ -1,6 +1,6 @@
 {
     "@@locale": "en",
-    "@@last_modified": "2026-12-01T13:33:07+01:00",
+    "@@last_modified": "2026-12-07T12:28:45+01:00",
     "aboutScreenDescription": "With NL Wallet, you can easily and safely use different digital services. NL Wallet is developed by the Dutch government.\n\nLearn more about NL Wallet and what you can use it for at {url}.",
     "aboutScreenDescriptionLink": "edi.pleio.nl",
     "@aboutScreenDescriptionLink": {
@@ -365,6 +365,11 @@
     "demoScreenContinueCta": "Start demo app",
     "demoScreenMoreInfoCta": "Read more at edi.pleio.nl",
     "demoScreenTitle": "Demo version NL Wallet",
+    "demoSettingsScreenDescription": "Choose what you want to test in the demo version of NL Wallet.",
+    "demoSettingsScreenTitle": "Demo settings",
+    "demoSettingsScreenTransferDescription": "Do you want to test how to move an existing NL Wallet to another phone? Turn on this option.\n\nDepending on the BSN you choose, you will also see the steps to move your NL Wallet.",
+    "demoSettingsScreenTransferTitle": "Move NL Wallet",
+    "demoSettingsScreenTransferToggle": "Test moving NL Wallet",
     "detailsIncorrectScreenDescription": "Contact the organization that issued your card(s).\n\nHave you already updated your details? It may take some time for the changes to appear.",
     "detailsIncorrectScreenTitle": "Are your details incorrect?",
     "developerSettingsScreenDisclaimer": "These settings are only for developers. You do not need to change these settings to use NL Wallet.\n\nThey will not be available in the final version of the app.",
@@ -828,7 +833,7 @@
             }
         }
     },
-    "issuanceRequestedAttributesDescription": "To receive your cards, you will share {nrOfAttributes} details so {organization} can be sure it's really you.",
+    "issuanceRequestedAttributesDescription": "Share your {nrOfAttributes} to receive your card(s). This helps {organization} confirm that it's really you.",
     "@issuanceRequestedAttributesDescription": {
         "placeholders": {
             "nrOfAttributes": {
@@ -981,6 +986,8 @@
     "menuScreenLockCta": "Log out",
     "menuScreenScanQrCta": "Scan QR code",
     "menuScreenSettingsCta": "Settings and security",
+    "menuScreenShareAppCta": "Let others try NL Wallet",
+    "menuScreenShareAppMessage": "Try out the public demo of NL Wallet: {url}",
     "menuScreenTitle": "Menu",
     "menuScreenTourCta": "See how NL Wallet works",
     "menuScreenWCAGPageAnnouncement": "Menu in list {count} items",
@@ -1161,6 +1168,10 @@
     "recoverPinDigidMismatchPageDescription": "This NL Wallet does not belong to this DigiD account.\n\nLog in again using the same DigiD if you want to recover your PIN.",
     "recoverPinDigidMismatchPageRetryCta": "Log in again",
     "recoverPinDigidMismatchPageTitle": "Wrong DigiD",
+    "recoverPinDigidVerifiedPageContinueCta": "Continue",
+    "recoverPinDigidVerifiedPageDescription": "Continue to create your new PIN.",
+    "recoverPinDigidVerifiedPageStopCta": "Stop",
+    "recoverPinDigidVerifiedPageTitle": "You have shown who you are",
     "recoverPinFailurePageDescription": "If you still want to retrieve your personal data, please log in again with DigiD.",
     "recoverPinFailurePageRetryCta": "Log in again",
     "recoverPinGenericErrorTitle": "Sorry, something went wrong",
@@ -1201,6 +1212,10 @@
     "renewPidDigidMismatchPageOpenWebsiteCta": "Go to the DigiD website",
     "renewPidDigidMismatchPageRetryCta": "Log in again",
     "renewPidDigidMismatchPageTitle": "Wrong DigiD",
+    "renewPidDigidVerifiedPageContinueCta": "Continue",
+    "renewPidDigidVerifiedPageDescription": "Continue to replace your Personal data card.",
+    "renewPidDigidVerifiedPageStopCta": "Stop",
+    "renewPidDigidVerifiedPageTitle": "You have shown who you are",
     "renewPidIntroPageDescription": "This way, you replace your Personal Data card.",
     "renewPidIntroPageDigidWebsiteCta": "Go to the DigiD website",
     "renewPidIntroPageLoginWithDigidCta": "Open the DigiD app",
@@ -1505,6 +1520,10 @@
     "walletPersonalizeDigidErrorPageDigidWebsiteCta": "Go to the DigiD website",
     "walletPersonalizeDigidErrorPageLoginWithDigidCta": "Login again",
     "walletPersonalizeDigidErrorPageTitle": "Login failed",
+    "walletPersonalizeDigidVerifiedPageContinueCta": "Continue",
+    "walletPersonalizeDigidVerifiedPageDescription": "Continue to get NL Wallet ready to use.",
+    "walletPersonalizeDigidVerifiedPageStopCta": "Stop",
+    "walletPersonalizeDigidVerifiedPageTitle": "You have shown who you are",
     "walletPersonalizeIntroPageDescription": "This way, you get your Personal Data card.",
     "walletPersonalizeIntroPageDigidWebsiteCta": "Go to the DigiD website",
     "walletPersonalizeIntroPageLoginWithDigidCta": "Open the DigiD app",

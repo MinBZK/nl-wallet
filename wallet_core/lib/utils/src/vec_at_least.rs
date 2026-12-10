@@ -145,6 +145,11 @@ impl<T, const N: usize, const UNIQUE: bool> VecAtLeastN<T, N, UNIQUE> {
         (self.0, last)
     }
 
+    /// Reverses the order of the items in place, like [`slice::reverse()`].
+    pub fn reverse(&mut self) {
+        self.0.reverse();
+    }
+
     pub fn as_slice(&self) -> &[T] {
         &self.0
     }
@@ -714,6 +719,15 @@ mod tests {
     fn test_vec_nonempty_split_first() {
         assert_eq!(vec_nonempty![1].split_first(), (&1, [].as_slice()));
         assert_eq!(vec_nonempty![1, 2, 3].split_first(), (&1, [2, 3].as_slice()));
+    }
+
+    #[rstest]
+    #[case::single(vec_nonempty![1], vec_nonempty![1])]
+    #[case::multiple(vec_nonempty![1, 2, 3], vec_nonempty![3, 2, 1])]
+    fn test_vec_nonempty_reverse(#[case] mut vec: VecNonEmpty<usize>, #[case] expected: VecNonEmpty<usize>) {
+        vec.reverse();
+
+        assert_eq!(vec, expected);
     }
 
     #[test]

@@ -19,9 +19,8 @@ declare module 'vue-router' {
     title: string
     description: string
     fullscreen?: boolean
-    /** Omits the page header (title, description and actions) for views that carry their own. */
+    /** Omits the page header (title and description) for views that carry their own. */
     hideHeader?: boolean
-    hideCreateTaskButton?: boolean
     /** When supplied it shows the route in the sidebar, in declaration order. */
     navItem?: { icon: string }
     /** Restricts the route to matching users; omitted means every authenticated user. */
@@ -63,7 +62,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'open-tasks',
     component: OpenTasksView,
     meta: {
-      title: 'Openstaande taken',
+      title: 'Te beoordelen',
       description:
         'Je ziet alleen taken die passen bij jouw rol en rechten. Dit zijn de taken waarvoor jij nu iets moet doen.',
       navItem: { icon: checklistIcon },
@@ -75,7 +74,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'my-open-tasks',
     component: MyOpenTasksView,
     meta: {
-      title: 'Mijn open taken',
+      title: 'Door mij aangemaakt',
       description:
         'Dit zijn jouw open taken. Een andere gebruiker met rechten moet deze taak uitvoeren.',
       navItem: { icon: accountBoxIcon },
@@ -89,7 +88,6 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Taakgeschiedenis',
       description: 'Bekijk gesloten taken en het oordeel.',
-      hideCreateTaskButton: true,
       navItem: { icon: historyIcon },
     },
   },
@@ -100,7 +98,6 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Taakdetails',
       description: 'Bekijk de details en kies wat je wilt doen.',
-      hideCreateTaskButton: true,
     },
   },
   {
@@ -110,7 +107,6 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Taak aanmaken',
       description: 'Je maakt de taak in 3 stappen aan.',
-      hideCreateTaskButton: true,
     },
   },
 ]

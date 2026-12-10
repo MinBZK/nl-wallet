@@ -42,6 +42,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     on<RecoverPinLoginWithDigidClicked>(_onDigidLoginClicked);
     on<RecoverPinLoginWithDigidFailed>(_onDigidLoginFailed);
     on<RecoverPinContinuePinRecovery>(_onContinuePinRecovery);
+    on<RecoverPinContinueToPinPressed>(_onContinueToPinPressed);
 
     // Listeners to handle pin keyboard entry
     on<RecoverPinDigitPressed>(_onPinDigitPressed);
@@ -79,9 +80,15 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     emit(const RecoverPinVerifyingDigidAuthentication());
     final result = await _continuePinRecoveryUsecase.invoke(event.authUrl);
     await result.process(
-      onSuccess: (_) => emit(RecoverPinChooseNewPin(authUrl: event.authUrl)),
+      onSuccess: (_) => emit(RecoverPinDigidVerified(authUrl: event.authUrl)),
       onError: (error) async => _handleApplicationError(error, emit),
     );
+  }
+
+  void _onContinueToPinPressed(RecoverPinContinueToPinPressed event, Emitter<RecoverPinState> emit) {
+    final state = this.state;
+    if (state is! RecoverPinDigidVerified) return;
+    emit(RecoverPinChooseNewPin(authUrl: state.authUrl));
   }
 
   Future<void> _completePinRecovery(String pin, Emitter<RecoverPinState> emit) async {
@@ -97,10 +104,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     final state = this.state;
     if (!state.canGoBack) return;
     if (state is RecoverPinConfirmNewPin) emit(RecoverPinChooseNewPin(didGoBack: true, authUrl: state.authUrl));
-    if (state is RecoverPinChooseNewPin) {
-      unawaited(_cancelPinRecoveryUsecase.invoke()); // Fix: PVW-5344
-      emit(const RecoverPinInitial(didGoBack: true));
-    }
+    if (state is RecoverPinChooseNewPin) emit(RecoverPinDigidVerified(authUrl: state.authUrl, didGoBack: true));
   }
 
   FutureOr<void> _onDigidLoginFailed(RecoverPinLoginWithDigidFailed event, Emitter<RecoverPinState> emit) async {

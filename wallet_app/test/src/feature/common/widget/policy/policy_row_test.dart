@@ -10,36 +10,37 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light policy row',
+      'policy row light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const PolicyRow(title: 'Title', icon: Icons.security_outlined),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('policy_row/light');
+        await screenMatchesGolden('policy_row/default.light');
       },
     );
     testGoldens(
-      'dark policy row',
+      'policy row dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const PolicyRow(title: 'Title', icon: Icons.security_outlined),
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('policy_row/dark');
+        await screenMatchesGolden('policy_row/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widget is visible', (tester) async {
+    testWidgets('should show the widget', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const PolicyRow(title: 'Title', icon: Icons.security_outlined),
       );
 
       // Validate that the widget exists
       final widgetFinder = find.text('Title');
+
       expect(widgetFinder, findsOneWidget);
     });
   });

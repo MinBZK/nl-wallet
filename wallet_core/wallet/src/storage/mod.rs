@@ -34,6 +34,7 @@ use uuid::Uuid;
 
 pub use self::attestation_copy::DisclosableAttestation;
 pub use self::attestation_copy::PartialAttestation;
+pub use self::attestation_copy::PartialAttestationError;
 pub use self::attestation_copy::StoredAttestation;
 pub use self::attestation_copy::StoredAttestationCopy;
 pub use self::attestation_copy::StoredAttestationMetadata;

@@ -4,22 +4,25 @@ import 'package:wallet/src/util/extension/wallet_instruction_error_extension.dar
 import 'package:wallet_core/core.dart';
 
 void main() {
-  test('WalletInstructionError.incorrectPin is converted to CheckPinResultIncorrect', () async {
+  test('should convert WalletInstructionError.incorrectPin to CheckPinResultIncorrect', () async {
     final input = const WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: true);
     final result = input.asCheckPinResult() as CheckPinResultIncorrect;
+
     expect(result.isFinalRound, isTrue);
     expect(result.attemptsLeftInRound, 3);
   });
 
-  test('WalletInstructionError.timeout is converted to CheckPinResultTimeout', () async {
+  test('should convert WalletInstructionError.timeout to CheckPinResultTimeout', () async {
     final input = WalletInstructionError.timeout(timeoutMillis: BigInt.from(12345));
     final result = input.asCheckPinResult() as CheckPinResultTimeout;
+
     expect(result.timeoutMillis, 12345);
   });
 
-  test('WalletInstructionError.blocked is converted to CheckPinResultIncorrect', () async {
+  test('should convert WalletInstructionError.blocked to CheckPinResultIncorrect', () async {
     final input = const WalletInstructionError.blocked();
     final result = input.asCheckPinResult();
+
     expect(result is CheckPinResultBlocked, isTrue);
   });
 }

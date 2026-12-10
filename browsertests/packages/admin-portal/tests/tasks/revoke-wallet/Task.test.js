@@ -93,13 +93,11 @@ test.describe("Admin portal tasks", () => {
           ...aRevokeWalletTask(approved),
           taskId: "01a19bb9-0000-7000-8000-000000000011",
           executionSuccessful: true,
-          executionDetails: "2 rows affected",
         })
         const failed = ownTask({
           ...aRevokeWalletTask(approved),
           taskId: "01a19bb9-0000-7000-8000-000000000012",
           executionSuccessful: false,
-          executionDetails: "wallet not found",
         })
         await mockTaskLists(page, { history: [succeeded, failed] })
         await adminPortal.openAs(USERS.operator)
@@ -108,8 +106,6 @@ test.describe("Admin portal tasks", () => {
 
         await expect(adminPortal.taskRow(succeeded.taskId)).toContainText("Succesvol")
         await expect(adminPortal.taskRow(failed.taskId)).toContainText("Mislukt")
-        // The execution details are untranslated backend output and must not be shown.
-        await expect(adminPortal.tasksTable).not.toContainText("rows affected")
 
         await adminPortal.openTaskDetails(succeeded.taskId)
         await expect(adminPortal.logEntry("Resultaat:")).toContainText(/Op:\s*16-01-2026.*:30/)

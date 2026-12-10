@@ -122,6 +122,7 @@ use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
 
+pub const CREDENTIAL_OFFER_ENDPOINT_PATH: &str = "credential_offer";
 pub const CREDENTIAL_ENDPOINT_PATH: &str = "credential";
 
 // Errors are structured as follows in this module: the handler for a token request on the one hand, and the handlers
@@ -137,7 +138,7 @@ pub enum IssuanceError {
     #[error("session not in expected state")]
     UnexpectedState,
 
-    #[error("unknown session: {0:?}")]
+    #[error("unknown session: {0}")]
     UnknownSession(AuthorizationCode),
 
     #[error("failed to retrieve session: {0}")]
@@ -160,10 +161,7 @@ pub enum IssuableDocumentError {
 #[derive(Debug, thiserror::Error)]
 pub enum TokenRequestError {
     #[error("issuance error: {0}")]
-    IssuanceError(#[from] IssuanceError),
-
-    #[error("session not found for the supplied code")]
-    SessionNotFound,
+    IssuanceError(#[source] IssuanceError),
 
     #[error("unexpected grant type for this session: expected {expected}, got {actual}")]
     UnexpectedGrantType { expected: String, actual: String },
@@ -500,7 +498,7 @@ impl<K, L> IssuerData<K, L> {
         client_id: Option<&str>,
     ) -> Result<(WiaClaims, Option<Nonce>), WiaVerificationError> {
         // The RFC says we should use the Issuer Identifier of the Authorization for this (see
-        // https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09#section-5.1-5.1.1.)
+        // <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07#section-5.2-5.2.1>)
         // In this implementation, that coincides with the Issuer Identifier of the OpenID4VCI issuer.
         let expected_aud = self.metadata.credential_issuer.as_ref();
 
@@ -514,8 +512,8 @@ impl<K, L> IssuerData<K, L> {
 }
 
 impl PreparedCredential {
-    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to both serve
-    /// previews and actually issue credentials by adding the required timestamps. This will return the passed
+    /// Convert the tuple of a [`CredentialConfigurationId`] and [`IssuableDocument`] to the state needed to issue
+    /// credentials by adding the required timestamps. This will return the passed
     /// [`CredentialConfigurationId`] as the `Err` variant if the corresponding [`CredentialConfiguration`] cannot
     /// be found.
     fn try_new<K, L>(
@@ -670,7 +668,7 @@ where
 
         let metadata = IssuerMetadata::new(
             issuer_identifier,
-            IssuerEndpoints::new(credential_endpoint, nonce_endpoint, None),
+            IssuerEndpoints::new(credential_endpoint, nonce_endpoint),
             credential_request_public_key,
             AtLeastTwoU64::try_new(batch_size.into()).ok(),
             registration_certificate,
@@ -735,7 +733,7 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
     /// Process each [`IssuableDocument`] in a collection by finding the corresponding [`CredentialConfiguration`],
     /// validating it against that configuration's metadata and returning it along with the
     /// [`CredentialConfigurationId`]. This is called both for Pre-Authorized sessions (by
-    /// `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// `PreAuthorizingIssuer::new_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) fn validate_issuable_documents(
         &self,
@@ -765,7 +763,7 @@ where
     S: SessionStore<IssuanceData>,
 {
     /// Persist a new session that is in the initial [`AuthCodeIssued`] state. This is called both for Pre-Authorized
-    /// sessions (by `PreAuthorizingIssuer::new_preauthorized_session()`) and Authorization Code sessions (by
+    /// sessions (by `PreAuthorizingIssuer::new_session()`) and Authorization Code sessions (by
     /// `AuthorizingIssuer::complete_authorization()`).
     pub(crate) async fn write_auth_code_issued_session(
         &self,
@@ -779,7 +777,11 @@ where
         Ok(token)
     }
 
-    async fn get_session(&self, code: AuthorizationCode) -> Result<Session<AccessTokenIssued>, IssuanceError> {
+    pub(crate) async fn get_session<T>(&self, code: AuthorizationCode) -> Result<Session<T>, IssuanceError>
+    where
+        T: IssuanceState,
+        SessionState<IssuanceData>: TryInto<Session<T>, Error = IssuanceError>,
+    {
         self.sessions
             .get(&code.clone().into())
             .await
@@ -880,27 +882,24 @@ where
     S: SessionStore<IssuanceData>,
     N: NonceStore,
 {
-    /// Process a token request. The session must already exist, populated by a flow-specific
-    /// provisioner: either via `PreAuthorizingIssuer::new_preauthorized_session()` for the pre-authorized-code
-    /// flow, or via [`AuthorizingIssuer::complete_authorization`] for the authorization-code
-    /// flow (wallet PKCE is then verified by the `openid4vc` layer at `/token`).
+    /// Process a token request. The session must already exist, populated by a flow-specific provisioner: either via
+    /// `PreAuthorizingIssuer::new_session()` for the pre-authorized-code flow, or via
+    /// [`AuthorizingIssuer::complete_authorization`] for the authorization-code flow (wallet PKCE is then verified by
+    /// the `openid4vc` layer at `/token`).
     pub async fn process_token_request(
         &self,
         token_request: VciTokenRequest,
         dpop: Dpop,
         wia_disclosure: WiaDisclosure,
     ) -> Result<VciTokenResponse, TokenRequestError> {
-        let session_token = token_request.code().clone().into();
+        let code = token_request.code().clone();
 
         let session = self
-            .sessions
-            .get(&session_token)
+            .get_session::<AuthCodeIssued>(code)
             .await
-            .map_err(IssuanceError::SessionStore)?
-            .ok_or(TokenRequestError::SessionNotFound)?;
+            .map_err(TokenRequestError::IssuanceError)?;
 
-        let result = Session::<AuthCodeIssued>::try_from(session)
-            .map_err(TokenRequestError::IssuanceError)?
+        let result = session
             .process_token_request(
                 &token_request,
                 dpop,
@@ -947,7 +946,7 @@ where
     {
         let code = access_token.code().ok_or(CredentialRequestError::MalformedToken)?;
         let session = self
-            .get_session(code)
+            .get_session::<AccessTokenIssued>(code)
             .await
             .map_err(CredentialRequestError::IssuanceError)?;
 
@@ -1633,7 +1632,7 @@ impl Credentials {
     async fn sign_batch<K, L>(
         batch_id: Uuid,
         format: Format,
-        preview_credential_payload: CredentialContents,
+        credential_contents: CredentialContents,
         issued_at: DateTime<Utc>,
         holder_public_keys: VecNonEmpty<&PublicKey>,
         type_metadata: Option<&CredentialConfigurationTypeMetadata>,
@@ -1654,7 +1653,7 @@ impl Credentials {
 
         // Obtain a status claim for each holder public key, i.e. for each credential copy.
         let status_claims = status_list
-            .obtain_status_claims(batch_id, preview_credential_payload.expires, copy_count)
+            .obtain_status_claims(batch_id, credential_contents.expires, copy_count)
             .await
             .map_err(|error| match error {
                 // Identify the claims batch_id already existing in the database as a separate error, as this is the
@@ -1676,15 +1675,15 @@ impl Credentials {
         let payloads = holder_public_keys
             .into_nonempty_iter()
             .zip(utils::vec_at_least::repeat_n(
-                (preview_credential_payload, metadata_integrity),
+                (credential_contents, metadata_integrity),
                 copy_count,
             ))
             .zip(status_claims)
             .map(
-                |((public_key, (preview_credential_payload, metadata_integrity)), status_claim)| {
+                |((public_key, (credential_contents, metadata_integrity)), status_claim)| {
                     let StatusClaim::StatusList(status_claim) = status_claim;
                     CredentialPayload::from_contents(
-                        preview_credential_payload,
+                        credential_contents,
                         issued_at,
                         public_key,
                         metadata_integrity,
@@ -1814,6 +1813,7 @@ mod tests {
     use crate::client_auth::ClientAttestationChallengeMechanism;
     use crate::credential::CredentialResponseBody;
     use crate::credential_configurations::CredentialConfigurationFormat;
+    use crate::credential_offer::CredentialOfferContainer;
     use crate::errors::CredentialErrorCode;
     use crate::errors::VciTokenErrorCode;
     use crate::issuable_document::IssuableDocument;
@@ -1821,8 +1821,8 @@ mod tests {
     use crate::metadata::issuer_metadata::IssuerInfo;
     use crate::nonce::memory_store::MemoryNonceStore;
     use crate::nonce::response::NonceResponse;
+    use crate::pre_authorizing_issuer::CredentialOfferType;
     use crate::pre_authorizing_issuer::PreAuthorizingIssuer;
-    use crate::preview::CredentialPreviewResponse;
     use crate::server_state::MemorySessionStore;
     use crate::server_state::test::memory_session_store_with_mock_time;
     use crate::server_state::test::test_memory_store_with_cleanup_task;
@@ -1972,7 +1972,7 @@ mod tests {
     async fn test_validate_issuable_documents_sd_jwt_credential_metadata_missing_mandatory_claim() {
         let attestation_type = MOCK_ATTESTATION_TYPES[0];
 
-        let credential_metadata = serde_json::from_value(serde_json::json!({
+        let credential_metadata = serde_json::from_value(json!({
             "claims": [
                 { "path": ["first_name"] },
                 { "path": ["family_name"], "mandatory": true },
@@ -2193,14 +2193,6 @@ mod tests {
             Ok(self.issuer().generate_nonce().await.unwrap())
         }
 
-        async fn request_credential_preview(
-            &self,
-            _url: Url,
-            _access_token: &AccessToken,
-        ) -> Result<CredentialPreviewResponse, WalletIssuanceError> {
-            unreachable!("the issuer does not offer credential previews")
-        }
-
         async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
             let id = url.path_segments().unwrap().next_back().unwrap().to_string().into();
             Ok(self.issuer().type_metadata(&id).unwrap())
@@ -2248,11 +2240,14 @@ mod tests {
         issuer_trust_anchors: TrustAnchors,
         wptl_ca: &Ca,
     ) -> WalletIssuanceError {
-        let credential_offer = message_client
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
-            .unwrap();
+            .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
 
         let issuer_metadata = message_client.issuer().metadata().clone();
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_identifier);
@@ -2324,11 +2319,16 @@ mod tests {
         issuer_identifier: IssuerIdentifier,
         wia_client: &impl WiaClient,
     ) -> WalletIssuanceError {
-        let session_token = message_client
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
+        let session_token = credential_offer
             .grants
             .unwrap()
             .pre_authorized_code
@@ -2450,10 +2450,15 @@ mod tests {
     /// Builds a `VciTokenRequest` for a fresh pre-authorized session on `issuer`, along with a `Dpop`
     /// proof that verifies against the issuer's token endpoint
     async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
-        let code = pre_authorizing_issuer
-            .new_preauthorized_session(mock_issuable_documents(NonZeroUsize::MIN))
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
+            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
             .await
             .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
+        let code = credential_offer
             .grants
             .unwrap()
             .pre_authorized_code
@@ -3122,7 +3127,10 @@ mod tests {
     async fn test_credential_endpoint_dpop_nonce_expiry(#[case] age_seconds: u64, #[case] valid: bool) {
         let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
-        let session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
+        let session = issuer
+            .get_session::<AccessTokenIssued>(access_token.code().unwrap())
+            .await
+            .unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
         let nonce = dpop
             .clone()
@@ -3158,7 +3166,10 @@ mod tests {
     async fn test_invalid_dpop_key_does_not_consume_nonce() {
         let (issuer, _trust_anchors, access_token, dpop, _holder_public_keys, _response_decrypter, _credential_request) =
             setup_mock_issuer_and_credential_request(Format::SdJwt, NonZeroUsize::MIN, CredentialRequestFailure::None);
-        let mut session = issuer.get_session(access_token.code().unwrap()).await.unwrap();
+        let mut session = issuer
+            .get_session::<AccessTokenIssued>(access_token.code().unwrap())
+            .await
+            .unwrap();
         let endpoint = issuer.issuer_data.metadata.endpoints.credential_endpoint.as_url();
         let expected_key = session.state.data.dpop_public_key.clone();
         session.state.data.dpop_public_key = (*SigningKey::generate().verifying_key()).into();
@@ -3496,10 +3507,14 @@ mod tests {
         );
 
         let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
-        let credential_offer = pre_authorizing_issuer
-            .new_preauthorized_session(documents)
+        let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
+            .new_session(documents, CredentialOfferType::ByValue)
             .await
-            .unwrap();
+            .unwrap()
+        else {
+            panic!("generated Credential Offer should be by value");
+        };
+
         let code = credential_offer
             .grants
             .unwrap()

@@ -266,16 +266,11 @@ typedef struct wire_cst_list_attestation_presentation {
   int32_t len;
 } wire_cst_list_attestation_presentation;
 
-typedef struct wire_cst_DisclosureBasedIssuanceResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_DisclosureBasedIssuanceResult_Previews;
-
 typedef struct wire_cst_DisclosureBasedIssuanceResult_IssuedForReview {
   struct wire_cst_list_attestation_presentation *field0;
 } wire_cst_DisclosureBasedIssuanceResult_IssuedForReview;
 
 typedef union DisclosureBasedIssuanceResultKind {
-  struct wire_cst_DisclosureBasedIssuanceResult_Previews Previews;
   struct wire_cst_DisclosureBasedIssuanceResult_IssuedForReview IssuedForReview;
 } DisclosureBasedIssuanceResultKind;
 
@@ -540,40 +535,17 @@ typedef struct wire_cst_flutter_version_state {
   union FlutterVersionStateKind kind;
 } wire_cst_flutter_version_state;
 
-typedef struct wire_cst_IssuanceContinueResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_IssuanceContinueResult_Previews;
-
-typedef struct wire_cst_IssuanceContinueResult_NoPreviews {
-  struct wire_cst_organization *issuer;
-} wire_cst_IssuanceContinueResult_NoPreviews;
-
-typedef union IssuanceContinueResultKind {
-  struct wire_cst_IssuanceContinueResult_Previews Previews;
-  struct wire_cst_IssuanceContinueResult_NoPreviews NoPreviews;
-} IssuanceContinueResultKind;
-
-typedef struct wire_cst_issuance_continue_result {
-  int32_t tag;
-  union IssuanceContinueResultKind kind;
-} wire_cst_issuance_continue_result;
-
 typedef struct wire_cst_IssuanceStartResult_AuthorizationUrl {
   struct wire_cst_list_prim_u_8_strict *field0;
 } wire_cst_IssuanceStartResult_AuthorizationUrl;
 
-typedef struct wire_cst_IssuanceStartResult_Previews {
-  struct wire_cst_list_attestation_presentation *field0;
-} wire_cst_IssuanceStartResult_Previews;
-
-typedef struct wire_cst_IssuanceStartResult_NoPreviews {
+typedef struct wire_cst_IssuanceStartResult_Authorized {
   struct wire_cst_organization *issuer;
-} wire_cst_IssuanceStartResult_NoPreviews;
+} wire_cst_IssuanceStartResult_Authorized;
 
 typedef union IssuanceStartResultKind {
   struct wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
-  struct wire_cst_IssuanceStartResult_Previews Previews;
-  struct wire_cst_IssuanceStartResult_NoPreviews NoPreviews;
+  struct wire_cst_IssuanceStartResult_Authorized Authorized;
 } IssuanceStartResultKind;
 
 typedef struct wire_cst_issuance_start_result {
@@ -681,12 +653,6 @@ void frbgen_wallet_core_wire__crate__api__full__accept_disclosure(int64_t port_,
                                                                   struct wire_cst_list_prim_u_16_loose *selected_indices,
                                                                   struct wire_cst_list_prim_u_8_strict *pin);
 
-void frbgen_wallet_core_wire__crate__api__full__accept_issuance(int64_t port_,
-                                                                struct wire_cst_list_prim_u_8_strict *pin);
-
-void frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance(int64_t port_,
-                                                                    struct wire_cst_list_prim_u_8_strict *pin);
-
 void frbgen_wallet_core_wire__crate__api__full__cancel_pin_recovery(int64_t port_);
 
 void frbgen_wallet_core_wire__crate__api__full__cancel_session(int64_t port_);
@@ -736,7 +702,8 @@ void frbgen_wallet_core_wire__crate__api__full__continue_close_proximity_disclos
 
 void frbgen_wallet_core_wire__crate__api__full__continue_disclosure_based_issuance(int64_t port_,
                                                                                    struct wire_cst_list_prim_u_16_loose *selected_indices,
-                                                                                   struct wire_cst_list_prim_u_8_strict *pin);
+                                                                                   struct wire_cst_list_prim_u_8_strict *pin,
+                                                                                   struct wire_cst_list_prim_u_8_strict *ui_language);
 
 void frbgen_wallet_core_wire__crate__api__full__continue_issuance(int64_t port_,
                                                                   struct wire_cst_list_prim_u_8_strict *uri);
@@ -845,7 +812,8 @@ void frbgen_wallet_core_wire__crate__api__full__start_disclosure(int64_t port_,
                                                                  bool is_qr_code);
 
 void frbgen_wallet_core_wire__crate__api__full__start_issuance_from_offer(int64_t port_,
-                                                                          struct wire_cst_list_prim_u_8_strict *offer_uri);
+                                                                          struct wire_cst_list_prim_u_8_strict *offer_uri,
+                                                                          struct wire_cst_list_prim_u_8_strict *ui_language);
 
 void frbgen_wallet_core_wire__crate__api__full__transfer_wallet(int64_t port_);
 
@@ -952,8 +920,6 @@ static int64_t dummy_method_to_enforce_bundling(void) {
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSanitizedSvg);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSanitizedSvg);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_disclosure);
-    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_issuance);
-    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__accept_pid_issuance);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_pin_recovery);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_session);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__cancel_wallet_transfer);

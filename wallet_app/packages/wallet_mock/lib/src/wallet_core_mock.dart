@@ -33,6 +33,9 @@ class WalletCoreMock implements WalletCoreApi {
   /// Starts when the redirect uri is created, as it does in the core.
   bool _hasActivePidSession = false;
 
+  /// Set when the PID was issued for review, until it is committed or the session is cancelled.
+  bool _pidIssuedForReview = false;
+
   WalletCoreMock(
     this._pinManager,
     this._wallet,
@@ -61,6 +64,7 @@ class WalletCoreMock implements WalletCoreApi {
   @override
   Future<String?> crateApiFullCancelSession() async {
     _hasActivePidSession = false;
+    _pidIssuedForReview = false;
     if (_disclosureManager.hasActiveDisclosureSession) return _disclosureManager.cancelDisclosure().then((_) => null);
     if (_issuanceManager.hasActiveIssuanceSession) return _issuanceManager.cancelIssuance();
     return null;
@@ -75,16 +79,21 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
-  Future<WalletInstructionResult> crateApiFullAcceptIssuance({required String pin}) async {
-    /// Check if the issuance manager has an active session that should be continued
-    if (_issuanceManager.hasActiveIssuanceSession) return _issuanceManager.acceptIssuance(pin, []);
+  Future<IssueCredentialsResult> crateApiFullIssueCredentialsForReview({required String pin}) async {
+    if (_hasActivePidSession) return _issuePidForReview(pin);
+    if (_issuanceManager.hasActiveIssuanceSession) return _issuanceManager.issueCredentialsForReview(pin);
     throw StateError('No active issuance session');
   }
 
-  @override
-  Future<IssueCredentialsResult> crateApiFullIssueCredentialsForReview({required String pin}) async {
-    if (_issuanceManager.hasActiveIssuanceSession) return _issuanceManager.issueCredentialsForReview(pin);
-    throw StateError('No active issuance session');
+  IssueCredentialsResult _issuePidForReview(String pin) {
+    final result = _pinManager.checkPin(pin);
+    switch (result) {
+      case WalletInstructionResult_Ok():
+        _pidIssuedForReview = true;
+        return IssueCredentialsResult.ok(kPidAttestations);
+      case WalletInstructionResult_InstructionError():
+        return IssueCredentialsResult.instructionError(error: result.error);
+    }
   }
 
   @override
@@ -93,20 +102,16 @@ class WalletCoreMock implements WalletCoreApi {
     throw StateError('No issued credentials to commit');
   }
 
-  /// The mock PID issuer always provides previews, so there is never an issued PID to commit.
   @override
   Future<PidIssuanceResult> crateApiFullCommitIssuedPid({required String pin}) async {
-    throw StateError('No issued PID to commit');
-  }
-
-  @override
-  Future<PidIssuanceResult> crateApiFullAcceptPidIssuance({required String pin}) async {
+    if (!_pidIssuedForReview) throw StateError('No issued PID to commit');
     final result = _pinManager.checkPin(pin);
     final isRenewalFlow = !_wallet.isEmpty;
 
     switch (result) {
       case WalletInstructionResult_Ok():
         _hasActivePidSession = false;
+        _pidIssuedForReview = false;
         _wallet.add(kPidAttestations);
         for (final it in kPidAttestations) {
           _eventLog.logIssuance(it, isRenewal: isRenewalFlow);
@@ -152,16 +157,18 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
-  Future<IssuanceContinueResult> crateApiFullContinueIssuance({required String uri}) async {
+  Future<Organization> crateApiFullContinueIssuance({required String uri}) async {
     if (uri.contains('mock') && _issuanceManager.hasActiveIssuanceSession) {
-      return IssuanceContinueResult.previews(_issuanceManager.sessionAttestations!);
+      return _issuanceManager.sessionAttestations!.first.issuer;
     }
-    return IssuanceContinueResult.previews(kPidAttestations);
+    return kPidAttestations.first.issuer;
   }
 
   @override
-  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({required String offerUri}) =>
-      _issuanceManager.startIssuanceFromOffer(offerUri);
+  Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
+    required String offerUri,
+    required String uiLanguage,
+  }) => _issuanceManager.startIssuanceFromOffer(offerUri);
 
   @override
   Future<String> crateApiFullCreatePidIssuanceRedirectUri() async {
@@ -224,6 +231,7 @@ class WalletCoreMock implements WalletCoreApi {
   @override
   Future<void> crateApiFullResetWallet() async {
     _hasActivePidSession = false;
+    _pidIssuedForReview = false;
     await _pinManager.resetPin();
     _wallet.reset();
     _eventLog.reset();
@@ -290,6 +298,7 @@ class WalletCoreMock implements WalletCoreApi {
   Future<DisclosureBasedIssuanceInstructionResult> crateApiFullContinueDisclosureBasedIssuance({
     required List<int> selectedIndices,
     required String pin,
+    required String uiLanguage,
   }) async {
     assert(_issuanceManager.hasActiveIssuanceSession, 'invalid state');
     final attestations = await _issuanceManager.discloseForIssuance(pin);
@@ -297,7 +306,7 @@ class WalletCoreMock implements WalletCoreApi {
       return DisclosureBasedIssuanceInstructionResult.ok(
         attestations.isEmpty
             ? const DisclosureBasedIssuanceResult.noIssuableAttestations()
-            : DisclosureBasedIssuanceResult.previews(attestations),
+            : DisclosureBasedIssuanceResult.issuedForReview(attestations),
       );
     } on WalletInstructionError catch (error) {
       return DisclosureBasedIssuanceInstructionResult.instructionError(error: error);

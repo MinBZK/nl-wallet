@@ -5,16 +5,14 @@ import 'package:wallet/src/feature/organization/detail/bloc/organization_detail_
 import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  setUp(() {});
-
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: OrganizationDetailBloc.new,
     verify: (bloc) => expect(bloc.state, OrganizationDetailInitial()),
   );
 
   blocTest(
-    'MenuLockWalletPressed invokes the lock usecase',
+    'should invoke the lock usecase on MenuLockWalletPressed',
     build: OrganizationDetailBloc.new,
     act: (bloc) => bloc.add(
       OrganizationProvided(sharedDataWithOrganizationBefore: true, organization: WalletMockData.organization),
@@ -22,13 +20,14 @@ void main() {
   );
 
   group('states', () {
-    test('OrganizationDetailInitial equals works', () {
+    test('should compare OrganizationDetailInitial with equals', () {
       final a = OrganizationDetailInitial();
       final b = OrganizationDetailInitial();
+
       expect(a, b, reason: 'OrganizationDetailInitial instances should be equal');
     });
 
-    test('OrganizationDetailSuccess equals works', () {
+    test('should compare OrganizationDetailSuccess with equals', () {
       final a = OrganizationDetailSuccess(
         organization: WalletMockData.organization,
         sharedDataWithOrganizationBefore: true,
@@ -41,27 +40,30 @@ void main() {
         organization: WalletMockData.organization,
         sharedDataWithOrganizationBefore: false,
       );
+
       expect(a, b, reason: 'OrganizationDetailSuccess instances should a & b should be equal');
       expect(a, isNot(c), reason: 'OrganizationDetailSuccess instances should a & c should not be equal');
     });
 
-    test('OrganizationDetailFailure equals works', () {
+    test('should compare OrganizationDetailFailure with equals', () {
       final a = const OrganizationDetailFailure(organizationId: '1');
       final b = const OrganizationDetailFailure(organizationId: '1');
       final c = const OrganizationDetailFailure(organizationId: 'other');
+
       expect(a, b, reason: 'OrganizationDetailFailure instances should a & b should be equal');
       expect(a, isNot(c), reason: 'OrganizationDetailFailure instances should a & c should not be equal');
     });
   });
 
   group('events', () {
-    test('OrganizationProvided equals works', () {
+    test('should compare OrganizationProvided with equals', () {
       final a = OrganizationProvided(sharedDataWithOrganizationBefore: true, organization: WalletMockData.organization);
       final b = OrganizationProvided(sharedDataWithOrganizationBefore: true, organization: WalletMockData.organization);
       final c = OrganizationProvided(
         sharedDataWithOrganizationBefore: false,
         organization: WalletMockData.organization,
       );
+
       expect(a, b, reason: 'OrganizationProvided instances should a & b should be equal');
       expect(a, isNot(c), reason: 'OrganizationProvided instances should a & c should not be equal');
     });

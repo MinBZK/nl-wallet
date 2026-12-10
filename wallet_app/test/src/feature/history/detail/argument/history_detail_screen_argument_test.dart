@@ -6,7 +6,7 @@ import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
   test(
-    'serialize to and from Map<> yields identical object',
+    'should yield an identical object when serializing to and from Map<>',
     () {
       final expected = HistoryDetailScreenArgument(
         walletEvent: WalletEvent.issuance(
@@ -18,15 +18,17 @@ void main() {
       );
       final serialized = expected.toMap();
       final result = HistoryDetailScreenArgument.fromMap(serialized);
+
       expect(result, expected);
     },
   );
 
   test(
-    'hashcode behaves as expected',
+    'should behave as expected for hashCode',
     () {
       final a = HistoryDetailScreenArgument(walletEvent: WalletMockData.disclosureEvent);
       final b = HistoryDetailScreenArgument(walletEvent: WalletMockData.signEvent);
+
       expect(a.hashCode, a.hashCode);
       expect(a.hashCode, isNot(b.hashCode));
     },

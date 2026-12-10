@@ -8,7 +8,7 @@ import '../../../test_util/test_utils.dart';
 void main() {
   group('goldens', () {
     testGoldens(
-      'QR Code Dialog',
+      'QR Code Dialog light',
       (tester) async {
         await DialogUtils.pumpDialog(
           tester,
@@ -20,7 +20,8 @@ void main() {
           ),
         );
         await TestUtils.preCacheWalletLogoForQrImageView(tester);
-        await screenMatchesGolden('qr_code_dialog');
+
+        await screenMatchesGolden('qr_code_dialog.light');
       },
     );
   });

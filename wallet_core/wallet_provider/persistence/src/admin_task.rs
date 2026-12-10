@@ -45,7 +45,6 @@ impl TryFrom<CreateAdminTask> for admin_task::ActiveModel {
             review_comment: Set(None),
             executed_at: Set(None),
             execution_successful: Set(None),
-            execution_details: Set(None),
         })
     }
 }
@@ -70,7 +69,6 @@ impl TryFrom<admin_task::Model> for AdminTask {
             review_comment: model.review_comment,
             executed_at: model.executed_at.map(Into::into),
             execution_successful: model.execution_successful,
-            execution_details: model.execution_details,
         })
     }
 }
@@ -165,7 +163,6 @@ where
         id: Set(execution.task_id),
         executed_at: Set(Some(execution.executed_at.into())),
         execution_successful: Set(Some(execution.execution_successful)),
-        execution_details: Set(Some(execution.execution_details)),
         ..Default::default()
     };
 
@@ -282,7 +279,6 @@ mod tests {
                     .with_timezone(&offset),
             ),
             execution_successful: Some(true),
-            execution_details: Some("execution details".into()),
         }
     }
 
@@ -317,7 +313,6 @@ mod tests {
         assert_eq!(active.review_comment, Set(None));
         assert_eq!(active.executed_at, Set(None));
         assert_eq!(active.execution_successful, Set(None));
-        assert_eq!(active.execution_details, Set(None));
     }
 
     #[test]
@@ -343,7 +338,6 @@ mod tests {
             review_comment: row.review_comment.clone(),
             executed_at: row.executed_at.map(Into::into),
             execution_successful: row.execution_successful,
-            execution_details: row.execution_details.clone(),
         };
         assert_eq!(AdminTask::try_from(row).unwrap(), expected);
     }
@@ -382,7 +376,6 @@ mod tests {
             review_comment: None,
             executed_at: None,
             execution_successful: None,
-            execution_details: None,
             ..model()
         };
         let task = AdminTask::try_from(row).unwrap();
@@ -393,6 +386,5 @@ mod tests {
         assert_eq!(task.review_comment, None);
         assert_eq!(task.executed_at, None);
         assert_eq!(task.execution_successful, None);
-        assert_eq!(task.execution_details, None);
     }
 }

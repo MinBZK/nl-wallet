@@ -476,6 +476,9 @@ open class MobileActions {
                 val androidDriver = driver as AndroidDriver
                 val openButton = AppiumBy.id("com.android.chrome:id/positive_button")
                 val openButtonClickable = ExpectedConditions.elementToBeClickable(openButton)
+                // Selenium declares the result of `apply` as non-null, but `elementToBeClickable` returns null while
+                // the button is not clickable, so the comparison below is not always true
+                @Suppress("SENSELESS_COMPARISON")
                 WebDriverWait(driver, Duration.ofMillis(timeoutMillis)).until {
                     androidDriver.currentPackage == testConfig.appIdentifier || openButtonClickable.apply(it) != null
                 }
@@ -721,27 +724,16 @@ open class MobileActions {
         }
     }
 
-    private fun findElementByPartialText(partialText: String, timeoutInSeconds: Long = 5): WebElement {
-        val wait = WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
-        return when (platform()) {
-            Platform.ANDROID -> {
-                val quotedText = quoteForAndroid(partialText)
-                wait.until(
-                    ExpectedConditions.presenceOfElementLocated(
-                        AppiumBy.androidUIAutomator("new UiSelector().descriptionContains($quotedText)")
-                    )
-                )
-            }
-            Platform.IOS -> {
-                val quotedText = quoteForIos(partialText)
-                wait.until(
-                    ExpectedConditions.presenceOfElementLocated(
-                        By.xpath("//*[contains(@name, $quotedText)]")
-                    )
-                )
-            }
-        }
+    private fun partialTextLocator(partialText: String): By = when (platform()) {
+        Platform.ANDROID -> AppiumBy.androidUIAutomator(
+            "new UiSelector().descriptionContains(${quoteForAndroid(partialText)})"
+        )
+        Platform.IOS -> By.xpath("//*[contains(@name, ${quoteForIos(partialText)})]")
     }
+
+    private fun findElementByPartialText(partialText: String, timeoutInSeconds: Long = 5): WebElement =
+        WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
+            .until(ExpectedConditions.presenceOfElementLocated(partialTextLocator(partialText)))
 
     private fun findElementByPartialTexts(
         partialTexts: List<String>,
@@ -826,6 +818,11 @@ open class MobileActions {
     fun waitUntilTextGone(text: String, timeoutInSeconds: Long = 5) {
         WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
             .until(ExpectedConditions.invisibilityOfElementLocated(textLocator(text)))
+    }
+
+    fun waitUntilTextContainingGone(partialText: String, timeoutInSeconds: Long = 5) {
+        WebDriverWait(driver, Duration.ofSeconds(timeoutInSeconds))
+            .until(ExpectedConditions.invisibilityOfElementLocated(partialTextLocator(partialText)))
     }
 
     fun <T> withoutWaitForIdle(block: () -> T): T {
@@ -946,7 +943,7 @@ open class MobileActions {
 
     // Convenience function for debugging
     fun printPageSource(label: String = "pagesource") {
-        val source = (driver as AppiumDriver).pageSource ?: ""
+        val source = (driver as AppiumDriver).pageSource
         writeArtifact(label, "xml", source)
     }
 
@@ -972,7 +969,7 @@ open class MobileActions {
         dir.mkdirs()
 
         val pageSourceFile = File(dir, "$safeName.$platform.xml")
-        pageSourceFile.writeText((driver as AppiumDriver).pageSource ?: "")
+        pageSourceFile.writeText((driver as AppiumDriver).pageSource)
 
         val screenshotFile = File(dir, "$safeName.$platform.png")
         screenshotFile.writeBytes((driver as TakesScreenshot).getScreenshotAs(OutputType.BYTES))

@@ -43,8 +43,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('show QR permission flow', () {
-    testWidgets('tapping show QR requests bluetooth permission', (tester) async {
+  group('widgets', () {
+    testWidgets('should request bluetooth permission when tapping show QR', (tester) async {
       when(requestPermissionUseCase.invoke([Permission.bluetooth])).thenAnswer(
         (_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false),
       );
@@ -58,7 +58,7 @@ void main() {
       verify(requestPermissionUseCase.invoke([Permission.bluetooth])).called(1);
     });
 
-    testWidgets('shows BlePermissionDialog when permission is permanently denied', (tester) async {
+    testWidgets('should show BlePermissionDialog when permission is permanently denied', (tester) async {
       when(requestPermissionUseCase.invoke([Permission.bluetooth])).thenAnswer(
         (_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true),
       );
@@ -74,7 +74,7 @@ void main() {
       expect(find.text(l10n.qrShowBluetoothPermissionDescription), findsOneWidget);
     });
 
-    testWidgets('does not show dialog when permission is denied but not permanently', (tester) async {
+    testWidgets('should not show dialog when permission is denied but not permanently', (tester) async {
       when(requestPermissionUseCase.invoke([Permission.bluetooth])).thenAnswer(
         (_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false),
       );

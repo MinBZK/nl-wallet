@@ -47,9 +47,7 @@ use mdoc::holder::Mdoc;
 #[cfg(test)]
 use mockall::predicate::eq;
 use openid4vc::disclosure_session::mock::MockDisclosureClient;
-use openid4vc::metadata::issuer_metadata::CredentialConfigurationId;
 use openid4vc::metadata::issuer_metadata::CredentialMetadata;
-use openid4vc::token::CredentialPreview;
 use openid4vc::wallet_issuance::OfferedCredentialMetadata;
 #[cfg(test)]
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -268,51 +266,11 @@ pub fn create_example_credential_payload(
     (credential_payload, metadata)
 }
 
-pub fn create_preview_from_payload(
-    credential_payload: CredentialPayload,
-    format: Format,
-    config_id: CredentialConfigurationId,
-) -> CredentialPreview {
-    CredentialPreview {
-        credential_id: "credential_id".to_string().into(),
-        config_id,
-        format,
-        credential_payload: credential_payload.contents,
-    }
-}
-
 pub fn create_example_pid_credential_payload(
     time_generator: &impl Generator<DateTime<Utc>>,
     format: Format,
 ) -> (CredentialPayload, OfferedCredentialMetadata) {
     create_example_credential_payload(time_generator, format, pid_attestation_type(format))
-}
-
-/// Generate valid `CredentialPreview`.
-pub fn create_example_preview_data(
-    time_generator: &impl Generator<DateTime<Utc>>,
-    format: Format,
-    attestation_type: &str,
-    config_id: CredentialConfigurationId,
-) -> (CredentialPreview, OfferedCredentialMetadata) {
-    let (credential_payload, metadata) = create_example_credential_payload(time_generator, format, attestation_type);
-    (
-        create_preview_from_payload(credential_payload, format, config_id),
-        metadata,
-    )
-}
-
-/// Generate valid `CredentialPreviewData`.
-pub fn create_example_pid_preview_data(
-    time_generator: &impl Generator<DateTime<Utc>>,
-    format: Format,
-) -> (CredentialPreview, OfferedCredentialMetadata) {
-    create_example_preview_data(
-        time_generator,
-        format,
-        pid_attestation_type(format),
-        "config_id".to_string().into(),
-    )
 }
 
 /// Generates a valid [`DecodedSdJwt`] that contains a full SD-JWT PID.

@@ -13,10 +13,8 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   late FetchTourVideosUseCase fetchTourVideosUseCase;
 
-  setUp(() {});
-
   blocTest(
-    'when usecase returns success with 3 videos, emit TourLoaded with 3 videos',
+    'should emit TourLoaded with 3 videos when usecase returns success with 3 videos',
     setUp: () {
       fetchTourVideosUseCase = MockFetchTourVideosUseCase();
       final sampleVideo = TourVideo(
@@ -43,7 +41,7 @@ void main() {
   );
 
   blocTest(
-    'when usecase throws, emit TourLoadFailed ',
+    'should emit TourLoadFailed when usecase throws',
     setUp: () {
       fetchTourVideosUseCase = MockFetchTourVideosUseCase();
       when(fetchTourVideosUseCase.invoke()).thenAnswer(
@@ -61,11 +59,11 @@ void main() {
   );
 
   group('TourOverviewEvent', () {
-    test('Verify equals of FetchVideosEvent works as expected', () {
+    test('should compare FetchVideosEvent with equals as expected', () {
       expect(const FetchVideosEvent(), equals(const FetchVideosEvent()));
     });
 
-    test('Verify props is empty', () {
+    test('should have empty props', () {
       expect(const FetchVideosEvent().props.isEmpty, isTrue);
     });
   });

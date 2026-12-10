@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::num::TryFromIntError;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use base64::prelude::*;
 use chrono::NaiveDate;
 use derive_more::AsRef;
@@ -24,6 +25,7 @@ use serde_with::formats::Unpadded;
 use serde_with::serde_as;
 use utils::vec_at_least::VecNonEmpty;
 
+use crate::decoded_claims::claim_path;
 use crate::metadata::AttestationClaims;
 use crate::metadata::ClaimConstraint;
 
@@ -246,6 +248,20 @@ pub enum AttributesTraversalBehaviour {
     OnlyLeaves,
 }
 
+impl claim_path::ClaimNode for Attribute {
+    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
+        let Self::Object(map) = self else { return Err(()) };
+        Ok(map.get(key))
+    }
+
+    fn elements(&self) -> Option<&[Self]> {
+        match self {
+            Self::Array(elements) => Some(elements),
+            _ => None,
+        }
+    }
+}
+
 impl Attributes {
     pub fn into_inner(self) -> IndexMap<String, Attribute> {
         self.0
@@ -317,7 +333,7 @@ impl Attributes {
                     .key_path()
                     .is_some_and(|path| flattened_attributes.contains_key(&path))
             })
-            .map(|claim| claim.path.clone())
+            .map(|claim| claim.path.as_ref().clone())
             .collect_vec();
 
         if !missing_mandatory.is_empty() {
@@ -452,7 +468,7 @@ impl Attributes {
         Ok(Some(attr))
     }
 
-    /// Check if the a value exists at all of the provided claim paths.
+    /// Check if a value exists at all of the provided claim paths.
     /// Note that an invalid path will result in a mismatch.
     pub fn has_claim_paths<'a, 'b>(
         &'a self,
@@ -460,13 +476,20 @@ impl Attributes {
     ) -> bool {
         claim_paths
             .into_iter()
-            .all(|claim_path| self.get(claim_path).unwrap_or(None).is_some())
+            .all(|claim_path| self.has_claim_path(claim_path))
     }
 
-    /// Check if the a value exists at the provided claim path.
+    /// Check if a value exists at the provided claim path.
     /// Note that an invalid path will result in a mismatch.
     pub fn has_claim_path(&self, claim_path: &VecNonEmpty<ClaimPath>) -> bool {
-        self.get(claim_path).unwrap_or(None).is_some()
+        !self.select(claim_path).is_empty()
+    }
+
+    fn select(&self, claim_path: &VecNonEmpty<ClaimPath>) -> Vec<(SdJwtClaimsPathPointer, &Attribute)> {
+        let Ok(path) = SdJwtClaimsPathPointer::try_from(claim_path.clone()) else {
+            return Vec::new();
+        };
+        claim_path::select(&path, self.0.get(path.claim()))
     }
 
     /// Insert the specified attribute at the specified location.
@@ -521,36 +544,43 @@ impl Attributes {
 
     /// Prune attributes from a tree by only keeping those specified by a list of claim paths.
     pub fn prune<'a>(&mut self, keep_claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>) {
-        fn nested_prune(
-            path_prefix: &[&str],
-            attributes: &mut IndexMap<String, Attribute>,
-            keep_claim_paths: &HashSet<Vec<&str>>,
-        ) -> bool {
-            attributes.retain(|path_element, attribute| {
-                let path = path_prefix
-                    .iter()
-                    .copied()
-                    .chain(std::iter::once(path_element.as_str()))
-                    .collect_vec();
-
-                match attribute {
-                    Attribute::Object(attributes) => nested_prune(&path, attributes, keep_claim_paths),
-                    _ => keep_claim_paths.contains(&path),
+        fn retain(value: &mut Attribute, path: &mut Vec<ClaimPath>, selected: &HashSet<Vec<ClaimPath>>) -> bool {
+            if selected.contains(path.as_slice()) {
+                return true;
+            }
+            let mut retain_child = |step, child: &mut Attribute| {
+                path.push(step);
+                let keep = retain(child, path, selected);
+                path.pop();
+                keep
+            };
+            match value {
+                Attribute::Object(map) => {
+                    map.retain(|key, value| retain_child(ClaimPath::SelectByKey(key.clone()), value));
+                    !map.is_empty()
                 }
-            });
-
-            !attributes.is_empty()
+                Attribute::Array(array) => {
+                    let mut index = 0;
+                    array.retain_mut(|value| {
+                        let keep = retain_child(ClaimPath::SelectByInteger(index), value);
+                        index += 1;
+                        keep
+                    });
+                    !array.is_empty()
+                }
+                _ => false,
+            }
         }
-
-        // Only key claim paths are supported for now, so if any path contains
-        // an element that is not a key, filter out the entire path.
-        let keep_claim_paths = keep_claim_paths
+        let selected = keep_claim_paths
             .into_iter()
-            .flat_map(|path| path.iter().map(ClaimPath::try_key_path).collect::<Option<Vec<_>>>())
-            .collect::<HashSet<_>>();
-
-        let Self(attributes) = self;
-        nested_prune(&[], attributes, &keep_claim_paths);
+            .flat_map(|path| {
+                self.select(path)
+                    .into_iter()
+                    .map(|(path, _)| path.into_vec_nonempty().into_inner())
+            })
+            .collect();
+        self.0
+            .retain(|key, value| retain(value, &mut vec![ClaimPath::SelectByKey(key.clone())], &selected));
     }
 }
 
@@ -562,7 +592,7 @@ pub enum AttributesHandlingError {
     ClaimAlreadyExists,
 }
 
-#[cfg(any(test, feature = "example_credential_payloads"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::claim_path::ClaimPath;
     use indexmap::IndexMap;
@@ -614,7 +644,7 @@ mod examples {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ADDRESS_GROUP;
@@ -743,6 +773,25 @@ pub mod test {
     use super::AttributesError;
     use super::AttributesHandlingError;
     use super::AttributesTraversalBehaviour;
+
+    #[test]
+    fn prune_overlapping_array_queries() {
+        let source = json!({"rows": [
+            {"v": 0, "extra": 1}, {}, {"v": 2, "extra": 3}
+        ], "empty": [], "other": true});
+        let mut attributes =
+            Attributes::try_from(serde_json::from_value::<sd_jwt::claims::ObjectClaims>(source).unwrap()).unwrap();
+        let paths: Vec<VecNonEmpty<ClaimPath>> =
+            serde_json::from_value(json!([["rows", null, "v"], ["rows", 2], ["empty"]])).unwrap();
+        assert!(attributes.has_claim_paths(&paths));
+        attributes.prune(&paths);
+        assert_eq!(
+            sd_jwt::claims::ClaimValue::try_from(attributes)
+                .unwrap()
+                .into_bare_json(),
+            json!({"rows": [{"v": 0}, {"v": 2, "extra": 3}], "empty": []})
+        );
+    }
 
     pub fn complex_attributes() -> IndexMap<String, Attribute> {
         IndexMap::from([
@@ -944,8 +993,7 @@ pub mod test {
         vec_nonempty![ClaimPath::SelectByKey("city".to_string()), ClaimPath::SelectByKey("number".to_string())],
         Ok(None))
     ]
-    #[case(vec_nonempty![ClaimPath::SelectByKey("house".to_string())], Ok(None))]
-    #[case(vec_nonempty![ClaimPath::SelectByIndex(1)], Err(AttributesHandlingError::InvalidClaimPath))]
+    #[case(vec_nonempty![ClaimPath::SelectByInteger(1)], Err(AttributesHandlingError::InvalidClaimPath))]
     #[case(vec_nonempty![ClaimPath::SelectAll], Err(AttributesHandlingError::InvalidClaimPath))]
     fn test_attributes_get_and_has_claim_paths(
         #[case] claim_paths: VecNonEmpty<ClaimPath>,
@@ -961,6 +1009,15 @@ pub mod test {
             Ok(Some(_)) => assert!(has_claim_path),
             _ => assert!(!has_claim_path),
         }
+    }
+
+    #[test]
+    fn test_object_claim_path_exists_but_has_no_leaf_attribute() {
+        let attributes = setup_issuable_attributes();
+        let path = ClaimPath::select_by_keys(&["house"]);
+
+        assert_eq!(attributes.get(&path), Ok(None));
+        assert!(attributes.has_claim_path(&path));
     }
 
     #[rstest]
@@ -1009,7 +1066,7 @@ pub mod test {
         Err(AttributesHandlingError::ClaimAlreadyExists)
     )]
     #[case(
-        vec![ClaimPath::SelectByIndex(0)],
+        vec![ClaimPath::SelectByInteger(0)],
         Err(AttributesHandlingError::InvalidClaimPath)
     )]
     #[case(
@@ -1048,7 +1105,7 @@ pub mod test {
             vec_nonempty![ClaimPath::SelectByKey("address".to_string()), ClaimPath::SelectByKey("street".to_string())],
             vec_nonempty![ClaimPath::SelectAll],
             vec_nonempty![ClaimPath::SelectByKey("country".to_string()), ClaimPath::SelectByKey("iso".to_string())],
-            vec_nonempty![ClaimPath::SelectByIndex(0)],
+            vec_nonempty![ClaimPath::SelectByInteger(0)],
             vec_nonempty![ClaimPath::SelectByKey("address".to_string()), ClaimPath::SelectByKey("state".to_string())],
         ],
         IndexMap::from([

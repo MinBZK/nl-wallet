@@ -226,8 +226,6 @@ name = "android_attest"
 version = "0.8.0-dev"
 dependencies = [
  "bitflags",
- "bytes",
- "cfg_eval",
  "chrono",
  "const-decoder",
  "der 0.8.2",
@@ -256,7 +254,6 @@ dependencies = [
  "rustls-webpki",
  "serde",
  "serde_json",
- "serde_repr",
  "serde_with",
  "spki 0.8.1",
  "strum 0.28.0",
@@ -2075,9 +2072,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.0",
@@ -3754,6 +3751,7 @@ dependencies = [
  "tokio",
  "tracing",
  "utils",
+ "zeroize",
 ]
 
 [[package]]
@@ -5306,9 +5304,9 @@ dependencies = [
 
 [[package]]
 name = "nonempty-collections"
-version = "1.2.1"
+version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3fc446c90b1fb75a59aeacd45aa8b107a1777c080a719d4e0ae1a8e6ddabae5"
+checksum = "13a571cdad743dddbe802d9d50e3154b922dbc2fe1ca9a6f77e2a29ed0ecbb42"
 dependencies = [
  "either",
  "serde",
@@ -5738,6 +5736,7 @@ dependencies = [
  "jwe",
  "jwk-simple",
  "jwt",
+ "language-tags",
  "mdoc",
  "mime",
  "mockall",
@@ -5793,6 +5792,7 @@ dependencies = [
  "itertools 0.14.0",
  "jwe",
  "jwt",
+ "language-tags",
  "mediatype",
  "oauth",
  "openid4vc",
@@ -8236,16 +8236,17 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.145"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "402a6f66d8c709116cf22f558eab210f5a50187f702eb4d7e5ef38d9a7f1c79c"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash 0.2.0",
  "indexmap 2.12.1",
  "itoa",
  "memchr",
- "ryu",
  "serde",
  "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -8680,7 +8681,7 @@ version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
 dependencies = [
- "heck 0.5.0",
+ "heck 0.4.1",
  "proc-macro2",
  "quote",
  "syn 2.0.117",
@@ -10547,6 +10548,7 @@ dependencies = [
  "jwe",
  "jwk-simple",
  "jwt",
+ "language-tags",
  "libsqlite3-sys",
  "mdoc",
  "mime",
@@ -11829,6 +11831,12 @@ name = "zlib-rs"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "51f936044d677be1a1168fae1d03b583a285a5dd9d8cbf7b24c23aa1fc775235"
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zopfli"

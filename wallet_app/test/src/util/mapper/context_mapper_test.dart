@@ -11,37 +11,35 @@ class TestContextMapper extends ContextMapper<String, int> {
 }
 
 void main() {
-  group('ContextMapper', () {
-    late TestContextMapper mapper;
-    late MockBuildContext mockContext;
+  late TestContextMapper mapper;
+  late MockBuildContext mockContext;
 
-    setUp(() {
-      mapper = TestContextMapper();
-      mockContext = MockBuildContext();
-    });
+  setUp(() {
+    mapper = TestContextMapper();
+    mockContext = MockBuildContext();
+  });
 
-    test('map transforms a single input correctly', () {
-      const input = 'test';
+  test('should map transforms a single input correctly', () {
+    const input = 'test';
 
-      final result = mapper.map(mockContext, input);
+    final result = mapper.map(mockContext, input);
 
-      expect(result, 4, reason: "String 'test' should map to length 4");
-    });
+    expect(result, 4, reason: "String 'test' should map to length 4");
+  });
 
-    test('mapList transforms a list of inputs correctly', () {
-      final inputList = ['a', 'ab', 'abc', 'abcd'];
+  test('should transform a list of inputs correctly with mapList', () {
+    final inputList = ['a', 'ab', 'abc', 'abcd'];
 
-      final results = mapper.mapList(mockContext, inputList);
+    final results = mapper.mapList(mockContext, inputList);
 
-      expect(results, [1, 2, 3, 4], reason: 'Each string should map to its length');
-    });
+    expect(results, [1, 2, 3, 4], reason: 'Each string should map to its length');
+  });
 
-    test('mapList returns empty list for empty input', () {
-      final emptyList = <String>[];
+  test('should return an empty list for empty input with mapList', () {
+    final emptyList = <String>[];
 
-      final results = mapper.mapList(mockContext, emptyList);
+    final results = mapper.mapList(mockContext, emptyList);
 
-      expect(results, isEmpty);
-    });
+    expect(results, isEmpty);
   });
 }

@@ -101,7 +101,7 @@ impl AuditLogRepository for PostgresAuditLogRepository {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use chrono::DateTime;
     use chrono::Utc;

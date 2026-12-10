@@ -11,10 +11,18 @@ workspace = true
 doctest = false
 
 [features]
-# Include mock implementations and constructors for testing
-mock = ["dep:dashmap", "dep:hmac", "dep:rand", "dep:sha2"]
-# Include TestCase type
-test = ["mock", "config/toml", "crypto/test", "dep:rand_core","dep:regex", "dep:tempfile"]
+# Include mock implementations and the TestCase type
+test = [
+    "config/toml",
+    "crypto/test",
+    "dep:dashmap",
+    "dep:hmac",
+    "dep:rand",
+    "dep:rand_core",
+    "dep:regex",
+    "dep:sha2",
+    "dep:tempfile",
+]
 # Integration test feature
 hsm_test = ["test"]
 # Include the known answer tests, which need to import key material with known values. Only HSMs
@@ -40,7 +48,7 @@ required-features = ["test"]
 cryptoki.workspace = true
 cryptoki-sys.workspace = true
 der.workspace = true
-derive_more = { workspace = true, features = ["as_ref", "constructor", "debug"] }
+derive_more = { workspace = true, features = ["as_ref", "constructor", "debug", "into"] }
 metrics.workspace = true
 p256 = {workspace = true, features = ["pkcs8"]}
 r2d2-cryptoki.workspace = true
@@ -51,6 +59,7 @@ strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 tracing.workspace = true
 tokio.workspace = true
+zeroize.workspace = true
 
 config = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }

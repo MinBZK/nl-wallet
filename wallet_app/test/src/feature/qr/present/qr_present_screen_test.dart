@@ -17,18 +17,115 @@ const _kSampleEngagement =
     'mdoc:owBjMS4wAYIB2BhYS6QBAiABIVggLLZphpbtiOLpRxFGZtqdyYv7M7iG1w9IbUpt6e4E36wiWCCLXBwFmO0RFvFC1zt7u3VNFAvGfbWaK6EerUAhCxrVdAKBgwIBowD1AfQKUJgEN2SpqkkZrXvxpQEZ784';
 
 void main() {
-  group('QrPresentScreen goldens', () {
-    testGoldens('QrPresentInitial', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentInitial(),
-        ),
-      );
-      await screenMatchesGolden('qr_present_initial.light');
-    });
+  testGoldens('QrPresentInitial light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentInitial(),
+      ),
+    );
+    await screenMatchesGolden('qr_present_initial.light');
+  });
 
-    testGoldens('QrPresentServerStarted', (tester) async {
+  testGoldens('QrPresentServerStarted light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentServerStarted(_kSampleEngagement),
+      ),
+    );
+    await TestUtils.preCacheWalletLogoForQrImageView(tester);
+
+    await screenMatchesGolden('qr_present_server_started.light');
+  });
+
+  testGoldens('QrPresentServerStarted - dark', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentServerStarted(_kSampleEngagement),
+      ),
+      brightness: Brightness.dark,
+    );
+    await TestUtils.preCacheWalletLogoForQrImageView(tester);
+
+    await screenMatchesGolden('qr_present_server_started.dark');
+  });
+
+  testGoldens('QrPresentServerStarted - dark - landscape', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentServerStarted(_kSampleEngagement),
+      ),
+      brightness: Brightness.dark,
+      surfaceSize: iphoneXSizeLandscape,
+    );
+    await TestUtils.preCacheWalletLogoForQrImageView(tester);
+
+    await screenMatchesGolden('qr_present_server_started.dark.landscape');
+  });
+
+  testGoldens('QrPresentConnected light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentConnected(deviceRequestReceived: false),
+      ),
+    );
+    await screenMatchesGolden('qr_present_connected.light');
+  });
+
+  testGoldens('QrPresentConnectionFailed light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentConnectionFailed(),
+      ),
+    );
+    await screenMatchesGolden('qr_present_connection_failed.light');
+  });
+
+  testGoldens('QrPresentError light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentError(GenericError('Something went wrong', sourceError: 'error')),
+      ),
+    );
+    await screenMatchesGolden('qr_present_error.light');
+  });
+
+  testGoldens('QrPresentBluetoothDisabled - Android light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+        MockQrPresentBloc(),
+        const QrPresentBluetoothDisabled(),
+      ),
+    );
+    await screenMatchesGolden('qr_present_bluetooth_disabled.android.light');
+  });
+
+  testGoldens('QrPresentBluetoothDisabled - iOS dark', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      Builder(
+        builder: (context) {
+          return Theme(
+            data: context.theme.copyWith(platform: .iOS),
+            child: const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
+              MockQrPresentBloc(),
+              const QrPresentBluetoothDisabled(),
+            ),
+          );
+        },
+      ),
+      brightness: .dark,
+    );
+    await screenMatchesGolden('qr_present_bluetooth_disabled.ios.dark');
+  });
+
+  group('QrPresentScreen - Centered QR Dialog', () {
+    testWidgets('should show the qr dialog from the center qr button', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
           MockQrPresentBloc(),
@@ -36,114 +133,18 @@ void main() {
         ),
       );
       await TestUtils.preCacheWalletLogoForQrImageView(tester);
-      await screenMatchesGolden('qr_present_server_started.light');
-    });
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.qrPresentScreenCenterQrCodeCta));
+      await tester.pumpAndSettle();
 
-    testGoldens('QrPresentServerStarted - dark', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentServerStarted(_kSampleEngagement),
+      // The screen behind the dialog shows the same title.
+      expect(
+        find.descendant(
+          of: find.byType(QrCodeDialog),
+          matching: find.text(l10n.qrPresentScreenTitle),
         ),
-        brightness: Brightness.dark,
+        findsOneWidget,
       );
-      await TestUtils.preCacheWalletLogoForQrImageView(tester);
-      await screenMatchesGolden('qr_present_server_started.dark');
-    });
-
-    testGoldens('QrPresentServerStarted - dark - landscape', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentServerStarted(_kSampleEngagement),
-        ),
-        brightness: Brightness.dark,
-        surfaceSize: iphoneXSizeLandscape,
-      );
-      await TestUtils.preCacheWalletLogoForQrImageView(tester);
-      await screenMatchesGolden('qr_present_server_started.dark.landscape');
-    });
-
-    testGoldens('QrPresentConnected', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentConnected(deviceRequestReceived: false),
-        ),
-      );
-      await screenMatchesGolden('qr_present_connected.light');
-    });
-
-    testGoldens('QrPresentConnectionFailed', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentConnectionFailed(),
-        ),
-      );
-      await screenMatchesGolden('qr_present_connection_failed.light');
-    });
-
-    testGoldens('QrPresentError', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentError(GenericError('Something went wrong', sourceError: 'error')),
-        ),
-      );
-      await screenMatchesGolden('qr_present_error.light');
-    });
-
-    testGoldens('QrPresentBluetoothDisabled - Android', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-          MockQrPresentBloc(),
-          const QrPresentBluetoothDisabled(),
-        ),
-      );
-      await screenMatchesGolden('qr_present_bluetooth_disabled.android.light');
-    });
-
-    testGoldens('QrPresentBluetoothDisabled - iOS (dark)', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        Builder(
-          builder: (context) {
-            return Theme(
-              data: context.theme.copyWith(platform: .iOS),
-              child: const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-                MockQrPresentBloc(),
-                const QrPresentBluetoothDisabled(),
-              ),
-            );
-          },
-        ),
-        brightness: .dark,
-      );
-      await screenMatchesGolden('qr_present_bluetooth_disabled.ios.dark');
-    });
-
-    group('QrPresentScreen - Centered QR Dialog', () {
-      testWidgets('Center qr button shows qr dialog', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const QrPresentScreen().withState<QrPresentBloc, QrPresentState>(
-            MockQrPresentBloc(),
-            const QrPresentServerStarted(_kSampleEngagement),
-          ),
-        );
-        await TestUtils.preCacheWalletLogoForQrImageView(tester);
-        final l10n = await TestUtils.englishLocalizations;
-        await tester.tap(find.text(l10n.qrPresentScreenCenterQrCodeCta));
-        await tester.pumpAndSettle();
-
-        // The screen behind the dialog shows the same title.
-        expect(
-          find.descendant(
-            of: find.byType(QrCodeDialog),
-            matching: find.text(l10n.qrPresentScreenTitle),
-          ),
-          findsOneWidget,
-        );
-      });
     });
   });
 }

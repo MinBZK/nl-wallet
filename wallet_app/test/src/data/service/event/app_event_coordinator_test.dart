@@ -32,6 +32,7 @@ void main() {
   test('should broadcast onDashboardShown to all listeners', () {
     coordinator.addListener(mockListener2);
     coordinator.onDashboardShown();
+
     verify(mockListener1.onDashboardShown()).called(1);
     verify(mockListener2.onDashboardShown()).called(1);
   });
@@ -39,6 +40,7 @@ void main() {
   test('should broadcast onDashboardHidden to all listeners', () {
     coordinator.addListener(mockListener2);
     coordinator.onDashboardHidden();
+
     verify(mockListener1.onDashboardHidden()).called(1);
     verify(mockListener2.onDashboardHidden()).called(1);
   });
@@ -46,6 +48,7 @@ void main() {
   test('should broadcast onWalletUnlocked to all listeners', () {
     coordinator.addListener(mockListener2);
     coordinator.onWalletUnlocked();
+
     verify(mockListener1.onWalletUnlocked()).called(1);
     verify(mockListener2.onWalletUnlocked()).called(1);
   });
@@ -53,6 +56,7 @@ void main() {
   test('should broadcast onWalletLocked to all listeners', () {
     coordinator.addListener(mockListener2);
     coordinator.onWalletLocked();
+
     verify(mockListener1.onWalletLocked()).called(1);
     verify(mockListener2.onWalletLocked()).called(1);
   });
@@ -60,6 +64,7 @@ void main() {
   test('should add a listener', () {
     coordinator.addListener(mockListener2);
     coordinator.onDashboardShown();
+
     verify(mockListener1.onDashboardShown()).called(1);
     verify(mockListener2.onDashboardShown()).called(1);
   });
@@ -67,13 +72,15 @@ void main() {
   test('should remove a listener', () {
     coordinator.removeListener(mockListener1);
     coordinator.onDashboardShown();
+
     verifyNever(mockListener1.onDashboardShown());
   });
 
   group('lock state changes', () {
     test('should not trigger any event when app starts (locked)', () async {
       isLockedStreamController.add(true);
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
+
       verifyNever(mockListener1.onWalletLocked());
       verifyNever(mockListener1.onWalletUnlocked());
     });
@@ -81,7 +88,8 @@ void main() {
     test('should trigger onWalletUnlocked when wallet is unlocked', () async {
       isLockedStreamController.add(true); // initial locked state, should be skipped
       isLockedStreamController.add(false); // unlocked
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
+
       verify(mockListener1.onWalletUnlocked()).called(1);
       verifyNever(mockListener1.onWalletLocked());
     });
@@ -89,19 +97,20 @@ void main() {
     test('should trigger onWalletLocked when wallet is locked after being unlocked', () async {
       isLockedStreamController.add(true); // initial locked state, skipped
       isLockedStreamController.add(false); // unlocked
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       isLockedStreamController.add(true); // locked
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
+
       verify(mockListener1.onWalletUnlocked()).called(1);
       verify(mockListener1.onWalletLocked()).called(1);
     });
   });
 
-  test('dispose should cancel stream subscription', () async {
+  test('should cancel the stream subscription on dispose', () async {
     coordinator.dispose();
 
     isLockedStreamController.add(false);
-    await Future.delayed(Duration.zero);
+    await pumpEventQueue();
 
     verifyNever(mockListener1.onWalletUnlocked());
   });

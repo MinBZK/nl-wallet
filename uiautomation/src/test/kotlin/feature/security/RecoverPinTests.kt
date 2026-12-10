@@ -13,6 +13,7 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.TestMethodOrder
 import org.junitpioneer.jupiter.RetryingTest
 import screen.dashboard.DashboardScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.ResetPinDigiDScreen
 import screen.menu.MenuScreen
 import screen.security.ForgotPinScreen
@@ -29,6 +30,7 @@ class RecoverPinTests : TestBase() {
     private lateinit var menuScreen: MenuScreen
     private lateinit var resetPinDigiDScreen: ResetPinDigiDScreen
     private lateinit var digidLoginMockWebPage: DigidLoginMockWebPage
+    private lateinit var digidVerifiedScreen: DigidVerifiedScreen
     private lateinit var recoverPinSuccesScreen: RecoverPinSuccesScreen
     private lateinit var dashboardScreen: DashboardScreen
 
@@ -41,6 +43,7 @@ class RecoverPinTests : TestBase() {
         menuScreen = MenuScreen()
         resetPinDigiDScreen = ResetPinDigiDScreen()
         digidLoginMockWebPage = DigidLoginMockWebPage()
+        digidVerifiedScreen = DigidVerifiedScreen()
         recoverPinSuccesScreen = RecoverPinSuccesScreen()
         dashboardScreen = DashboardScreen()
     }
@@ -67,7 +70,9 @@ class RecoverPinTests : TestBase() {
         resetPinDigiDScreen.clickDigidLoginButton()
         digidLoginMockWebPage.switchToWebViewContext()
         digidLoginMockWebPage.login(DEFAULT_BSN)
-        pinScreen.switchToNativeContext()
+        assertTrue(digidVerifiedScreen.recoverPinVisible(), "recover pin digid verified screen is not visible")
+        digidVerifiedScreen.captureA11ySnapshot("RecoverPinDigidVerified")
+        digidVerifiedScreen.clickRecoverPinContinueButton()
         assertTrue(pinScreen.setupPinScreenVisible(), "choose pin screen is not visible")
 
         pinScreen.enterPin("222223")

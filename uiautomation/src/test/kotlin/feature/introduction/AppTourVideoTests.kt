@@ -62,9 +62,6 @@ class AppTourVideoTests : TestBase() {
                 { assertTrue(videoPlayer.soundOffToggleVisible(), "sound toggle is not visible") },
             )
             videoPlayer.captureA11ySnapshot("AppTourVideoPlayer")
-            // This sleep is needed (in combination with find element timeout) to ensure that the first video "intro" has finished.
-            // This will break when the first video becomes longer
-            Thread.sleep(8000)
             assertAll(
                 { assertTrue(videoPlayer.closeButtonVisible(), "Close button is not visible") },
                 { assertTrue(videoPlayer.replayButtonVisible(), "Replay button is not visible") },

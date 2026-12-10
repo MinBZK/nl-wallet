@@ -12,40 +12,40 @@ const kMockErrorCode = 'PVW-5915-mock-error-code';
 
 void main() {
   group('goldens', () {
-    testGoldens('light', (tester) async {
+    testGoldens('InvariantErrorScreen light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorScreen(code: kMockErrorCode),
       );
-      await screenMatchesGolden('invariant_error/light');
+      await screenMatchesGolden('invariant_error/default.light');
     });
 
-    testGoldens('dark', (tester) async {
+    testGoldens('InvariantErrorScreen dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorScreen(code: kMockErrorCode),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('invariant_error/dark');
+      await screenMatchesGolden('invariant_error/default.dark');
     });
 
-    testGoldens('landscape', (tester) async {
+    testGoldens('InvariantErrorScreen light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorScreen(code: kMockErrorCode),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('invariant_error/landscape');
+      await screenMatchesGolden('invariant_error/default.light.landscape');
     });
 
-    testGoldens('scaled', (tester) async {
+    testGoldens('InvariantErrorScreen 2x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const InvariantErrorScreen(code: kMockErrorCode),
         textScaleSize: 2,
       );
-      await screenMatchesGolden('invariant_error/scaled');
+      await screenMatchesGolden('invariant_error/default.light.2x');
     });
   });
 
   group('widgets', () {
-    testWidgets('renders the title, sections and call-to-actions', (tester) async {
+    testWidgets('should render the title, sections and call-to-actions', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(const InvariantErrorScreen(code: kMockErrorCode));
 
@@ -56,7 +56,7 @@ void main() {
       expect(find.text(l10n.invariantErrorScreenStartAgainCta, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('tapping "See details" shows the details sheet', (tester) async {
+    testWidgets('should show the details sheet when tapping "See details"', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const InvariantErrorScreen(code: kMockErrorCode));
 
       await tester.tap(find.byType(TertiaryButton));

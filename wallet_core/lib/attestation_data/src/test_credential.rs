@@ -80,6 +80,7 @@ pub struct TestCredential {
     #[debug(skip)]
     type_metadata_documents: Option<TypeMetadataDocuments>,
     query_id: CredentialQueryIdentifier,
+    sd_jwt_claim_paths: Vec<VecNonEmpty<ClaimPath>>,
     sd_jwt_disclosure_attributes: Attributes,
     mdoc_disclosure_attributes: Attributes,
     status: StatusClaim,
@@ -225,7 +226,8 @@ impl TestCredential {
         }
 
         let mut sd_jwt_disclosure_attributes = sd_jwt_payload_preview.attributes.clone();
-        sd_jwt_disclosure_attributes.prune(&to_claim_paths(query_claim_paths));
+        let sd_jwt_claim_paths = to_claim_paths(query_claim_paths);
+        sd_jwt_disclosure_attributes.prune(&sd_jwt_claim_paths);
 
         let mut mdoc_disclosure_attributes = mdoc_attributes.clone();
         mdoc_disclosure_attributes.prune(&to_claim_paths(mdoc_query_claim_paths));
@@ -236,6 +238,7 @@ impl TestCredential {
             mdoc_attributes,
             type_metadata_documents,
             query_id,
+            sd_jwt_claim_paths,
             sd_jwt_disclosure_attributes,
             mdoc_disclosure_attributes,
             status,
@@ -292,9 +295,9 @@ impl TestCredential {
 
     fn to_sd_jwt_normalized_credential_request(&self) -> NormalizedCredentialRequest {
         let claims = self
-            .sd_jwt_disclosure_attributes
-            .claim_paths(AttributesTraversalBehaviour::OnlyLeaves)
-            .into_iter()
+            .sd_jwt_claim_paths
+            .iter()
+            .cloned()
             .map(|path| SdJwtAttributeRequest { path })
             .collect_vec()
             .try_into()
@@ -393,13 +396,13 @@ impl TestCredential {
 
         let sd_jwt = signed_sd_jwt.into_verified();
         let presentation = self
-            .sd_jwt_disclosure_attributes
-            .claim_paths(AttributesTraversalBehaviour::OnlyLeaves)
+            .sd_jwt_claim_paths
             .iter()
-            .fold(sd_jwt.into_presentation_builder(), |builder, path| {
-                builder.disclose(path).unwrap()
+            .try_fold(sd_jwt.into_presentation_builder(), |builder, path| {
+                builder.disclose(path)
             })
-            .finish();
+            .and_then(|builder| builder.finish())
+            .expect("test credential claim paths should produce a valid presentation");
 
         (presentation, identifier)
     }
@@ -490,6 +493,24 @@ impl TestCredential {
             [[PID_GIVEN_NAME], [PID_FAMILY_NAME]],
             [[PID_MDOC_DOCTYPE, PID_GIVEN_NAME], [PID_MDOC_DOCTYPE, PID_FAMILY_NAME]],
         )
+    }
+
+    pub fn new_nl_pid_nationalities() -> Self {
+        let mut credential = Self::new_nl_pid_given_name();
+        let mut path = ClaimPath::select_by_keys(&["nationalities"]);
+        let nationalities = Attribute::Array(vec![
+            Attribute::Text("NL".to_string()),
+            Attribute::Text("BE".to_string()),
+        ]);
+        credential
+            .sd_jwt_payload_preview
+            .attributes
+            .insert(&path, nationalities.clone())
+            .unwrap();
+        credential.sd_jwt_disclosure_attributes = Attributes::example([(["nationalities"], nationalities)]);
+        path.push(ClaimPath::SelectAll);
+        credential.sd_jwt_claim_paths = vec![path];
+        credential
     }
 
     pub fn new_nl_pid_given_name() -> Self {

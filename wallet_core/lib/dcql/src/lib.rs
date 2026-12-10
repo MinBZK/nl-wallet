@@ -237,7 +237,7 @@ const fn bool_value<const B: bool>() -> bool {
     B
 }
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples {
     use super::Query;
 

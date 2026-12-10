@@ -2,7 +2,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '../../router'
 import CreateTaskView from '../../views/CreateTaskView.vue'
+import App from '@/App.vue'
 import { createTask } from '@/api/tasks.ts'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 import { loggedInUser, mockGetAuthState, mockLoggedInUser } from '../mockUseAuth'
 import { buttonByText } from '../testUtils'
 import { Privilege } from '@/types/privilege.ts'
@@ -25,6 +27,7 @@ const createdTask: Task = {
 
 vi.mock('@/api/tasks.ts', () => ({
   createTask: vi.fn<() => Promise<Task>>(() => Promise.resolve(createdTask)),
+  fetchMyOpenTasks: vi.fn<() => Promise<Task[]>>(() => Promise.resolve([])),
 }))
 
 vi.mock('@/api/wallets.ts', () => ({
@@ -63,16 +66,16 @@ async function mountAt(path: string) {
   return wrapper
 }
 
-// Searches for a wallet and adds it to the list, so that the wizard can continue past step 1.
+// Searches for a wallet and chooses it, so that the wizard can continue past step 1.
 async function addWallet(wrapper: VueWrapper, id = '1920-HYS1-2020-11') {
   vi.mocked(findWallet).mockResolvedValueOnce({ id, status: 'revokable' })
   await wrapper.get('input[type="text"]').setValue(id)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+  await buttonByText(wrapper, 'Kies deze wallet')!.trigger('click')
 }
 
-// Searches for a recovery code and adds it to the list, so that the wizard can continue past step 1.
+// Searches for a recovery code and chooses its user, so that the wizard can continue past step 1.
 async function addRecoveryCode(
   wrapper: VueWrapper,
   code = '8172-2837-2911-23FH',
@@ -87,7 +90,12 @@ async function addRecoveryCode(
   await wrapper.get('input[type="text"]').setValue(code)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  await buttonByText(wrapper, 'Voeg toe aan de lijst')!.trigger('click')
+  await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
+}
+
+/** The step count, which the wizard shows in the page header. */
+function pageDescription() {
+  return usePageHeader().descriptionOverride.value
 }
 
 function nextButton(wrapper: Awaited<ReturnType<typeof mountAt>>) {
@@ -98,8 +106,8 @@ describe('CreateTaskView', () => {
   it('renders the step 1 header for a valid action type', async () => {
     const wrapper = await mountAt('/create-task/revoke_wallet')
 
-    expect(wrapper.text()).toContain('Stap 1 van 3')
-    expect(wrapper.text()).toContain('Zoek een wallet en voeg die toe aan de lijst')
+    expect(pageDescription()).toBe('Stap 1 van 3')
+    expect(wrapper.text()).toContain('Stap 1. Kies een of meer actieve wallets')
   })
 
   it('renders the error state in-page when the type param is unknown', async () => {
@@ -128,7 +136,7 @@ describe('CreateTaskView', () => {
     const wrapper = await mountAt('/create-task/revoke_wallet')
     await nextButton(wrapper).trigger('click')
 
-    expect(wrapper.text()).toContain('Stap 1 van 3')
+    expect(pageDescription()).toBe('Stap 1 van 3')
     expect(wrapper.text()).toContain('minimaal één wallet')
   })
 
@@ -192,7 +200,7 @@ describe('CreateTaskView', () => {
 
       await nextButton(wrapper).trigger('click')
 
-      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(pageDescription()).toBe('Stap 1 van 3')
       expect(wrapper.text()).toContain(
         'Om verder te gaan, moet je minimaal één gebruiker toevoegen aan de lijst.',
       )
@@ -244,7 +252,7 @@ describe('CreateTaskView', () => {
     it('shows the recovery code search on step 1', async () => {
       const wrapper = await mountAt('/create-task/unblock_user')
 
-      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(pageDescription()).toBe('Stap 1 van 3')
       expect(wrapper.text()).toContain('Zoek een herstelcode en voeg die toe aan de lijst')
       expect(wrapper.text()).toContain('Er staat nog geen gebruiker in de lijst')
     })
@@ -255,7 +263,7 @@ describe('CreateTaskView', () => {
 
       await nextButton(wrapper).trigger('click')
 
-      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(pageDescription()).toBe('Stap 1 van 3')
       expect(wrapper.text()).toContain(
         'Om verder te gaan, moet je minimaal één gebruiker toevoegen aan de lijst.',
       )
@@ -298,7 +306,7 @@ describe('CreateTaskView', () => {
     it('shows the information step with the consequences and the acknowledgement', async () => {
       const wrapper = await mountAt('/create-task/revoke_solution')
 
-      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(pageDescription()).toBe('Stap 1 van 3')
       expect(wrapper.text()).toContain('Lees dit voordat je de taak aanmaakt')
       expect(wrapper.text()).toContain('Wanneer gebruik je dit?')
       expect(wrapper.text()).toContain(
@@ -312,7 +320,7 @@ describe('CreateTaskView', () => {
 
       await nextButton(wrapper).trigger('click')
 
-      expect(wrapper.text()).toContain('Stap 1 van 3')
+      expect(pageDescription()).toBe('Stap 1 van 3')
       expect(wrapper.get('.error').text()).toBe('Dit veld is verplicht.')
 
       await wrapper.get('input[type="checkbox"]').setValue(true)
@@ -321,7 +329,7 @@ describe('CreateTaskView', () => {
 
       await nextButton(wrapper).trigger('click')
 
-      expect(wrapper.text()).toContain('Stap 2 van 3')
+      expect(pageDescription()).toBe('Stap 2 van 3')
     })
 
     it('keeps the acknowledgement when going back from the reason step', async () => {
@@ -380,6 +388,55 @@ describe('CreateTaskView', () => {
 
     expect(createTask).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('Taak aangemaakt')
+  })
+
+  it('hides the page header on confirmation and restores it when closing the wizard', async () => {
+    await router.push('/create-task/revoke_wallet')
+    wrapper = mount(App, { global: { plugins: [router] }, attachTo: document.body })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('main > header p').text()).toBe('Stap 1 van 3')
+    await addWallet(wrapper)
+    await nextButton(wrapper).trigger('click')
+    await wrapper.get('.reason-input').setValue('Because reasons')
+    await nextButton(wrapper).trigger('click')
+    expect(wrapper.get('main > header p').text()).toBe('Stap 3 van 3')
+
+    await nextButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('main > header').exists()).toBe(false)
+    expect(nextButton(wrapper).text()).toBe('Sluiten')
+    await nextButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('my-open-tasks')
+    expect(wrapper.get('main > header h1').text()).toBe('Door mij aangemaakt')
+  })
+
+  it('shows the step count in the page header, except on the confirmation step', async () => {
+    const wrapper = await mountAt('/create-task/revoke_wallet')
+    expect(pageDescription()).toBe('Stap 1 van 3')
+
+    await addWallet(wrapper)
+    await nextButton(wrapper).trigger('click')
+    expect(pageDescription()).toBe('Stap 2 van 3')
+
+    await wrapper.get('.reason-input').setValue('Because reasons')
+    await nextButton(wrapper).trigger('click')
+    expect(pageDescription()).toBe('Stap 3 van 3')
+
+    await nextButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(pageDescription()).toBeNull()
+  })
+
+  it('resets the page header when leaving the wizard', async () => {
+    const wrapper = await mountAt('/create-task/revoke_wallet')
+
+    wrapper.unmount()
+
+    expect(pageDescription()).toBeNull()
   })
 
   it('shows error message when creating the task fails', async () => {

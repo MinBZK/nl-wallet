@@ -136,7 +136,7 @@
 //! let presentation = verified
 //!     .into_presentation_builder()
 //!     .disclose(&vec_nonempty![ClaimPath::SelectByKey("name".into())])?
-//!     .finish();
+//!     .finish()?;
 //! let kb = KeyBindingJwtBuilder::new("https://verifier.example.com".into(), Nonce::from("nonce-123".to_string()));
 //! let signed_presentation = presentation.sign(kb, &holder_privkey, &TimeGenerator::default()).await?;
 //!
@@ -168,7 +168,7 @@ pub mod key_binding_jwt;
 mod sd_alg;
 pub mod sd_jwt;
 
-#[cfg(any(test, feature = "examples"))]
+#[cfg(any(test, feature = "test"))]
 pub mod examples;
 
 #[cfg(any(test, feature = "test"))]
@@ -178,10 +178,10 @@ pub mod test;
 mod tests {
     use std::assert_matches;
     use std::collections::HashMap;
-    use std::collections::HashSet;
 
     use attestation_types::claim_path::ClaimPath;
     use crypto::server_keys::generate::Ca;
+    use indexmap::IndexSet;
     use rstest::rstest;
     use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
     use serde_json::json;
@@ -304,8 +304,8 @@ mod tests {
            |actual| assert_matches!(actual, ClaimError::UnexpectedElement(_, path) if path == vec![ClaimPath::SelectAll])
     )]
     #[case(all_claims(),
-           vec![ClaimPath::SelectByIndex(0)],
-           |actual| assert_eq!(actual, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByIndex(0)))
+           vec![ClaimPath::SelectByInteger(0)],
+           |actual| assert_eq!(actual, ClaimError::UnsupportedTraversalPath(ClaimPath::SelectByInteger(0)))
     )]
     #[case(all_claims(),
            vec![ClaimPath::SelectByKey("missing_root_value".to_string())],
@@ -341,11 +341,32 @@ mod tests {
     }
 
     #[rstest]
-    #[case(all_claims(), vec![])]
-    #[case(selected_claims(), vec![vec_nonempty![ClaimPath::SelectByKey("root_array".to_string())], vec_nonempty![ClaimPath::SelectByKey("root_value".to_string())]])]
-    fn test_non_selectively_disclosable_claims(
+    #[case(all_claims(), json!([
+        ["root_array", 0, "array_object_value"],
+        ["root_array", 1, "array_object_value"],
+        ["root_array", 2, "array_object_value"],
+        ["root_object", "object_array", 0, "nested_object_value"],
+        ["root_object", "object_array", 1, "nested_object_value"],
+        ["root_object", "object_array", 2, "nested_object_value"],
+    ]))]
+    #[case(selected_claims(), json!([
+        ["root_value"],
+        ["root_array"],
+        ["root_array", 0, "array_object_value"],
+        ["root_array", 1, "array_object_value"],
+        ["root_array", 2, "array_object_value"],
+        ["root_object", "object_value"],
+        ["root_object", "object_array"],
+        ["root_object", "object_array", 0],
+        ["root_object", "object_array", 1],
+        ["root_object", "object_array", 2],
+        ["root_object", "object_array", 0, "nested_object_value"],
+        ["root_object", "object_array", 1, "nested_object_value"],
+        ["root_object", "object_array", 2, "nested_object_value"],
+    ]))]
+    fn test_unrequested_plain_claims_without_requested_paths(
         #[case] concealed_claims: Vec<VecNonEmpty<ClaimPath>>,
-        #[case] expected: Vec<VecNonEmpty<ClaimPath>>,
+        #[case] expected: serde_json::Value,
     ) {
         let issuer_ca = Ca::generate_issuer_mock_ca().unwrap();
         let issuer_keypair = issuer_ca.generate_issuer_mock().unwrap();
@@ -356,11 +377,11 @@ mod tests {
         let sd_jwt = conceal_and_sign(&issuer_keypair, input, concealed_claims);
         let verified_sd_jwt = sd_jwt.into_verified();
 
-        let result = verified_sd_jwt.non_selectively_disclosable_claims().unwrap();
+        let result = verified_sd_jwt.unrequested_plain_claims(std::iter::empty()).unwrap();
 
         assert_eq!(
-            result.into_iter().collect::<HashSet<_>>(),
-            expected.into_iter().collect::<HashSet<_>>()
+            result.into_iter().collect::<IndexSet<_>>(),
+            serde_json::from_value::<IndexSet<VecNonEmpty<ClaimPath>>>(expected).unwrap()
         );
     }
 
@@ -369,15 +390,15 @@ mod tests {
             vec_nonempty![ClaimPath::SelectByKey("root_value".to_string())],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![ClaimPath::SelectByKey("root_array".to_string())],
             vec_nonempty![
@@ -387,17 +408,17 @@ mod tests {
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
                 ClaimPath::SelectByKey("object_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_object".to_string()),
@@ -411,15 +432,15 @@ mod tests {
         vec![
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![ClaimPath::SelectByKey("root_object".to_string())],
         ]
@@ -429,27 +450,27 @@ mod tests {
         vec![
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(0)
+                ClaimPath::SelectByInteger(0)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(1)
+                ClaimPath::SelectByInteger(1)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
             vec_nonempty![
                 ClaimPath::SelectByKey("root_array".to_string()),
-                ClaimPath::SelectByIndex(2)
+                ClaimPath::SelectByInteger(2)
             ],
         ]
     }

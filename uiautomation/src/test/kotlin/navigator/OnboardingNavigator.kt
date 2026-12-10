@@ -6,8 +6,10 @@ import navigator.screen.OnboardingNavigatorScreen
 import org.junit.jupiter.api.Assertions.assertTrue
 import screen.dashboard.DashboardScreen
 import screen.demo.DemoScreen
+import screen.demo.DemoSettingsScreen
 import screen.introduction.IntroductionPrivacyScreen
 import screen.introduction.IntroductionScreen
+import screen.issuance.DigidVerifiedScreen
 import screen.issuance.PersonalizeInformScreen
 import screen.issuance.PersonalizePidPreviewScreen
 import screen.issuance.PersonalizeSuccessScreen
@@ -25,8 +27,10 @@ class OnboardingNavigator {
         screen: OnboardingNavigatorScreen,
         bsn: String = DEFAULT_BSN,
         dismissNotificationsDrawer: Boolean = true,
+        enableTransfer: Boolean = false,
     ) {
         Thread.sleep(MobileActions.SET_FRAME_SYNC_MAX_WAIT_MILLIS)
+        if (screen > OnboardingNavigatorScreen.Demo && enableTransfer) enableTransferInDemoSettings()
         if (screen > OnboardingNavigatorScreen.Demo) DemoScreen().clickContinueButton()
         if (screen > OnboardingNavigatorScreen.Introduction) IntroductionScreen().clickSkipButton()
         if (screen > OnboardingNavigatorScreen.IntroductionPrivacy) IntroductionPrivacyScreen().clickNextButton()
@@ -37,14 +41,24 @@ class OnboardingNavigator {
         if (screen > OnboardingNavigatorScreen.RevocationCode) RevocationCodeSetupScreen().confirmReceive()
         if (screen > OnboardingNavigatorScreen.PersonalizeInform) PersonalizeInformScreen().clickDigidLoginButton()
         if (screen > OnboardingNavigatorScreen.DigidLoginMockWebPage) DigidLoginMockWebPage().login(bsn)
-        if (screen > OnboardingNavigatorScreen.DigidLoginMockWebPage) PinScreen().enterPinToRetrievePid(DEFAULT_PIN)
+        if (screen > OnboardingNavigatorScreen.PersonalizeDigidVerified) DigidVerifiedScreen().clickContinueButton()
+        if (screen > OnboardingNavigatorScreen.PersonalizeDigidVerified) PinScreen().enterPinToRetrievePid(DEFAULT_PIN)
         if (screen > OnboardingNavigatorScreen.PersonalizePidPreview) PersonalizePidPreviewScreen().clickAcceptButton()
         if (screen > OnboardingNavigatorScreen.PersonalizeConfirmIssuance) PinScreen().enterPin(DEFAULT_PIN)
-        if (screen > OnboardingNavigatorScreen.PersonalizeTransferWallet) StartTransferWalletScreen().createNewWallet()
+        if (screen > OnboardingNavigatorScreen.PersonalizeTransferWallet && enableTransfer) StartTransferWalletScreen().createNewWallet()
         if (screen > OnboardingNavigatorScreen.PersonalizeSuccess) PersonalizeSuccessScreen().clickNextButton()
 
         // App now shows the dashboard screen.
         if (screen == OnboardingNavigatorScreen.Dashboard && dismissNotificationsDrawer) dismissNotificationsDrawer()
+    }
+
+    // Transfer is only offered after personalization when it is switched on in the demo settings (off by default).
+    private fun enableTransferInDemoSettings() {
+        DemoScreen().clickSettingsButton()
+        val demoSettingsScreen = DemoSettingsScreen()
+        demoSettingsScreen.toggleTransfer()
+        assertTrue(demoSettingsScreen.transferEnabled(), "transfer is not enabled in the demo settings")
+        demoSettingsScreen.clickBackButton()
     }
 
     // The app asks for the notification permission once, a few seconds into the second dashboard visit. Get that

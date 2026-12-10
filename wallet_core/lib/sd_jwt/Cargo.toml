@@ -10,19 +10,17 @@ workspace = true
 [[test]]
 name = "api_test"
 path = "tests/api_test.rs"
-required-features = ["examples"]
+required-features = ["test"]
 
 [features]
-examples = [
+# Include examples and miscellaneous test utilities
+test = [
+    "attestation_types/test",
     "dep:futures",
     "dep:rand_core",
-    "attestation_types/mock",
-    "attestation_types/test_pid_constants",
-    "token_status_list/mock",
-    "utils/mock_time",
+    "token_status_list/test",
+    "utils/test",
 ]
-mock = []
-test = ["dep:futures"]
 
 [dependencies]
 base64.workspace = true
@@ -53,7 +51,7 @@ token_status_list = { path = "../token_status_list", features = ["verification"]
 utils.path = "../utils"
 
 [dev-dependencies]
-attestation_types = { path = "../attestation_types", features = ["mock", "test_pid_constants"] }
+attestation_types = { path = "../attestation_types", features = ["test"] }
 chrono = { workspace = true, features = ["now"] }
 derive_more = { workspace = true, features = ["as_ref", "display", "from_str", "unwrap"] }
 futures.workspace = true
@@ -63,6 +61,6 @@ rstest.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "macros"] }
 tokio-test.workspace = true
 
-crypto = { path = "../crypto", features = ["generate", "mock"] }
-token_status_list = { path = "../token_status_list", features = ["mock"] }
-utils = { path = "../utils", features = ["mock_time"] }
+crypto = { path = "../crypto", features = ["generate", "test"] }
+token_status_list = { path = "../token_status_list", features = ["test"] }
+utils = { path = "../utils", features = ["test"] }

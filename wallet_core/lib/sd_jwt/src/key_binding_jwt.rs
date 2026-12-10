@@ -21,10 +21,10 @@ use jwt::nonce::Nonce;
 use serde::Deserialize;
 use serde::Serialize;
 use utils::generator::Generator;
+use utils::vec_at_least;
 use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
-use utils::vec_nonempty;
 
 use crate::error::KeyBindingError;
 use crate::error::SigningError;
@@ -176,10 +176,10 @@ impl KeyBindingJwtBuilder {
         // provided key.
         let iat = time.generate();
 
-        let sd_jwt_count = sd_jwts_and_keys.len().get();
+        let sd_jwt_count = sd_jwts_and_keys.len();
         let payloads_and_keys: VecNonEmpty<_> = sd_jwts_and_keys
             .into_nonempty_iter()
-            .zip(vec_nonempty![self; sd_jwt_count])
+            .zip(vec_at_least::repeat_n(self, sd_jwt_count))
             .map(|((sd_jwt, key), builder)| {
                 let KeyBindingJwtBuilder { aud, nonce } = builder;
                 let sd_hash = Self::sd_hash_for_sd_jwt(sd_jwt)?;

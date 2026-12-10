@@ -6,18 +6,12 @@ import 'package:wallet/src/util/extension/string_extension.dart';
 import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  test('Verify relyingParty getter works as expected for all variants', () {
+  test('should return the relyingParty for all variants', () {
     const authRequired = StartIssuanceResult.authorizationRequired('https://example.com');
     expect(authRequired.relyingParty, isNull);
 
-    final preAuthOffer = StartIssuanceResult.preAuthorizedOffer([WalletMockData.card]);
-    expect(preAuthOffer.relyingParty, WalletMockData.organization);
-
-    final preAuthOfferEmpty = const StartIssuanceResult.preAuthorizedOffer([]);
-    expect(preAuthOfferEmpty.relyingParty, isNull);
-
-    final noPreviews = StartIssuanceResult.noPreviews(issuer: WalletMockData.organization);
-    expect(noPreviews.relyingParty, WalletMockData.organization);
+    final authorized = StartIssuanceResult.authorized(issuer: WalletMockData.organization);
+    expect(authorized.relyingParty, WalletMockData.organization);
 
     final readyToDisclose = StartIssuanceResult.readyToDisclose(
       relyingParty: WalletMockData.organization,
@@ -35,15 +29,12 @@ void main() {
     expect(missingAttributes.relyingParty, WalletMockData.organization);
   });
 
-  test('verify sessionType getter works as expected for all variants', () {
+  test('should return the sessionType for all variants', () {
     const authRequired = StartIssuanceResult.authorizationRequired('https://example.com');
     expect(authRequired.sessionType, isNull);
 
-    final preAuthOffer = StartIssuanceResult.preAuthorizedOffer([WalletMockData.card]);
-    expect(preAuthOffer.sessionType, isNull);
-
-    final noPreviews = StartIssuanceResult.noPreviews(issuer: WalletMockData.organization);
-    expect(noPreviews.sessionType, isNull);
+    final authorized = StartIssuanceResult.authorized(issuer: WalletMockData.organization);
+    expect(authorized.sessionType, isNull);
 
     final readyToDisclose = StartIssuanceResult.readyToDisclose(
       relyingParty: WalletMockData.organization,

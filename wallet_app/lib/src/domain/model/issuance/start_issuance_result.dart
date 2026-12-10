@@ -1,8 +1,6 @@
-import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../attribute/attribute.dart';
-import '../card/wallet_card.dart';
 import '../disclosure/disclose_card_request.dart';
 import '../disclosure/disclosure_session_type.dart';
 import '../organization.dart';
@@ -17,14 +15,10 @@ sealed class StartIssuanceResult with _$StartIssuanceResult {
     String authUrl,
   ) = StartIssuanceAuthorizationRequired;
 
-  const factory StartIssuanceResult.preAuthorizedOffer(
-    List<WalletCard> previews,
-  ) = StartIssuancePreAuthorizedOffer;
-
-  /// The issuer does not provide previews, so the cards can only be shown once they are issued.
-  const factory StartIssuanceResult.noPreviews({
+  /// The offer is pre-authorized, the cards are retrieved from [issuer] after the user confirms with their PIN.
+  const factory StartIssuanceResult.authorized({
     required Organization issuer,
-  }) = StartIssuanceNoPreviews;
+  }) = StartIssuanceAuthorized;
 
   const factory StartIssuanceResult.readyToDisclose({
     required Organization relyingParty,
@@ -41,16 +35,14 @@ sealed class StartIssuanceResult with _$StartIssuanceResult {
 
   Organization? get relyingParty => map(
     authorizationRequired: (_) => null,
-    preAuthorizedOffer: (value) => value.previews.firstOrNull?.issuer,
-    noPreviews: (value) => value.issuer,
+    authorized: (value) => value.issuer,
     readyToDisclose: (value) => value.relyingParty,
     missingAttributes: (value) => value.relyingParty,
   );
 
   DisclosureSessionType? get sessionType => map(
     authorizationRequired: (_) => null,
-    preAuthorizedOffer: (_) => null,
-    noPreviews: (_) => null,
+    authorized: (_) => null,
     readyToDisclose: (value) => value.sessionType,
     missingAttributes: (value) => value.sessionType,
   );

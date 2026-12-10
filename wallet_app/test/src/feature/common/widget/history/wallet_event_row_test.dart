@@ -16,7 +16,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light wallet_event card issued',
+      'wallet_event card issued light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -25,12 +25,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.issued');
+        await screenMatchesGolden('wallet_event_row/operation.issued.light');
       },
     );
 
     testGoldens(
-      'dark wallet_event card issued',
+      'wallet_event card issued dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -40,12 +40,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/dark.operation.issued');
+        await screenMatchesGolden('wallet_event_row/operation.issued.dark');
       },
     );
 
     testGoldens(
-      'light wallet_event card renewed',
+      'wallet_event card renewed light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -54,12 +54,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.renewed');
+        await screenMatchesGolden('wallet_event_row/operation.renewed.light');
       },
     );
 
     testGoldens(
-      'light wallet_event card status expired',
+      'wallet_event card status expired light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -68,12 +68,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.expired');
+        await screenMatchesGolden('wallet_event_row/operation.expired.light');
       },
     );
 
     testGoldens(
-      'light wallet_event card status revoked',
+      'wallet_event card status revoked light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -82,12 +82,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.revoked');
+        await screenMatchesGolden('wallet_event_row/operation.revoked.light');
       },
     );
 
     testGoldens(
-      'light wallet_event card status corrupted',
+      'wallet_event card status corrupted light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -96,12 +96,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.corrupted');
+        await screenMatchesGolden('wallet_event_row/operation.corrupted.light');
       },
     );
 
     testGoldens(
-      'light wallet_event card deleted',
+      'wallet_event card deleted light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -110,12 +110,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.operation.deleted');
+        await screenMatchesGolden('wallet_event_row/operation.deleted.light');
       },
     );
 
     testGoldens(
-      'dark wallet_event card deleted',
+      'wallet_event card deleted dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -125,12 +125,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/dark.operation.deleted');
+        await screenMatchesGolden('wallet_event_row/operation.deleted.dark');
       },
     );
 
     testGoldens(
-      'light wallet_event interaction success',
+      'wallet_event interaction success light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -139,12 +139,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.interaction.success');
+        await screenMatchesGolden('wallet_event_row/interaction.success.light');
       },
     );
 
     testGoldens(
-      'dark wallet_event interaction success',
+      'wallet_event interaction success dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -154,12 +154,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/dark.interaction.success');
+        await screenMatchesGolden('wallet_event_row/interaction.success.dark');
       },
     );
 
     testGoldens(
-      'light wallet_event interaction failed',
+      'wallet_event interaction failed light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -168,12 +168,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.interaction.failed');
+        await screenMatchesGolden('wallet_event_row/interaction.failed.light');
       },
     );
 
     testGoldens(
-      'light wallet_event login success',
+      'wallet_event login success light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -182,12 +182,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.login.success');
+        await screenMatchesGolden('wallet_event_row/login.success.light');
       },
     );
 
     testGoldens(
-      'dark wallet_event login success',
+      'wallet_event login success dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -197,12 +197,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/dark.login.success');
+        await screenMatchesGolden('wallet_event_row/login.success.dark');
       },
     );
 
     testGoldens(
-      'light wallet_event login failed',
+      'wallet_event login failed light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -211,12 +211,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.login.failed');
+        await screenMatchesGolden('wallet_event_row/login.failed.light');
       },
     );
 
     testGoldens(
-      'light wallet_event interaction failed - no data shared',
+      'wallet_event interaction failed - no data shared light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -225,12 +225,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.interaction.failed.no_data_shared');
+        await screenMatchesGolden('wallet_event_row/interaction.failed.no_data_shared.light');
       },
     );
 
     testGoldens(
-      'light wallet_event login failed - no data shared',
+      'wallet_event login failed - no data shared light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -239,12 +239,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.login.failed.no_data_shared');
+        await screenMatchesGolden('wallet_event_row/login.failed.no_data_shared.light');
       },
     );
 
     testGoldens(
-      'light wallet_event interaction rejected',
+      'wallet_event interaction rejected light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -260,12 +260,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.interaction.rejected');
+        await screenMatchesGolden('wallet_event_row/interaction.rejected.light');
       },
     );
 
     testGoldens(
-      'light wallet_event signing success',
+      'wallet_event signing success light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -274,12 +274,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.signing.success');
+        await screenMatchesGolden('wallet_event_row/signing.success.light');
       },
     );
 
     testGoldens(
-      'dark wallet_event signing success',
+      'wallet_event signing success dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -289,12 +289,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/dark.signing.success');
+        await screenMatchesGolden('wallet_event_row/signing.success.dark');
       },
     );
 
     testGoldens(
-      'light wallet_event signing rejected',
+      'wallet_event signing rejected light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           WalletEventRow(
@@ -308,13 +308,13 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('wallet_event_row/light.signing.rejected');
+        await screenMatchesGolden('wallet_event_row/signing.rejected.light');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('deletion event uses the deleted card title', (tester) async {
+    testWidgets('should use the deleted card title for a deletion event', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         WalletEventRow(
           event: WalletMockData.deletionEvent,
@@ -384,7 +384,7 @@ void main() {
       expect(find.byType(WalletCardItem), findsOneWidget);
     });
 
-    testWidgets('onPressed is triggered', (tester) async {
+    testWidgets('should trigger the onPressed', (tester) async {
       bool tapped = false;
       await tester.pumpWidgetWithAppWrapper(
         WalletEventRow(
@@ -395,6 +395,7 @@ void main() {
 
       // Validate that the widget exists
       final titleFinder = find.text(WalletMockData.issuanceEvent.card.title.testValue);
+
       expect(titleFinder, findsOneWidget);
 
       // Tap any title, as the whole row should be clickable

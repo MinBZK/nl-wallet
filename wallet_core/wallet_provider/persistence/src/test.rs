@@ -11,8 +11,9 @@ use crypto::kid::Kid;
 use crypto::utils::random_bytes;
 use db_test::DbSetup;
 use hsm::model::encrypted::Encrypted;
+use hsm::model::encrypted::SivEncrypted;
 use hsm::model::encrypter::Encrypter;
-use hsm::model::mock::MockHsm;
+use hsm::model::test::MockHsm;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;
@@ -103,7 +104,10 @@ where
             },
             attestation_date_time: Utc::now(),
             attestation,
-            revocation_code_hmac: random_bytes(32),
+            encrypted_revocation_code: WithKid {
+                value: SivEncrypted::dangerous_from_storage(random_bytes(32)),
+                kid: Kid::try_from("0").unwrap(),
+            },
         },
     )
     .await

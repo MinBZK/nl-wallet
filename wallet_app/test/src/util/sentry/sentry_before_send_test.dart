@@ -56,55 +56,53 @@ void main() {
   // Guards the fixture's own claim of resembling a real event: every other test
   // here asserts in memory, so a context that cannot be serialised would go
   // unnoticed while breaking any event that is actually sent.
-  test('fixture serialises the way a real outgoing event would', () {
+  test('should serialise the fixture the way a real outgoing event would', () {
     expect(() => buildRenderErrorEvent().toJson(), returnsNormally);
   });
 
-  group('beforeSend', () {
-    test('removes the free-form flutter_error_details context (the render-time leak)', () async {
-      final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
+  test('should remove the free-form flutter_error_details context (the render-time leak)', () async {
+    final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
 
-      expect(result.contexts.containsKey('flutter_error_details'), isFalse);
-    });
+    expect(result.contexts.containsKey('flutter_error_details'), isFalse);
+  });
 
-    test('keeps vetted SDK contexts and does not over-strip', () async {
-      final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
+  test('should keep vetted SDK contexts and does not over-strip', () async {
+    final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
 
-      // Structured, non-personal telemetry must be retained for diagnostics.
-      expect(result.contexts.containsKey('device'), isTrue);
-      expect(result.contexts.containsKey('os'), isTrue);
-      expect(result.contexts.containsKey('app'), isTrue);
-      expect(result.contexts.containsKey('culture'), isTrue);
-      expect(result.contexts.containsKey('flutter'), isTrue);
-      expect(result.contexts.containsKey('trace'), isTrue);
-      expect(result.contexts.containsKey('accessibility'), isTrue);
-    });
+    // Structured, non-personal telemetry must be retained for diagnostics.
+    expect(result.contexts.containsKey('device'), isTrue);
+    expect(result.contexts.containsKey('os'), isTrue);
+    expect(result.contexts.containsKey('app'), isTrue);
+    expect(result.contexts.containsKey('culture'), isTrue);
+    expect(result.contexts.containsKey('flutter'), isTrue);
+    expect(result.contexts.containsKey('trace'), isTrue);
+    expect(result.contexts.containsKey('accessibility'), isTrue);
+  });
 
-    test('nulls exception values, message, transaction, request and extra', () async {
-      final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
+  test('should null exception values, message, transaction, request and extra', () async {
+    final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
 
-      expect(result.exceptions, isNotNull);
-      for (final exception in result.exceptions!) {
-        expect(exception.value, isNull);
-      }
-      expect(result.message, isNull);
-      expect(result.transaction, isNull);
-      expect(result.request, isNull);
-      // ignore: deprecated_member_use
-      expect(result.extra, isNull);
-    });
+    expect(result.exceptions, isNotNull);
+    for (final exception in result.exceptions!) {
+      expect(exception.value, isNull);
+    }
+    expect(result.message, isNull);
+    expect(result.transaction, isNull);
+    expect(result.request, isNull);
+    // ignore: deprecated_member_use
+    expect(result.extra, isNull);
+  });
 
-    test('scrubs user ip/geo and keeps only curated wallet breadcrumbs', () async {
-      final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
+  test('should scrub user ip/geo and keep only curated wallet breadcrumbs', () async {
+    final result = (await beforeSend(buildRenderErrorEvent(), Hint()))!;
 
-      expect(result.user?.ipAddress, isNull);
-      expect(result.user?.geo, isNull);
+    expect(result.user?.ipAddress, isNull);
+    expect(result.user?.geo, isNull);
 
-      expect(result.breadcrumbs, hasLength(1));
-      final breadcrumb = result.breadcrumbs!.single;
-      expect(breadcrumb.category, 'wallet.flow');
-      expect(breadcrumb.message, 'card.detail.open');
-      expect(breadcrumb.data, isNull);
-    });
+    expect(result.breadcrumbs, hasLength(1));
+    final breadcrumb = result.breadcrumbs!.single;
+    expect(breadcrumb.category, 'wallet.flow');
+    expect(breadcrumb.message, 'card.detail.open');
+    expect(breadcrumb.data, isNull);
   });
 }

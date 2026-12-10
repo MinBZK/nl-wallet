@@ -1,3 +1,5 @@
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtClaimsPathPointerError;
 use attestation_types::credential_format::Format;
 use crypto::x509::KeyIdentifier;
 use derive_more::IntoIterator;
@@ -143,8 +145,10 @@ pub enum UnsupportedDcqlFeatures {
     UnsupportedTrustedAuthority(VecNonEmpty<String>),
     #[error("requests that do not require a cryptographic holder binding proof are not supported")]
     CryptographicHolderBindingNotRequired,
-    #[error("unsupported ClaimPath variant, only SelectByKey is supported")]
+    #[error("mdoc claim paths only support keys")]
     UnsupportedClaimPathVariant,
+    #[error("invalid SD-JWT claim path: {0}")]
+    InvalidSdJwtClaimPath(#[source] SdJwtClaimsPathPointerError),
     #[error("'intent_to_retain' is not allowed for dc+sd-jwt format")]
     IntentToRetainPresent,
 }
@@ -304,7 +308,7 @@ impl From<NormalizedCredentialRequest> for CredentialQuery {
     }
 }
 
-fn check_claims_query(claims_query: &ClaimsQuery) -> Result<(), UnsupportedDcqlFeatures> {
+fn check_mdoc_claims_query(claims_query: &ClaimsQuery) -> Result<(), UnsupportedDcqlFeatures> {
     if claims_query
         .path
         .nonempty_iter()
@@ -320,7 +324,7 @@ impl TryFrom<ClaimsQuery> for MdocAttributeRequest {
     type Error = UnsupportedDcqlFeatures;
 
     fn try_from(source: ClaimsQuery) -> Result<Self, Self::Error> {
-        check_claims_query(&source)?;
+        check_mdoc_claims_query(&source)?;
 
         let request = Self {
             path: source.path,
@@ -346,25 +350,17 @@ impl From<MdocAttributeRequest> for ClaimsQuery {
 impl TryFrom<ClaimsQuery> for SdJwtAttributeRequest {
     type Error = UnsupportedDcqlFeatures;
 
-    fn try_from(mut source: ClaimsQuery) -> Result<Self, Self::Error> {
-        // TODO(PVW-6271): interim workaround. A trailing null selects all array elements; we request the whole array
-        // instead. Array elements that an issuer conceals separately are therefore not disclosed.
-        if let ClaimPath::SelectAll = source.path.last() {
-            let (path, _) = source.path.into_inner_last();
-            source.path = path
-                .try_into()
-                .map_err(|_| UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)?;
-        }
-
-        check_claims_query(&source)?;
-
+    fn try_from(source: ClaimsQuery) -> Result<Self, Self::Error> {
         if source.intent_to_retain.is_some() {
             return Err(UnsupportedDcqlFeatures::IntentToRetainPresent);
         }
 
-        let request = Self { path: source.path };
-
-        Ok(request)
+        // Normalized requests expose generic claim paths for both credential formats.
+        let path =
+            SdJwtClaimsPathPointer::try_from(source.path).map_err(UnsupportedDcqlFeatures::InvalidSdJwtClaimPath)?;
+        Ok(Self {
+            path: path.into_vec_nonempty(),
+        })
     }
 }
 
@@ -380,7 +376,7 @@ impl From<SdJwtAttributeRequest> for ClaimsQuery {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
@@ -860,38 +856,36 @@ mod test {
     }
 
     #[rstest]
-    #[case(vec_nonempty![key("nationalities"), ClaimPath::SelectAll], Ok(vec_nonempty![key("nationalities")]))]
-    #[case(
-        vec_nonempty![key("nationalities"), ClaimPath::SelectAll, ClaimPath::SelectAll],
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
-    #[case(vec_nonempty![ClaimPath::SelectAll], Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant))]
-    #[case(
-        vec_nonempty![ClaimPath::SelectAll, ClaimPath::SelectAll],
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
-    #[case(
-        vec_nonempty![key("degrees"), ClaimPath::SelectAll, key("type")],
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
-    #[case(
-        vec_nonempty![key("nationalities"), ClaimPath::SelectByIndex(0)],
-        Err(UnsupportedDcqlFeatures::UnsupportedClaimPathVariant)
-    )]
-    fn test_sd_jwt_trailing_select_all(
-        #[case] path: VecNonEmpty<ClaimPath>,
-        #[case] expected: Result<VecNonEmpty<ClaimPath>, UnsupportedDcqlFeatures>,
-    ) {
-        let claims_query = ClaimsQuery {
+    #[case(vec_nonempty![key("nationalities"), ClaimPath::SelectAll])]
+    #[case(vec_nonempty![key("nationalities"), ClaimPath::SelectByInteger(0)])]
+    #[case(vec_nonempty![key("degrees"), ClaimPath::SelectAll, key("type")])]
+    #[case(vec_nonempty![key("matrix"), ClaimPath::SelectAll, ClaimPath::SelectAll])]
+    fn sd_jwt_preserves_claim_path(#[case] path: VecNonEmpty<ClaimPath>) {
+        let query = ClaimsQuery {
             id: None,
             path,
             values: vec![],
             intent_to_retain: None,
         };
+        let normalized = SdJwtAttributeRequest::try_from(query.clone()).unwrap();
+        assert_eq!(ClaimsQuery::from(normalized), query);
+    }
 
-        let result = SdJwtAttributeRequest::try_from(claims_query).map(|request| request.path);
-
-        assert_eq!(result, expected);
+    #[rstest]
+    #[case(vec_nonempty![ClaimPath::SelectAll])]
+    #[case(vec_nonempty![ClaimPath::SelectByInteger(0)])]
+    #[case(vec_nonempty![key("rows"), ClaimPath::SelectAll, ClaimPath::SelectByInteger(-1)])]
+    fn sd_jwt_rejects_invalid_claim_path(#[case] path: VecNonEmpty<ClaimPath>) {
+        let query = ClaimsQuery {
+            id: None,
+            path,
+            values: vec![],
+            intent_to_retain: None,
+        };
+        assert!(matches!(
+            SdJwtAttributeRequest::try_from(query),
+            Err(UnsupportedDcqlFeatures::InvalidSdJwtClaimPath(_))
+        ));
     }
 
     fn mdoc_example_query_mutate_first_credential_query<F>(mutate: F) -> Query
@@ -954,7 +948,7 @@ mod test {
     fn mdoc_query_with_invalid_claim_path_variant_by_index() -> Query {
         let claims_query = {
             let mut claims_query = mdoc_claims_query();
-            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectByIndex(1)];
+            claims_query.path = vec_nonempty![ClaimPath::SelectByKey("ns".to_string()), ClaimPath::SelectByInteger(1)];
             claims_query
         };
         mdoc_example_query_mutate_first_credential_query(move |mut c| {

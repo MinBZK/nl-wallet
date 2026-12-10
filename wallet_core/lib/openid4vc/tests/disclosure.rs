@@ -11,6 +11,7 @@ use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificateAuthority;
 use attestation_data::registration_certificate::mock::StaticStatusListClient;
+use attestation_data::test_credential::TestCredential;
 use attestation_data::test_credential::TestCredentials;
 use attestation_data::test_credential::nl_pid_address_credentials_all;
 use attestation_data::test_credential::nl_pid_address_minimal_address;
@@ -277,6 +278,16 @@ async fn disclosure_using_message_client(
     #[case] test_credentials: TestCredentials,
     #[values(Format::MsoMdoc, Format::SdJwt)] format: Format,
 ) {
+    disclose_via_message_client(test_credentials, format).await;
+}
+
+#[tokio::test]
+async fn nationalities_wildcard_with_registration_certificate() {
+    let credentials = TestCredentials::new(vec_nonempty![TestCredential::new_nl_pid_nationalities()]);
+    disclose_via_message_client(credentials, Format::SdJwt).await;
+}
+
+async fn disclose_via_message_client(test_credentials: TestCredentials, format: Format) {
     let formats = std::iter::repeat_n(format, test_credentials.as_ref().len()).collect_vec();
 
     let ca = Ca::generate_mock();

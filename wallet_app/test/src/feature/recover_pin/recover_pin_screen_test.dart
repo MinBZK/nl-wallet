@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +15,13 @@ import '../../test_util/golden_utils.dart';
 
 class MockRecoverPinBloc extends MockBloc<RecoverPinEvent, RecoverPinState> implements RecoverPinBloc {}
 
+class RecordingRecoverPinBloc extends MockRecoverPinBloc {
+  final events = <RecoverPinEvent>[];
+
+  @override
+  void add(RecoverPinEvent event) => events.add(event);
+}
+
 void main() {
   const String mockAuthUrl = 'https://mock.auth.url';
   const GenericError mockError = GenericError('test', sourceError: 'test error');
@@ -26,7 +31,7 @@ void main() {
   const ValidatePinError mockValidatePinError = ValidatePinError(PinValidationError.other, sourceError: 'test error');
 
   group('goldens', () {
-    testGoldens('ltc41 RecoverPinInitial', (tester) async {
+    testGoldens('ltc41 RecoverPinInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -49,7 +54,7 @@ void main() {
       await screenMatchesGolden('initial.dark');
     });
 
-    testGoldens('ltc41 RecoverPinLoadingDigidUrl', (tester) async {
+    testGoldens('ltc41 RecoverPinLoadingDigidUrl light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -60,7 +65,7 @@ void main() {
       await screenMatchesGolden('loading_digid_url.light');
     });
 
-    testGoldens('ltc41 RecoverPinAwaitingDigidAuthentication', (tester) async {
+    testGoldens('ltc41 RecoverPinAwaitingDigidAuthentication light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -71,7 +76,7 @@ void main() {
       await screenMatchesGolden('awaiting_digid_authentication.light');
     });
 
-    testGoldens('ltc41 RecoverPinVerifyingDigidAuthentication', (tester) async {
+    testGoldens('ltc41 RecoverPinVerifyingDigidAuthentication light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -82,7 +87,7 @@ void main() {
       await screenMatchesGolden('verifying_digid_authentication.light');
     });
 
-    testGoldens('ltc41 RecoverPinDigidMismatch', (tester) async {
+    testGoldens('ltc41 RecoverPinDigidMismatch light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -93,7 +98,7 @@ void main() {
       await screenMatchesGolden('digid_mismatch.light');
     });
 
-    testGoldens('ltc41 RecoverPinStopped', (tester) async {
+    testGoldens('ltc41 RecoverPinStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -104,7 +109,31 @@ void main() {
       await screenMatchesGolden('stopped.light');
     });
 
-    testGoldens('ltc41 RecoverPinChooseNewPin', (tester) async {
+    testGoldens('RecoverPinDigidVerified light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
+          MockRecoverPinBloc(),
+          const RecoverPinDigidVerified(authUrl: mockAuthUrl),
+        ),
+        providers: [RepositoryProvider<ObserveWalletLockedUseCase>.value(value: MockObserveWalletLockedUseCase())],
+      );
+      await screenMatchesGolden('digid_verified.light');
+    });
+
+    testGoldens('RecoverPinDigidVerified dark - landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
+          MockRecoverPinBloc(),
+          const RecoverPinDigidVerified(authUrl: mockAuthUrl),
+        ),
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+        providers: [RepositoryProvider<ObserveWalletLockedUseCase>.value(value: MockObserveWalletLockedUseCase())],
+      );
+      await screenMatchesGolden('digid_verified.dark.landscape');
+    });
+
+    testGoldens('ltc41 RecoverPinChooseNewPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -115,7 +144,7 @@ void main() {
       await screenMatchesGolden('choose_new_pin.light');
     });
 
-    testGoldens('ltc41 RecoverPinConfirmNewPin', (tester) async {
+    testGoldens('ltc41 RecoverPinConfirmNewPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -126,7 +155,7 @@ void main() {
       await screenMatchesGolden('confirm_new_pin.light');
     });
 
-    testGoldens('ltc41 RecoverPinConfirmNewPin -> StopSheet', (tester) async {
+    testGoldens('ltc41 RecoverPinConfirmNewPin -> StopSheet dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -143,7 +172,7 @@ void main() {
       await screenMatchesGolden('confirm_new_pin.stop_sheet.dark');
     });
 
-    testGoldens('ltc41 RecoverPinConfirmNewPin - Dark - Landscape', (tester) async {
+    testGoldens('ltc41 RecoverPinConfirmNewPin - dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -156,7 +185,7 @@ void main() {
       await screenMatchesGolden('confirm_new_pin.dark.landscape');
     });
 
-    testGoldens('ltc41 RecoverPinUpdatingPin', (tester) async {
+    testGoldens('ltc41 RecoverPinUpdatingPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -167,7 +196,7 @@ void main() {
       await screenMatchesGolden('updating_pin.light');
     });
 
-    testGoldens('ltc41 RecoverPinSuccess', (tester) async {
+    testGoldens('ltc41 RecoverPinSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -178,7 +207,7 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('ltc41 RecoverPinSelectPinFailed', (tester) async {
+    testGoldens('ltc41 RecoverPinSelectPinFailed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -189,7 +218,7 @@ void main() {
       await screenMatchesGolden('select_pin_failed.light');
     });
 
-    testGoldens('ltc41 RecoverPinConfirmPinFailed', (tester) async {
+    testGoldens('ltc41 RecoverPinConfirmPinFailed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -200,7 +229,7 @@ void main() {
       await screenMatchesGolden('confirm_pin_failed.light');
     });
 
-    testGoldens('ltc41 RecoverPinConfirmPinFailed - Retry', (tester) async {
+    testGoldens('ltc41 RecoverPinConfirmPinFailed - Retry dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -212,7 +241,7 @@ void main() {
       await screenMatchesGolden('confirm_pin_failed.retry.dark');
     });
 
-    testGoldens('ltc41 RecoverPinDigidFailure', (tester) async {
+    testGoldens('ltc41 RecoverPinDigidFailure light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -223,7 +252,7 @@ void main() {
       await screenMatchesGolden('digid_failure.light');
     });
 
-    testGoldens('ltc41 RecoverPinDigidLoginCancelled', (tester) async {
+    testGoldens('ltc41 RecoverPinDigidLoginCancelled light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -234,7 +263,7 @@ void main() {
       await screenMatchesGolden('digid_login_cancelled.light');
     });
 
-    testGoldens('ltc41 RecoverPinNetworkError (no internet)', (tester) async {
+    testGoldens('ltc41 RecoverPinNetworkError (no internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -245,7 +274,7 @@ void main() {
       await screenMatchesGolden('network_error.no_internet.light');
     });
 
-    testGoldens('ltc41 RecoverPinNetworkError (with internet)', (tester) async {
+    testGoldens('ltc41 RecoverPinNetworkError (with internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -256,7 +285,7 @@ void main() {
       await screenMatchesGolden('network_error.with_internet.light');
     });
 
-    testGoldens('ltc41 RecoverPinGenericError', (tester) async {
+    testGoldens('ltc41 RecoverPinGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),
@@ -267,7 +296,7 @@ void main() {
       await screenMatchesGolden('generic_error.light');
     });
 
-    testGoldens('ltc41 RecoverPinSessionExpired', (tester) async {
+    testGoldens('ltc41 RecoverPinSessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverPinScreen().withState<RecoverPinBloc, RecoverPinState>(
           MockRecoverPinBloc(),

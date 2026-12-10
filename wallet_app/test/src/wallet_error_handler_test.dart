@@ -21,7 +21,7 @@ void main() {
     handler = WalletErrorHandler(navigatorKey);
   });
 
-  test('handleError reports it as handled and navigates to the invariant error screen', () {
+  test('should report it as handled and navigate to the invariant error screen on handleError', () {
     final handled = handler.handleError(Exception('boom'), StackTrace.current);
 
     expect(handled, isTrue);
@@ -34,7 +34,7 @@ void main() {
     ).called(1);
   });
 
-  test('marks fatal Dart error events as unhandled PlatformDispatcher errors', () {
+  test('should mark fatal Dart error events as unhandled PlatformDispatcher errors', () {
     final error = Exception('boom');
     final event = createFatalDartErrorEvent(error);
     final throwableMechanism = event.throwableMechanism as ThrowableMechanism;
@@ -45,7 +45,7 @@ void main() {
     expect(throwableMechanism.mechanism.handled, isFalse);
   });
 
-  test('navigates to the invariant error screen on every handled error', () {
+  test('should navigate to the invariant error screen on every handled error', () {
     handler.handleError(Exception('first'), StackTrace.current);
     handler.handleError(Exception('second'), StackTrace.current);
 

@@ -13,7 +13,7 @@ function mountRow(status: RecoveryCodeStatus, activeWalletCount = 2, inactiveWal
     inactiveWalletCount,
   }
   return mount(RecoveryCodeRow, {
-    props: { recoveryCode, actionLabel: 'Voeg toe aan de lijst' },
+    props: { recoveryCode, actionLabel: 'Kies deze gebruiker' },
   })
 }
 

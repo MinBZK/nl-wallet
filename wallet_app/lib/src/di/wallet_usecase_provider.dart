@@ -35,6 +35,10 @@ import '../domain/usecase/close_proximity/observe_close_proximity_connection_use
 import '../domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart';
 import '../domain/usecase/configuration/impl/observe_configuration_expired_usecase_impl.dart';
 import '../domain/usecase/configuration/observe_configuration_expired_usecase.dart';
+import '../domain/usecase/demo/impl/is_demo_transfer_enabled_usecase_impl.dart';
+import '../domain/usecase/demo/impl/set_demo_transfer_enabled_usecase_impl.dart';
+import '../domain/usecase/demo/is_demo_transfer_enabled_usecase.dart';
+import '../domain/usecase/demo/set_demo_transfer_enabled_usecase.dart';
 import '../domain/usecase/disclosure/impl/start_disclosure_usecase_impl.dart';
 import '../domain/usecase/disclosure/start_disclosure_usecase.dart';
 import '../domain/usecase/event/get_most_recent_wallet_event_usecase.dart';
@@ -79,13 +83,11 @@ import '../domain/usecase/permission/check_permission_usecase.dart';
 import '../domain/usecase/permission/impl/check_permission_usecase_impl.dart';
 import '../domain/usecase/permission/impl/request_permission_usecase_impl.dart';
 import '../domain/usecase/permission/request_permission_usecase.dart';
-import '../domain/usecase/pid/accept_offered_pid_usecase.dart';
 import '../domain/usecase/pid/check_is_pid.dart';
 import '../domain/usecase/pid/commit_issued_pid_usecase.dart';
 import '../domain/usecase/pid/continue_pid_issuance_usecase.dart';
 import '../domain/usecase/pid/get_pid_issuance_url_usecase.dart';
 import '../domain/usecase/pid/get_pid_renewal_url_usecase.dart';
-import '../domain/usecase/pid/impl/accept_offered_pid_usecase_impl.dart';
 import '../domain/usecase/pid/impl/check_is_pid_impl.dart';
 import '../domain/usecase/pid/impl/commit_issued_pid_usecase_impl.dart';
 import '../domain/usecase/pid/impl/continue_pid_issuance_usecase_impl.dart';
@@ -197,6 +199,7 @@ class WalletUseCaseProvider extends StatelessWidget {
         ..._buildNotificationUseCases(context),
         ..._buildHelpAndTourUseCases(context),
         ..._buildWalletTransferUseCases(context),
+        ..._buildDemoUseCases(context),
         ..._buildRevocationUseCases(context),
         ..._buildSystemUseCases(context),
       ],
@@ -292,6 +295,7 @@ class WalletUseCaseProvider extends StatelessWidget {
         context.read(),
         context.read(),
         context.read(),
+        context.read(),
       ),
     ),
   ];
@@ -320,9 +324,6 @@ class WalletUseCaseProvider extends StatelessWidget {
     ),
     RepositoryProvider<CommitIssuedCardsUseCase>(
       create: (context) => CommitIssuedCardsUseCaseImpl(context.read()),
-    ),
-    RepositoryProvider<AcceptOfferedPidUseCase>(
-      create: (context) => AcceptOfferedPidUseCaseImpl(context.read()),
     ),
     RepositoryProvider<CheckIsPidUseCase>(
       create: (context) => CheckIsPidUseCaseImpl(context.read()),
@@ -477,6 +478,15 @@ class WalletUseCaseProvider extends StatelessWidget {
     ),
     RepositoryProvider<ReceiveWalletTransferUseCase>(
       create: (context) => ReceiveWalletTransferUseCaseImpl(context.read()),
+    ),
+  ];
+
+  List<RepositoryProvider> _buildDemoUseCases(BuildContext context) => [
+    RepositoryProvider<IsDemoTransferEnabledUseCase>(
+      create: (context) => IsDemoTransferEnabledUseCaseImpl(context.read()),
+    ),
+    RepositoryProvider<SetDemoTransferEnabledUseCase>(
+      create: (context) => SetDemoTransferEnabledUseCaseImpl(context.read()),
     ),
   ];
 

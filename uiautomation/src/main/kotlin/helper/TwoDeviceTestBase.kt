@@ -7,9 +7,11 @@ import driver.LocalMobileDriver
 import io.appium.java_client.AppiumDriver
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.ExtendWith
 import service.AppiumServiceProvider
 import util.TestInfoHandler.Companion.processTestInfo
 
+@ExtendWith(AllureReportExtension::class, FailureReportExtension::class)
 open class TwoDeviceTestBase {
 
     protected lateinit var sourceDriver: AppiumDriver
@@ -20,6 +22,11 @@ open class TwoDeviceTestBase {
         AppiumServiceProvider.startService(sessionOverride = false)
         sourceDriver = LocalMobileDriver.createDriver(twoDeviceConfig.source, index = 1)
         targetDriver = LocalMobileDriver.createDriver(twoDeviceConfig.destination, index = 2)
+    }
+
+    internal fun activeDrivers(): Map<String, AppiumDriver> = buildMap {
+        if (::sourceDriver.isInitialized) put("source", sourceDriver)
+        if (::targetDriver.isInitialized) put("target", targetDriver)
     }
 
     fun useSourceDevice(block: () -> Unit) {

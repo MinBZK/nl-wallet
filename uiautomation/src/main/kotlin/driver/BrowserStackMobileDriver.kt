@@ -8,7 +8,7 @@ import io.appium.java_client.ios.IOSDriver
 import org.openqa.selenium.Capabilities
 import org.openqa.selenium.WebDriver
 import org.openqa.selenium.remote.DesiredCapabilities
-import java.net.URL
+import java.net.URI
 
 class BrowserStackMobileDriver : WebDriverProvider {
 
@@ -16,8 +16,8 @@ class BrowserStackMobileDriver : WebDriverProvider {
         val caps = DesiredCapabilities()
 
         return when (testConfig.platform) {
-            Platform.ANDROID -> AndroidDriver(URL(BROWSER_STACK_SERVER_URL), caps)
-            Platform.IOS     -> IOSDriver(URL(BROWSER_STACK_SERVER_URL), caps)
+            Platform.ANDROID -> AndroidDriver(URI(BROWSER_STACK_SERVER_URL).toURL(), caps)
+            Platform.IOS     -> IOSDriver(URI(BROWSER_STACK_SERVER_URL).toURL(), caps)
         }
     }
 

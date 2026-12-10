@@ -1,6 +1,6 @@
 ### iOS Building
 .build-ios-app:
-  extends: [.sentry-env, .env-k8s, .env-macos-runner, .ruby-cache-macos]
+  extends: [.sentry-env, .env-k8s, .env-macos-runner, .ruby-cache]
   stage: build
   needs:
     - job: test-flutter
@@ -50,6 +50,7 @@
         show_debug_options:true \
         enable_wrprc_strict_mode_toggle:"${ENABLE_WRPRC_STRICT_MODE_TOGGLE:-true}" \
         show_error_details:"${SHOW_ERROR_DETAILS:-true}" \
+        show_share_app:"${SHOW_SHARE_APP:-false}" \
         build:"$((CI_PIPELINE_IID + APP_BUILD_OFFSET))"
     # Sign
     - |
@@ -61,7 +62,7 @@
 
 build-ios-app-ont:
   extends: .build-ios-app
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-ios-app, needs]
     - job: build-env-ont
@@ -83,7 +84,7 @@ build-ios-app-adhoc-ont:
 
 build-ios-simulator-app-ont:
   extends: .build-ios-app
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - job: build-env-ont
       artifacts: true
@@ -115,6 +116,7 @@ build-ios-simulator-app-ont:
         show_debug_options:true \
         enable_wrprc_strict_mode_toggle:"${ENABLE_WRPRC_STRICT_MODE_TOGGLE:-true}" \
         show_error_details:"${SHOW_ERROR_DETAILS:-true}" \
+        show_share_app:"${SHOW_SHARE_APP:-false}" \
         build:"$((CI_PIPELINE_IID + APP_BUILD_OFFSET))"
   after_script:
     - !reference [.build-ios-app, after_script]
@@ -158,10 +160,11 @@ build-ios-app-pub:
     APP_STORE_ID: "6612019892"
     APP_PACKAGE_IDENTIFIER_SUFFIX: "pub"
     APP_NAME: "NL Wallet (pub)"
+    SHOW_SHARE_APP: "true"
 
 ## iOS Deploying
 .deploy-ios-app:
-  extends: [.env-k8s, .env-macos-runner, .ruby-cache-macos]
+  extends: [.env-k8s, .env-macos-runner, .ruby-cache]
   stage: deploy
   script:
     - APP_STORE_CONNECT_SECRETS_BASE64_JSON="$(kubectl get secret nl-wallet-app-store-api-key -o jsonpath='{.data}')"

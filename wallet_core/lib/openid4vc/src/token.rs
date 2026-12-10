@@ -1,5 +1,3 @@
-use attestation_data::credential_payload::CredentialContents;
-use attestation_types::credential_format::Format;
 use derive_more::Debug;
 use oauth::token::AccessToken;
 use oauth::token::AuthorizationCode;
@@ -14,12 +12,10 @@ use serde_with::serde_as;
 use serde_with::skip_serializing_none;
 use url::Url;
 
-use crate::authorization_details::CredentialId;
 use crate::authorization_details::IssuerAuthorizationDetails;
 use crate::authorization_details::IssuerAuthorizationDetailsEntries;
 use crate::authorization_details::WalletAuthorizationDetails;
 use crate::authorization_details::WalletAuthorizationDetailsEntries;
-use crate::metadata::issuer_metadata::CredentialConfigurationId;
 
 /// An OAuth 2.0 Token Request as defined by RFC 6749, extended with the VCI-specific `authorization_details`
 /// parameter.
@@ -140,16 +136,6 @@ impl VciTokenResponse {
             authorization_details,
         }
     }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct CredentialPreview {
-    pub credential_id: CredentialId,
-    pub config_id: CredentialConfigurationId,
-
-    pub format: Format,
-
-    pub credential_payload: CredentialContents,
 }
 
 #[cfg(test)]

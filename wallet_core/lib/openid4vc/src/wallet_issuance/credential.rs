@@ -23,7 +23,7 @@ pub enum IssuedCredentialMetadata {
     CredentialMetadata(CredentialMetadata),
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 impl IssuedCredentialMetadata {
     pub fn nl_pid_example() -> Self {
         Self::TypeMetadata {

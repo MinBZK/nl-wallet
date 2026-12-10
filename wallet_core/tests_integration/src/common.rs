@@ -54,6 +54,7 @@ use openid4vc::disclosure_session::DisclosureUriSource;
 use openid4vc::disclosure_session::HttpVpMessageClient;
 use openid4vc::disclosure_session::VpDisclosureClient;
 use openid4vc::issuable_document::IssuableDocument;
+use openid4vc::issuer::CREDENTIAL_OFFER_ENDPOINT_PATH;
 use openid4vc::openid4vp::ClientId;
 use openid4vc::openid4vp::VpRequestUri;
 use openid4vc::openid4vp::VpRequestUriMethod;
@@ -102,7 +103,6 @@ use utils::vec_nonempty;
 use verification_server::settings::VerifierSettings;
 use wallet::AttestationPresentation;
 use wallet::DisclosureBasedIssuanceResult;
-use wallet::IssuanceContinueResult;
 use wallet::PidIssuancePurpose;
 use wallet::Pin;
 use wallet::Wallet;
@@ -1473,14 +1473,10 @@ pub async fn do_pid_issuance_with_purpose(
 
     let redirect_url = fake_pid_auth(redirect_uri, MOCK_PERSON.bsn.clone()).await;
 
-    let continue_result = wallet
+    wallet
         .continue_issuance(redirect_url)
         .await
         .expect("Could not continue pid issuance");
-
-    let IssuanceContinueResult::NoPreviews { .. } = continue_result else {
-        panic!("expected no previews");
-    };
 
     let _attestations = wallet
         .issue_credentials_for_review(pin.clone())
@@ -1528,7 +1524,10 @@ pub async fn do_degree_issuance(
         .await
         .unwrap();
 
-    let result = wallet.continue_disclosure_based_issuance(&[0], pin).await.unwrap();
+    let result = wallet
+        .continue_disclosure_based_issuance(&[0], pin, "nl".parse().unwrap())
+        .await
+        .unwrap();
 
     let DisclosureBasedIssuanceResult::IssuedForReview(attestations) = result else {
         panic!("expected attestations for review");
@@ -1589,7 +1588,7 @@ pub async fn wallet_attestations(wallet: &mut WalletWithStorage) -> Vec<Attestat
 pub fn create_pid_credential_offer(issuer_identifier: &IssuerIdentifier) -> Url {
     let credential_offer_uri = issuer_identifier
         .as_base_url()
-        .join_base_url("/issuance/credential_offer")
+        .join_base_url(&format!("/issuance/{CREDENTIAL_OFFER_ENDPOINT_PATH}"))
         .into_inner();
 
     let mut pid_credential_offer = Url::parse("eu-eaa-offer://").unwrap();

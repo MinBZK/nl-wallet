@@ -315,11 +315,12 @@ class DisclosureTests : TestBase() {
         jobFinderWebPage.switchToNativeContext()
         disclosureScreen.clickSwapCardButton()
         disclosureScreen.captureA11ySnapshot("DisclosureSwapCard")
-        disclosureScreen.swapCardTo(issuanceData.getAttributeValues("university", DEFAULT_BSN, "education").last())
+        val diplomas = issuanceData.getAttributeValues("university", DEFAULT_BSN, "education")
+        val selectedCard = disclosureScreen.swapCardToOfferedCard(diplomas)
         disclosureScreen.share()
         pinScreen.enterPin(DEFAULT_PIN)
         disclosureScreen.goToWebsite()
-        assertTrue(jobFinderWebPage.sharedAttributeVisible(issuanceData.getAttributeValues("university", DEFAULT_BSN, "education").last()), "Attribute of selected card not visible")
+        assertTrue(jobFinderWebPage.sharedAttributeVisible(selectedCard), "Attribute of selected card not visible")
     }
 
     @RetryingTest(value = MAX_RETRY_COUNT, name = "{displayName} - {index}")
@@ -351,6 +352,7 @@ class DisclosureTests : TestBase() {
         amsterdamWebPage.switchToNativeContext()
         disclosureScreen.stop()
         disclosureScreen.bottomSheetConfirmStop()
+        assertTrue(disclosureScreen.stoppedPageVisible(), "sharing stopped page is not visible")
         sharingStoppedScreen.captureA11ySnapshot("SharingStopped")
         sharingStoppedScreen.close()
         assertTrue(dashboardScreen.visible(), "Dashboard not visible")

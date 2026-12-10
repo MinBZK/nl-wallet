@@ -296,7 +296,7 @@ impl CredentialPayload {
             type_metadata
                 .claims()
                 .iter()
-                .map(|claim| (&claim.path, claim.sd))
+                .map(|claim| (claim.path.to_vec_nonempty(), claim.sd))
                 .collect::<HashMap<_, _>>()
         });
 
@@ -522,7 +522,7 @@ impl TryFrom<CredentialPayload> for SdJwtVcClaims {
     }
 }
 
-#[cfg(any(test, feature = "example_credential_payloads"))]
+#[cfg(any(test, feature = "test"))]
 mod examples {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use chrono::DateTime;
@@ -630,7 +630,7 @@ mod examples {
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 mod mock {
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
@@ -745,6 +745,7 @@ mod test {
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
+    use sd_jwt::test::disclose_claims;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
     use sd_jwt_vc_metadata::UncheckedTypeMetadata;
     use serde_json::json;
@@ -1300,10 +1301,7 @@ mod test {
             .unwrap();
 
         let presented_sd_jwts = UnsignedSdJwtPresentation::sign_multiple(
-            vec_nonempty![(
-                sd_jwt.into_verified().into_presentation_builder().finish(),
-                "holder_key"
-            )],
+            vec_nonempty![(disclose_claims(sd_jwt.into_verified(), []), "holder_key")],
             KeyBindingJwtBuilder::new(
                 String::from("https://aud.example.com"),
                 Nonce::from(String::from("nonce123")),

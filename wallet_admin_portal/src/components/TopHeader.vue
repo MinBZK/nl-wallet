@@ -2,36 +2,17 @@
   <header class="header">
     <div class="text">
       <h1>{{ titleOverride ?? route.meta.title }}</h1>
-      <p>{{ route.meta.description }}</p>
+      <p>{{ descriptionOverride ?? route.meta.description }}</p>
     </div>
-    <AppButton v-if="showCreateTaskButton" @click="isCreateTaskModalOpen = true">
-      <img src="@/assets/icons/add.svg" alt="" class="icon" />
-      <span>Maak taak aan</span>
-    </AppButton>
-
-    <CreateTaskModal v-if="isCreateTaskModalOpen" @close="isCreateTaskModalOpen = false" />
   </header>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { usePageTitle } from '@/composables/pageTitle.ts'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 import { useRoute } from 'vue-router'
-import CreateTaskModal from './tasks/modal/CreateTaskModal.vue'
-import AppButton from './ui/AppButton.vue'
-
-withDefaults(
-  defineProps<{
-    showCreateTaskButton?: boolean
-  }>(),
-  {
-    showCreateTaskButton: false,
-  },
-)
 
 const route = useRoute()
-const { titleOverride } = usePageTitle()
-const isCreateTaskModalOpen = ref(false)
+const { titleOverride, descriptionOverride } = usePageHeader()
 </script>
 
 <style scoped>
@@ -69,10 +50,5 @@ p {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.icon {
-  width: 1rem;
-  height: 1rem;
 }
 </style>

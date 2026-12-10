@@ -31,6 +31,7 @@ import 'page/renew_pid_check_details_page.dart';
 import 'page/renew_pid_confirm_pin_page.dart';
 import 'page/renew_pid_confirm_pin_to_retrieve_page.dart';
 import 'page/renew_pid_digid_mismatch_page.dart';
+import 'page/renew_pid_digid_verified_page.dart';
 import 'page/renew_pid_initial_page.dart';
 import 'page/renew_pid_login_cancelled_page.dart';
 import 'page/renew_pid_stopped_page.dart';
@@ -99,6 +100,8 @@ class RenewPidScreen extends StatelessWidget {
         title = context.l10n.renewPidDigidLoginCancelledTitle;
       case RenewPidDigidMismatch():
         title = context.l10n.renewPidDigidMismatchPageTitle;
+      case RenewPidDigidVerified():
+        title = context.l10n.renewPidDigidVerifiedPageTitle;
       case RenewPidStopped():
         title = context.l10n.renewPidStoppedTitle;
     }
@@ -119,6 +122,7 @@ class RenewPidScreen extends StatelessWidget {
           RenewPidUpdatingCards() => _buildUpdatingCardsPage(context),
           RenewPidSuccess() => _buildSuccessPage(context, state),
           RenewPidDigidMismatch() => _buildDigidMismatchPage(context),
+          RenewPidDigidVerified() => _buildDigidVerifiedPage(context),
           RenewPidDigidLoginCancelled() => _buildDigidLoginCancelledPage(context),
           RenewPidStopped() => _buildStoppedPage(context),
           RenewPidError(:final error) => _buildErrorPage(context, error),
@@ -193,7 +197,6 @@ class RenewPidScreen extends StatelessWidget {
 
   Widget _buildConfirmPinPage(BuildContext context, RenewPidConfirmPin state) {
     return RenewPidConfirmPinPage(
-      issuedForReview: state.issuedForReview,
       onPidAccepted: (_) => context.bloc.add(RenewPidPinConfirmed()),
       onAcceptPidFailed: (BuildContext context, ErrorState state) => context.bloc.add(
         RenewPidPinConfirmationFailed(error: state.error),
@@ -219,6 +222,13 @@ class RenewPidScreen extends StatelessWidget {
     return RenewPidDigidMismatchPage(
       onPrimaryPressed: () => context.bloc.add(const RenewPidRetryPressed()),
       onSecondaryButtonPressed: _launchDigidWebsite,
+    );
+  }
+
+  Widget _buildDigidVerifiedPage(BuildContext context) {
+    return RenewPidDigidVerifiedPage(
+      onContinuePressed: () => context.bloc.add(const RenewPidContinueToPinPressed()),
+      onStopPressed: () => _stopRenewPid(context),
     );
   }
 
@@ -264,6 +274,7 @@ class RenewPidScreen extends StatelessWidget {
       case RenewPidLoadingDigidUrl():
       case RenewPidAwaitingDigidAuthentication():
       case RenewPidVerifyingDigidAuthentication():
+      case RenewPidDigidVerified():
       case RenewPidCheckData():
       case RenewPidConfirmPin():
       case RenewPidConfirmPinToRetrieve():
@@ -275,6 +286,7 @@ class RenewPidScreen extends StatelessWidget {
   bool _showCloseButton(RenewPidState state) {
     switch (state) {
       case RenewPidAwaitingDigidAuthentication():
+      case RenewPidDigidVerified():
       case RenewPidCheckData():
       case RenewPidConfirmPin():
       case RenewPidConfirmPinToRetrieve():

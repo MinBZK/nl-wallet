@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 import 'package:wallet/src/util/sentry/sentry_log_tree.dart';
 
 void main() {
-  test('registers all Fimber levels', () {
+  test('should register all Fimber levels', () {
     expect(SentryLogTree(logger: _RecordingSentryLogger()).getLevels(), [
       'V',
       'D',
@@ -15,7 +15,7 @@ void main() {
     ]);
   });
 
-  test('maps Fimber levels to Sentry log levels', () {
+  test('should map Fimber levels to Sentry log levels', () {
     final logger = _RecordingSentryLogger();
     final tree = SentryLogTree(logger: logger);
 
@@ -39,7 +39,7 @@ void main() {
     expect(logger.records.last.body, contains('Unexpected log level "?"'));
   });
 
-  test('preserves message details and logger tag', () {
+  test('should preserve message details and logger tag', () {
     final logger = _RecordingSentryLogger();
     final tree = SentryLogTree(logger: logger);
 
@@ -52,6 +52,7 @@ void main() {
     );
 
     final record = logger.records.single;
+
     expect(record.body, contains('failed'));
     expect(record.body, contains('Bad state: boom'));
     expect(record.body, contains('stack line'));

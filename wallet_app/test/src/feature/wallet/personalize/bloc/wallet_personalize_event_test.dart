@@ -5,186 +5,184 @@ import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/feature/wallet/personalize/bloc/wallet_personalize_bloc.dart';
 
 void main() {
-  group('WalletPersonalizeEvent', () {
-    group('WalletPersonalizeLoginWithDigidClicked', () {
-      test('supports value comparisons', () {
-        expect(
-          WalletPersonalizeLoginWithDigidClicked(),
-          WalletPersonalizeLoginWithDigidClicked(),
-        );
-      });
+  group('WalletPersonalizeLoginWithDigidClicked', () {
+    test('should support value comparisons', () {
+      expect(
+        WalletPersonalizeLoginWithDigidClicked(),
+        WalletPersonalizeLoginWithDigidClicked(),
+      );
+    });
+  });
+
+  group('WalletPersonalizeUpdateState', () {
+    test('should support value comparisons', () {
+      const state = WalletPersonalizeInitial();
+      expect(
+        const WalletPersonalizeUpdateState(state),
+        const WalletPersonalizeUpdateState(state),
+      );
     });
 
-    group('WalletPersonalizeUpdateState', () {
-      test('supports value comparisons', () {
-        const state = WalletPersonalizeInitial();
-        expect(
-          const WalletPersonalizeUpdateState(state),
-          const WalletPersonalizeUpdateState(state),
-        );
-      });
+    test('should be different when state is different', () {
+      expect(
+        const WalletPersonalizeUpdateState(WalletPersonalizeInitial()),
+        isNot(const WalletPersonalizeUpdateState(WalletPersonalizeLoadingIssuanceUrl())),
+      );
+    });
+  });
 
-      test('is different when state is different', () {
-        expect(
-          const WalletPersonalizeUpdateState(WalletPersonalizeInitial()),
-          isNot(const WalletPersonalizeUpdateState(WalletPersonalizeLoadingIssuanceUrl())),
-        );
-      });
+  group('WalletPersonalizeContinuePidIssuance', () {
+    test('should support value comparisons', () {
+      expect(
+        const WalletPersonalizeContinuePidIssuance('url'),
+        const WalletPersonalizeContinuePidIssuance('url'),
+      );
     });
 
-    group('WalletPersonalizeContinuePidIssuance', () {
-      test('supports value comparisons', () {
-        expect(
-          const WalletPersonalizeContinuePidIssuance('url'),
-          const WalletPersonalizeContinuePidIssuance('url'),
-        );
-      });
+    test('should be different when authUrl is different', () {
+      expect(
+        const WalletPersonalizeContinuePidIssuance('url1'),
+        isNot(const WalletPersonalizeContinuePidIssuance('url2')),
+      );
+    });
+  });
 
-      test('is different when authUrl is different', () {
-        expect(
-          const WalletPersonalizeContinuePidIssuance('url1'),
-          isNot(const WalletPersonalizeContinuePidIssuance('url2')),
-        );
-      });
+  group('WalletPersonalizePidRetrieved', () {
+    test('should support value comparisons', () {
+      final attributes = [
+        DataAttribute.untranslated(
+          key: 'key',
+          label: 'label',
+          value: const StringValue('value'),
+        ),
+      ];
+      expect(
+        WalletPersonalizePidRetrieved(attributes),
+        WalletPersonalizePidRetrieved(attributes),
+      );
     });
 
-    group('WalletPersonalizeLoginWithDigidSucceeded', () {
-      test('supports value comparisons', () {
-        final attributes = [
+    test('should be different when attributes are different', () {
+      expect(
+        WalletPersonalizePidRetrieved([
           DataAttribute.untranslated(
             key: 'key',
             label: 'label',
             value: const StringValue('value'),
           ),
-        ];
-        expect(
-          WalletPersonalizeLoginWithDigidSucceeded(attributes),
-          WalletPersonalizeLoginWithDigidSucceeded(attributes),
-        );
-      });
-
-      test('is different when attributes are different', () {
-        expect(
-          WalletPersonalizeLoginWithDigidSucceeded([
+        ]),
+        isNot(
+          WalletPersonalizePidRetrieved([
             DataAttribute.untranslated(
               key: 'key',
               label: 'label',
-              value: const StringValue('value'),
+              value: const StringValue('different value'),
             ),
           ]),
-          isNot(
-            WalletPersonalizeLoginWithDigidSucceeded([
-              DataAttribute.untranslated(
-                key: 'key',
-                label: 'label',
-                value: const StringValue('different value'),
-              ),
-            ]),
-          ),
-        );
-      });
+        ),
+      );
+    });
+  });
+
+  group('WalletPersonalizeLoginWithDigidFailed', () {
+    test('should support value comparisons', () {
+      const error = GenericError('error', sourceError: 'source');
+      expect(
+        const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
+        const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
+      );
     });
 
-    group('WalletPersonalizeLoginWithDigidFailed', () {
-      test('supports value comparisons', () {
-        const error = GenericError('error', sourceError: 'source');
-        expect(
-          const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
-          const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
-        );
-      });
-
-      test('is different when error is different', () {
-        expect(
+    test('should be different when error is different', () {
+      expect(
+        const WalletPersonalizeLoginWithDigidFailed(
+          error: GenericError('error1', sourceError: 'source'),
+          cancelledByUser: true,
+        ),
+        isNot(
           const WalletPersonalizeLoginWithDigidFailed(
-            error: GenericError('error1', sourceError: 'source'),
+            error: GenericError('error2', sourceError: 'source'),
             cancelledByUser: true,
           ),
-          isNot(
-            const WalletPersonalizeLoginWithDigidFailed(
-              error: GenericError('error2', sourceError: 'source'),
-              cancelledByUser: true,
-            ),
-          ),
-        );
-      });
-
-      test('is different when cancelledByUser is different', () {
-        const error = GenericError('error', sourceError: 'source');
-        expect(
-          const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
-          isNot(const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: false)),
-        );
-      });
+        ),
+      );
     });
 
-    group('WalletPersonalizeAcceptPidFailed', () {
-      test('supports value comparisons', () {
-        const error = GenericError('error', sourceError: 'source');
-        expect(
-          const WalletPersonalizeAcceptPidFailed(error: error),
-          const WalletPersonalizeAcceptPidFailed(error: error),
-        );
-      });
+    test('should be different when cancelledByUser is different', () {
+      const error = GenericError('error', sourceError: 'source');
+      expect(
+        const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: true),
+        isNot(const WalletPersonalizeLoginWithDigidFailed(error: error, cancelledByUser: false)),
+      );
+    });
+  });
+
+  group('WalletPersonalizeAcceptPidFailed', () {
+    test('should support value comparisons', () {
+      const error = GenericError('error', sourceError: 'source');
+      expect(
+        const WalletPersonalizeAcceptPidFailed(error: error),
+        const WalletPersonalizeAcceptPidFailed(error: error),
+      );
+    });
+  });
+
+  group('WalletPersonalizeOfferingAccepted', () {
+    test('should support value comparisons', () {
+      final attributes = [
+        DataAttribute.untranslated(
+          key: 'key',
+          label: 'label',
+          value: const StringValue('value'),
+        ),
+      ];
+      expect(
+        WalletPersonalizeOfferingAccepted(attributes),
+        WalletPersonalizeOfferingAccepted(attributes),
+      );
+    });
+  });
+
+  group('WalletPersonalizeOfferingRejected', () {
+    test('should support value comparisons', () {
+      expect(
+        WalletPersonalizeOfferingRejected(),
+        WalletPersonalizeOfferingRejected(),
+      );
+    });
+  });
+
+  group('WalletPersonalizeRetryPressed', () {
+    test('should support value comparisons', () {
+      expect(
+        WalletPersonalizeRetryPressed(),
+        WalletPersonalizeRetryPressed(),
+      );
+    });
+  });
+
+  group('WalletPersonalizeBackPressed', () {
+    test('should support value comparisons', () {
+      expect(
+        WalletPersonalizeBackPressed(),
+        WalletPersonalizeBackPressed(),
+      );
+    });
+  });
+
+  group('WalletPersonalizePinConfirmed', () {
+    test('should support value comparisons', () {
+      expect(
+        const WalletPersonalizePinConfirmed(TransferState.available),
+        const WalletPersonalizePinConfirmed(TransferState.available),
+      );
     });
 
-    group('WalletPersonalizeOfferingAccepted', () {
-      test('supports value comparisons', () {
-        final attributes = [
-          DataAttribute.untranslated(
-            key: 'key',
-            label: 'label',
-            value: const StringValue('value'),
-          ),
-        ];
-        expect(
-          WalletPersonalizeOfferingAccepted(attributes),
-          WalletPersonalizeOfferingAccepted(attributes),
-        );
-      });
-    });
-
-    group('WalletPersonalizeOfferingRejected', () {
-      test('supports value comparisons', () {
-        expect(
-          WalletPersonalizeOfferingRejected(),
-          WalletPersonalizeOfferingRejected(),
-        );
-      });
-    });
-
-    group('WalletPersonalizeRetryPressed', () {
-      test('supports value comparisons', () {
-        expect(
-          WalletPersonalizeRetryPressed(),
-          WalletPersonalizeRetryPressed(),
-        );
-      });
-    });
-
-    group('WalletPersonalizeBackPressed', () {
-      test('supports value comparisons', () {
-        expect(
-          WalletPersonalizeBackPressed(),
-          WalletPersonalizeBackPressed(),
-        );
-      });
-    });
-
-    group('WalletPersonalizePinConfirmed', () {
-      test('supports value comparisons', () {
-        expect(
-          const WalletPersonalizePinConfirmed(TransferState.available),
-          const WalletPersonalizePinConfirmed(TransferState.available),
-        );
-      });
-
-      test('is different when transferState is different', () {
-        expect(
-          const WalletPersonalizePinConfirmed(TransferState.available),
-          isNot(const WalletPersonalizePinConfirmed(TransferState.unavailable)),
-        );
-      });
+    test('should be different when transferState is different', () {
+      expect(
+        const WalletPersonalizePinConfirmed(TransferState.available),
+        isNot(const WalletPersonalizePinConfirmed(TransferState.unavailable)),
+      );
     });
   });
 }

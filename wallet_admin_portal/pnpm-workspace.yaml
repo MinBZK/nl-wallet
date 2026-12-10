@@ -2,18 +2,18 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
-  - minimatch@11.0.1 || 11.0.4
+  - minimatch@11.0.1 || 11.0.4 || 11.0.10
   - glob@14.0.2 || 14.0.3
   - path-scurry@3.0.0
   - '@isaacs/nonrecursive-glob-match@1.0.3'
-  - cross-spawn@7.1.0
 overrides:
   '@vitest/mocker@>=2.1.0-beta.7 <4.1.12': 4.1.12
   '@vitest/mocker@>=4.1.11 <4.1.12': 4.1.12
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   glob@>=13.0.5 <=14.0.5: 14.0.6
   glob@>=9.0.0 <=14.0.1: ^14.0.2
-  minimatch@<11.0.1: ^11.0.1
+  minimatch@<11.0.1: ^11.0.10
+  minimatch@>=11.0.6 <=11.0.9: ^11.0.10
   nanoid@<3.3.18: ^3.3.18
   tinypool@<2.1.2: ^2.1.2
   tinypool@<=2.1.0: ^2.1.1

@@ -14,7 +14,7 @@ import '../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('ScheduledNotificationsScreen simple interaction test', (tester) async {
+  testWidgets('should handle a simple interaction in ScheduledNotificationsScreen', (tester) async {
     FlutterLocalNotificationsPlatform.instance = MockFlutterLocalNotificationsPlugin();
     final mockUseCase = MockObserveOsNotificationsUseCase();
     when(mockUseCase.invoke()).thenAnswer(
@@ -52,7 +52,7 @@ void main() {
     expect(find.byType(ScheduledNotificationsScreen), findsOneWidget);
   });
 
-  testWidgets('ScheduledNotificationsScreen simple interaction test - Empty states', (tester) async {
+  testWidgets('should handle a simple interaction in ScheduledNotificationsScreen - Empty states', (tester) async {
     FlutterLocalNotificationsPlatform.instance = MockFlutterLocalNotificationsPlugin(empty: true);
     final mockUseCase = MockObserveOsNotificationsUseCase();
     when(mockUseCase.invoke()).thenAnswer((_) => const Stream.empty());

@@ -49,7 +49,7 @@ void main() {
     );
   }
 
-  testWidgets('shows child widget when config is not expired', (tester) async {
+  testWidgets('should show child widget when config is not expired', (tester) async {
     await tester.pumpWidget(
       buildTestWidget(
         isExpired: false,
@@ -63,7 +63,7 @@ void main() {
     expect(find.byType(ErrorPage), findsNothing);
   });
 
-  testWidgets('shows blocking error page and locks the wallet when config is expired', (tester) async {
+  testWidgets('should show blocking error page and locks the wallet when config is expired', (tester) async {
     await tester.pumpWidget(
       buildTestWidget(
         isExpired: true,
@@ -78,7 +78,7 @@ void main() {
     verify(mockLockWalletUseCase.invoke()).called(1);
   });
 
-  testWidgets('transitions from blocked to child on stream update', (tester) async {
+  testWidgets('should transition from blocked to child on stream update', (tester) async {
     final subject = BehaviorSubject<bool>.seeded(true);
 
     await tester.pumpWidget(
@@ -89,6 +89,7 @@ void main() {
     );
 
     await tester.pumpAndSettle();
+
     expect(find.byType(ErrorPage), findsOneWidget);
     verify(mockLockWalletUseCase.invoke()).called(1);
 

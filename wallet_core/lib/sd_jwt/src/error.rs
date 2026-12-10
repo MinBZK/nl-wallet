@@ -59,26 +59,23 @@ pub enum ClaimError {
     #[error("unexpected element: {:?}, for path: /{}", .0, .1.iter().map(ToString::to_string).join("/"))]
     UnexpectedElement(Box<ClaimValue>, Vec<ClaimPath>),
 
-    #[error("the array element for path: '{0}' cannot be found")]
-    ElementNotFoundInArray(ClaimPath),
+    #[error("claim path selects no values: {0:?}")]
+    NoMatchingClaim(Vec<ClaimPath>),
+
+    #[error("withholding unrequested array elements would shift a requested index")]
+    ArrayIndexShifted,
 
     #[error("cannot disclose empty path")]
     EmptyPath,
 
-    #[error("the referenced intermediate element for path: '{0}' cannot be found")]
-    IntermediateElementNotFound(String),
-
-    #[error("the referenced element for path: '{0}' cannot be found")]
-    ElementNotFound(String),
-
     #[error("cannot traverse object for path: {0}")]
     UnsupportedTraversalPath(ClaimPath),
 
-    #[error("no disclosure found with digest: {0}, for path: `{1:?}`")]
-    DisclosureNotFound(String, Vec<ClaimPath>),
-
     #[error("expected selective disclosability for claim `{0:?}` is `{1:?}`, but it was {2}")]
     SelectiveDisclosabilityMismatch(Vec<ClaimPath>, ClaimSelectiveDisclosureMetadata, bool),
+
+    #[error("negative array index: {0}")]
+    NegativeArrayIndex(i64),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -139,6 +136,9 @@ pub enum EncoderError {
 
     #[error("signing error: {0}")]
     Signing(#[from] JwtSignError),
+
+    #[error("negative array index: {0}")]
+    NegativeArrayIndex(i64),
 }
 
 #[derive(Debug, thiserror::Error)]

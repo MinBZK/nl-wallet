@@ -23,7 +23,7 @@ use uuid::Uuid;
 ///     }
 /// }
 #[derive(Debug, Clone, Serialize, Deserialize, Validate)]
-#[cfg_attr(feature = "mock", derive(derive_more::Into))]
+#[cfg_attr(feature = "test", derive(derive_more::Into))]
 pub struct IssuableDocument {
     pub id: Uuid,
     #[serde(flatten)]
@@ -84,7 +84,7 @@ impl IssuableDocument {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use attestation_data::attributes::Attribute;
     use attestation_types::credential_format::Format;

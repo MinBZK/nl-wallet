@@ -88,7 +88,7 @@ void main() {
       await screenMatchesGolden('pin_confirmation_in_progress.light');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics fingerOnly light - Android', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics fingerOnly - Android light', (tester) async {
       // Configure the SetupHelper with a custom value, impacting the stepper visuals.
       OnboardingHelper.initWithValue(9);
 
@@ -98,10 +98,11 @@ void main() {
           const SetupSecurityConfigureBiometrics(biometrics: Biometrics.fingerprint),
         ),
       );
+
       await screenMatchesGolden('biometrics.finger.android.light');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics fingerOnly light - iOS', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics fingerOnly - iOS light', (tester) async {
       // Configure the SetupHelper with a custom value, impacting the stepper visuals.
       OnboardingHelper.initWithValue(9);
 
@@ -118,10 +119,11 @@ void main() {
           },
         ),
       );
+
       await screenMatchesGolden('biometrics.finger.ios.light');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics faceOnly light - Android', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics faceOnly - Android light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SetupSecurityScreen().withState<SetupSecurityBloc, SetupSecurityState>(
           MockSetupSecurityBloc(),
@@ -131,7 +133,7 @@ void main() {
       await screenMatchesGolden('biometrics.face.android.light');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics faceOnly light - iOS', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics faceOnly - iOS light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -148,7 +150,7 @@ void main() {
       await screenMatchesGolden('biometrics.face.ios.light');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics some dark - Android', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics some - Android dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SetupSecurityScreen().withState<SetupSecurityBloc, SetupSecurityState>(
           MockSetupSecurityBloc(),
@@ -159,7 +161,7 @@ void main() {
       await screenMatchesGolden('biometrics.some.android.dark');
     });
 
-    testGoldens('ltc51 SetupSecurityConfigureBiometrics some dark - iOS', (tester) async {
+    testGoldens('ltc51 SetupSecurityConfigureBiometrics some - iOS dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -187,7 +189,7 @@ void main() {
       await screenMatchesGolden('completed.light');
     });
 
-    testGoldens('ltc51 SetupSecurityCompleted dark - some biometrics', (tester) async {
+    testGoldens('ltc51 SetupSecurityCompleted - some biometrics dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SetupSecurityScreen().withState<SetupSecurityBloc, SetupSecurityState>(
           MockSetupSecurityBloc(),
@@ -231,7 +233,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc51 SetupSecurityScreen shows the correct title for SetupSecuritySelectPinInProgress state', (
+    testWidgets('ltc51 should show the correct title for the SetupSecuritySelectPinInProgress state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -247,10 +249,11 @@ void main() {
 
       // Verify the title is shown
       final titleFinder = find.text(l10n.setupSecuritySelectPinPageTitle, findRichText: true);
+
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('ltc51 SetupSecurityScreen shows the correct title for SetupSecurityPinConfirmationInProgress state', (
+    testWidgets('ltc51 should show the correct title for the SetupSecurityPinConfirmationInProgress state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -266,11 +269,12 @@ void main() {
 
       // Verify the title is shown
       final titleFinder = find.text(l10n.setupSecurityConfirmationPageTitle, findRichText: true);
+
       expect(titleFinder, findsOneWidget);
     });
 
     testWidgets(
-      'ltc51 SetupSecurityScreen shows the server error for SetupSecurityError(NetworkError) hasInternet true',
+      'ltc51 should show the server error for SetupSecurityError(NetworkError) hasInternet true',
       (
         tester,
       ) async {
@@ -287,6 +291,7 @@ void main() {
 
         // Verify the 'server error' title is shown
         final noInternetHeadlineFinder = find.text(l10n.errorScreenServerHeadline, findRichText: true);
+
         expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
         // Verify the 'try again' cta is shown
@@ -299,7 +304,7 @@ void main() {
       },
     );
 
-    testWidgets('ltc51 SetupSecurityScreen shows the generic error for SetupSecurityGenericError state', (
+    testWidgets('ltc51 should show the generic error for the SetupSecurityGenericError state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -315,6 +320,7 @@ void main() {
 
       // Verify the 'something went wrong' title is shown
       final headlineFinder = find.text(l10n.errorScreenGenericHeadline, findRichText: true);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'try again' cta is shown
@@ -327,7 +333,7 @@ void main() {
     });
 
     testWidgets(
-      'ltc51 SetupSecurityScreen shows the device incompatible error for SetupSecurityDeviceIncompatibleError',
+      'ltc51 should show the device incompatible error for SetupSecurityDeviceIncompatibleError',
       (
         tester,
       ) async {
@@ -358,6 +364,7 @@ void main() {
         // Verify the 'device not supported' explanation is shown
         final headlineFinder = find.text(l10n.errorScreenDeviceIncompatibleHeadline, findRichText: true);
         final descriptionFinder = find.text(l10n.errorScreenDeviceIncompatibleDescription, findRichText: true);
+
         expect(headlineFinder, findsAtLeastNWidgets(1));
         expect(descriptionFinder, findsOneWidget);
 
@@ -368,7 +375,7 @@ void main() {
     );
 
     testWidgets(
-      'ltc51 SetupSecurityScreen shows the attestation failed error when attestation fails',
+      'ltc51 should show the attestation failed error when attestation fails',
       (
         tester,
       ) async {
@@ -399,6 +406,7 @@ void main() {
         // Verify the 'device does not work with NL Wallet' explanation is shown
         final headlineFinder = find.text(l10n.errorScreenAttestationFailedHeadline, findRichText: true);
         final descriptionFinder = find.text(l10n.errorScreenAttestationFailedDescription, findRichText: true);
+
         expect(headlineFinder, findsAtLeastNWidgets(1));
         expect(descriptionFinder, findsOneWidget);
 
@@ -413,7 +421,7 @@ void main() {
       (const SetupSecurityBiometricsSetupRequired(biometrics: Biometrics.face), BiometricsSetupRequiredDialog),
       (const SetupSecurityBiometricsLockedOut(biometrics: Biometrics.face), LockedOutDialog),
     ]) {
-      testWidgets('ltc51 SetupSecurityScreen shows $dialog for ${state.runtimeType}', (tester) async {
+      testWidgets('ltc51 should show $dialog for ${state.runtimeType}', (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const SetupSecurityScreen().withState<SetupSecurityBloc, SetupSecurityState>(
             MockSetupSecurityBloc(),

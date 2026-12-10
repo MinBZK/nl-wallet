@@ -4,7 +4,8 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
-import 'package:wallet/src/domain/usecase/pid/accept_offered_pid_usecase.dart';
+import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
+import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/feature/common/dialog/stop_digid_login_dialog.dart';
 import 'package:wallet/src/feature/renew_pid/bloc/renew_pid_bloc.dart';
 import 'package:wallet/src/feature/renew_pid/renew_pid_screen.dart';
@@ -23,7 +24,7 @@ void main() {
   final sampleCards = [WalletMockData.card, WalletMockData.altCard];
 
   group('goldens', () {
-    testGoldens('ltc66 RenewPidInitial', (tester) async {
+    testGoldens('ltc66 RenewPidInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(MockRenewPidBloc(), const RenewPidInitial()),
       );
@@ -38,23 +39,23 @@ void main() {
       await screenMatchesGolden('initial.dark');
     });
 
-    testGoldens('ltc66 RenewPidInitial - landscape', (tester) async {
+    testGoldens('ltc66 RenewPidInitial light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(MockRenewPidBloc(), const RenewPidInitial()),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('initial.landscape.light');
+      await screenMatchesGolden('initial.light.landscape');
     });
 
-    testGoldens('ltc66 RenewPidInitial - landscape', (tester) async {
+    testGoldens('ltc66 RenewPidInitial - 1.5x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(MockRenewPidBloc(), const RenewPidInitial()),
         textScaleSize: 1.5,
       );
-      await screenMatchesGolden('initial.scaled.light');
+      await screenMatchesGolden('initial.light.1_5x');
     });
 
-    testGoldens('ltc66 RenewPidLoadingDigidUrl', (tester) async {
+    testGoldens('ltc66 RenewPidLoadingDigidUrl light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -64,7 +65,7 @@ void main() {
       await screenMatchesGolden('loading_digid_url.light');
     });
 
-    testGoldens('ltc66 RenewPidAwaitingDigidAuthentication', (tester) async {
+    testGoldens('ltc66 RenewPidAwaitingDigidAuthentication light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -74,7 +75,7 @@ void main() {
       await screenMatchesGolden('awaiting_digid_authentication.light');
     });
 
-    testGoldens('ltc66 RenewPidVerifyingDigidAuthentication', (tester) async {
+    testGoldens('ltc66 RenewPidVerifyingDigidAuthentication light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -84,7 +85,42 @@ void main() {
       await screenMatchesGolden('verifying_digid_authentication.light');
     });
 
-    testGoldens('ltc66 RenewPidCheckData', (tester) async {
+    testGoldens('RenewPidConfirmPinToRetrieve light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidConfirmPinToRetrieve(),
+        ),
+        providers: [
+          RepositoryProvider<IssuePidForReviewUseCase>(create: (c) => MockIssuePidForReviewUseCase()),
+        ],
+      );
+      await screenMatchesGolden('confirm_pin_to_retrieve.light');
+    });
+
+    testGoldens('RenewPidDigidVerified light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidDigidVerified(),
+        ),
+      );
+      await screenMatchesGolden('digid_verified.light');
+    });
+
+    testGoldens('RenewPidDigidVerified dark - landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
+          MockRenewPidBloc(),
+          const RenewPidDigidVerified(),
+        ),
+        brightness: Brightness.dark,
+        surfaceSize: iphoneXSizeLandscape,
+      );
+      await screenMatchesGolden('digid_verified.dark.landscape');
+    });
+
+    testGoldens('ltc66 RenewPidCheckData light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -94,40 +130,40 @@ void main() {
       await screenMatchesGolden('check_data.light');
     });
 
-    testGoldens('ltc66 RenewPidConfirmPin', (tester) async {
+    testGoldens('ltc66 RenewPidConfirmPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
           RenewPidConfirmPin(sampleAttributes),
         ),
         providers: [
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (c) => MockAcceptOfferedPidUseCase()),
+          RepositoryProvider<CommitIssuedPidUseCase>(create: (c) => MockCommitIssuedPidUseCase()),
         ],
       );
       await screenMatchesGolden('confirm_pin.light');
     });
 
-    testGoldens('ltc66 RenewPidUpdatingCards', (tester) async {
+    testGoldens('ltc66 RenewPidUpdatingCards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
           const RenewPidUpdatingCards(),
         ),
         providers: [
-          RepositoryProvider<AcceptOfferedPidUseCase>(create: (c) => MockAcceptOfferedPidUseCase()),
+          RepositoryProvider<CommitIssuedPidUseCase>(create: (c) => MockCommitIssuedPidUseCase()),
         ],
       );
       await screenMatchesGolden('updating_cards.light');
     });
 
-    testGoldens('ltc66 RenewPidSuccess', (tester) async {
+    testGoldens('ltc66 RenewPidSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(MockRenewPidBloc(), RenewPidSuccess(sampleCards)),
       );
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('ltc66 RenewPidDigidMismatch', (tester) async {
+    testGoldens('ltc66 RenewPidDigidMismatch light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -137,7 +173,7 @@ void main() {
       await screenMatchesGolden('digid_mismatch.light');
     });
 
-    testGoldens('ltc66 RenewPidDigidLoginCancelled', (tester) async {
+    testGoldens('ltc66 RenewPidDigidLoginCancelled light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -147,14 +183,14 @@ void main() {
       await screenMatchesGolden('digid_login_cancelled.light');
     });
 
-    testGoldens('ltc66 RenewPidStopped', (tester) async {
+    testGoldens('ltc66 RenewPidStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(MockRenewPidBloc(), const RenewPidStopped()),
       );
       await screenMatchesGolden('stopped.light');
     });
 
-    testGoldens('ltc66 RenewPidNetworkError (No Internet)', (tester) async {
+    testGoldens('ltc66 RenewPidNetworkError (No Internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -164,7 +200,7 @@ void main() {
       await screenMatchesGolden('network_error.no_internet.light');
     });
 
-    testGoldens('ltc66 RenewPidNetworkError (With Internet)', (tester) async {
+    testGoldens('ltc66 RenewPidNetworkError (With Internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -174,7 +210,7 @@ void main() {
       await screenMatchesGolden('network_error.with_internet.light');
     });
 
-    testGoldens('ltc66 RenewPidGenericError', (tester) async {
+    testGoldens('ltc66 RenewPidGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -184,7 +220,7 @@ void main() {
       await screenMatchesGolden('generic_error.light');
     });
 
-    testGoldens('ltc66 RenewPidSessionExpired', (tester) async {
+    testGoldens('ltc66 RenewPidSessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
           MockRenewPidBloc(),
@@ -198,7 +234,7 @@ void main() {
   });
 
   group('dialogs', () {
-    testGoldens('ltc66 shows StopDigidLoginDialog when stopping in AwaitingDigidAuthentication', (tester) async {
+    testGoldens('ltc66 shows StopDigidLoginDialog when stopping in AwaitingDigidAuthentication light', (tester) async {
       // Set up screen with AwaitingDigidAuthentication state
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
@@ -211,6 +247,7 @@ void main() {
       // Tap the close button in the app bar (should show StopDigidLoginDialog)
       final l10n = await TestUtils.englishLocalizations;
       final buttonFinder = find.text(l10n.generalStop);
+
       expect(buttonFinder, findsOneWidget);
       await tester.tap(buttonFinder);
       await tester.pumpAndSettle();
@@ -221,7 +258,7 @@ void main() {
       await screenMatchesGolden('stop_digid_login_dialog.light');
     });
 
-    testGoldens('ltc66 shows RenewPidStopSheet when stopping in RenewPidInitial', (tester) async {
+    testGoldens('ltc66 shows RenewPidStopSheet when stopping in RenewPidInitial light', (tester) async {
       // Set up screen with Initial state
       await tester.pumpWidgetWithAppWrapper(
         const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(
@@ -233,6 +270,7 @@ void main() {
 
       // Tap the close button in the app bar (should show RenewPidStopSheet)
       final closeIconFinder = find.byTooltip('Close');
+
       expect(closeIconFinder, findsOneWidget);
       await tester.tap(closeIconFinder);
       await tester.pumpAndSettle();

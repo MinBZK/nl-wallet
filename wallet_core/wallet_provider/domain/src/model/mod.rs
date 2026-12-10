@@ -4,9 +4,9 @@ pub mod pin_policy;
 pub mod wallet_flag;
 pub mod wallet_user;
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub use self::pin_policy::mock::FailingPinPolicy;
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub use self::pin_policy::mock::TimeoutPinPolicy;
 
 #[derive(Debug, derive_more::Unwrap)]

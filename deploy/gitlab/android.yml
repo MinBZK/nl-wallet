@@ -1,8 +1,22 @@
+.android-cache:
+  cache:
+    - key: android-gradle
+      when: always
+      paths:
+        - .gradle/caches/build-cache-1
+        - .gradle/caches/modules-2
+        - .gradle/wrapper
+      policy: $CACHE_POLICY
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    GRADLE_OPTS: -Dorg.gradle.caching=true
+
 test-android:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android-emulator:${BUILD_TAG}"
   tags:
     - linux
-  rules: !reference [.default-or-merge-request, rules]
+  extends: .android-cache
+  rules: !reference [.default-or-mr-android-platform-support, rules]
   stage: test
   needs: []
   artifacts:
@@ -41,7 +55,10 @@ test-android:
 ### Android building
 .build-android-app:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
-  extends: [.sentry-env, .ruby-cache]
+  extends: .sentry-env
+  cache:
+    - !reference [.android-cache, cache]
+    - !reference [.ruby-cache, cache]
   tags:
     - linux
   stage: build
@@ -58,6 +75,8 @@ test-android:
       artifacts: false
     - job: test-android
       artifacts: false
+      # The Flutter and Rust checks cover every MR that includes this build. The emulator has narrower path rules.
+      optional: true
     - job: test-rust-compilation-android
       artifacts: false
   artifacts:
@@ -89,6 +108,7 @@ test-android:
         show_debug_options:true \
         enable_wrprc_strict_mode_toggle:"${ENABLE_WRPRC_STRICT_MODE_TOGGLE:-true}" \
         show_error_details:"${SHOW_ERROR_DETAILS:-true}" \
+        show_share_app:"${SHOW_SHARE_APP:-false}" \
         build:"$((CI_PIPELINE_IID + APP_BUILD_OFFSET))"
     # Check for unsigned build, the build.gradle supports it, but we always want signed build from the CI
     - |
@@ -113,7 +133,7 @@ test-android:
 
 build-android-app-ont:
   extends: [.env-k8s, .build-android-app]
-  rules: !reference [.default-or-merge-request-manual, rules]
+  rules: !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-android-app, needs]
     - job: build-env-ont
@@ -161,6 +181,7 @@ build-android-app-pub:
   variables:
     APP_PACKAGE_IDENTIFIER_SUFFIX: "pub"
     APP_NAME: "NL Wallet (pub)"
+    SHOW_SHARE_APP: "true"
 
 ### Android deploying
 .deploy-android-app:

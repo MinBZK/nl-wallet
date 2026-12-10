@@ -19,18 +19,16 @@ void main() {
     );
   });
 
-  group('invoke', () {
-    test('should return `showTourBanner` stream on invoke', () async {
-      when(mockTourRepository.showTourBanner).thenAnswer(
-        (_) => (() async* {
-          yield true;
-          await Future.delayed(const Duration(milliseconds: 200));
-          yield false;
-        })(),
-      );
+  test('should return `showTourBanner` stream on invoke', () async {
+    when(mockTourRepository.showTourBanner).thenAnswer(
+      (_) => (() async* {
+        yield true;
+        await pumpEventQueue();
+        yield false;
+      })(),
+    );
 
-      await expectLater(usecase.invoke(), emitsInOrder([true, false]));
-      verify(mockTourRepository.showTourBanner).called(1);
-    });
+    await expectLater(usecase.invoke(), emitsInOrder([true, false]));
+    verify(mockTourRepository.showTourBanner).called(1);
   });
 }

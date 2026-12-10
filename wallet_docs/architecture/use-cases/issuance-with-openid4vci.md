@@ -1,9 +1,8 @@
 # Issuance with OpenID4VCI
 
 We've implemented issuance with [OpenID4VCI 1.0][2] following the [High
-Assurance Interoperability Profile (HAIP)][5], with attestation preview as a
-custom addition. OpenID4VCI defines two grant flows and we use both across our
-two issuance implementations.
+Assurance Interoperability Profile (HAIP)][5]. OpenID4VCI defines two grant
+flows and we use both across our two issuance implementations.
 
 We currently have two issuance implementations: the `pid_issuer`, a specialized
 issuer specifically for Dutch [PID][1]s, which this page is about, and
@@ -64,9 +63,6 @@ sequenceDiagram
     AS->>Wallet: Token Response (access_token)
 
     Note over OS,AS: Issuance phase
-
-    Wallet->>CI: POST /previews(access_token)
-    CI->>Wallet: previews
 
     loop for every credential
         Wallet->>CI: POST Nonce Request
@@ -139,9 +135,6 @@ sequenceDiagram
 
     Note over OS,AS: Issuance phase
 
-    Wallet->>CI: POST /previews(access_token)
-    CI->>Wallet: previews
-
     loop for every credential
         Wallet->>CI: POST Nonce Request
         CI->>Wallet: c_nonce
@@ -176,12 +169,12 @@ is in play.
 
 ### The clocks
 
-| Clock                       | Flow      | Default | Where set                          | Bounds                                                                                         |
-| --------------------------- | --------- | ------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| PAR entry TTL               | auth-code | 60 s    | `PAR_TTL`                          | time between `/par` and the front-channel `/authorize`                                         |
-| State-bridge entry TTL      | auth-code | 30 min  | `STATE_BRIDGE_ENTRY_TTL`           | the whole user-agent round-trip for the login or consent page                                  |
-| State-bridge delete leeway  | auth-code | 24 h    | `STATE_BRIDGE_DELETE_LEEWAY`       | extra grace after the TTL in which an _expired_ entry stays recoverable                        |
-| Issuance session inactivity | both      | 30 min  | `SessionStoreTimeouts::expiration` | inactivity between `/token`, previews and `/credential`; also a pre-authorized code's lifetime |
+| Clock                       | Flow      | Default | Where set                          | Bounds                                                                               |
+| --------------------------- | --------- | ------- | ---------------------------------- | ------------------------------------------------------------------------------------ |
+| PAR entry TTL               | auth-code | 60 s    | `PAR_TTL`                          | time between `/par` and the front-channel `/authorize`                               |
+| State-bridge entry TTL      | auth-code | 30 min  | `STATE_BRIDGE_ENTRY_TTL`           | the whole user-agent round-trip for the login or consent page                        |
+| State-bridge delete leeway  | auth-code | 24 h    | `STATE_BRIDGE_DELETE_LEEWAY`       | extra grace after the TTL in which an _expired_ entry stays recoverable              |
+| Issuance session inactivity | both      | 30 min  | `SessionStoreTimeouts::expiration` | inactivity between `/token` and `/credential`; also a pre-authorized code's lifetime |
 
 The issuance session also has deletion timeouts (`successful_deletion`, 5 min;
 `failed_deletion`, 4 h) that govern _cleanup_ after the session is done or
@@ -207,11 +200,11 @@ front-channel browser redirect** (where the only way back to the wallet is the
   `invalid_grant` and shows a "QR code no longer valid" screen. It is a plain
   API call, so the error reaches the wallet cleanly.
 
-- **Issuance session expired mid-issuance** (both flows). The holder dwells on a
-  preview or the PIN screen past the inactivity timeout and the session is
-  cleaned up. The next `/credential` call presents an access token whose session
-  no longer exists, which maps to `invalid_token`; the wallet shows a "session
-  expired" screen. Also an API call, so it surfaces cleanly.
+- **Issuance session expired mid-issuance** (both flows). The holder dwells on
+  the PIN screen past the inactivity timeout and the session is cleaned up. The
+  next `/credential` call presents an access token whose session no longer
+  exists, which maps to `invalid_token`; the wallet shows a "session expired"
+  screen. Also an API call, so it surfaces cleanly.
 
 - **Auth-code browser dead-end** (both `pid_issuer` and `acf_demo_issuer`).
   During the front-channel round-trip — login page for the PID issuer, the local
@@ -300,7 +293,7 @@ sequenceDiagram
 [6]: https://www.rfc-editor.org/rfc/rfc9126
 [7]: https://www.rfc-editor.org/rfc/rfc7636
 [8]:
-    https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-09
+    https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-07
 [9]: https://www.rfc-editor.org/rfc/rfc9449
 [10]:
     https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#name-nonce-endpoint

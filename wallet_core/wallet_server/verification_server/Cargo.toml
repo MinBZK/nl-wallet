@@ -31,13 +31,11 @@ required-features = ["integration_test"]
 # Allow the disclosure return URL to use "http://".
 allow_insecure_url = ["openid4vc/allow_insecure_url"]
 test = [
-    "attestation_data/example_credential_payloads",
-    "attestation_data/mock",
-    "attestation_types/test_pid_constants",
+    "attestation_data/test",
+    "attestation_types/test",
     "chrono/now",
-    "crypto/examples",
-    "crypto/mock",
-    "dcql/mock",
+    "crypto/test",
+    "dcql/test",
     "dep:http",
     "dep:itertools",
     "dep:parking_lot",
@@ -48,13 +46,12 @@ test = [
     "dep:serde_qs",
     "dep:ssri",
     "dep:url",
-    "mdoc/mock_example_constructors",
-    "openid4vc/mock",
+    "mdoc/test",
     "openid4vc/test",
     "server_utils/parsed_key_pair_conversion",
-    "token_status_list/mock",
+    "token_status_list/test",
     "tokio/macros",
-    "utils/mock_time",
+    "utils/test",
 ]
 # Include and run integration tests that depend on an external PostgreSQL database
 db_test = []

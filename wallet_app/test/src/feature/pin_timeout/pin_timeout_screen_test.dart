@@ -20,7 +20,7 @@ void main() {
           },
         ),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc48 PinTimeoutScreen light - landscape', (tester) async {
@@ -33,7 +33,7 @@ void main() {
         ),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('light.landscape');
+      await screenMatchesGolden('default.light.landscape');
     });
 
     testGoldens('ltc48 PinTimeoutScreen dark', (tester) async {
@@ -46,12 +46,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc48 verify PinTimeoutScreen renders expected text', (tester) async {
+    testWidgets('ltc48 should render the expected text in PinTimeoutScreen', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinTimeoutScreen(
           expiryTime: clock.now().add(const Duration(seconds: 5)),
@@ -66,7 +66,7 @@ void main() {
       expect(ctaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc48 verify onExpire is called', (tester) async {
+    testWidgets('ltc48 should call onExpire', (tester) async {
       bool isCalled = false;
 
       // Provide an expiryTime in the past, causing the callback to trigger asap
@@ -87,14 +87,15 @@ void main() {
   });
 
   group('PinTimeoutScreenArgument', () {
-    test('getArgument is (de)serializable through the getArgument method', () {
+    test('should (de)serialize the argument through the getArgument method', () {
       final expiry = DateTime(2020);
       final input = PinTimeoutScreenArgument(expiryTime: expiry);
       final result = PinTimeoutScreen.getArgument(RouteSettings(arguments: input.toMap()));
+
       expect(result, input);
     });
 
-    test('getArgument throws for invalid input', () {
+    test('should throw on getArgument for invalid input', () {
       expect(() => PinTimeoutScreen.getArgument(const RouteSettings(arguments: 1)), throwsA(isA<UnsupportedError>()));
     });
   });

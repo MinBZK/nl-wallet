@@ -21,6 +21,8 @@ class SetupMockedWalletUseCaseImpl extends SetupMockedWalletUseCase {
     await _walletRepository.createWallet('000000');
 
     // Add cards + history
-    await _pidRepository.acceptIssuance('000000');
+    await _pidRepository.getPidIssuanceUrl();
+    await _pidRepository.issuePidForReview('000000');
+    await _pidRepository.commitIssuedPid('000000');
   }
 }

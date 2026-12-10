@@ -58,7 +58,7 @@ void main() {
     );
   }
 
-  testWidgets('shows child widget when not in maintenance', (tester) async {
+  testWidgets('should show child widget when not in maintenance', (tester) async {
     await tester.pumpWidget(
       buildTestWidget(
         maintenanceState: const MaintenanceState.noMaintenance(),
@@ -72,7 +72,7 @@ void main() {
     expect(find.byType(MaintenanceScreen), findsNothing);
   });
 
-  testWidgets('shows maintenance screen when in maintenance window', (tester) async {
+  testWidgets('should show maintenance screen when in maintenance window', (tester) async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -97,7 +97,7 @@ void main() {
     );
   });
 
-  testWidgets('shows maintenance screen when maintenance window starts now', (tester) async {
+  testWidgets('should show maintenance screen when maintenance window starts now', (tester) async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -121,7 +121,7 @@ void main() {
     );
   });
 
-  testWidgets('shows child when not in maintenance state', (tester) async {
+  testWidgets('should show child when not in maintenance state', (tester) async {
     await tester.pumpWidget(
       buildTestWidget(
         maintenanceState: const MaintenanceState.noMaintenance(),
@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Child Widget'), findsOneWidget);
   });
 
-  testWidgets('transitions from maintenance to child on stream update', (tester) async {
+  testWidgets('should transition from maintenance to child on stream update', (tester) async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -168,7 +168,7 @@ void main() {
     );
   });
 
-  testWidgets('locks wallet when entering maintenance mode', (tester) async {
+  testWidgets('should lock the wallet when entering maintenance mode', (tester) async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {

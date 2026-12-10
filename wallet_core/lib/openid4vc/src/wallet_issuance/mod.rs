@@ -7,7 +7,7 @@ mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock;
 
 use std::collections::HashMap;
@@ -16,7 +16,6 @@ use std::num::NonZeroU8;
 use std::num::NonZeroUsize;
 
 use attestation_data::attributes::AttributesError;
-use attestation_data::credential_payload::CredentialContents;
 use attestation_data::credential_payload::CredentialPayloadFromMdocError;
 use attestation_data::credential_payload::CredentialPayloadFromSdJwtError;
 use attestation_data::metadata::AttestationClaims;
@@ -37,6 +36,7 @@ use jwe::error::JweJsonEncryptionError;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
 use jwt::error::JwtX5cVerifyError;
+use language_tags::LanguageTag;
 use oauth::dpop::DpopError;
 use oauth::dpop::DpopNonceInvalid;
 use oauth::errors::RemoteErrorResponse;
@@ -55,7 +55,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
 use utils::generator::Generator;
-use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use wscd::issuance::IssuanceWscd;
 use wscd::payload::key_attestation::KeyAttestationVerificationError;
@@ -71,7 +70,6 @@ use crate::client_auth::ClientAttestationChallengeError;
 use crate::client_auth::ClientAttestationChallengeMechanismError;
 use crate::client_auth::ClientAttestationMetadataError;
 use crate::errors::CredentialErrorCode;
-use crate::errors::CredentialPreviewErrorCode;
 use crate::errors::VciTokenErrorCode;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::CredentialMetadata;
@@ -124,13 +122,6 @@ pub enum WalletIssuanceError {
     #[category(pd)]
     CredentialRequestEncryption(#[source] JweJsonEncryptionError),
 
-    #[error("mismatch between issued and previewed credential, issued: {actual:?} , previewed: {expected:?}")]
-    #[category(pd)]
-    IssuedCredentialMismatch {
-        actual: Box<CredentialContents>,
-        expected: Box<CredentialContents>,
-    },
-
     #[error("mdoc verification failed: {0}")]
     MdocVerification(#[source] mdoc::Error),
 
@@ -168,14 +159,6 @@ pub enum WalletIssuanceError {
     #[error("pre-authorized code is no longer valid: it has expired or was already used")]
     #[category(expected)]
     PreAuthorizedCodeExpired,
-
-    #[error("could not retrieve credential preview from issuer: {0:?}")]
-    #[category(expected)]
-    CredentialPreviewHttp(#[source] reqwest::Error),
-
-    #[error("retrieving credential preview from issuer reported an error: {0:?}")]
-    #[category(pd)]
-    CredentialPreview(Box<RemoteErrorResponse<CredentialPreviewErrorCode>>),
 
     #[error("could not retrieve type metadata from issuer: {0:?}")]
     #[category(expected)]
@@ -237,9 +220,9 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     DeferredIssuanceUnsupported,
 
-    #[error("credential preview with mdoc format has credential configuration with SD-JWT VC Type Metadata")]
+    #[error("credential with mdoc format has credential configuration with SD-JWT VC Type Metadata")]
     #[category(impossible)]
-    MdocPreviewWithSdJwtVcTypeMetadata,
+    MdocWithSdJwtVcTypeMetadata,
 
     #[error("received credential response: {actual}, expected type {expected}")]
     #[category(pd)]
@@ -403,33 +386,6 @@ pub enum WalletIssuanceError {
     #[error("error converting SD-JWT to a CredentialPayload: {0}")]
     SdJwtCredentialPayloadError(#[from] CredentialPayloadFromSdJwtError),
 
-    #[error(
-        "the received credential preview is missing credentials the issuer offered: {}",
-        .0.iter()
-            .map(|(config_id, credential_id, format)| {
-                format!(
-                    "config id: \"{}\"{} format: {}",
-                    config_id,
-                    credential_id.as_ref().map(|id| format!(" credential_id: \"{id}\"")).unwrap_or_default(),
-                    format
-                )
-            })
-            .join(", ")
-    )]
-    #[category(pd)]
-    PreviewMissingCredentials(HashSet<(CredentialConfigurationId, Option<CredentialId>, Format)>),
-
-    #[error(
-        "the received credential preview contains more credentials than the issuer offered: {}",
-        .0.iter()
-            .map(|(config_id, credential_id, format)| {
-                format!("config id: \"{config_id}\" credential id: \"{credential_id}\" format: {format}")
-            })
-            .join(", ")
-    )]
-    #[category(pd)]
-    PreviewExcessCredentials(Vec<(CredentialConfigurationId, CredentialId, Format)>),
-
     #[error("missing query in credential offer URI")]
     #[category(critical)]
     MissingCredentialOfferQuery,
@@ -503,23 +459,6 @@ impl AttestationClaims for OfferedCredentialMetadata {
     }
 }
 
-/// The preview of a credential offered by the issuer, together with the metadata of its Credential Configuration. The
-/// `format` is that of the Credential Configuration and is checked against the format of the received credential
-/// preview.
-#[derive(Debug, Clone, Copy)]
-pub struct OfferedCredentialPreview<'a> {
-    pub format: Format,
-    pub credential_payload: &'a CredentialContents,
-    pub metadata: &'a OfferedCredentialMetadata,
-}
-
-impl OfferedCredentialPreview<'_> {
-    /// The combination of the format and the attestation type of the offered credential.
-    pub fn credential_kind(&self) -> CredentialKindRef<'_> {
-        CredentialKindRef::new(self.format, self.credential_payload.attestation_type.as_ref())
-    }
-}
-
 /// Allows selection of specific credential kinds (i.e. combinations of format and attestation type) at the start of
 /// issuance. If the `CredentialSelection::ByCredentialKind` variant is used, issuance will fail if the issuer offers
 /// none of the credential kinds. If some of them match, issuance will proceed with those matched credential
@@ -541,22 +480,39 @@ pub trait IssuanceDiscovery {
     type Authorization: AuthorizationSession<Issuance = Self::Issuance>;
     type Issuance: IssuanceSession;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then either returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow (if the Credential
-    /// Offer resolves to an Authorization Code flow) or immediately returns an [`IssuanceSession`] that the caller can
-    /// use to request issued credentials (if the Credential Offer contains a Pre-Authorized Code).
+    /// Starts a new credential issuance flow by taking the following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It returns either:
+    ///
+    /// - An [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow, if the
+    ///   Credential Offer resolves to an Authorization Code flow.
+    /// - An [`IssuanceSession`] that the caller can use to request issued credentials, if the Credential Offer contains
+    ///   a Pre-Authorized Code.
     async fn start<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
     ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow. If the credential
-    /// offer contains a Pre-Authorized code, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Authorization Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents. It does not pass the UI language while doing
+    ///   this, as this information would only be relevant for a Credential Offer using the Pre-Authorized Code Flow.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow.
+    /// If the credential offer contains a Pre-Authorized code, this returns an error.
     async fn start_authorization_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
@@ -566,12 +522,20 @@ pub trait IssuanceDiscovery {
     where
         W: WiaClient;
 
-    /// Parses the Credential Offer from the redirect URI, fetches issuer and OAuth metadata and then returns an
-    /// [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential Offer resolves to
-    /// an Authorization Code flow, this returns an error.
+    /// Starts a new credential issuance flow that is expected to be the Pre-Authorized Code flow, by taking the
+    /// following steps:
+    ///
+    /// - Parse the Credential Offer from the redirect URI.
+    /// - If the Credential Offer is by reference, fetch its contents while passing the UI language in the
+    ///   `Accept-Language` header.
+    /// - Fetch issuer and OAuth metadata.
+    ///
+    /// It then returns an [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential
+    /// Offer resolves to an Authorization Code flow, this returns an error.
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
+        ui_language: LanguageTag,
     ) -> Result<Self::Issuance, WalletIssuanceError>
     where
         W: WiaClient;
@@ -601,8 +565,8 @@ pub trait AuthorizationSession {
     /// Returns the data needed to resume the authorization code flow after an app restart.
     fn persist(&self) -> Self::Persisted;
 
-    /// Exchanges the authorization code in `received_redirect_uri` for an access token and
-    /// credential previews, returning an [`IssuanceSession`].
+    /// Exchanges the authorization code in `received_redirect_uri` for an access token, returning an
+    /// [`IssuanceSession`].
     async fn start_issuance(
         self,
         received_redirect_uri: &Url,
@@ -620,9 +584,6 @@ pub struct AcceptIssuanceTrustAnchors<'a> {
 pub trait IssuanceSession {
     /// Accept all of the credentials the issuer offered. Cap the amount of copies of each credential the issuer offers
     /// to `max_copy_count`.
-    ///
-    /// If the issuer provides previews, the credentials are returned in the same order as the previews returned by
-    /// [`Self::credential_previews`]. If not, the order of the credentials is not relevant.
     async fn accept_issuance<'a, W, G>(
         &mut self,
         max_copy_count: NonZeroU8,
@@ -633,9 +594,6 @@ pub trait IssuanceSession {
     where
         W: IssuanceWscd,
         G: Generator<DateTime<Utc>>;
-
-    /// Returns the credential previews with their metadata, or `None` if the issuer does not provide previews.
-    fn credential_previews(&self) -> Option<impl NonEmptyIterator<Item = OfferedCredentialPreview<'_>>>;
 
     fn issuer_registration(&self) -> &IssuerRegistration;
 }

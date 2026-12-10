@@ -11,33 +11,31 @@ void main() {
     formatter = CardStatusMetadataWalletItemFormatter();
   });
 
-  group('show', () {
-    test('returns true for validSoon status', () {
-      expect(formatter.show(CardStatusValidSoon(validFrom: mockDateTime)), true);
-    });
+  test('should return true for validSoon status', () {
+    expect(formatter.show(CardStatusValidSoon(validFrom: mockDateTime)), true);
+  });
 
-    test('returns false for valid status', () {
-      expect(formatter.show(CardStatusValid(validUntil: mockDateTime)), false);
-    });
+  test('should return false for valid status', () {
+    expect(formatter.show(CardStatusValid(validUntil: mockDateTime)), false);
+  });
 
-    test('returns true for expiresSoon status', () {
-      expect(formatter.show(CardStatusExpiresSoon(validUntil: mockDateTime)), true);
-    });
+  test('should return true for expiresSoon status', () {
+    expect(formatter.show(CardStatusExpiresSoon(validUntil: mockDateTime)), true);
+  });
 
-    test('returns true for expired status', () {
-      expect(formatter.show(CardStatusExpired(validUntil: mockDateTime)), true);
-    });
+  test('should return true for expired status', () {
+    expect(formatter.show(CardStatusExpired(validUntil: mockDateTime)), true);
+  });
 
-    test('returns true for revoked status', () {
-      expect(formatter.show(const CardStatusRevoked()), true);
-    });
+  test('should return true for revoked status', () {
+    expect(formatter.show(const CardStatusRevoked()), true);
+  });
 
-    test('returns true for corrupted status', () {
-      expect(formatter.show(const CardStatusCorrupted()), true);
-    });
+  test('should return true for corrupted status', () {
+    expect(formatter.show(const CardStatusCorrupted()), true);
+  });
 
-    test('returns true for undetermined status', () {
-      expect(formatter.show(const CardStatusUndetermined()), true);
-    });
+  test('should return true for undetermined status', () {
+    expect(formatter.show(const CardStatusUndetermined()), true);
   });
 }

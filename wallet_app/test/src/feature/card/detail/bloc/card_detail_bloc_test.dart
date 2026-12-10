@@ -17,53 +17,53 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, null),
     verify: (bloc) => expect(bloc.state, CardDetailInitial()),
   );
 
   blocTest(
-    'verify loading state with preloaded card',
+    'should emit the loading state with preloaded card',
     build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.card),
     verify: (bloc) => expect(bloc.state, CardDetailLoadInProgress(card: WalletMockData.card)),
   );
 
   blocTest(
-    'verify loading state without preloaded card',
+    'should emit the loading state without preloaded card',
     build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, null),
     act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () => [const CardDetailLoadInProgress()],
   );
 
   blocTest(
-    'verify loading state with mismatched preloaded card',
+    'should emit the loading state with mismatched preloaded card',
     build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.altCard),
     act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () => [const CardDetailLoadInProgress()],
   );
 
   blocTest(
-    'verify success state with preloaded card',
-    build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.card),
-    act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
+    'should emit the success state with preloaded card',
     setUp: () {
       when(checkIsPidUseCase.invoke(any)).thenAnswer((_) async => const Result.success(false));
       when(
         observeWalletCardDetailUseCase.invoke(WalletMockData.card.attestationId),
       ).thenAnswer((_) => Stream.value(WalletMockData.cardDetail));
     },
+    build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.card),
+    act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () => [CardDetailLoadSuccess(WalletMockData.cardDetail)],
   );
 
   blocTest(
-    'verify error state with preloaded card',
-    build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.card),
-    act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
+    'should emit the error state with preloaded card',
     setUp: () {
       when(
         observeWalletCardDetailUseCase.invoke(WalletMockData.card.attestationId),
       ).thenAnswer((_) => Stream.error('Failed to load card details'));
     },
+    build: () => CardDetailBloc(observeWalletCardDetailUseCase, checkIsPidUseCase, WalletMockData.card),
+    act: (bloc) => bloc.add(CardDetailLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () => [CardDetailLoadFailure(WalletMockData.card.attestationId!)],
   );
 }

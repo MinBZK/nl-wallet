@@ -9,7 +9,7 @@ import '../../../pin/bloc/pin_bloc.dart';
 import '../../../pin/pin_page.dart';
 import '../wallet_personalize_setup_pin_handler.dart';
 
-/// Asks for the PIN to retrieve the pid from an issuer that does not provide previews.
+/// Asks for the PIN to retrieve the pid.
 class WalletPersonalizeConfirmPinToRetrievePage extends StatelessWidget {
   final OnPinValidatedCallback<List<Attribute>> onPidRetrieved;
 

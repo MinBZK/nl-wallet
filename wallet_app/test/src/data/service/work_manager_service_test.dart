@@ -32,11 +32,11 @@ void main() {
     ).thenAnswer((_) async => {});
   });
 
-  test('WorkManagerService initializes Workmanager and registers periodic task', () async {
+  test('should initialize Workmanager and register a periodic task', () async {
     WorkManagerService(mockWorkmanager);
 
     // Await async constructor initialization
-    await Future.delayed(Duration.zero);
+    await pumpEventQueue();
 
     verify(mockWorkmanager.initialize(callbackDispatcher)).called(1);
     verify(
@@ -53,14 +53,14 @@ void main() {
   });
 
   group('static', () {
-    test('executeTask unsupported task', () async {
+    test('should not execute an unsupported task on executeTask', () async {
       final success = await executeTask('random_task_id', {});
 
       // Unsupported task should shortcut to reporting it completed.
       expect(success, isTrue);
     });
 
-    test('executeTask supported task', () async {
+    test('should execute a supported task on executeTask', () async {
       final success = await executeTask(kBackgroundSyncTask, {});
 
       // Supported task (which fails to execute) should report it failed, triggering reschedule.
@@ -68,7 +68,7 @@ void main() {
       expect(success, isFalse);
     });
 
-    test('resolveAndroidDetails resolves the expected details', () async {
+    test('should resolve the expected details on resolveAndroidDetails', () async {
       final result = resolveAndroidDetails(MockActiveLocaleProvider(), .cardUpdates);
 
       expect(result, isNotNull);

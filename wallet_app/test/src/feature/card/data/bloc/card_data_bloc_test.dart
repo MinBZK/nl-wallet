@@ -9,21 +9,19 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late ObserveWalletCardUseCase usecase;
-  late CardDataBloc bloc;
 
   setUp(() {
     usecase = MockObserveWalletCardUseCase();
-    bloc = CardDataBloc(usecase);
   });
 
   blocTest<CardDataBloc, CardDataState>(
-    'bloc emits loading followed by the requested card',
-    build: () => bloc,
+    'should emit loading followed by the requested card',
     setUp: () {
       when(usecase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
         (_) => Stream.value(WalletMockData.card),
       );
     },
+    build: () => CardDataBloc(usecase),
     act: (bloc) async => bloc.add(CardDataLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () async => [
       const CardDataLoadInProgress(),
@@ -32,13 +30,13 @@ void main() {
   );
 
   blocTest<CardDataBloc, CardDataState>(
-    "bloc emits failure when card can't be loaded",
-    build: () => bloc,
+    "should emit failure when the card can't be loaded",
     setUp: () {
       when(usecase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
         (_) => Stream.error('no card'),
       );
     },
+    build: () => CardDataBloc(usecase),
     act: (bloc) async => bloc.add(CardDataLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () async => [const CardDataLoadInProgress(), const CardDataLoadFailure()],
   );

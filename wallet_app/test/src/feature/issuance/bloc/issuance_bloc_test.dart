@@ -4,8 +4,6 @@ import 'package:mockito/mockito.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/domain/model/disclosure/disclose_card_request.dart';
 import 'package:wallet/src/domain/model/disclosure/disclosure_session_type.dart';
-import 'package:wallet/src/domain/model/issuance/continue_issuance_result.dart';
-import 'package:wallet/src/domain/model/issuance/disclose_for_issuance_result.dart';
 import 'package:wallet/src/domain/model/issuance/start_issuance_result.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/model/result/result.dart';
@@ -21,8 +19,6 @@ final _kDefaultReadyToDiscloseResponse = StartIssuanceReadyToDisclose(
   cardRequests: [WalletMockData.discloseCardRequestMultiCard],
   requestPurpose: {},
 );
-
-const _kBlockProcessDelay = Duration(milliseconds: 50);
 
 void main() {
   final MockStartIssuanceUseCase startIssuanceUseCase = MockStartIssuanceUseCase();
@@ -42,17 +38,17 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify initial state',
+    'ltc5 should have the initial state',
     build: createBloc,
     verify: (bloc) => expect(bloc.state, const IssuanceInitial()),
   );
 
   blocTest(
-    'ltc5 IssuanceGenericError is emitted when issuance can not be initiated',
-    build: () => createBloc(isRefreshFlow: true),
+    'ltc5 should emit IssuanceGenericError when issuance can not be initiated',
     setUp: () => when(
       startIssuanceUseCase.invoke(any, type: anyNamed('type')),
     ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
+    build: () => createBloc(isRefreshFlow: true),
     act: (bloc) => bloc.add(const IssuanceSessionStarted('https://example.org')),
     expect: () => [
       isA<IssuanceLoadInProgress>(),
@@ -61,8 +57,7 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify happy path - cross device',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should complete the happy path - cross device',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(
@@ -74,103 +69,109 @@ void main() {
           ),
         ),
       );
+      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([WalletMockData.altCard])));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.altCard]));
-      bloc.add(const IssuancePinForIssuanceConfirmed());
-      await Future.delayed(_kBlockProcessDelay);
+      bloc.add(IssuancePinForDisclosureConfirmed(cards: [WalletMockData.altCard]));
+      await pumpEventQueue();
+      bloc.add(const IssuanceRetrievedCardsApproved());
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),
       isA<IssuanceProvidePinForDisclosure>(),
       isA<IssuanceLoadInProgress>(),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
+      IssuanceReviewRetrievedCards(cards: [WalletMockData.altCard]),
       isA<IssuanceLoadInProgress>(),
       isA<IssuanceCompleted>().having((it) => it.addedCards, 'added cards should match', [WalletMockData.altCard]),
     ],
+    verify: (_) => verify(commitIssuedCardsUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'ltc5 verify happy path - same device',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should complete the happy path - same device',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
+      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([WalletMockData.altCard])));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.altCard]));
-      bloc.add(const IssuancePinForIssuanceConfirmed());
-      await Future.delayed(_kBlockProcessDelay);
+      bloc.add(IssuancePinForDisclosureConfirmed(cards: [WalletMockData.altCard]));
+      await pumpEventQueue();
+      bloc.add(const IssuanceRetrievedCardsApproved());
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),
       isA<IssuanceProvidePinForDisclosure>(),
       isA<IssuanceLoadInProgress>(),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
+      IssuanceReviewRetrievedCards(cards: [WalletMockData.altCard]),
       isA<IssuanceLoadInProgress>(),
       isA<IssuanceCompleted>().having((it) => it.addedCards, 'added cards should match', [WalletMockData.altCard]),
     ],
+    verify: (_) => verify(commitIssuedCardsUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'ltc5 verify happy path - pre-authorized offer',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should complete the happy path - pre-authorized offer',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(
-          StartIssuancePreAuthorizedOffer([WalletMockData.card]),
-        ),
+        (_) async => Result.success(StartIssuanceAuthorized(issuer: WalletMockData.organization)),
       );
+      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.card]));
-      bloc.add(const IssuancePinForIssuanceConfirmed());
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
+      bloc.add(const IssuanceIssuerApproved());
+      bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
+      await pumpEventQueue();
+      bloc.add(const IssuanceRetrievedCardsApproved());
+      await pumpEventQueue();
     },
     expect: () => [
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
+      IssuanceConfirmIssuer(organization: WalletMockData.organization),
+      IssuanceProvidePinToRetrieveCards(organization: WalletMockData.organization),
       isA<IssuanceLoadInProgress>(),
-      isA<IssuanceCompleted>().having((it) => it.addedCards, 'added cards should match', [WalletMockData.card]),
+      IssuanceReviewRetrievedCards(cards: [WalletMockData.card]),
+      isA<IssuanceLoadInProgress>(),
+      IssuanceCompleted(addedCards: [WalletMockData.card]),
     ],
+    verify: (_) => verify(commitIssuedCardsUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'ltc5 verify happy path - authorization required',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should complete the happy path - authorization required',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => const Result.success(
           StartIssuanceAuthorizationRequired('https://example.org/auth'),
         ),
       );
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuancePreviews([WalletMockData.card])),
-      );
+      when(continueIssuanceUseCase.invoke(any)).thenAnswer((_) async => Result.success(WalletMockData.organization));
+      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.card]));
-      bloc.add(const IssuancePinForIssuanceConfirmed());
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
+      bloc.add(const IssuanceIssuerApproved());
+      bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
+      await pumpEventQueue();
+      bloc.add(const IssuanceRetrievedCardsApproved());
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceAuthenticateWithIssuer>().having(
@@ -178,32 +179,6 @@ void main() {
         'auth url should match',
         'https://example.org/auth',
       ),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
-      isA<IssuanceLoadInProgress>(),
-      isA<IssuanceCompleted>().having((it) => it.addedCards, 'added cards should match', [WalletMockData.card]),
-    ],
-  );
-
-  blocTest(
-    'verify happy path - pre-authorized offer without previews',
-    build: () => createBloc(isRefreshFlow: false),
-    setUp: () {
-      when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(StartIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
-      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
-    },
-    act: (bloc) async {
-      bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceIssuerApproved());
-      bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceRetrievedCardsApproved());
-      await Future.delayed(_kBlockProcessDelay);
-    },
-    expect: () => [
       IssuanceConfirmIssuer(organization: WalletMockData.organization),
       IssuanceProvidePinToRetrieveCards(organization: WalletMockData.organization),
       isA<IssuanceLoadInProgress>(),
@@ -215,80 +190,17 @@ void main() {
   );
 
   blocTest(
-    'verify happy path - authorization required without previews',
-    build: () => createBloc(isRefreshFlow: false),
+    'should emit IssuanceNoCardsRetrieved when no cards are retrieved after the pin',
     setUp: () {
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
-      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
+      when(continueIssuanceUseCase.invoke(any)).thenAnswer((_) async => Result.success(WalletMockData.organization));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceIssuerApproved());
-      bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceRetrievedCardsApproved());
-      await Future.delayed(_kBlockProcessDelay);
-    },
-    expect: () => [
-      IssuanceConfirmIssuer(organization: WalletMockData.organization),
-      IssuanceProvidePinToRetrieveCards(organization: WalletMockData.organization),
-      isA<IssuanceLoadInProgress>(),
-      IssuanceReviewRetrievedCards(cards: [WalletMockData.card]),
-      isA<IssuanceLoadInProgress>(),
-      IssuanceCompleted(addedCards: [WalletMockData.card]),
-    ],
-  );
-
-  blocTest(
-    'verify happy path - disclosure based issuance without previews',
-    build: () => createBloc(isRefreshFlow: false),
-    setUp: () {
-      when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
-      );
-      when(commitIssuedCardsUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
-    },
-    act: (bloc) async {
-      bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(
-        IssuancePinForDisclosureConfirmed(
-          result: DiscloseForIssuanceResult.issuedForReview([WalletMockData.card]),
-        ),
-      );
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceRetrievedCardsApproved());
-      await Future.delayed(_kBlockProcessDelay);
-    },
-    expect: () => [
-      isA<IssuanceCheckOrganization>(),
-      isA<IssuanceProvidePinForDisclosure>(),
-      isA<IssuanceLoadInProgress>(),
-      IssuanceReviewRetrievedCards(cards: [WalletMockData.card]),
-      isA<IssuanceLoadInProgress>(),
-      IssuanceCompleted(addedCards: [WalletMockData.card]),
-    ],
-    verify: (_) => verify(commitIssuedCardsUseCase.invoke()).called(1),
-  );
-
-  blocTest(
-    'verify no cards retrieved after pin without previews',
-    build: () => createBloc(isRefreshFlow: false),
-    setUp: () {
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
-    },
-    act: (bloc) async {
-      bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceIssuerApproved());
       bloc.add(const IssuancePinToRetrieveCardsConfirmed(cards: []));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
     },
     expect: () => [
       IssuanceConfirmIssuer(organization: WalletMockData.organization),
@@ -299,62 +211,56 @@ void main() {
   );
 
   blocTest(
-    'verify error while storing the retrieved cards',
-    build: () => createBloc(isRefreshFlow: false),
+    'should emit an error when storing the retrieved cards fails',
     setUp: () {
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
+      when(continueIssuanceUseCase.invoke(any)).thenAnswer((_) async => Result.success(WalletMockData.organization));
       when(commitIssuedCardsUseCase.invoke()).thenAnswer(
         (_) async => const Result.error(GenericError('', sourceError: 'test')),
       );
       when(cancelSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceIssuerApproved());
       bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceRetrievedCardsApproved());
     },
-    skip: 5,
     expect: () => [isA<IssuanceError>()],
+    skip: 5,
   );
 
   blocTest(
-    'verify stopping while reviewing the retrieved cards cancels the session',
-    build: () => createBloc(isRefreshFlow: false),
+    'should cancel the session when stopping while reviewing the retrieved cards',
     setUp: () {
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
+      when(continueIssuanceUseCase.invoke(any)).thenAnswer((_) async => Result.success(WalletMockData.organization));
       when(cancelSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceIssuerApproved());
       bloc.add(IssuancePinToRetrieveCardsConfirmed(cards: [WalletMockData.card]));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceStopRequested());
     },
-    skip: 4,
     expect: () => [isA<IssuanceStopped>()],
     verify: (_) => verifyNever(commitIssuedCardsUseCase.invoke()),
+    skip: 4,
   );
 
   blocTest(
-    'verify back press from pin without previews returns to confirming the issuer',
-    build: () => createBloc(isRefreshFlow: false),
+    'should return to IssuanceConfirmIssuer when pressing back on the pin',
     setUp: () {
-      when(continueIssuanceUseCase.invoke(any)).thenAnswer(
-        (_) async => Result.success(ContinueIssuanceNoPreviews(issuer: WalletMockData.organization)),
-      );
+      when(continueIssuanceUseCase.invoke(any)).thenAnswer((_) async => Result.success(WalletMockData.organization));
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceIssuerApproved());
       bloc.add(const IssuanceBackPressed());
     },
@@ -366,8 +272,7 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify authorization failed',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle authorization failed',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => const Result.success(
@@ -378,11 +283,12 @@ void main() {
         (_) async => const Result.error(GenericError('auth failed', sourceError: 'test')),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceSessionContinued('https://example.org/callback'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceAuthenticateWithIssuer>(),
@@ -392,8 +298,7 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify missing attributes path',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle the missing attributes path',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(
@@ -405,6 +310,7 @@ void main() {
         ),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async => bloc.add(const IssuanceSessionStarted('https://example.org')),
     expect: () => [
       isA<IssuanceMissingAttributes>().having(
@@ -416,20 +322,20 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify IssuanceNoCardsRetrieved is emitted when pin disclosure does not result in cards',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should emit IssuanceNoCardsRetrieved when pin disclosure does not result in cards',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([])));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
+      bloc.add(const IssuancePinForDisclosureConfirmed(cards: []));
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),
@@ -440,16 +346,16 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify back press from confirm pin for disclosure',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle back press from confirm pin for disclosure',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
       bloc.add(const IssuanceBackPressed());
     },
@@ -461,40 +367,13 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify back press from confirm pin for issuance',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle the decline sharing attributes to organization path',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
-    act: (bloc) async {
-      bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([WalletMockData.altCard])));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.altCard]));
-      bloc.add(const IssuanceBackPressed());
-    },
-    expect: () => [
-      isA<IssuanceCheckOrganization>(),
-      isA<IssuanceProvidePinForDisclosure>(),
-      isA<IssuanceLoadInProgress>(),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
-      isA<IssuanceReviewCards>(),
-    ],
-  );
-
-  blocTest(
-    'ltc5 verify decline sharing attributes to organization path',
     build: () => createBloc(isRefreshFlow: false),
-    setUp: () {
-      when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
-      );
-    },
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
       bloc.add(const IssuanceShareRequestedAttributesDeclined());
@@ -506,16 +385,16 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify disclosure failed with network error path',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle the disclosure failed with network error path',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
       bloc.add(const IssuanceConfirmPinFailed(error: NetworkError(hasInternet: true, sourceError: 'test')));
     },
@@ -528,29 +407,23 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify issuance failed with generic error path',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle the issuance failed with generic error path',
     setUp: () {
       clearInteractions(cancelSessionUseCase);
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
+        (_) async => Result.success(StartIssuanceAuthorized(issuer: WalletMockData.organization)),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([WalletMockData.altCard])));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(IssuanceApproveCards(cards: [WalletMockData.altCard]));
+      await pumpEventQueue();
+      bloc.add(const IssuanceIssuerApproved());
       bloc.add(const IssuanceConfirmPinFailed(error: NetworkError(hasInternet: true, sourceError: 'test')));
     },
     expect: () => [
-      isA<IssuanceCheckOrganization>(),
-      isA<IssuanceProvidePinForDisclosure>(),
-      isA<IssuanceLoadInProgress>(),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceProvidePinForIssuance>(),
+      isA<IssuanceConfirmIssuer>(),
+      isA<IssuanceProvidePinToRetrieveCards>(),
       isA<IssuanceLoadInProgress>(),
       isA<IssuanceError>().having((it) => it.error, 'Network', isA<NetworkError>()),
     ],
@@ -561,24 +434,24 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify path that contains a session error when trying to continue issuance',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should handle a session error when trying to continue issuance',
     setUp: () {
       clearInteractions(cancelSessionUseCase);
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
       bloc.add(
         const IssuanceConfirmPinFailed(
           error: SessionError(state: SessionState.expired, sourceError: 'test'),
         ),
       );
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),
@@ -589,24 +462,24 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify path where session was cancelled externally leads to cancelled session state',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should lead to cancelled session state when path where session was cancelled externally',
     setUp: () {
       clearInteractions(cancelSessionUseCase);
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
+    build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       bloc.add(const IssuanceOrganizationApproved());
       bloc.add(
         const IssuanceConfirmPinFailed(
           error: SessionError(state: SessionState.cancelled, sourceError: 'test'),
         ),
       );
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),
@@ -621,42 +494,16 @@ void main() {
   );
 
   blocTest(
-    'ltc5 verify accepting zero cards results in error',
-    build: () => createBloc(isRefreshFlow: false),
+    'ltc5 should maintain the custom selection when navigating back and forth between check organization and pin input',
     setUp: () {
       when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
         (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
       );
     },
-    act: (bloc) async {
-      bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceOrganizationApproved());
-      bloc.add(IssuancePinForDisclosureConfirmed(result: DiscloseForIssuanceResult.previews([WalletMockData.altCard])));
-      await Future.delayed(_kBlockProcessDelay);
-      bloc.add(const IssuanceApproveCards(cards: []));
-    },
-    expect: () => [
-      isA<IssuanceCheckOrganization>(),
-      isA<IssuanceProvidePinForDisclosure>(),
-      isA<IssuanceLoadInProgress>(),
-      isA<IssuanceReviewCards>(),
-      isA<IssuanceLoadInProgress>(),
-      isA<IssuanceError>(),
-    ],
-  );
-
-  blocTest(
-    'ltc5 verify navigation back and forth between check organization and pin input maintains custom selection',
     build: () => createBloc(isRefreshFlow: false),
-    setUp: () {
-      when(startIssuanceUseCase.invoke(any, type: anyNamed('type'))).thenAnswer(
-        (_) async => Result.success(_kDefaultReadyToDiscloseResponse),
-      );
-    },
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
 
       // Select a different card
       final cardRequest = _kDefaultReadyToDiscloseResponse.cardRequests.first;
@@ -669,10 +516,10 @@ void main() {
       bloc.add(IssuanceAlternativeCardSelected(update));
       // Navigate to Pin Input
       bloc.add(const IssuanceOrganizationApproved());
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       // Navigate back to Check Organization
       bloc.add(const IssuanceBackPressed());
-      await Future.delayed(_kBlockProcessDelay);
+      await pumpEventQueue();
       // Navigate back to Pin Input
       bloc.add(const IssuanceOrganizationApproved());
     },

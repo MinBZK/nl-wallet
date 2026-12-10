@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/pid/core/core_pid_repository.dart';
 import 'package:wallet/src/data/repository/pid/pid_repository.dart';
-import 'package:wallet/src/domain/model/issuance/continue_pid_issuance_result.dart';
 import 'package:wallet/src/util/mapper/card/attribute/card_attribute_mapper.dart';
 import 'package:wallet/src/util/mapper/card/attribute/card_attribute_value_mapper.dart';
 import 'package:wallet/src/util/mapper/card/attribute/claim_display_metadata_mapper.dart';
@@ -43,103 +42,80 @@ void main() {
 
   tearDown(() => reset(core));
 
-  group('Pid issuance', () {
-    test('auth url should be fetched through the wallet_core', () async {
-      expect(await pidRepository.getPidIssuanceUrl(), kMockPidIssuanceUrl);
-      verify(core.createPidIssuanceRedirectUri());
-    });
+  test('should fetch the auth url through the wallet_core', () async {
+    expect(await pidRepository.getPidIssuanceUrl(), kMockPidIssuanceUrl);
+    verify(core.createPidIssuanceRedirectUri());
+  });
 
-    test('continue pid issuance should be propagated to the core', () async {
-      const mockContinueUri = 'mock_continue_issuance_url';
-      final testAttestation = AttestationPresentation(
-        identity: const AttestationIdentity_Ephemeral(),
-        attestationType: 'pid',
-        format: .SdJwt,
-        displayMetadata: [CoreMockData.enDisplayMetadata],
-        issuer: CoreMockData.organization,
-        attributes: CoreMockData.attestation.attributes,
-        validityStatus: const ValidityStatus_Valid(validUntil: null),
-      );
-      final expectedAttributes = cardMapper.map(testAttestation).attributes;
+  test('should propagate continue pid issuance to the core', () async {
+    const mockContinueUri = 'mock_continue_issuance_url';
+    when(core.continueIssuance(mockContinueUri)).thenAnswer((_) async => CoreMockData.organization);
 
-      when(core.continueIssuance(mockContinueUri))
-          .thenAnswer((realInvocation) async => IssuanceContinueResult.previews([testAttestation]));
-      expect(
-        await pidRepository.continuePidIssuance(mockContinueUri),
-        ContinuePidIssuanceResult.previews(expectedAttributes),
-      );
-      verify(core.continueIssuance(mockContinueUri));
-    });
+    await pidRepository.continuePidIssuance(mockContinueUri);
 
-    test('continue pid issuance without previews is returned as such', () async {
-      when(core.continueIssuance('uri')).thenAnswer(
-        (_) async => const IssuanceContinueResult.noPreviews(issuer: CoreMockData.organization),
-      );
+    verify(core.continueIssuance(mockContinueUri));
+  });
 
-      expect(await pidRepository.continuePidIssuance('uri'), const ContinuePidIssuanceResult.noPreviews());
-    });
+  test('should map the issued attestations to attributes on issue pid for review', () async {
+    const samplePin = '000000';
+    final testAttestation = AttestationPresentation(
+      identity: const AttestationIdentity_Ephemeral(),
+      attestationType: 'pid',
+      format: .SdJwt,
+      displayMetadata: [CoreMockData.enDisplayMetadata],
+      issuer: CoreMockData.organization,
+      attributes: CoreMockData.attestation.attributes,
+      validityStatus: const ValidityStatus_Valid(validUntil: null),
+    );
+    final expectedAttributes = cardMapper.map(testAttestation).attributes;
 
-    test('issue pid for review should be propagated to the core and map the attributes', () async {
-      const samplePin = '000000';
-      when(core.issueCredentialsForReview(samplePin)).thenAnswer((_) async => const IssueCredentialsResult.ok([]));
+    when(core.issueCredentialsForReview(samplePin))
+        .thenAnswer((_) async => IssueCredentialsResult.ok([testAttestation]));
 
-      expect(await pidRepository.issuePidForReview(samplePin), isEmpty);
-      verify(core.issueCredentialsForReview(samplePin));
-    });
+    expect(await pidRepository.issuePidForReview(samplePin), expectedAttributes);
+  });
 
-    test('issue pid for review should propagate instruction errors from the core', () async {
-      const samplePin = '000000';
-      when(core.issueCredentialsForReview(samplePin)).thenAnswer(
-        (_) async => const IssueCredentialsResult.instructionError(
-          error: WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
-        ),
-      );
+  test('should propagate issue pid for review to the core and map the attributes', () async {
+    const samplePin = '000000';
+    when(core.issueCredentialsForReview(samplePin)).thenAnswer((_) async => const IssueCredentialsResult.ok([]));
 
-      expect(() async => pidRepository.issuePidForReview(samplePin), throwsA(isA<WalletInstructionError>()));
-    });
+    expect(await pidRepository.issuePidForReview(samplePin), isEmpty);
+    verify(core.issueCredentialsForReview(samplePin));
+  });
 
-    test('commit issued pid should be propagated to the core and return the transfer state', () async {
-      const samplePin = '000000';
-      when(core.commitIssuedPid(samplePin))
-          .thenAnswer((_) async => const PidIssuanceResult.ok(transferAvailable: true));
+  test('should propagate instruction errors from the core on issue pid for review', () async {
+    const samplePin = '000000';
+    when(core.issueCredentialsForReview(samplePin)).thenAnswer(
+      (_) async => const IssueCredentialsResult.instructionError(
+        error: WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
+      ),
+    );
 
-      expect(await pidRepository.commitIssuedPid(samplePin), TransferState.available);
-      verify(core.commitIssuedPid(samplePin));
-    });
+    expect(() async => pidRepository.issuePidForReview(samplePin), throwsA(isA<WalletInstructionError>()));
+  });
 
-    test('commit issued pid should propagate instruction errors from the core', () async {
-      const samplePin = '000000';
-      when(core.commitIssuedPid(samplePin)).thenAnswer(
-        (_) async => const PidIssuanceResult_InstructionError(
-          error: WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
-        ),
-      );
+  test('should propagate commit issued pid to the core and return the transfer state', () async {
+    const samplePin = '000000';
+    when(core.commitIssuedPid(samplePin)).thenAnswer((_) async => const PidIssuanceResult.ok(transferAvailable: true));
 
-      expect(() async => pidRepository.commitIssuedPid(samplePin), throwsA(isA<WalletInstructionError>()));
-    });
+    expect(await pidRepository.commitIssuedPid(samplePin), TransferState.available);
+    verify(core.commitIssuedPid(samplePin));
+  });
 
-    test('accept offered pid should be propagated to the core', () async {
-      const samplePin = '000000';
-      await pidRepository.acceptIssuance(samplePin);
-      verify(core.acceptPidIssuance(samplePin));
-    });
+  test('should propagate instruction errors from the core on commit issued pid', () async {
+    const samplePin = '000000';
+    when(core.commitIssuedPid(samplePin)).thenAnswer(
+      (_) async => const PidIssuanceResult_InstructionError(
+        error: WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
+      ),
+    );
 
-    test('accept offered pid should propagate errors from the core as WalletInstructionError', () async {
-      const samplePin = '000000';
-      when(core.acceptPidIssuance(samplePin)).thenAnswer(
-        (_) async => const PidIssuanceResult_InstructionError(
-          error: WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
-        ),
-      );
+    expect(() async => pidRepository.commitIssuedPid(samplePin), throwsA(isA<WalletInstructionError>()));
+  });
 
-      expect(() async => pidRepository.acceptIssuance(samplePin), throwsA(isA<WalletInstructionError>()));
-      verify(core.acceptPidIssuance(samplePin));
-    });
-
-    test('renewal url should be fetched through the wallet_core', () async {
-      when(core.createPidRenewalRedirectUri()).thenAnswer((_) async => kMockPidRenewalUrl);
-      expect(await pidRepository.getPidRenewalUrl(), kMockPidRenewalUrl);
-      verify(core.createPidRenewalRedirectUri());
-    });
+  test('should fetch the renewal url through the wallet_core', () async {
+    when(core.createPidRenewalRedirectUri()).thenAnswer((_) async => kMockPidRenewalUrl);
+    expect(await pidRepository.getPidRenewalUrl(), kMockPidRenewalUrl);
+    verify(core.createPidRenewalRedirectUri());
   });
 }

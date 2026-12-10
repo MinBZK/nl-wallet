@@ -56,13 +56,12 @@ extension StartIssuanceResultPatterns on StartIssuanceResult {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( StartIssuanceAuthorizationRequired value)?  authorizationRequired,TResult Function( StartIssuancePreAuthorizedOffer value)?  preAuthorizedOffer,TResult Function( StartIssuanceNoPreviews value)?  noPreviews,TResult Function( StartIssuanceReadyToDisclose value)?  readyToDisclose,TResult Function( StartIssuanceMissingAttributes value)?  missingAttributes,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( StartIssuanceAuthorizationRequired value)?  authorizationRequired,TResult Function( StartIssuanceAuthorized value)?  authorized,TResult Function( StartIssuanceReadyToDisclose value)?  readyToDisclose,TResult Function( StartIssuanceMissingAttributes value)?  missingAttributes,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired() when authorizationRequired != null:
-return authorizationRequired(_that);case StartIssuancePreAuthorizedOffer() when preAuthorizedOffer != null:
-return preAuthorizedOffer(_that);case StartIssuanceNoPreviews() when noPreviews != null:
-return noPreviews(_that);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
+return authorizationRequired(_that);case StartIssuanceAuthorized() when authorized != null:
+return authorized(_that);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
 return readyToDisclose(_that);case StartIssuanceMissingAttributes() when missingAttributes != null:
 return missingAttributes(_that);case _:
   return orElse();
@@ -82,13 +81,12 @@ return missingAttributes(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( StartIssuanceAuthorizationRequired value)  authorizationRequired,required TResult Function( StartIssuancePreAuthorizedOffer value)  preAuthorizedOffer,required TResult Function( StartIssuanceNoPreviews value)  noPreviews,required TResult Function( StartIssuanceReadyToDisclose value)  readyToDisclose,required TResult Function( StartIssuanceMissingAttributes value)  missingAttributes,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( StartIssuanceAuthorizationRequired value)  authorizationRequired,required TResult Function( StartIssuanceAuthorized value)  authorized,required TResult Function( StartIssuanceReadyToDisclose value)  readyToDisclose,required TResult Function( StartIssuanceMissingAttributes value)  missingAttributes,}){
 final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired():
-return authorizationRequired(_that);case StartIssuancePreAuthorizedOffer():
-return preAuthorizedOffer(_that);case StartIssuanceNoPreviews():
-return noPreviews(_that);case StartIssuanceReadyToDisclose():
+return authorizationRequired(_that);case StartIssuanceAuthorized():
+return authorized(_that);case StartIssuanceReadyToDisclose():
 return readyToDisclose(_that);case StartIssuanceMissingAttributes():
 return missingAttributes(_that);}
 }
@@ -104,13 +102,12 @@ return missingAttributes(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( StartIssuanceAuthorizationRequired value)?  authorizationRequired,TResult? Function( StartIssuancePreAuthorizedOffer value)?  preAuthorizedOffer,TResult? Function( StartIssuanceNoPreviews value)?  noPreviews,TResult? Function( StartIssuanceReadyToDisclose value)?  readyToDisclose,TResult? Function( StartIssuanceMissingAttributes value)?  missingAttributes,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( StartIssuanceAuthorizationRequired value)?  authorizationRequired,TResult? Function( StartIssuanceAuthorized value)?  authorized,TResult? Function( StartIssuanceReadyToDisclose value)?  readyToDisclose,TResult? Function( StartIssuanceMissingAttributes value)?  missingAttributes,}){
 final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired() when authorizationRequired != null:
-return authorizationRequired(_that);case StartIssuancePreAuthorizedOffer() when preAuthorizedOffer != null:
-return preAuthorizedOffer(_that);case StartIssuanceNoPreviews() when noPreviews != null:
-return noPreviews(_that);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
+return authorizationRequired(_that);case StartIssuanceAuthorized() when authorized != null:
+return authorized(_that);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
 return readyToDisclose(_that);case StartIssuanceMissingAttributes() when missingAttributes != null:
 return missingAttributes(_that);case _:
   return null;
@@ -129,12 +126,11 @@ return missingAttributes(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String authUrl)?  authorizationRequired,TResult Function( List<WalletCard> previews)?  preAuthorizedOffer,TResult Function( Organization issuer)?  noPreviews,TResult Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)?  readyToDisclose,TResult Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)?  missingAttributes,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String authUrl)?  authorizationRequired,TResult Function( Organization issuer)?  authorized,TResult Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)?  readyToDisclose,TResult Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)?  missingAttributes,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired() when authorizationRequired != null:
-return authorizationRequired(_that.authUrl);case StartIssuancePreAuthorizedOffer() when preAuthorizedOffer != null:
-return preAuthorizedOffer(_that.previews);case StartIssuanceNoPreviews() when noPreviews != null:
-return noPreviews(_that.issuer);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
+return authorizationRequired(_that.authUrl);case StartIssuanceAuthorized() when authorized != null:
+return authorized(_that.issuer);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
 return readyToDisclose(_that.relyingParty,_that.requestPurpose,_that.sessionType,_that.cardRequests);case StartIssuanceMissingAttributes() when missingAttributes != null:
 return missingAttributes(_that.relyingParty,_that.sessionType,_that.missingAttributes);case _:
   return orElse();
@@ -154,12 +150,11 @@ return missingAttributes(_that.relyingParty,_that.sessionType,_that.missingAttri
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String authUrl)  authorizationRequired,required TResult Function( List<WalletCard> previews)  preAuthorizedOffer,required TResult Function( Organization issuer)  noPreviews,required TResult Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)  readyToDisclose,required TResult Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)  missingAttributes,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String authUrl)  authorizationRequired,required TResult Function( Organization issuer)  authorized,required TResult Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)  readyToDisclose,required TResult Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)  missingAttributes,}) {final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired():
-return authorizationRequired(_that.authUrl);case StartIssuancePreAuthorizedOffer():
-return preAuthorizedOffer(_that.previews);case StartIssuanceNoPreviews():
-return noPreviews(_that.issuer);case StartIssuanceReadyToDisclose():
+return authorizationRequired(_that.authUrl);case StartIssuanceAuthorized():
+return authorized(_that.issuer);case StartIssuanceReadyToDisclose():
 return readyToDisclose(_that.relyingParty,_that.requestPurpose,_that.sessionType,_that.cardRequests);case StartIssuanceMissingAttributes():
 return missingAttributes(_that.relyingParty,_that.sessionType,_that.missingAttributes);}
 }
@@ -175,12 +170,11 @@ return missingAttributes(_that.relyingParty,_that.sessionType,_that.missingAttri
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String authUrl)?  authorizationRequired,TResult? Function( List<WalletCard> previews)?  preAuthorizedOffer,TResult? Function( Organization issuer)?  noPreviews,TResult? Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)?  readyToDisclose,TResult? Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)?  missingAttributes,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String authUrl)?  authorizationRequired,TResult? Function( Organization issuer)?  authorized,TResult? Function( Organization relyingParty,  LocalizedText requestPurpose,  DisclosureSessionType sessionType,  List<DiscloseCardRequest> cardRequests)?  readyToDisclose,TResult? Function( Organization relyingParty,  DisclosureSessionType sessionType,  List<MissingAttribute> missingAttributes)?  missingAttributes,}) {final _that = this;
 switch (_that) {
 case StartIssuanceAuthorizationRequired() when authorizationRequired != null:
-return authorizationRequired(_that.authUrl);case StartIssuancePreAuthorizedOffer() when preAuthorizedOffer != null:
-return preAuthorizedOffer(_that.previews);case StartIssuanceNoPreviews() when noPreviews != null:
-return noPreviews(_that.issuer);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
+return authorizationRequired(_that.authUrl);case StartIssuanceAuthorized() when authorized != null:
+return authorized(_that.issuer);case StartIssuanceReadyToDisclose() when readyToDisclose != null:
 return readyToDisclose(_that.relyingParty,_that.requestPurpose,_that.sessionType,_that.cardRequests);case StartIssuanceMissingAttributes() when missingAttributes != null:
 return missingAttributes(_that.relyingParty,_that.sessionType,_that.missingAttributes);case _:
   return null;
@@ -261,82 +255,8 @@ as String,
 /// @nodoc
 
 
-class StartIssuancePreAuthorizedOffer extends StartIssuanceResult {
-  const StartIssuancePreAuthorizedOffer( List<WalletCard> previews): _previews = previews,super._();
-  
-
- final  List<WalletCard> _previews;
- List<WalletCard> get previews {
-  if (_previews is EqualUnmodifiableListView) return _previews;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_previews);
-}
-
-
-/// Create a copy of StartIssuanceResult
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$StartIssuancePreAuthorizedOfferCopyWith<StartIssuancePreAuthorizedOffer> get copyWith => _$StartIssuancePreAuthorizedOfferCopyWithImpl<StartIssuancePreAuthorizedOffer>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartIssuancePreAuthorizedOffer&&const DeepCollectionEquality().equals(other.previews, _previews));
-}
-
-
-@override
-int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_previews));
-}
-
-@override
-String toString() {
-    return 'StartIssuanceResult.preAuthorizedOffer(previews: $previews)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $StartIssuancePreAuthorizedOfferCopyWith<$Res> implements $StartIssuanceResultCopyWith<$Res> {
-  factory $StartIssuancePreAuthorizedOfferCopyWith(StartIssuancePreAuthorizedOffer value, $Res Function(StartIssuancePreAuthorizedOffer) _then) = _$StartIssuancePreAuthorizedOfferCopyWithImpl;
-@useResult
-$Res call({
- List<WalletCard> previews
-});
-
-
-
-
-}
-/// @nodoc
-class _$StartIssuancePreAuthorizedOfferCopyWithImpl<$Res>
-    implements $StartIssuancePreAuthorizedOfferCopyWith<$Res> {
-  _$StartIssuancePreAuthorizedOfferCopyWithImpl(this._self, this._then);
-
-  final StartIssuancePreAuthorizedOffer _self;
-  final $Res Function(StartIssuancePreAuthorizedOffer) _then;
-
-/// Create a copy of StartIssuanceResult
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? previews = null,}) {
-  return _then(StartIssuancePreAuthorizedOffer(
-null == previews ? _self._previews : previews // ignore: cast_nullable_to_non_nullable
-as List<WalletCard>,
-  ));
-}
-
-
-}
-
-/// @nodoc
-
-
-class StartIssuanceNoPreviews extends StartIssuanceResult {
-  const StartIssuanceNoPreviews({required this.issuer}): super._();
+class StartIssuanceAuthorized extends StartIssuanceResult {
+  const StartIssuanceAuthorized({required this.issuer}): super._();
   
 
  final  Organization issuer;
@@ -345,13 +265,13 @@ class StartIssuanceNoPreviews extends StartIssuanceResult {
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$StartIssuanceNoPreviewsCopyWith<StartIssuanceNoPreviews> get copyWith => _$StartIssuanceNoPreviewsCopyWithImpl<StartIssuanceNoPreviews>(this, _$identity);
+$StartIssuanceAuthorizedCopyWith<StartIssuanceAuthorized> get copyWith => _$StartIssuanceAuthorizedCopyWithImpl<StartIssuanceAuthorized>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartIssuanceNoPreviews&&(identical(other.issuer, issuer) || other.issuer == issuer));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is StartIssuanceAuthorized&&(identical(other.issuer, issuer) || other.issuer == issuer));
 }
 
 
@@ -362,15 +282,15 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'StartIssuanceResult.noPreviews(issuer: $issuer)';
+    return 'StartIssuanceResult.authorized(issuer: $issuer)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $StartIssuanceNoPreviewsCopyWith<$Res> implements $StartIssuanceResultCopyWith<$Res> {
-  factory $StartIssuanceNoPreviewsCopyWith(StartIssuanceNoPreviews value, $Res Function(StartIssuanceNoPreviews) _then) = _$StartIssuanceNoPreviewsCopyWithImpl;
+abstract mixin class $StartIssuanceAuthorizedCopyWith<$Res> implements $StartIssuanceResultCopyWith<$Res> {
+  factory $StartIssuanceAuthorizedCopyWith(StartIssuanceAuthorized value, $Res Function(StartIssuanceAuthorized) _then) = _$StartIssuanceAuthorizedCopyWithImpl;
 @useResult
 $Res call({
  Organization issuer
@@ -381,17 +301,17 @@ $OrganizationCopyWith<$Res> get issuer;
 
 }
 /// @nodoc
-class _$StartIssuanceNoPreviewsCopyWithImpl<$Res>
-    implements $StartIssuanceNoPreviewsCopyWith<$Res> {
-  _$StartIssuanceNoPreviewsCopyWithImpl(this._self, this._then);
+class _$StartIssuanceAuthorizedCopyWithImpl<$Res>
+    implements $StartIssuanceAuthorizedCopyWith<$Res> {
+  _$StartIssuanceAuthorizedCopyWithImpl(this._self, this._then);
 
-  final StartIssuanceNoPreviews _self;
-  final $Res Function(StartIssuanceNoPreviews) _then;
+  final StartIssuanceAuthorized _self;
+  final $Res Function(StartIssuanceAuthorized) _then;
 
 /// Create a copy of StartIssuanceResult
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') $Res call({Object? issuer = null,}) {
-  return _then(StartIssuanceNoPreviews(
+  return _then(StartIssuanceAuthorized(
 issuer: null == issuer ? _self.issuer : issuer // ignore: cast_nullable_to_non_nullable
 as Organization,
   ));

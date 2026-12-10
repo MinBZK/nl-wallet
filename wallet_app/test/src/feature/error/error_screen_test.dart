@@ -29,7 +29,7 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('screen/light');
+      await screenMatchesGolden('screen/default.light');
     });
 
     testGoldens('ErrorScreen dark', (tester) async {
@@ -48,10 +48,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('screen/dark');
+      await screenMatchesGolden('screen/default.dark');
     });
 
-    testGoldens('ErrorScreen.showGeneric()', (tester) async {
+    testGoldens('ErrorScreen.showGeneric light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorScreen.fromError(context, const GenericError('test', sourceError: 'test')),
@@ -62,7 +62,7 @@ void main() {
       await screenMatchesGolden('screen/generic.light');
     });
 
-    testGoldens('ErrorScreen.network() (has internet)', (tester) async {
+    testGoldens('ErrorScreen.network (has internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) =>
@@ -74,7 +74,7 @@ void main() {
       await screenMatchesGolden('screen/network.light');
     });
 
-    testGoldens('ErrorScreen.network() (no internet)', (tester) async {
+    testGoldens('ErrorScreen.network (no internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) =>
@@ -86,7 +86,7 @@ void main() {
       await screenMatchesGolden('screen/network.no_internet.light');
     });
 
-    testGoldens('ErrorScreen.deviceIncompatible()', (tester) async {
+    testGoldens('ErrorScreen.deviceIncompatible light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorScreen.fromError(context, const HardwareUnsupportedError(sourceError: 'test')),
@@ -97,7 +97,7 @@ void main() {
       await screenMatchesGolden('screen/device_incompatible.light');
     });
 
-    testGoldens('ErrorScreen.sessionExpired()', (tester) async {
+    testGoldens('ErrorScreen.sessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorScreen.fromError(
@@ -113,7 +113,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ErrorScreen renders expected widgets', (tester) async {
+    testWidgets('should render the expected widgets in ErrorScreen', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         ErrorScreen(
           description: 'D',
@@ -142,7 +142,7 @@ void main() {
       expect(secondaryActionFinder, findsOneWidget);
     });
 
-    testWidgets('No Internet ErrorScreen renders expected widgets', (tester) async {
+    testWidgets('should render the expected widgets in the No Internet ErrorScreen', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -167,7 +167,7 @@ void main() {
     });
   });
 
-  testWidgets('Generic ErrorScreen renders expected widgets', (tester) async {
+  testWidgets('should render the expected widgets in the Generic ErrorScreen', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       Builder(
         builder: (context) => ErrorScreen.fromError(context, const GenericError('', sourceError: '')),
@@ -189,7 +189,7 @@ void main() {
     expect(secondaryActionFinder, findsOneWidget);
   });
 
-  testWidgets('Device incompatible ErrorScreen renders expected widgets', (tester) async {
+  testWidgets('should render the expected widgets in the Device incompatible ErrorScreen', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       Builder(
         builder: (context) => ErrorScreen.fromError(context, const HardwareUnsupportedError(sourceError: '')),
@@ -209,7 +209,7 @@ void main() {
     expect(secondaryActionFinder, findsOneWidget);
   });
 
-  testWidgets('Network ErrorScreen renders expected widgets', (tester) async {
+  testWidgets('should render the expected widgets in the Network ErrorScreen', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       Builder(
         builder: (context) => ErrorScreen.fromError(
@@ -234,7 +234,7 @@ void main() {
     expect(primaryActionFinder, findsOneWidget);
   });
 
-  testWidgets('Session expired ErrorScreen renders expected widgets', (tester) async {
+  testWidgets('should render the expected widgets in the Session expired ErrorScreen', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       Builder(
         builder: (context) => ErrorScreen.fromError(context, const SessionError(state: .expired, sourceError: '')),
@@ -258,7 +258,7 @@ void main() {
   /// ErrorScreen.fromError relies on ErrorPage.fromError which is tested thoroughly in error_page_test.dart.
   /// Add some basic tests here to verify error mapping and provided CtaStyle is respected.
   group('fromError', () {
-    testWidgets('maps GenericError to ErrorScreen with expected properties', (tester) async {
+    testWidgets('should map GenericError to ErrorScreen with expected properties', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -278,7 +278,7 @@ void main() {
       );
     });
 
-    testWidgets('maps NetworkError(hasInternet: true) to ErrorPage.server', (tester) async {
+    testWidgets('should map NetworkError(hasInternet: true) to ErrorPage.server', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -295,7 +295,7 @@ void main() {
       );
     });
 
-    testWidgets('applies ErrorCtaStyle.close and provides CloseIconButton', (tester) async {
+    testWidgets('should apply ErrorCtaStyle.close and provides CloseIconButton', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {

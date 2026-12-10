@@ -21,10 +21,10 @@ void main() {
           cancelCta: 'Cancel',
         ),
       );
-      await screenMatchesGolden('generic_loading_page/light');
+      await screenMatchesGolden('generic_loading_page/default.light');
     });
 
-    testGoldens('generic loading light - with context logo', (tester) async {
+    testGoldens('generic loading - with context logo light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         GenericLoadingPage(
           title: 'Title',
@@ -47,12 +47,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('generic_loading_page/dark');
+      await screenMatchesGolden('generic_loading_page/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('GenericLoadingPage renders expected widgets without cancelButton', (tester) async {
+    testWidgets('should render the expected widgets without cancelButton in GenericLoadingPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletAppTestWidget(
           child: GenericLoadingPage(
@@ -74,7 +74,7 @@ void main() {
       expect(cancelButtonFinder, findsNothing);
     });
 
-    testWidgets('GenericLoadingPage renders expected widgets with cancelButton', (tester) async {
+    testWidgets('should render the expected widgets with cancelButton in GenericLoadingPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         WalletAppTestWidget(
           child: GenericLoadingPage(
@@ -97,7 +97,7 @@ void main() {
       expect(cancelButtonFinder, findsOneWidget);
     });
 
-    testWidgets('when cancel button is pressed the onCancel callback is triggered', (tester) async {
+    testWidgets('should trigger the when cancel button is pressed the onCancel callback', (tester) async {
       bool isCalled = false;
       await tester.pumpWidgetWithAppWrapper(
         WalletAppTestWidget(
@@ -112,10 +112,11 @@ void main() {
 
       final cancelButtonFinder = find.text('C');
       await tester.tap(cancelButtonFinder);
+
       expect(isCalled, isTrue);
     });
 
-    testWidgets('GenericLoadingPage without description only exposes the title', (tester) async {
+    testWidgets('should only expose the title in GenericLoadingPage without description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const GenericLoadingPage(title: 'T'),
       );
@@ -158,13 +159,13 @@ void main() {
         );
       }
 
-      testWidgets('title is not announced on mount, the focus request covers that', (tester) async {
+      testWidgets('should not announce the title on mount, the focus request covers that', (tester) async {
         await pumpPage(tester);
 
         verifyNever(announcementService.announce(any));
       });
 
-      testWidgets('title that changes in place is announced once', (tester) async {
+      testWidgets('should announce a title that changes in place once', (tester) async {
         await pumpPage(tester);
 
         await updateTitle(tester, 'Continue in your DigiD app');
@@ -174,7 +175,7 @@ void main() {
         verify(announcementService.announce('Continue in your DigiD app')).called(1);
       });
 
-      testWidgets('title change is not announced when the page manages its own focus', (tester) async {
+      testWidgets('should not announce a title change when the page manages its own focus', (tester) async {
         await pumpPage(tester, requestAccessibilityFocus: false);
 
         await updateTitle(tester, 'Continue in your DigiD app');

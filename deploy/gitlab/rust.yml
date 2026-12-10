@@ -1,17 +1,17 @@
 .rust:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-rust:${BUILD_TAG}"
+  rules: !reference [.default-or-mr-rust, rules]
   tags:
     - linux
 
 lint-rust:
   extends: .rust
   stage: test
-  rules: !reference [.default-or-merge-request, rules]
   needs: []
   variables:
     CARGO_BUILD_WARNINGS: "deny"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
   script:
     # Check Rust formatting
     - find wallet_core -mindepth 2 -type f -name Cargo.toml -print0 | xargs -0 -n1 -I {} cargo +nightly fmt
@@ -40,7 +40,7 @@ scheduled-check-rust-feature-powerset:
     - !reference [.on-schedule-rust-features-check, rules]
   needs: []
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
   script:
     # Run cargo check for every combination of features which includes default features and --no-default-features
@@ -65,11 +65,11 @@ manual-check-rust-feature-powerset:
   variables:
     NEXTEST_PROFILE: "ci"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
 
 test-rust:
   extends: .test-rust
-  rules: !reference [.default-or-merge-request, rules]
+  rules: !reference [.default-or-mr-rust-integration, rules]
   variables:
     SKIP_WALLET_WEB: "true"
     SKIP_KEYCLOAK: "true"
@@ -121,16 +121,14 @@ test-rust:
 test-rust-doctest:
   extends: .rust
   stage: test
-  rules: !reference [.default-or-merge-request, rules]
   needs: []
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
   script:
     - RUST_BACKTRACE=1 cargo test --doc --locked
 
 .test-rust-compilation:
-  rules: !reference [.default-or-merge-request, rules]
   stage: test
   needs: []
   variables:
@@ -140,6 +138,7 @@ test-rust-doctest:
     - cd wallet_core
 
 test-rust-compilation-android:
+  rules: !reference [.default-or-mr-rust-compilation-android, rules]
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-android:${BUILD_TAG}"
   tags:
     - linux
@@ -149,18 +148,18 @@ test-rust-compilation-android:
 
 test-rust-compilation-ios:
   extends: [.test-rust-compilation, .env-macos-runner]
+  rules: !reference [.default-or-mr-rust-compilation-ios, rules]
   script:
     - cargo check --locked --release --package flutter_api --target aarch64-apple-ios
 
 test-compilation-performance-test:
   extends: [.test-rust-compilation, .rust]
-  rules: !reference [.merge-request, rules]
+  rules: !reference [.merge-request-rust, rules]
   script:
     - cargo check --package "tests_integration" --bin performance_test --features performance_test,allow_insecure_url
 
 test-sea-orm-generate-entity:
   extends: .test-rust
-  rules: !reference [.default-or-merge-request, rules]
   variables:
     SKIP_WALLET_WEB: "true"
     SKIP_KEYCLOAK: "true"
@@ -181,8 +180,6 @@ test-sea-orm-generate-entity:
 .build-binary:
   extends: .rust
   stage: build
-  rules:
-    - !reference [.default-or-merge-request, rules]
   needs:
     - job: test-rust
       artifacts: false
@@ -193,7 +190,7 @@ test-sea-orm-generate-entity:
   variables:
     CARGO_BUILD_WARNINGS: "deny"
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - cd wallet_core
 
 test-static-server-compilation:
@@ -396,7 +393,7 @@ build-performance-test:
   extends: [.build-binary, .env-k8s]
   rules:
     - !reference [.on-schedule-nightly-performance-test, rules]
-    - !reference [.default-or-merge-request-manual, rules]
+    - !reference [.default-or-full-merge-request-manual, rules]
   needs:
     - !reference [.build-binary, needs]
     - job: build-env-ont

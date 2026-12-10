@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crypto::utils::random_string;
 use crypto::utils::sha256_into_vec;
+use derive_more::Display;
 use derive_more::From;
 use http_utils::reqwest::HttpClient;
 use serde::Deserialize;
@@ -21,7 +22,7 @@ use crate::errors::RemoteErrorResponse;
 use crate::metadata::oauth_metadata::OidcProviderMetadata;
 use crate::scope::Scope;
 
-#[derive(Serialize, Deserialize, Debug, Clone, From)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, From, Display)]
 pub struct AuthorizationCode(String);
 
 impl AsRef<str> for AuthorizationCode {

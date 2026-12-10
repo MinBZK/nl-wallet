@@ -449,7 +449,6 @@ async fn test_block_user_task_approval_revokes_wallet() {
     let task: TaskResponse = json_body(response).await;
     assert_eq!(task.status, TaskStatus::Approved);
     assert_eq!(task.execution_successful, Some(true));
-    assert_eq!(task.execution_details, Some("revoked 1 wallet(s)".to_string()));
 
     // The wallet is now revoked, so the recovery code has no active wallets left.
     let request = post_json_request_with_csrf(
@@ -524,10 +523,6 @@ async fn test_unblock_user_task_approval_allows_recovery_code() {
     let task: TaskResponse = json_body(response).await;
     assert_eq!(task.status, TaskStatus::Approved);
     assert_eq!(task.execution_successful, Some(true));
-    assert_eq!(
-        task.execution_details,
-        Some("unblocked 1 recovery code(s) excluding those that were already allowed".to_string())
-    );
 
     let transaction = repositories.begin_transaction().await.unwrap();
     let is_denied = repositories
@@ -583,13 +578,11 @@ async fn test_revoke_solution_task_creation_and_approval() {
     assert_eq!(approved.status, TaskStatus::Approved);
     assert!(approved.executed_at.is_some());
     assert_eq!(approved.execution_successful, Some(true));
-    assert_eq!(approved.execution_details.as_deref(), Some("revoked solution"));
     assert!(repositories.get_flag(WalletFlag::SolutionRevoked).await.unwrap());
 
     let stored = repositories.find_task_by_id(created.task_id).await.unwrap().unwrap();
     assert_eq!(stored.executed_at, approved.executed_at);
     assert_eq!(stored.execution_successful, approved.execution_successful);
-    assert_eq!(stored.execution_details, approved.execution_details);
 }
 
 #[serial_test::serial(hsm)]
@@ -670,7 +663,6 @@ async fn test_review_task_approve_succeeds() {
     assert_eq!(task.review_comment, Some("looks good".to_string()));
     assert!(task.executed_at.is_some());
     assert_eq!(task.execution_successful, Some(true));
-    assert_eq!(task.execution_details, Some("revoked 1 wallet(s)".to_string()));
 }
 
 #[serial_test::serial(hsm)]
@@ -693,7 +685,6 @@ async fn test_review_task_approve_stores_failed_execution_for_unknown_wallet() {
     assert_eq!(task.status, TaskStatus::Approved);
     assert!(task.executed_at.is_some());
     assert_eq!(task.execution_successful, Some(false));
-    assert!(task.execution_details.unwrap().contains("wallet ID not found"));
 }
 
 fn create_task_request(cookie: &str, token: &str, payload: TaskPayload) -> Request<Body> {

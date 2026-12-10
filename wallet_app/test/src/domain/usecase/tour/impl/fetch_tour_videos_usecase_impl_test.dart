@@ -37,7 +37,7 @@ void main() {
     when(mockConfigurationRepository.observeAppConfiguration).thenAnswer((_) => Stream.value(appConfig));
   });
 
-  test('invoke returns success with a list of tour videos matching the amount of video_slugs', () async {
+  test('should return success with a list of tour videos matching the amount of video_slugs', () async {
     final result = await useCase.invoke();
 
     expect(result, isA<Success<List<TourVideo>>>());
@@ -45,7 +45,7 @@ void main() {
     expect(videos.length, WalletAssets.video_slugs.length);
   });
 
-  test('invoke constructs correct URLs for videos, thumbnails, and subtitles', () async {
+  test('should construct correct URLs for videos, thumbnails, and subtitles', () async {
     final result = await useCase.invoke();
     final videos = result.value!;
 
@@ -81,7 +81,7 @@ void main() {
     }
   });
 
-  test('invoke provides localized titles and bullet points for all supported locales', () async {
+  test('should provide localized titles and bullet points for all supported locales', () async {
     final result = await useCase.invoke();
     final videos = result.value!;
 
@@ -95,7 +95,7 @@ void main() {
     }
   });
 
-  test('createLocalizedAsset creates correct map for supported video locales', () {
+  test('should create a correct map for supported video locales with createLocalizedAsset', () {
     final result = useCase.createLocalizedAsset((locale) => 'test_url_${locale.languageCode}');
 
     expect(result.length, WalletAssets.supported_video_language_codes.length);
@@ -105,7 +105,7 @@ void main() {
     }
   });
 
-  test('createLocalizedText creates correct map for supported l10n locales', () {
+  test('should create a correct map for supported l10n locales with createLocalizedText', () {
     final result = useCase.createLocalizedText((l10n) => l10n.videoTitle_intro);
 
     expect(result.length, AppLocalizations.supportedLocales.length);

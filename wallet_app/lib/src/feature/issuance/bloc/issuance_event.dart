@@ -11,7 +11,7 @@ class IssuanceOrganizationApproved extends IssuanceEvent {
   const IssuanceOrganizationApproved();
 }
 
-/// The user agrees to receive cards from an issuer that does not provide previews.
+/// The user agrees to receive cards from the issuer.
 class IssuanceIssuerApproved extends IssuanceEvent {
   const IssuanceIssuerApproved();
 }
@@ -48,21 +48,18 @@ class IssuanceShareRequestedAttributesDeclined extends IssuanceEvent {
   const IssuanceShareRequestedAttributesDeclined();
 }
 
-/// The PIN was validated and the attributes were disclosed, [result] holds the outcome.
+/// The PIN was validated and the attributes were disclosed, [cards] holds the cards that were issued for review. An
+/// empty list means the issuer has no cards to offer.
 class IssuancePinForDisclosureConfirmed extends IssuanceEvent {
-  final DiscloseForIssuanceResult result;
+  final List<WalletCard> cards;
 
-  const IssuancePinForDisclosureConfirmed({required this.result});
+  const IssuancePinForDisclosureConfirmed({required this.cards});
 
   @override
-  List<Object?> get props => [result];
+  List<Object?> get props => [cards];
 }
 
-class IssuancePinForIssuanceConfirmed extends IssuanceEvent {
-  const IssuancePinForIssuanceConfirmed();
-}
-
-/// The PIN was validated and the cards were retrieved from an issuer that does not provide previews.
+/// The PIN was validated and the cards were retrieved from the issuer.
 class IssuancePinToRetrieveCardsConfirmed extends IssuanceEvent {
   final List<WalletCard> cards;
 
@@ -72,27 +69,9 @@ class IssuancePinToRetrieveCardsConfirmed extends IssuanceEvent {
   List<Object?> get props => [cards];
 }
 
-/// The user accepted the cards that were retrieved from an issuer that does not provide previews.
+/// The user accepted the cards that were retrieved from the issuer.
 class IssuanceRetrievedCardsApproved extends IssuanceEvent {
   const IssuanceRetrievedCardsApproved();
-}
-
-class IssuanceApproveCards extends IssuanceEvent {
-  final List<WalletCard> cards;
-
-  const IssuanceApproveCards({required this.cards});
-
-  @override
-  List<Object?> get props => [cards];
-}
-
-class IssuanceCardToggled extends IssuanceEvent {
-  final WalletCard card;
-
-  const IssuanceCardToggled(this.card);
-
-  @override
-  List<Object?> get props => [card];
 }
 
 class IssuanceStopRequested extends IssuanceEvent {

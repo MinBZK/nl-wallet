@@ -29,27 +29,26 @@ void main() {
     mapper = CardAttributeMapper(mockValueMapper, mockLabelMapper);
   });
 
-  group('map', () {
-    test('should return `DataAttribute`', () {
-      when(mockLabelMapper.map(_kSampleCardAttributeLabels)).thenReturn({const Locale('nl'): 'Test'});
-      when(mockValueMapper.map(_kSampleCardValue)).thenReturn(const StringValue('John Doe'));
+  test('should return `DataAttribute`', () {
+    when(mockLabelMapper.map(_kSampleCardAttributeLabels)).thenReturn({const Locale('nl'): 'Test'});
+    when(mockValueMapper.map(_kSampleCardValue)).thenReturn(const StringValue('John Doe'));
 
-      final expected = DataAttribute(
-        key: 'card.key',
-        svgId: 'card.svgId',
-        label: {const Locale('nl'): 'Test'},
-        value: const StringValue('John Doe'),
-      );
+    final expected = DataAttribute(
+      key: 'card.key',
+      svgId: 'card.svgId',
+      label: {const Locale('nl'): 'Test'},
+      value: const StringValue('John Doe'),
+    );
 
-      final actual = mapper.map(const CardAttributeWithCardId('docType', _kSampleCardAttribute));
-      expect(actual, expected);
-    });
+    final actual = mapper.map(const CardAttributeWithCardId('docType', _kSampleCardAttribute));
 
-    test('should call `map` once on all class dependencies', () {
-      mapper.map(const CardAttributeWithCardId('docType', _kSampleCardAttribute));
+    expect(actual, expected);
+  });
 
-      verify(mockLabelMapper.map(_kSampleCardAttributeLabels)).called(1);
-      verify(mockValueMapper.map(_kSampleCardValue)).called(1);
-    });
+  test('should call `map` once on all class dependencies', () {
+    mapper.map(const CardAttributeWithCardId('docType', _kSampleCardAttribute));
+
+    verify(mockLabelMapper.map(_kSampleCardAttributeLabels)).called(1);
+    verify(mockValueMapper.map(_kSampleCardValue)).called(1);
   });
 }

@@ -151,7 +151,7 @@ class TypedWalletCore {
     runnable: () => core.identifyUri(uri: uri),
   );
 
-  Future<core.IssuanceContinueResult> continueIssuance(String uri) => _callWithFlowBreadcrumb(
+  Future<core.Organization> continueIssuance(String uri) => _callWithFlowBreadcrumb(
     'issuance.continue',
     failureCode: 'issuance.fail.continue',
     runnable: () => core.continueIssuance(uri: uri),
@@ -160,26 +160,22 @@ class TypedWalletCore {
   Future<core.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(
     String pin,
     List<int> selectedIndices,
+    String uiLanguage,
   ) => _callWithFlowBreadcrumb(
     'issuance.disclosure_based.continue',
     failureCode: 'issuance.disclosure_based.fail.continue',
-    runnable: () => core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin),
+    runnable: () =>
+        core.continueDisclosureBasedIssuance(selectedIndices: selectedIndices, pin: pin, uiLanguage: uiLanguage),
   );
 
-  Future<core.IssuanceStartResult> startIssuanceFromOffer(String offerUri) => _callWithFlowBreadcrumb(
-    'issuance.start',
-    failureCode: 'issuance.fail.start',
-    runnable: () => core.startIssuanceFromOffer(offerUri: offerUri),
-  );
+  Future<core.IssuanceStartResult> startIssuanceFromOffer(String offerUri, String uiLanguage) =>
+      _callWithFlowBreadcrumb(
+        'issuance.start',
+        failureCode: 'issuance.fail.start',
+        runnable: () => core.startIssuanceFromOffer(offerUri: offerUri, uiLanguage: uiLanguage),
+      );
 
-  /// Accept offered attestations
-  Future<core.WalletInstructionResult> acceptIssuance(String pin) => _callWithFlowBreadcrumb(
-    'issuance.accept',
-    failureCode: 'issuance.fail.accept',
-    runnable: () => core.acceptIssuance(pin: pin),
-  );
-
-  /// Issue the credentials for an issuer without previews, so they can be reviewed before being stored
+  /// Issue the credentials, so they can be reviewed before being stored
   Future<core.IssueCredentialsResult> issueCredentialsForReview(String pin) => _callWithFlowBreadcrumb(
     'issuance.issue_for_review',
     failureCode: 'issuance.fail.issue_for_review',
@@ -191,13 +187,6 @@ class TypedWalletCore {
     'issuance.commit_issued',
     failureCode: 'issuance.fail.commit_issued',
     runnable: core.commitIssuedCredentials,
-  );
-
-  /// Accept offered PID
-  Future<core.PidIssuanceResult> acceptPidIssuance(String pin) => _callWithFlowBreadcrumb(
-    'pid_issuance.accept',
-    failureCode: 'pid_issuance.fail.accept',
-    runnable: () => core.acceptPidIssuance(pin: pin),
   );
 
   /// Store the PID that was issued by [issueCredentialsForReview]

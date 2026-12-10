@@ -17,7 +17,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('trigger is not fired when manager reports false', (tester) async {
+    testWidgets('should not fire the trigger when the manager reports false', (tester) async {
       when(mockBiometricUnlockManager.shouldTriggerUnlock).thenReturn(false);
       when(
         mockBiometricUnlockManager.getAndSetShouldTriggerUnlock(updatedValue: anyNamed('updatedValue')),
@@ -34,7 +34,7 @@ void main() {
       expect(isFired, isFalse);
     });
 
-    testWidgets('trigger is fired when manager reports true', (tester) async {
+    testWidgets('should fire the trigger when the manager reports true', (tester) async {
       when(mockBiometricUnlockManager.shouldTriggerUnlock).thenReturn(true);
       when(
         mockBiometricUnlockManager.getAndSetShouldTriggerUnlock(updatedValue: anyNamed('updatedValue')),
@@ -51,7 +51,7 @@ void main() {
       expect(isFired, isTrue);
     });
 
-    testWidgets('trigger is re-checked and fired onResume', (tester) async {
+    testWidgets('should re-check and fire the trigger onResume', (tester) async {
       when(mockBiometricUnlockManager.shouldTriggerUnlock).thenReturn(false);
       when(
         mockBiometricUnlockManager.getAndSetShouldTriggerUnlock(updatedValue: anyNamed('updatedValue')),
@@ -64,6 +64,7 @@ void main() {
           RepositoryProvider<BiometricUnlockManager>(create: (c) => mockBiometricUnlockManager),
         ],
       );
+
       expect(isFired, isFalse);
 
       // Update trigger

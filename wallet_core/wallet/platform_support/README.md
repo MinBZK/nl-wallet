@@ -381,10 +381,8 @@ for the shared scenarios, fixtures, local commands, and CI jobs.
 ### Device suites
 
 All four suites run on the Mac mini in regular default-branch pipelines.
-Merge request pipelines select suites by changed files. For example, a change
-to the Android PlatformSupport library selects both Android suites, while a
-change to the shared Mac reader selects all four. The path rules are in
-`deploy/gitlab/device-test-rules.yml`. Selected jobs share the
+Merge request pipelines select suites by changed files. Changes to the shared Mac reader
+select all four. The path rules are in `deploy/gitlab/device-test-rules.yml`. Selected jobs share the
 `real-device-automation-tests` resource group and use the devices one at a time.
 
 | job                                    | runs                                                            |

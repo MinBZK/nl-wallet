@@ -3,7 +3,8 @@
     <RouterView />
   </main>
   <PageLayout v-else>
-    <RouterView />
+    <!-- restart task-wizard when switching tasks -->
+    <RouterView :key="route.path" />
   </PageLayout>
 </template>
 

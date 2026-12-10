@@ -12,9 +12,8 @@ be raised again** on every run, in two kinds:
   ticket is delivered and verified**, so the scan resumes catching regressions
   on that screen.
 
-`/a11y-scan` applies these rules during **suppression** (Step 4): a violation
-that clearly matches a rule below is moved out of `violations` into the report's
-`suppressed[]` list instead of being raised again every run.
+The scan reviews each screen with this file in its prompt and leaves out every
+violation that clearly matches a rule below.
 
 ## How to add an entry
 
@@ -27,14 +26,12 @@ specific element on a specific screen (or an enumerated set of screens), not a
 whole rule across the app. State **why** it is accepted; for a known issue, cite
 the **ticket** that tracks the fix.
 
-Match on screen + rule class + element. Keep each rule self-contained:
-the suppression step sees only the text below, so everything it needs to make
-the call must be in the rule.
-
-Suppression happens only in `/a11y-scan`; a too-broad rule can hide a genuine
-regression, so scope additions tightly and review them like any other
-accessibility exception. Suppression never touches `incomplete` findings — those
-always surface for manual confirmation.
+Match on screen + rule class + element. Keep each rule self-contained: the
+reviewer sees only the text below, so everything it needs to make the call must
+be in the rule. A too-broad rule can hide a genuine regression, so scope
+additions tightly and review them like any other accessibility exception.
+Suppression never touches `incomplete` findings — those always surface for
+manual confirmation.
 
 ---
 
@@ -252,6 +249,15 @@ designed or no further recovery action exists. FALSE_POSITIVE for:
 `ConfirmPinErrorFatalMismatch` (Android), `PinErrorIncorrect`,
 `WalletSolutionBlocked`.
 
+### 18. CardHistory back button — small visible glyph (target-size)
+
+On `CardHistory` (iOS) the top back button's tappable frame is 56×48 pt, which
+meets WCAG 2.5.8; only the 16×16 arrow glyph drawn inside it is small. Target
+size is about the tappable area, not the drawn icon, so `target-size` findings
+on this back button are FALSE_POSITIVE. A larger icon would be a design choice
+outside WCAG (PVW-6337, closed as Won't Do). Does **not** cover other controls on
+that screen.
+
 ---
 
 ## Known issues
@@ -259,28 +265,6 @@ designed or no further recovery action exists. FALSE_POSITIVE for:
 Real true-positive findings tracked by a ticket. Suppressed only to keep the
 backlog from being re-reported each run. **Delete the entry once the ticket is
 delivered and verified.** Replace `PVW-XXXX` with the real ticket number.
-
-### Missing heading semantics on titles & dialog titles — PVW-6332
-
-Screen and dialog/alert titles exposed as plain `StaticText` / `ScrollView` /
-`View` with no heading semantics (iOS `Header` trait / Android `heading="true"`
-missing). `screen-title` / `structure` For: `CameraPermissionHint`, `ChangePinEnterCurrent`,
-`ChoosePinErrorSequentialDigits`, `ChoosePinErrorTooFewUniqueDigits`,
-`ClearDataDialog`, `ConfirmPinErrorFatalMismatch`, `ConfirmPinErrorMismatch`,
-`Contact`, `FinishWalletDialog`, `InactivityLockWarning`, `PersonalizeConfirmPin`,
-`PinErrorIncorrect`, `PinUnlock`, `PrivacyPolicy`, `QRScanner`, and the
-`OrganizationDetail` nav-bar title. Applies to the title/dialog-title element on
-those screens only.
-
-### Unnamed disclosure "Bekijk" & URL controls (button-name / link-name) — PVW-6333
-
-The co-located `accessible="false"` unnamed "Bekijk" `Button`, and URL-opening
-controls exposed with the wrong role / raw URL as name. For:
-`DisclosureApproveOrganization`, `DisclosureBasedIssuanceDetails`,
-`DisclosureShareRequest`, `HistoryDetailIssuance` (unnamed "Bekijk" `Button`);
-`About` (Android — the URL paragraph exposed with a button role); and
-`OrganizationDetail` (website/privacy controls naming the raw URL). Applies to
-those controls on those screens only.
 
 ### Wrong role/state on custom-tappable controls (control-role-state / target-size) — PVW-6334
 
@@ -291,28 +275,3 @@ dismiss overlay exposed as `StaticText` instead of a button), `Notifications`
 Button/Switch spacing is part of the same rework), and `Dashboard` (iOS —
 "Over de app" carrying a redundant button trait at 41 pt, keep the link role
 only). Applies to those controls on those screens only.
-
-### Revoked-card state signalled by colour only (error-identification / use-of-color) — PVW-6336
-
-On `CardDataRevoked` the revoked state is conveyed only by a magenta colour and
-an unlabelled X icon.
-
-### Merged version/config data rows on About (structure) — PVW-6341
-
-On `About` (iOS) the app-version and configuration rows are merged into one
-accessible node and should be split into separate labelled rows.
-
-### CardHistory back-button visible target size (target-size) — PVW-6337
-
-On `CardHistory` (iOS) the top back button's frame meets the minimum but the
-visible glyph is small; pending a UX decision.
-
-### CardHistory activity list semantics (structure) — PVW-6338
-
-On `CardHistory` (iOS) the activity rows are not a list and a duplicate empty
-overlay `Button` sits over them; pending dev investigation.
-
-### DigiD authenticating — live status not exposed (control-role-state) — PVW-6340
-
-On `PersonalizeAuthenticatingWithDigid` (iOS) no live status/progress is exposed
-for the authenticating state; pending a feasibility/design decision.

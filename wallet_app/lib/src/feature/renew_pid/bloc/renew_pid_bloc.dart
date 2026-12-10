@@ -33,6 +33,7 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     on<RenewPidLoginWithDigidClicked>(_onDigidLoginClicked);
     on<RenewPidLoginWithDigidFailed>(_onDigidLoginFailed);
     on<RenewPidContinuePidRenewal>(_onContinuePidRenewal);
+    on<RenewPidContinueToPinPressed>(_onContinueToPinPressed);
     on<RenewPidPidRetrieved>(_onPidRetrieved);
     on<RenewPidAttributesConfirmed>(_onAttributesConfirmed);
     on<RenewPidAttributesRejected>(_onAttributesRejected);
@@ -57,11 +58,8 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     emit(const RenewPidVerifyingDigidAuthentication());
     final result = await _continuePidIssuanceUseCase.invoke(event.authUrl);
     await result.process(
-      onSuccess: (result) => switch (result) {
-        ContinuePidIssuancePreviews(:final attributes) => emit(RenewPidCheckData(availableAttributes: attributes)),
-        // Without previews there is nothing to check yet, the PID is retrieved after entering the PIN.
-        ContinuePidIssuanceNoPreviews() => emit(const RenewPidConfirmPinToRetrieve()),
-      },
+      // There is nothing to check yet, the PID is retrieved after entering the PIN.
+      onSuccess: (_) => emit(const RenewPidDigidVerified()),
       onError: (error) => _handleApplicationError(error, emit),
     );
   }
@@ -84,18 +82,25 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     }
   }
 
+  void _onContinueToPinPressed(RenewPidContinueToPinPressed event, Emitter<RenewPidState> emit) {
+    if (state is! RenewPidDigidVerified) return;
+    emit(const RenewPidConfirmPinToRetrieve());
+  }
+
   FutureOr<void> _onPidRetrieved(RenewPidPidRetrieved event, Emitter<RenewPidState> emit) {
-    emit(RenewPidCheckData(availableAttributes: event.attributes, issuedForReview: true));
+    emit(RenewPidCheckData(availableAttributes: event.attributes));
   }
 
   FutureOr<void> _onAttributesConfirmed(RenewPidAttributesConfirmed event, Emitter<RenewPidState> emit) {
-    final state = this.state;
-    final issuedForReview = state is RenewPidCheckData && state.issuedForReview;
-    emit(RenewPidConfirmPin(event.previewAttributes, issuedForReview: issuedForReview));
+    emit(RenewPidConfirmPin(event.attributes));
   }
 
-  FutureOr<void> _onAttributesRejected(RenewPidAttributesRejected event, Emitter<RenewPidState> emit) {
-    emit(const RenewPidInitial(didGoBack: true));
+  FutureOr<void> _onAttributesRejected(RenewPidAttributesRejected event, Emitter<RenewPidState> emit) async {
+    final cancelResult = await _cancelSessionUseCase.invoke();
+    await cancelResult.process(
+      onSuccess: (_) => emit(const RenewPidInitial(didGoBack: true)),
+      onError: (error) => _handleApplicationError(error, emit),
+    );
   }
 
   FutureOr<void> _onPinConfirmed(RenewPidPinConfirmed event, Emitter<RenewPidState> emit) async {
@@ -114,20 +119,17 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
   FutureOr<void> _onBackPressed(RenewPidBackPressed event, Emitter<RenewPidState> emit) async {
     final state = this.state;
     if (!state.canGoBack) return;
-    if (state is RenewPidConfirmPin) {
-      emit(
-        RenewPidCheckData(
-          availableAttributes: state.attributes,
-          didGoBack: true,
-          issuedForReview: state.issuedForReview,
-        ),
-      );
-    }
+    if (state is RenewPidConfirmPinToRetrieve) emit(const RenewPidDigidVerified(didGoBack: true));
+    if (state is RenewPidConfirmPin) emit(RenewPidCheckData(availableAttributes: state.attributes, didGoBack: true));
   }
 
   FutureOr<void> _onDigidLoginFailed(RenewPidLoginWithDigidFailed event, Emitter<RenewPidState> emit) async {
     if (event.cancelledByUser) {
-      emit(const RenewPidDigidLoginCancelled());
+      final cancelResult = await _cancelSessionUseCase.invoke();
+      await cancelResult.process(
+        onSuccess: (_) => emit(const RenewPidDigidLoginCancelled()),
+        onError: (error) => _handleApplicationError(error, emit),
+      );
     } else {
       await _handleApplicationError(event.error, emit);
     }

@@ -38,7 +38,7 @@ where
     }
 }
 
-#[cfg(feature = "mock")]
+#[cfg(feature = "test")]
 pub mod mock {
     use super::*;
 

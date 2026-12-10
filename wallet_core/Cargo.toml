@@ -128,7 +128,6 @@ bitflags = "2.10.0"
 # bollard version is same as testcontainers
 bollard = "0.20.0"
 built = "0.8.1"
-bytes = "1.11.0"
 cfg_eval = "0.1.2"
 chrono = { version = "0.4.42", default-features = false, features = ["std"] }
 ciborium = "0.2.2"
@@ -182,7 +181,7 @@ metrics-exporter-prometheus = { version = "0.18.1", default-features = false, fe
 mime = "0.3.17"
 mockall = "0.14.0"
 moka = "0.12.11"
-nonempty-collections = "1.2.1"
+nonempty-collections = "1.5.0"
 num-bigint = "0.4.6"
 num-traits = "0.2.19"
 nutype = "0.8.0"

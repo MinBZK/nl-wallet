@@ -29,7 +29,6 @@ const createdTask: TaskResponse = {
   reviewComment: null,
   executedAt: null,
   executionSuccessful: null,
-  executionDetails: null,
 }
 
 const approvedTask: TaskResponse = {
@@ -164,17 +163,19 @@ describe('tasks api', () => {
     it('fetches the history from the history view and maps status to verdict and completion details', async () => {
       const fetchMock = stubFetch({ history: [approvedTask, withdrawnTask] })
 
-      const [approved, withdrawn] = await fetchTaskHistory()
+      const history = await fetchTaskHistory()
+      // Looks entries up by id, as their order depends on creation dates.
+      const entryFor = (task: TaskResponse) => history.find((entry) => entry.id === task.taskId)
 
       expect(lastRequest(fetchMock).url).toBe('/admin-portal/tasks?view=history')
-      expect(approved).toMatchObject({
+      expect(entryFor(approvedTask)).toMatchObject({
         verdict: 'Goedgekeurd',
         result: '—',
         completedAt: new Date('2026-08-02T12:00:00Z'),
         completedBy: 'Test User',
         completionReason: 'Looks good',
       })
-      expect(withdrawn).toMatchObject({
+      expect(entryFor(withdrawnTask)).toMatchObject({
         verdict: 'Ingetrokken',
         completedAt: new Date('2026-08-03T09:00:00Z'),
         completedBy: 'Test User',
@@ -203,11 +204,9 @@ describe('tasks api', () => {
       expect(entry?.executedAt).toEqual(new Date('2026-08-02T12:01:00Z'))
     })
 
-    it('maps a successful execution to its result without the backend details', async () => {
+    it('maps a successful execution to its result', async () => {
       stubFetch({
-        history: [
-          { ...approvedTask, executionSuccessful: true, executionDetails: 'revoked 2 wallet(s)' },
-        ],
+        history: [{ ...approvedTask, executionSuccessful: true }],
       })
 
       const [entry] = await fetchTaskHistory()
@@ -215,16 +214,53 @@ describe('tasks api', () => {
       expect(entry).toMatchObject({ verdict: 'Goedgekeurd', result: 'Succesvol' })
     })
 
-    it('maps a failed execution to its result without the backend details', async () => {
+    it('maps a failed execution to its result', async () => {
       stubFetch({
-        history: [
-          { ...approvedTask, executionSuccessful: false, executionDetails: 'some internal error' },
-        ],
+        history: [{ ...approvedTask, executionSuccessful: false }],
       })
 
       const [entry] = await fetchTaskHistory()
 
       expect(entry).toMatchObject({ verdict: 'Goedgekeurd', result: 'Mislukt' })
+    })
+
+    it('sorts the tasks to review by creation date, most recent first', async () => {
+      const newer = { ...reviewableTask, taskId: 'newer', createdAt: '2026-08-05T10:00:00Z' }
+      stubFetch({ reviewable: [reviewableTask, newer] })
+
+      const tasks = await fetchOpenTasks()
+
+      expect(tasks.map((task) => task.id)).toEqual(['newer', reviewableTask.taskId])
+    })
+
+    it('sorts my open tasks by creation date, most recent first', async () => {
+      const newer = { ...createdTask, taskId: 'newer', createdAt: '2026-08-05T10:00:00Z' }
+      stubFetch({ open: [createdTask, newer] })
+
+      const tasks = await fetchMyOpenTasks()
+
+      expect(tasks.map((task) => task.id)).toEqual(['newer', createdTask.taskId])
+    })
+
+    it('sorts the history by completion date, most recent first', async () => {
+      // Created after the other task, so sorting by creation date would give the opposite order.
+      const completedEarlier = {
+        ...approvedTask,
+        taskId: 'completed-earlier',
+        createdAt: '2026-08-02T11:00:00Z',
+        reviewedAt: '2026-08-02T12:00:00Z',
+      }
+      const completedLater = {
+        ...withdrawnTask,
+        taskId: 'completed-later',
+        createdAt: '2026-08-01T10:00:00Z',
+        withdrawnAt: '2026-08-03T09:00:00Z',
+      }
+      stubFetch({ history: [completedEarlier, completedLater] })
+
+      const history = await fetchTaskHistory()
+
+      expect(history.map((entry) => entry.id)).toEqual(['completed-later', 'completed-earlier'])
     })
 
     it('rejects when the request fails', async () => {

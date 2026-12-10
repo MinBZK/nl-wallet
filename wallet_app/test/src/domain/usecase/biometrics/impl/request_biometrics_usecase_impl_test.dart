@@ -38,13 +38,14 @@ void main() {
   Future<Result<BiometricAuthenticationResult>> invoke(TargetPlatform platform) =>
       RequestBiometricsUsecaseImpl(localAuthentication, localeProvider, platform).invoke();
 
-  test('successful authentication results in success', () async {
+  test('should result in success for a successful authentication', () async {
     mockAuthenticate();
     final result = await invoke(TargetPlatform.iOS);
+
     expect(result.value, BiometricAuthenticationResult.success);
   });
 
-  test('a denied Face ID permission on iOS results in setupRequired', () async {
+  test('should result in setupRequired for a denied Face ID permission on iOS', () async {
     // iOS reports a denied permission as missing hardware, while the device does support biometrics.
     mockAuthenticate(throws: LocalAuthExceptionCode.noBiometricHardware);
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
@@ -54,7 +55,7 @@ void main() {
     expect(result.value, BiometricAuthenticationResult.setupRequired);
   });
 
-  test('unusable biometric hardware on Android results in setupRequired', () async {
+  test('should result in setupRequired for unusable biometric hardware on Android', () async {
     mockAuthenticate(throws: LocalAuthExceptionCode.noBiometricHardware);
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
 
@@ -63,7 +64,7 @@ void main() {
     expect(result.value, BiometricAuthenticationResult.setupRequired);
   });
 
-  test('missing biometric hardware results in an error', () async {
+  test('should result in an error for missing biometric hardware', () async {
     mockAuthenticate(throws: LocalAuthExceptionCode.noBiometricHardware);
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => false);
 
@@ -72,7 +73,7 @@ void main() {
     expect(result.error, isA<GenericError>());
   });
 
-  test('no enrolled biometrics results in setupRequired', () async {
+  test('should result in setupRequired when no biometrics are enrolled', () async {
     mockAuthenticate(throws: LocalAuthExceptionCode.noBiometricsEnrolled);
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
 
@@ -81,7 +82,7 @@ void main() {
     expect(result.value, BiometricAuthenticationResult.setupRequired);
   });
 
-  test('a biometric lockout results in lockedOut', () async {
+  test('should result in lockedOut for a biometric lockout', () async {
     mockAuthenticate(throws: LocalAuthExceptionCode.biometricLockout);
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
 
@@ -90,7 +91,7 @@ void main() {
     expect(result.value, BiometricAuthenticationResult.lockedOut);
   });
 
-  test('a failed authentication results in an error', () async {
+  test('should result in an error for a failed authentication', () async {
     mockAuthenticate(authenticated: false);
 
     final result = await invoke(TargetPlatform.iOS);

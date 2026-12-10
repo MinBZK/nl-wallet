@@ -22,15 +22,14 @@ void main() {
     );
   });
 
-  group('invoke', () {
-    test('should return version state on invoke', () async {
-      mockVersionStateStream.add(VersionStateNotify());
-      when(mockVersionStateRepository.observeVersionState()).thenAnswer((_) => mockVersionStateStream);
+  test('should return version state on invoke', () async {
+    mockVersionStateStream.add(VersionStateNotify());
+    when(mockVersionStateRepository.observeVersionState()).thenAnswer((_) => mockVersionStateStream);
 
-      final result = await usecase.invoke().first;
-      expect(result, VersionStateNotify());
+    final result = await usecase.invoke().first;
 
-      verify(mockVersionStateRepository.observeVersionState()).called(1);
-    });
+    expect(result, VersionStateNotify());
+
+    verify(mockVersionStateRepository.observeVersionState()).called(1);
   });
 }

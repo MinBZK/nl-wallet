@@ -141,6 +141,7 @@ use crate::keys::WalletCertificateSigningKey;
 use crate::keys::pin_pubkey_encryption_key_identifier;
 use crate::pin_policy::PinRecoveryPinPolicy;
 use crate::revocation::RevocationError;
+use crate::revocation::encrypt_revocation_code;
 use crate::status_list::KeyStorageStatusList;
 use crate::wallet_certificate::new_wallet_certificate;
 use crate::wallet_certificate::parse_and_verify_wallet_cert_using_hw_pubkey;
@@ -533,7 +534,7 @@ pub struct AccountServerKeys {
     pub current_certificate_signing_key: CurrentCertificateSigningKey,
     pub previous_certificate_signing_keys: HashMap<Kid, PreviousCertificateSigningKey>,
     pub pin_pubkey_encryption_kids: KidPair,
-    pub revocation_code_key_identifier: String,
+    pub revocation_code_kids: KidPair,
 }
 
 #[derive(Debug, Clone)]
@@ -898,7 +899,7 @@ impl<GRC, PIC> AccountServer<GRC, PIC> {
         let pin_pubkey_encryption_key_identifier =
             pin_pubkey_encryption_key_identifier(&self.keys.pin_pubkey_encryption_kids.current);
 
-        let (tx, encrypted_pin_pubkey, revocation_code_hmac) = try_join!(
+        let (tx, encrypted_pin_pubkey, encrypted_revocation_code) = try_join!(
             user_state
                 .repositories
                 .begin_transaction()
@@ -909,13 +910,12 @@ impl<GRC, PIC> AccountServer<GRC, PIC> {
                 pin_pubkey,
             )
             .map_err(RegistrationError::from),
-            user_state
-                .wallet_user_hsm
-                .sign_hmac(
-                    &self.keys.revocation_code_key_identifier,
-                    revocation_code.as_ref().as_bytes()
-                )
-                .map_err(RegistrationError::from),
+            encrypt_revocation_code(
+                &user_state.wallet_user_hsm,
+                &self.keys.revocation_code_kids.current,
+                &revocation_code,
+            )
+            .map_err(RegistrationError::from),
         )?;
 
         debug!("Creating new wallet user");
@@ -933,7 +933,7 @@ impl<GRC, PIC> AccountServer<GRC, PIC> {
                     },
                     attestation_date_time: attestation_timestamp,
                     attestation,
-                    revocation_code_hmac,
+                    encrypted_revocation_code,
                 },
             )
             .await?;
@@ -1911,7 +1911,7 @@ pub mod mock_play_integrity {
     }
 }
 
-#[cfg(any(test, feature = "mock"))]
+#[cfg(any(test, feature = "test"))]
 pub mod mock {
     use std::collections::HashSet;
     use std::sync::LazyLock;
@@ -1923,12 +1923,13 @@ pub mod mock {
     use crypto::keys::PublicKey;
     use crypto::kid::Kid;
     use crypto::server_keys::generate::Ca;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use platform_support::attested_key::mock::MockAppleAttestedKey;
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::sd_jwt::UnverifiedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use token_status_list::status_list_service::mock::MockStatusListService;
     use token_status_list::status_list_service::mock::generate_status_claims;
     use utils::vec_nonempty;
@@ -2010,7 +2011,10 @@ pub mod mock {
                     current: wallet_certificate::mock::ENCRYPTION_KID.clone(),
                     previous: None,
                 },
-                revocation_code_key_identifier: wallet_certificate::mock::REVOCATION_CODE_KEY_IDENTIFIER.to_string(),
+                revocation_code_kids: KidPair {
+                    current: wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID.clone(),
+                    previous: None,
+                },
             },
             RECOVERY_CODE_CONFIG.clone(),
             AppleAttestationConfiguration {
@@ -2195,12 +2199,7 @@ pub mod mock {
         let sd_jwt =
             SignedSdJwt::pid_example(&issuer_key, &PublicKeyRef::from(holder_key.verifying_key())).into_verified();
 
-        let sd_jwt = sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_string())])
-            .unwrap()
-            .finish()
-            .into();
+        let sd_jwt = disclose_claims(sd_jwt, [&ClaimPath::select_by_keys(&[PID_RECOVERY_CODE])]).into();
         (holder_key, sd_jwt)
     }
 }
@@ -2238,8 +2237,9 @@ mod tests {
     use futures::FutureExt;
     use hsm::model::Hsm;
     use hsm::model::encrypted::Encrypted;
+    use hsm::model::encrypted::SivEncrypted;
     use hsm::model::encrypter::Encrypter;
-    use hsm::model::mock::MockHsm;
+    use hsm::model::test::MockHsm;
     use hsm::service::HsmError;
     use jwt::KeyWithKid;
     use jwt::nonce::Nonce;
@@ -2282,6 +2282,7 @@ mod tests {
     use wallet_provider_domain::model::wallet_user::InstructionChallenge;
     use wallet_provider_domain::model::wallet_user::RevocationRegistration;
     use wallet_provider_domain::model::wallet_user::WalletUserState;
+    use wallet_provider_domain::model::wallet_user::WithKid;
     use wallet_provider_domain::repository::Committable;
     use wallet_provider_domain::repository::MockTransaction;
     use wallet_provider_domain::repository::TransactionStarter;
@@ -2315,6 +2316,7 @@ mod tests {
     use crate::instructions::PinCheckOptions;
     use crate::keys::WalletCertificateSigningKey;
     use crate::keys::pin_pubkey_encryption_key_identifier;
+    use crate::keys::revocation_code_key_identifiers;
     use crate::wallet_certificate;
     use crate::wallet_certificate::mock::WalletCertificateSetup;
     use crate::wallet_certificate::mock::setup_hsm;
@@ -2379,14 +2381,14 @@ mod tests {
         (
             WalletCertificate,
             RevocationCode,
-            Vec<u8>,
+            WithKid<SivEncrypted<RevocationCode>>,
             MockHardwareKey,
             MockHsm<HsmError>,
         ),
         RegistrationError,
     > {
-        let revocation_code_hmac = Arc::new(Mutex::new(None));
-        let repo_revocation_code_hmac = Arc::clone(&revocation_code_hmac);
+        let encrypted_revocation_code = Arc::new(Mutex::new(None));
+        let repo_encrypted_revocation_code = Arc::clone(&encrypted_revocation_code);
         let mut wallet_user_repo = MockTransactionalWalletUserRepository::new();
         wallet_user_repo
             .expect_begin_transaction()
@@ -2394,10 +2396,10 @@ mod tests {
         wallet_user_repo
             .expect_create_wallet_user()
             .returning(move |_, wallet_user_create| {
-                repo_revocation_code_hmac
+                repo_encrypted_revocation_code
                     .lock()
                     .unwrap()
-                    .replace(wallet_user_create.revocation_code_hmac);
+                    .replace(wallet_user_create.encrypted_revocation_code);
 
                 Ok(uuid!("d944f36e-ffbd-402f-b6f3-418cf4c49e08"))
             });
@@ -2469,9 +2471,9 @@ mod tests {
                     ..
                 } = user_state;
 
-                // Extract the revocation code HMAC as stored in the mock database.
+                // Extract the encrypted revocation code as stored in the mock database.
                 std::mem::drop(repositories);
-                let revocation_code_hmac = Arc::into_inner(revocation_code_hmac)
+                let encrypted_revocation_code = Arc::into_inner(encrypted_revocation_code)
                     .unwrap()
                     .into_inner()
                     .unwrap()
@@ -2480,7 +2482,7 @@ mod tests {
                 (
                     wallet_certificate,
                     revocation_code,
-                    revocation_code_hmac,
+                    encrypted_revocation_code,
                     hw_privkey,
                     wallet_user_hsm,
                 )
@@ -2511,7 +2513,7 @@ mod tests {
             AttestationType::Google => AttestationCa::Google(&MOCK_GOOGLE_CA_CHAIN),
         };
 
-        let (cert, revocation_code, revocation_code_hmac, hw_privkey, hsm) = do_registration(
+        let (cert, revocation_code, encrypted_revocation_code, hw_privkey, hsm) = do_registration(
             &account_server,
             &setup.signing_key,
             &setup.pin_privkey,
@@ -2534,7 +2536,7 @@ mod tests {
             instruction_sequence_number: 0,
             apple_assertion_counter,
             state: WalletUserState::Active,
-            revocation_code_hmac,
+            encrypted_revocation_code,
             revocation_registration: None,
             flags: Default::default(),
         };
@@ -2755,16 +2757,24 @@ mod tests {
         .await
         .unwrap();
 
-        // Check that the revocation code HMAC stored in the datbase matches the returned revocation code.
-        user_state
+        // Check that what is stored in the database is the returned revocation code, encrypted under the
+        // configured key.
+        assert_eq!(
+            wallet_user.encrypted_revocation_code.kid,
+            *wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID
+        );
+        let expected_encrypted_revocation_code = user_state
             .wallet_user_hsm
-            .verify_hmac(
-                wallet_certificate::mock::REVOCATION_CODE_KEY_IDENTIFIER,
-                revocation_code.as_ref().as_bytes(),
-                wallet_user.revocation_code_hmac,
+            .encrypt_siv(
+                &revocation_code_key_identifiers(&wallet_certificate::mock::REVOCATION_CODE_ENCRYPTION_KID),
+                Vec::from(revocation_code.as_ref()),
             )
             .await
-            .expect("stored revocation code hmac should match revocation code");
+            .unwrap();
+        assert_eq!(
+            wallet_user.encrypted_revocation_code.value,
+            expected_encrypted_revocation_code
+        );
     }
 
     #[tokio::test]

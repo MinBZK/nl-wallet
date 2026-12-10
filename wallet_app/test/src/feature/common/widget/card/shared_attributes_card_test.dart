@@ -20,17 +20,18 @@ const _noCtaTestSurfaceSize = Size(328, 140);
 
 void main() {
   group('widgets', () {
-    testWidgets('card title is shown', (tester) async {
+    testWidgets('should show the card title', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         SharedAttributesCard(card: WalletMockData.card, attributes: WalletMockData.card.attributes),
       );
 
       // Check if the card title is shown
       final titleFinder = find.textContaining(WalletMockData.card.title.testValue);
+
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('card title includes correct shared attributes count', (tester) async {
+    testWidgets('should include the correct shared attributes count in the card title', (tester) async {
       final sharedAttributes = [
         WalletMockData.textDataAttribute,
         WalletMockData.textDataAttribute,
@@ -44,10 +45,11 @@ void main() {
 
       // Check if the card title includes the correct amount
       final titleFinder = find.textContaining(sharedAttributes.length.toString());
+
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('shared attribute titles are shown', (tester) async {
+    testWidgets('should show the shared attribute titles', (tester) async {
       final sharedAttributes = [
         DataAttribute.untranslated(
           key: 'key1',
@@ -71,7 +73,7 @@ void main() {
       }
     });
 
-    testWidgets('validate click listener', (tester) async {
+    testWidgets('should validate click listener', (tester) async {
       bool listenerTriggered = false;
       await tester.pumpWidgetWithAppWrapper(
         SharedAttributesCard(
@@ -89,7 +91,9 @@ void main() {
       expect(listenerTriggered, isTrue);
     });
 
-    testWidgets('card is exposed as a single named button, without a nested unnamed View button', (tester) async {
+    testWidgets('should expose the card as a single named button, without a nested unnamed View button', (
+      tester,
+    ) async {
       final semanticsHandle = tester.ensureSemantics();
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
@@ -101,6 +105,7 @@ void main() {
       );
 
       final buttonFinder = find.semantics.byFlag(SemanticsFlag.isButton);
+
       expect(buttonFinder, findsOne);
       final button = buttonFinder.evaluate().single;
       expect(button, isSemantics(isButton: true, isFocusable: true, hasTapAction: true));
@@ -109,7 +114,7 @@ void main() {
       semanticsHandle.dispose();
     });
 
-    testWidgets('showCta: false hides the View call-to-action', (tester) async {
+    testWidgets('should hide the View call-to-action when showCta is false', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         SharedAttributesCard(
           card: WalletMockData.card,
@@ -127,7 +132,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'shared attributes without CTA - light mode',
+      'shared attributes without CTA light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _noCtaTestSurfaceSize,
@@ -147,7 +152,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes without CTA - dark mode',
+      'shared attributes without CTA dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _noCtaTestSurfaceSize,
@@ -168,7 +173,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with simple rendering card - light mode',
+      'shared attributes with simple rendering card light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _defaultTestSurfaceSize,
@@ -183,12 +188,12 @@ void main() {
             ),
           ),
         );
-        await screenMatchesGolden('shared_attributes/simple');
+        await screenMatchesGolden('shared_attributes/simple.light');
       },
     );
 
     testGoldens(
-      'shared attributes with mock rendering card - dark mode',
+      'shared attributes with mock rendering card dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _defaultTestSurfaceSize,
@@ -204,12 +209,12 @@ void main() {
           ),
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('shared_attributes/mock');
+        await screenMatchesGolden('shared_attributes/mock.dark');
       },
     );
 
     testGoldens(
-      'shared attributes with expired footer - light mode',
+      'shared attributes with expired footer light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _expiredFooterTestSurfaceSize,
@@ -231,7 +236,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with expired footer - dark mode - focused',
+      'shared attributes with expired footer - focused dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _expiredFooterTestSurfaceSize,
@@ -251,12 +256,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
-        await screenMatchesGolden('shared_attributes/expired_footer.focused.dark');
+
+        await screenMatchesGolden('shared_attributes/expired_footer.dark.focused');
       },
     );
 
     testGoldens(
-      'shared attributes with expired footer - dark mode',
+      'shared attributes with expired footer dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _expiredFooterTestSurfaceSize,
@@ -280,7 +286,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with change card button and expired footer - light mode',
+      'shared attributes with change card button and expired footer light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _extraLargeTestSurfaceSize,
@@ -303,7 +309,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with undetermined footer - light mode',
+      'shared attributes with undetermined footer light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _largeTestSurfaceSize,
@@ -325,7 +331,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with change card button - light mode',
+      'shared attributes with change card button light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _largeTestSurfaceSize,
@@ -346,7 +352,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with change card button - dark mode',
+      'shared attributes with change card button dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _largeTestSurfaceSize,
@@ -368,7 +374,7 @@ void main() {
     );
 
     testGoldens(
-      'shared attributes with simple rendering card - light mode - focused',
+      'shared attributes with simple rendering card - focused light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _defaultTestSurfaceSize,
@@ -385,12 +391,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
-        await screenMatchesGolden('shared_attributes/simple.focused');
+
+        await screenMatchesGolden('shared_attributes/simple.light.focused');
       },
     );
 
     testGoldens(
-      'shared attributes with change card button - light mode - focus on top section',
+      'shared attributes with change card button - focus on top section light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _largeTestSurfaceSize,
@@ -408,12 +415,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
-        await screenMatchesGolden('shared_attributes/change_card.focused.top');
+
+        await screenMatchesGolden('shared_attributes/change_card.top.light.focused');
       },
     );
 
     testGoldens(
-      'shared attributes with change card button - light mode - focus on bottom section',
+      'shared attributes with change card button - focus on bottom section light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: _largeTestSurfaceSize,
@@ -432,7 +440,8 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
-        await screenMatchesGolden('shared_attributes/change_card.focused.bottom');
+
+        await screenMatchesGolden('shared_attributes/change_card.bottom.light.focused');
       },
     );
   });

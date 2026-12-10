@@ -16,14 +16,14 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('ltc28 provided title and description are shown', (WidgetTester tester) async {
+    testWidgets('ltc28 should show the provided title and description', (WidgetTester tester) async {
       await tester.pumpWidgetWithAppWrapper(const InfoScreen(title: 'title', description: 'description'));
 
       expect(find.text('title'), findsAtLeast(1));
       expect(find.text('description'), findsOneWidget);
     });
 
-    testWidgets('ltc28 showDetailsIncorrect shows the expected copy', (tester) async {
+    testWidgets('ltc28 should show the expected copy for showDetailsIncorrect', (tester) async {
       final btnKey = const ValueKey('btn');
       await tester.pumpWidgetWithAppWrapper(
         Builder(
@@ -52,6 +52,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.detailsIncorrectScreenTitle), findsAtLeast(1));
       l10n.detailsIncorrectScreenDescription.split('\n\n').forEach((paragraph) {
         expect(find.text(paragraph), findsOneWidget);
@@ -60,7 +61,7 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('ltc28 InfoScreen', (tester) async {
+    testGoldens('ltc28 InfoScreen light', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         InfoScreen(
@@ -68,7 +69,8 @@ void main() {
           description: l10n.detailsIncorrectScreenDescription,
         ),
       );
-      await screenMatchesGolden('info_screen');
+
+      await screenMatchesGolden('info_screen.light');
     });
   });
 }

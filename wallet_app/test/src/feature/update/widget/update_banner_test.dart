@@ -28,7 +28,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'VersionStateOk',
+      'VersionStateOk light',
       (tester) async {
         // Should be empty, so drawing it on 1x1 should not throw errors.
         await pumpUpdateBanner(tester, state: VersionStateOk(), surfaceSize: const Size(1, 1));
@@ -36,14 +36,14 @@ void main() {
       },
     );
     testGoldens(
-      'VersionStateNotify',
+      'VersionStateNotify light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateNotify());
         await screenMatchesGolden('notify.light');
       },
     );
     testGoldens(
-      'VersionStateRecommend',
+      'VersionStateRecommend light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateRecommend());
         await screenMatchesGolden('recommend.light');
@@ -51,7 +51,7 @@ void main() {
     );
 
     testGoldens(
-      'VersionStateWarn 2 weeks',
+      'VersionStateWarn 2 weeks light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateWarn(timeUntilBlocked: const Duration(days: 14)));
         await screenMatchesGolden('warn.2_weeks.light');
@@ -71,7 +71,7 @@ void main() {
     );
 
     testGoldens(
-      'VersionStateWarn 3 days',
+      'VersionStateWarn 3 days light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateWarn(timeUntilBlocked: const Duration(days: 3)));
         await screenMatchesGolden('warn.3_days.light');
@@ -79,7 +79,7 @@ void main() {
     );
 
     testGoldens(
-      'VersionStateWarn 30 mins',
+      'VersionStateWarn 30 mins light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateWarn(timeUntilBlocked: const Duration(minutes: 30)));
         await screenMatchesGolden('warn.30_mins.light');
@@ -87,7 +87,7 @@ void main() {
     );
 
     testGoldens(
-      'VersionStateBlock',
+      'VersionStateBlock light',
       (tester) async {
         // Should be empty, so drawing it on 1x1 should not throw errors.
         await pumpUpdateBanner(tester, state: VersionStateBlock(), surfaceSize: const Size(1, 1));
@@ -96,17 +96,18 @@ void main() {
     );
 
     testGoldens(
-      'light notify focused',
+      'notify focused light',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateNotify());
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('notify.focused.light');
+
+        await screenMatchesGolden('notify.light.focused');
       },
     );
 
     testGoldens(
-      'dark focused',
+      'focused dark',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateNotify(), brightness: Brightness.dark);
         await screenMatchesGolden('notify.dark');
@@ -114,17 +115,18 @@ void main() {
     );
 
     testGoldens(
-      'dark notify focused',
+      'notify focused dark',
       (tester) async {
         await pumpUpdateBanner(tester, state: VersionStateNotify(), brightness: Brightness.dark);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('notify.focused.dark');
+
+        await screenMatchesGolden('notify.dark.focused');
       },
     );
 
     testGoldens(
-      'VersionStateWarn 2 hours - Scaled 2x',
+      'VersionStateWarn 2 hours - 2x dark',
       (tester) async {
         await pumpUpdateBanner(
           tester,
@@ -133,30 +135,33 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: const Size(380, 220),
         );
-        await screenMatchesGolden('warn.2_hours.scaled.dark');
+        await screenMatchesGolden('warn.2_hours.dark.2x');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('VersionStateNotify banner shows notify title', (tester) async {
+    testWidgets('should show the notify title in the VersionStateNotify banner', (tester) async {
       await pumpUpdateBanner(tester, state: VersionStateNotify());
       final l10n = await TestUtils.englishLocalizations;
       final widgetFinder = find.text(l10n.updateBannerNotifyTitle);
+
       expect(widgetFinder, findsOneWidget);
     });
 
-    testWidgets('VersionStateRecommend banner shows recommend title', (tester) async {
+    testWidgets('should show the recommend title in the VersionStateRecommend banner', (tester) async {
       await pumpUpdateBanner(tester, state: VersionStateRecommend());
       final l10n = await TestUtils.englishLocalizations;
       final widgetFinder = find.text(l10n.updateBannerRecommendTitle);
+
       expect(widgetFinder, findsOneWidget);
     });
 
-    testWidgets('VersionStateWarn banner shows warn title', (tester) async {
+    testWidgets('should show the warn title in the VersionStateWarn banner', (tester) async {
       await pumpUpdateBanner(tester, state: VersionStateWarn(timeUntilBlocked: const Duration(days: 1)));
       final l10n = await TestUtils.englishLocalizations;
       final widgetFinder = find.text(l10n.updateBannerWarnTitle);
+
       expect(widgetFinder, findsOneWidget);
     });
   });

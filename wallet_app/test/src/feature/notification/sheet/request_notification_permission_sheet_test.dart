@@ -23,7 +23,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light',
+      'RequestNotificationPermissionSheet light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const RequestNotificationPermissionSheet().withDependency<RequestPermissionUseCase>(
@@ -32,12 +32,13 @@ void main() {
           surfaceSize: const Size(350, 445),
         );
         await tester.pumpAndSettle();
-        await screenMatchesGolden('request_notification_permission_sheet/light');
+
+        await screenMatchesGolden('request_notification_permission_sheet/default.light');
       },
     );
 
     testGoldens(
-      'dark - landscape (tests button reflow)',
+      '(tests button reflow) dark - landscape',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const RequestNotificationPermissionSheet().withDependency<RequestPermissionUseCase>(
@@ -47,14 +48,15 @@ void main() {
           brightness: Brightness.dark,
         );
         await tester.pumpAndSettle();
-        await screenMatchesGolden('request_notification_permission_sheet/dark.landscape');
+
+        await screenMatchesGolden('request_notification_permission_sheet/default.dark.landscape');
       },
     );
   });
 
   group('actions', () {
     testWidgets(
-      'tapping allow in dialog triggers the permission usecase, when permission is granted the setting is set to true',
+      'should trigger the permission usecase and set the setting to true when tapping allow in dialog and permission is granted',
       (
         tester,
       ) async {
@@ -72,6 +74,7 @@ void main() {
 
         final l10n = await TestUtils.englishLocalizations;
         final allowButtonFinder = find.text(l10n.requestNotificationPermissionSheetPositiveCta);
+
         expect(allowButtonFinder, findsOneWidget);
         await tester.tap(allowButtonFinder);
         await tester.pump();
@@ -84,7 +87,7 @@ void main() {
     );
 
     testWidgets(
-      'tapping allow in dialog triggers the permission usecase, when permission is NOT granted the setting is set to false',
+      'should trigger the permission usecase and set the setting to false when tapping allow in dialog and permission is NOT granted',
       (
         tester,
       ) async {
@@ -102,6 +105,7 @@ void main() {
 
         final l10n = await TestUtils.englishLocalizations;
         final allowButtonFinder = find.text(l10n.requestNotificationPermissionSheetPositiveCta);
+
         expect(allowButtonFinder, findsOneWidget);
         await tester.tap(allowButtonFinder);
         await tester.pump();
@@ -113,7 +117,7 @@ void main() {
       },
     );
 
-    testWidgets('tapping dismiss in dialog does not trigger the permission request usecase', (
+    testWidgets('should not trigger the permission request usecase when tapping dismiss in dialog', (
       tester,
     ) async {
       when(
@@ -130,6 +134,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final allowButtonFinder = find.text(l10n.requestNotificationPermissionSheetNegativeCta);
+
       expect(allowButtonFinder, findsOneWidget);
       await tester.tap(allowButtonFinder);
       await tester.pump();
@@ -140,7 +145,7 @@ void main() {
       verifyNever(setPushNotificationsSettingUseCase.invoke(enabled: anyNamed('enabled')));
     });
 
-    testWidgets('show displays the sheet and dismiss closes it without requesting permission', (tester) async {
+    testWidgets('should show displays the sheet and dismiss closes it without requesting permission', (tester) async {
       bool? result;
       await tester.pumpWidgetWithAppWrapper(
         Builder(
@@ -159,6 +164,7 @@ void main() {
 
       await tester.tap(find.text('Show Sheet'));
       await tester.pumpAndSettle();
+
       expect(find.byType(RequestNotificationPermissionSheet), findsOneWidget);
 
       final l10n = await TestUtils.englishLocalizations;

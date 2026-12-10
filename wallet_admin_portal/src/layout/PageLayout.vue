@@ -2,11 +2,8 @@
   <div class="shell">
     <AppSidebar class="area-sidebar" />
     <main class="area-main">
-      <TopHeader
-        v-if="!route.meta.hideHeader"
-        :show-create-task-button="!!loggedInUser?.canCreateTask && !route.meta.hideCreateTaskButton"
-      />
-      <div class="area-content">
+      <TopHeader v-if="!route.meta.hideHeader && !isPageHeaderHidden" />
+      <div class="area-content" :class="{ 'no-header': isPageHeaderHidden }">
         <slot />
       </div>
       <footer id="page-footer-target" />
@@ -16,12 +13,12 @@
 
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
-import { useAuth } from '@/composables/authentication.ts'
 import AppSidebar from '@/components/sidebar/AppSidebar.vue'
 import TopHeader from '@/components/TopHeader.vue'
+import { usePageHeader } from '@/composables/pageHeader.ts'
 
 const route = useRoute()
-const { loggedInUser } = useAuth()
+const { isPageHeaderHidden } = usePageHeader()
 </script>
 
 <style scoped>
@@ -57,9 +54,13 @@ const { loggedInUser } = useAuth()
   overflow: hidden;
 }
 
+.area-content.no-header {
+  grid-row: 1 / 3;
+}
+
 /* No page footer (e.g. pagination) teleported in: let the content use the footer row too. */
 .area-content:has(+ footer:empty) {
-  grid-row: 2 / 4;
+  grid-row-end: 4;
 }
 
 .area-main > footer {

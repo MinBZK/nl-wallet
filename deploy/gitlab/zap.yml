@@ -2,8 +2,8 @@
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-quality:${BUILD_TAG}"
   stage: qa
   rules:
-    - !reference [.on-schedule-scan, rules]
-    - !reference [.default-branch, rules]
+    - !reference [.on-schedule-zap-scan, rules]
+    - !reference [.default-branch-manual, rules]
 
 .zap-scan-base:
   extends: .zap-base
@@ -20,7 +20,7 @@
     paths:
       - zapreports/
   before_script:
-    - set -euxo pipefail
+    - set -euo pipefail
     - mkdir zapreports
 
 .run-zap-scan:

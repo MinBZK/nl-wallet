@@ -20,12 +20,11 @@ documentation](https://www.sphinx-doc.org/en/master/index.html) or the
 [myst-parser
 documentation](https://myst-parser.readthedocs.io/en/latest/index.html).
 
-Documentation is built in every MR pipeline and this job verifies if there are
-any broken links, both internal and external, and if there are any Markdown
-syntax errors.
+`build-documentation` checks links and builds the site in full MR pipelines
+and on changes to `wallet_docs/`, `LICENSES/`, or test sources that Sphinx
+scans for logical test case IDs.
 
-To verify this locally, run the following commands from within the documentation
-directory:
+Run the same checks locally from `wallet_docs/`.
 
 ```sh
 python3 -m venv .venv

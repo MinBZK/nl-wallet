@@ -25,9 +25,10 @@ void main() {
   });
 
   group('Given wallet is in a state that cannot be moved from', () {
-    test('when in WalletStateReady, should return true', () async {
+    test('should return true when in WalletStateReady', () async {
       when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
       final result = await usecase.invoke();
+
       expect(result.value, isTrue);
     });
 
@@ -37,22 +38,25 @@ void main() {
       const WalletStateBlocked(BlockedReason.blockedByWalletProvider, canRegisterNewAccount: false),
       const WalletStateInPinChangeFlow(),
     ]) {
-      test('when in ${state.runtimeType}, should return false', () async {
+      test('should return false when in ${state.runtimeType}', () async {
         when(mockWalletRepository.getWalletState()).thenAnswer((_) async => state);
         final result = await usecase.invoke();
+
         expect(result.value, isFalse);
       });
     }
 
-    test('when in WalletStateLocked and substate is ready, should return true', () async {
+    test('should return true when in WalletStateLocked and substate is ready', () async {
       when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateLocked(WalletStateReady()));
       final result = await usecase.invoke();
+
       expect(result.value, isTrue);
     });
 
-    test('when in WalletStateLocked and substate is not ready, should return false', () async {
+    test('should return false when in WalletStateLocked and substate is not ready', () async {
       when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateLocked(WalletStateEmpty()));
       final result = await usecase.invoke();
+
       expect(result.value, isFalse);
     });
   });
@@ -62,46 +66,51 @@ void main() {
       const WalletStateTransferPossible(),
       const WalletStateTransferring(TransferRole.destination),
     ]) {
-      test('when in ${state.runtimeType}, should throw exception', () async {
+      test('should throw an exception when in ${state.runtimeType}', () async {
         when(mockWalletRepository.getWalletState()).thenAnswer((_) async => state);
         final result = await usecase.invoke();
+
         expect(result.hasError, isTrue);
       });
     }
   });
 
   group('Given wallet is in a flow that needs to be cancelled', () {
-    test('when in WalletStateInDisclosureFlow, should cancel disclosure', () async {
+    test('should cancel disclosure when in WalletStateInDisclosureFlow', () async {
       when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
       await usecase.invoke();
+
       verify(mockWalletRepository.cancelSession()).called(1);
     });
 
-    test('when in WalletStateInIssuanceFlow, should cancel issuance', () async {
+    test('should cancel issuance when in WalletStateInIssuanceFlow', () async {
       when(
         mockWalletRepository.getWalletState(),
       ).thenAnswer((_) async => const WalletStateInIssuanceFlow());
       await usecase.invoke();
+
       verify(mockWalletRepository.cancelSession()).called(1);
     });
 
-    test('when in WalletStateInPinRecoveryFlow, should cancel pin recovery', () async {
+    test('should cancel pin recovery when in WalletStateInPinRecoveryFlow', () async {
       when(
         mockWalletRepository.getWalletState(),
       ).thenAnswer(
         (_) async => const WalletStateInPinRecoveryFlow(),
       );
       await usecase.invoke();
+
       verify(mockPinRepository.cancelPinRecovery()).called(1);
     });
 
-    test('when in WalletStateTransferring(source), should cancel transfer', () async {
+    test('should cancel transfer when in WalletStateTransferring(source)', () async {
       when(
         mockWalletRepository.getWalletState(),
       ).thenAnswer(
         (_) async => const WalletStateTransferring(TransferRole.source),
       );
       await usecase.invoke();
+
       verify(mockTransferRepository.cancelWalletTransfer()).called(1);
     });
   });

@@ -320,7 +320,6 @@ impl FlutterApiErrorFields for IssuanceError {
             }
 
             IssuanceError::IssuanceSession(WalletIssuanceError::VciTokenRequest(_))
-            | IssuanceError::IssuanceSession(WalletIssuanceError::CredentialPreview(_))
             | IssuanceError::IssuanceSession(WalletIssuanceError::CredentialRequest(_)) => FlutterApiErrorType::Server,
 
             IssuanceError::Attestation { .. } | IssuanceError::IssuerServer { .. } => FlutterApiErrorType::Issuer,
@@ -452,6 +451,7 @@ impl FlutterApiErrorFields for DisclosureError {
             DisclosureError::DisclosureUri(_)
             | DisclosureError::HistoryRetrieval(_)
             | DisclosureError::AttestationRetrieval(_)
+            | DisclosureError::PartialAttestation(_)
             | DisclosureError::UnexpectedAttestationFormat
             | DisclosureError::AttributesNotAvailable(_)
             | DisclosureError::IncrementUsageCount(_)

@@ -27,10 +27,10 @@ use crate::models::instruction::IssueCredentialsResult;
 use crate::models::instruction::PidIssuanceResult;
 use crate::models::instruction::RevocationCodeResult;
 use crate::models::instruction::WalletInstructionResult;
-use crate::models::issuance::IssuanceContinueResult;
 use crate::models::issuance::IssuanceStartResult;
 use crate::models::notification::AppNotification;
 use crate::models::notification::NotificationType;
+use crate::models::organization::Organization;
 use crate::models::pin::PinValidationResult;
 use crate::models::transfer::TransferSessionState;
 use crate::models::uri::IdentifyUriResult;
@@ -384,18 +384,19 @@ pub async fn cancel_pin_recovery() -> anyhow::Result<()> {
 }
 
 #[flutter_api_error]
-pub async fn start_issuance_from_offer(offer_uri: String) -> anyhow::Result<IssuanceStartResult> {
+pub async fn start_issuance_from_offer(offer_uri: String, ui_language: String) -> anyhow::Result<IssuanceStartResult> {
     let offer_uri = Url::parse(&offer_uri)?;
+    let ui_language = ui_language.parse()?;
 
     let mut wallet = wallet().write().await;
 
-    let issuance_start_result = wallet.start_issuance_from_offer(offer_uri).await?;
+    let issuance_start_result = wallet.start_issuance_from_offer(offer_uri, ui_language).await?;
 
     Ok(issuance_start_result.into())
 }
 
 #[flutter_api_error]
-pub async fn continue_issuance(uri: String) -> anyhow::Result<IssuanceContinueResult> {
+pub async fn continue_issuance(uri: String) -> anyhow::Result<Organization> {
     let url = Url::parse(&uri)?;
 
     let mut wallet = wallet().write().await;
@@ -403,24 +404,6 @@ pub async fn continue_issuance(uri: String) -> anyhow::Result<IssuanceContinueRe
     let issuance_continue_result = wallet.continue_issuance(url).await?;
 
     Ok(issuance_continue_result.into())
-}
-
-#[flutter_api_error]
-pub async fn accept_issuance(pin: String) -> anyhow::Result<WalletInstructionResult> {
-    let mut wallet = wallet().write().await;
-
-    let result = wallet.accept_issuance(pin.into()).await.try_into()?;
-
-    Ok(result)
-}
-
-#[flutter_api_error]
-pub async fn accept_pid_issuance(pin: String) -> anyhow::Result<PidIssuanceResult> {
-    let mut wallet = wallet().write().await;
-
-    let result = wallet.accept_issuance(pin.into()).await.try_into()?;
-
-    Ok(result)
 }
 
 #[flutter_api_error]
@@ -517,13 +500,15 @@ pub async fn accept_disclosure(selected_indices: Vec<u16>, pin: String) -> anyho
 pub async fn continue_disclosure_based_issuance(
     selected_indices: Vec<u16>,
     pin: String,
+    ui_language: String,
 ) -> anyhow::Result<DisclosureBasedIssuanceInstructionResult> {
     let selected_indices = selected_indices.into_iter().map(usize::from).collect_vec();
+    let ui_language = ui_language.parse()?;
 
     let mut wallet = wallet().write().await;
 
     let result = wallet
-        .continue_disclosure_based_issuance(&selected_indices, pin.into())
+        .continue_disclosure_based_issuance(&selected_indices, pin.into(), ui_language)
         .await
         .try_into()?;
 

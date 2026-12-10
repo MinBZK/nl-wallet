@@ -11,7 +11,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light select card row',
+      'select card row light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           SelectCardRow(
@@ -20,11 +20,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('select_card_row/light');
+        await screenMatchesGolden('select_card_row/default.light');
       },
     );
     testGoldens(
-      'dark select card row',
+      'select card row dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           SelectCardRow(
@@ -34,13 +34,13 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('select_card_row/dark');
+        await screenMatchesGolden('select_card_row/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widgets are visible', (tester) async {
+    testWidgets('should show the widgets', (tester) async {
       final testCard = WalletMockData.simpleRenderingCard;
       await tester.pumpWidgetWithAppWrapper(
         SelectCardRow(
@@ -51,6 +51,7 @@ void main() {
 
       // Validate that the widget exists
       final titleFinder = find.text(testCard.metadata.first.name);
+
       expect(titleFinder, findsOneWidget);
       // Look for subtitle
       if (testCard.metadata.first.rawSummary != null) {
@@ -59,7 +60,7 @@ void main() {
       }
     });
 
-    testWidgets('onCardSelectionToggled fires with the correct id tapped', (tester) async {
+    testWidgets('should fire onCardSelectionToggled with the correct id when tapped', (tester) async {
       bool isPressed = false;
       await tester.pumpWidgetWithAppWrapper(
         SelectCardRow(

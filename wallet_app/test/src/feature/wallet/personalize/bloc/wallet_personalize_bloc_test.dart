@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/pid/pid_repository.dart';
 import 'package:wallet/src/domain/model/flow_progress.dart';
-import 'package:wallet/src/domain/model/issuance/continue_pid_issuance_result.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/feature/wallet/personalize/bloc/wallet_personalize_bloc.dart';
@@ -18,6 +17,8 @@ void main() {
   late MockCancelSessionUseCase mockCancelSessionUseCase;
   late MockContinuePidIssuanceUseCase mockContinuePidIssuanceUseCase;
   late MockIsWalletInitializedWithPidUseCase mockIsWalletInitializedWithPidUseCase;
+  late MockSkipWalletTransferUseCase mockSkipWalletTransferUseCase;
+  late MockIsDemoTransferEnabledUseCase mockIsDemoTransferEnabledUseCase;
 
   setUp(() async {
     mockGetWalletCardsUseCase = MockGetWalletCardsUseCase();
@@ -25,21 +26,26 @@ void main() {
     mockCancelSessionUseCase = MockCancelSessionUseCase();
     mockContinuePidIssuanceUseCase = MockContinuePidIssuanceUseCase();
     mockIsWalletInitializedWithPidUseCase = MockIsWalletInitializedWithPidUseCase();
+    mockSkipWalletTransferUseCase = MockSkipWalletTransferUseCase();
+    mockIsDemoTransferEnabledUseCase = MockIsDemoTransferEnabledUseCase();
+    when(mockIsDemoTransferEnabledUseCase.invoke()).thenAnswer((_) async => const Result.success(false));
   });
 
   blocTest(
-    'ltc1 verify initial state',
+    'ltc1 should have the initial state',
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
     verify: (bloc) => expect(bloc.state, const WalletPersonalizeInitial()),
   );
 
-  test('Verify app crashes when isInitializedWithPid throws a StateError', () {
+  test('should crash the app when isInitializedWithPid throws a StateError', () {
     // This usecase should never throw, if it does we are in an invalid state and should just crash.
     when(mockIsWalletInitializedWithPidUseCase.invoke()).thenThrow(StateError('error'));
 
@@ -50,50 +56,56 @@ void main() {
         mockCancelSessionUseCase,
         mockContinuePidIssuanceUseCase,
         mockIsWalletInitializedWithPidUseCase,
+        mockSkipWalletTransferUseCase,
+        mockIsDemoTransferEnabledUseCase,
       ),
       throwsA(isA<StateError>()),
     );
   });
 
   blocTest(
-    'ltc1 verify initial state when wallet is initialized with pid',
+    'ltc1 should have the initial state when wallet is initialized with pid',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockIsWalletInitializedWithPidUseCase.invoke()).thenAnswer((_) => Future.value(true));
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
-      when(mockIsWalletInitializedWithPidUseCase.invoke()).thenAnswer((_) => Future.value(true));
-    },
-    wait: const Duration(milliseconds: 50),
     verify: (bloc) {
       expect(bloc.state, WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false));
     },
   );
 
   blocTest(
-    'ltc1 verify successful path to pid issuance - with wallet transfer option',
+    'ltc1 should complete the successful path to pid issuance - with wallet transfer option',
+    setUp: () {
+      when(mockIsDemoTransferEnabledUseCase.invoke()).thenAnswer((_) async => const Result.success(true));
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('pid_issuance_url'));
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
-      when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('pid_issuance_url'));
-    },
     act: (bloc) async {
       bloc.add(WalletPersonalizeLoginWithDigidClicked());
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(WalletPersonalizeLoginWithDigidSucceeded(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
+      bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
+      await pumpEventQueue();
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
       bloc.add(const WalletPersonalizePinConfirmed(TransferState.available));
     },
     expect: () => [
@@ -107,20 +119,95 @@ void main() {
   );
 
   blocTest(
-    'ltc1 verify getting issuance url error path',
+    'ltc1 should skip transfer when it is available but disabled in demo settings',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockSkipWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.available)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
+    ],
+    verify: (_) => verify(mockSkipWalletTransferUseCase.invoke()).called(1),
+  );
+
+  blocTest(
+    'ltc1 should still offer the transfer option when skipping a disabled transfer fails',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockSkipWalletTransferUseCase.invoke()).thenAnswer(
+        (_) async => const Result.error(GenericError('failed to skip transfer', sourceError: 'test')),
+      );
+    },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.available)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: true),
+    ],
+    verify: (_) => verify(mockSkipWalletTransferUseCase.invoke()).called(1),
+  );
+
+  blocTest(
+    'ltc1 should not invoke skip when transfer is unavailable and disabled',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+    },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+    act: (bloc) => bloc.add(const WalletPersonalizePinConfirmed(TransferState.unavailable)),
+    expect: () => [
+      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
+      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
+    ],
+    verify: (_) => verifyNever(mockSkipWalletTransferUseCase.invoke()),
+  );
+
+  blocTest(
+    'ltc1 should handle the getting issuance url error path',
     setUp: () {
       when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
       when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer(
         (_) async => const Result.error(GenericError('failed to get issuance url', sourceError: 'test')),
       );
     },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
     act: (bloc) async {
       bloc.add(WalletPersonalizeLoginWithDigidClicked());
     },
@@ -131,101 +218,38 @@ void main() {
   );
 
   blocTest(
-    'verify happy path without previews: pin to retrieve, review, pin to commit, success',
+    'ltc1 should complete the successful path from continuePidIssuance (i.e. deeplink back into app)',
+    setUp: () {
+      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
+      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
+        (_) async => const Result.success(null),
+      );
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.success(ContinuePidIssuanceResult.noPreviews()),
-      );
-    },
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await pumpEventQueue();
       bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
       bloc.add(const WalletPersonalizePinConfirmed(TransferState.unavailable));
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
       const WalletPersonalizeConfirmPinToRetrieve(),
-      WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes, issuedForReview: true),
-      WalletPersonalizeConfirmPin(WalletMockData.card.attributes, issuedForReview: true),
-      const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
-      WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
-    ],
-  );
-
-  blocTest(
-    'verify back from the commit pin returns to the review of the issued pid',
-    build: () => WalletPersonalizeBloc(
-      mockGetWalletCardsUseCase,
-      mockGetPidIssuanceUrlUseCase,
-      mockCancelSessionUseCase,
-      mockContinuePidIssuanceUseCase,
-      mockIsWalletInitializedWithPidUseCase,
-    ),
-    setUp: () {
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.success(ContinuePidIssuanceResult.noPreviews()),
-      );
-    },
-    act: (bloc) async {
-      bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(WalletPersonalizeBackPressed());
-    },
-    expect: () => [
-      const WalletPersonalizeAuthenticating(),
-      const WalletPersonalizeConfirmPinToRetrieve(),
-      WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes, issuedForReview: true),
-      WalletPersonalizeConfirmPin(WalletMockData.card.attributes, issuedForReview: true),
-      WalletPersonalizeCheckData(
-        availableAttributes: WalletMockData.card.attributes,
-        issuedForReview: true,
-        didGoBack: true,
-      ),
-    ],
-  );
-
-  blocTest(
-    'ltc1 verify successful path from continuePidIssuance (i.e. deeplink back into app)',
-    build: () => WalletPersonalizeBloc(
-      mockGetWalletCardsUseCase,
-      mockGetPidIssuanceUrlUseCase,
-      mockCancelSessionUseCase,
-      mockContinuePidIssuanceUseCase,
-      mockIsWalletInitializedWithPidUseCase,
-    ),
-    setUp: () {
-      when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
-      when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('pid_issuance_url'));
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.success(ContinuePidIssuanceResult.previews([])),
-      );
-    },
-    act: (bloc) async {
-      bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
-      bloc.add(const WalletPersonalizePinConfirmed(TransferState.unavailable));
-    },
-    expect: () => [
-      const WalletPersonalizeAuthenticating(),
-      const WalletPersonalizeCheckData(availableAttributes: []),
+      WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
       WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
       const WalletPersonalizeAddingCards(FlowProgress(currentStep: 7, totalSteps: 8)),
       WalletPersonalizeSuccess(addedCards: [WalletMockData.card], userCanTransfer: false),
@@ -233,14 +257,44 @@ void main() {
   );
 
   blocTest(
-    'ltc1 verify that accessDenied error leads to WalletPersonalizeDigidCancelled',
+    'should return to the review of the issued pid when going back from the commit pin',
+    setUp: () {
+      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
+        (_) async => const Result.success(null),
+      );
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
+    act: (bloc) async {
+      bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
+      await pumpEventQueue();
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await pumpEventQueue();
+      bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
+      await pumpEventQueue();
+      bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
+      await pumpEventQueue();
+      bloc.add(WalletPersonalizeBackPressed());
+    },
+    expect: () => [
+      const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
+      const WalletPersonalizeConfirmPinToRetrieve(),
+      WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
+      WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
+      WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes, didGoBack: true),
+    ],
+  );
+
+  blocTest(
+    'ltc1 should lead to WalletPersonalizeDigidCancelled when that accessDenied error',
     setUp: () {
       when(mockGetWalletCardsUseCase.invoke()).thenAnswer((_) async => Result.success([WalletMockData.card]));
       when(mockGetPidIssuanceUrlUseCase.invoke()).thenAnswer((_) async => const Result.success('pid_issuance_url'));
@@ -248,6 +302,15 @@ void main() {
         (_) async => const Result.error(RedirectUriError(redirectError: RedirectError.accessDenied, sourceError: '')),
       );
     },
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
     },
@@ -259,26 +322,34 @@ void main() {
   );
 
   blocTest(
-    'ltc1 rejecting the offered pid puts the user back at the initial state',
+    'ltc1 should put the user back at the initial state when rejecting the offered pid',
+    setUp: () {
+      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
+        (_) async => const Result.success(null),
+      );
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.success(ContinuePidIssuanceResult.previews([])),
-      );
-    },
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await pumpEventQueue();
+      bloc.add(const WalletPersonalizePidRetrieved([]));
+      await pumpEventQueue();
       bloc.add(WalletPersonalizeOfferingRejected());
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
+      const WalletPersonalizeConfirmPinToRetrieve(),
       const WalletPersonalizeCheckData(availableAttributes: []),
       isA<WalletPersonalizeLoadInProgress>(),
       const WalletPersonalizeInitial(didGoBack: true),
@@ -286,28 +357,36 @@ void main() {
   );
 
   blocTest(
-    'ltc1 when accepting the pid fails with a generic error, the bloc transitions to WalletPersonalizeGenericError',
+    'ltc1 should transition to WalletPersonalizeGenericError when accepting the pid fails with a generic error',
+    setUp: () {
+      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
+        (_) async => const Result.success(null),
+      );
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => Result.success(ContinuePidIssuanceResult.previews(WalletMockData.card.attributes)),
-      );
-    },
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
+      bloc.add(const WalletPersonalizeContinueToPinPressed());
+      await pumpEventQueue();
+      bloc.add(WalletPersonalizePidRetrieved(WalletMockData.card.attributes));
+      await pumpEventQueue();
       bloc.add(WalletPersonalizeOfferingAccepted(WalletMockData.card.attributes));
-      await Future.delayed(const Duration(milliseconds: 10));
+      await pumpEventQueue();
       bloc.add(const WalletPersonalizeAcceptPidFailed(error: GenericError('error', sourceError: 'test')));
     },
     expect: () => [
       const WalletPersonalizeAuthenticating(),
+      const WalletPersonalizeDigidVerified(),
+      const WalletPersonalizeConfirmPinToRetrieve(),
       WalletPersonalizeCheckData(availableAttributes: WalletMockData.card.attributes),
       WalletPersonalizeConfirmPin(WalletMockData.card.attributes),
       isA<WalletPersonalizeLoadInProgress>(),
@@ -316,19 +395,21 @@ void main() {
   );
 
   blocTest(
-    'ltc1 emits WalletPersonalizeDigidCancelled when a DeniedPidIssuanceError is received',
+    'ltc1 should emit WalletPersonalizeDigidCancelled when a DeniedPidIssuanceError is received',
+    setUp: () {
+      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
+        (_) async => const Result.error(DeniedPidIssuanceError(sourceError: 'test')),
+      );
+    },
     build: () => WalletPersonalizeBloc(
       mockGetWalletCardsUseCase,
       mockGetPidIssuanceUrlUseCase,
       mockCancelSessionUseCase,
       mockContinuePidIssuanceUseCase,
       mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
     ),
-    setUp: () {
-      when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.error(DeniedPidIssuanceError(sourceError: 'test')),
-      );
-    },
     act: (bloc) async {
       bloc.add(const WalletPersonalizeContinuePidIssuance('auth_url'));
     },
@@ -337,5 +418,39 @@ void main() {
       isA<WalletPersonalizeLoadInProgress>(),
       isA<WalletPersonalizeDigidCancelled>(),
     ],
+  );
+
+  blocTest<WalletPersonalizeBloc, WalletPersonalizeState>(
+    'should navigate back from the pin to DigidVerified while keeping the session',
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => const WalletPersonalizeConfirmPinToRetrieve(),
+    act: (bloc) => bloc..add(WalletPersonalizeBackPressed()),
+    expect: () => [const WalletPersonalizeDigidVerified(didGoBack: true)],
+    verify: (_) => verifyNever(mockCancelSessionUseCase.invoke()),
+  );
+
+  blocTest<WalletPersonalizeBloc, WalletPersonalizeState>(
+    'should cancel the session when stopping from DigidVerified',
+    build: () => WalletPersonalizeBloc(
+      mockGetWalletCardsUseCase,
+      mockGetPidIssuanceUrlUseCase,
+      mockCancelSessionUseCase,
+      mockContinuePidIssuanceUseCase,
+      mockIsWalletInitializedWithPidUseCase,
+      mockSkipWalletTransferUseCase,
+      mockIsDemoTransferEnabledUseCase,
+    ),
+    seed: () => const WalletPersonalizeDigidVerified(),
+    act: (bloc) => bloc..add(const WalletPersonalizeStopPressed()),
+    expect: () => [isA<WalletPersonalizeLoadInProgress>(), const WalletPersonalizeDigidCancelled()],
+    verify: (_) => verify(mockCancelSessionUseCase.invoke()).called(1),
   );
 }

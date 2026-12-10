@@ -296,6 +296,7 @@ mod tests {
     use mdoc::holder::disclosure::PartialMdoc;
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use serde::de::Error;
     use url::Url;
     use utils::generator::mock::MockTimeGenerator;
@@ -417,15 +418,10 @@ mod tests {
 
         let verified_sd_jwt =
             SignedSdJwt::pid_example(&issuer_key_pair, &PublicKey::from(sd_jwt_public_key)).into_verified();
-        let unsigned_presentation = verified_sd_jwt
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("bsn".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("given_name".to_string())])
-            .unwrap()
-            .disclose(&vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())])
-            .unwrap()
-            .finish();
+        let unsigned_presentation = disclose_claims(
+            verified_sd_jwt,
+            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+        );
 
         let attestations = HashMap::from([(
             "sd_jwt_pid_example".try_into().unwrap(),

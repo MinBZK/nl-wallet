@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/issuance/issuance_repository.dart';
-import 'package:wallet/src/domain/model/issuance/continue_issuance_result.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/usecase/issuance/continue_issuance_usecase.dart';
 import 'package:wallet/src/domain/usecase/issuance/impl/continue_issuance_usecase_impl.dart';
@@ -18,47 +17,33 @@ void main() {
     usecase = ContinueIssuanceUseCaseImpl(mockRepo);
   });
 
-  group('ContinueIssuanceUseCase', () {
-    test('Success: returns a list of cards when repo succeeds', () async {
-      const sampleUri = 'https://example.org';
-      final sampleResult = ContinueIssuancePreviews([WalletMockData.card]);
-      when(mockRepo.continueIssuance(sampleUri)).thenAnswer((_) async => sampleResult);
+  test('should return the issuer when the repository succeeds', () async {
+    const sampleUri = 'https://example.org';
+    final sampleResult = WalletMockData.organization;
+    when(mockRepo.continueIssuance(sampleUri)).thenAnswer((_) async => sampleResult);
 
-      final result = await usecase.invoke(sampleUri);
+    final result = await usecase.invoke(sampleUri);
 
-      expect(result.hasError, isFalse);
-      expect(result.value, sampleResult);
-      verify(mockRepo.continueIssuance(sampleUri)).called(1);
-    });
+    expect(result.hasError, isFalse);
+    expect(result.value, sampleResult);
+    verify(mockRepo.continueIssuance(sampleUri)).called(1);
+  });
 
-    test('Success: returns the issuer when repo succeeds without previews', () async {
-      const sampleUri = 'https://example.org';
-      final sampleResult = ContinueIssuanceNoPreviews(issuer: WalletMockData.organization);
-      when(mockRepo.continueIssuance(sampleUri)).thenAnswer((_) async => sampleResult);
+  test('should return an ApplicationError when repo throws', () async {
+    const sampleUri = 'https://example.org';
+    when(mockRepo.continueIssuance(sampleUri)).thenThrow(
+      const CoreRedirectUriError(
+        'access denied',
+        redirectError: RedirectError.accessDenied,
+      ),
+    );
 
-      final result = await usecase.invoke(sampleUri);
+    final result = await usecase.invoke(sampleUri);
 
-      expect(result.hasError, isFalse);
-      expect(result.value, sampleResult);
-      verify(mockRepo.continueIssuance(sampleUri)).called(1);
-    });
-
-    test('Failure: returns an ApplicationError when repo throws', () async {
-      const sampleUri = 'https://example.org';
-      when(mockRepo.continueIssuance(sampleUri)).thenThrow(
-        const CoreRedirectUriError(
-          'access denied',
-          redirectError: RedirectError.accessDenied,
-        ),
-      );
-
-      final result = await usecase.invoke(sampleUri);
-
-      expect(result.hasError, isTrue);
-      expect(result.error, isA<RedirectUriError>());
-      final redirectError = result.error! as RedirectUriError;
-      expect(redirectError.redirectError, RedirectError.accessDenied);
-      verify(mockRepo.continueIssuance(sampleUri)).called(1);
-    });
+    expect(result.hasError, isTrue);
+    expect(result.error, isA<RedirectUriError>());
+    final redirectError = result.error! as RedirectUriError;
+    expect(redirectError.redirectError, RedirectError.accessDenied);
+    verify(mockRepo.continueIssuance(sampleUri)).called(1);
   });
 }

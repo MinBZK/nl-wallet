@@ -31,6 +31,8 @@ class DisclosureIssuanceScreen : MobileActions() {
         return elementWithTextVisible(shareButton)
     }
 
+    fun issuanceShareButtonVisible() = elementWithTextVisible(shareButton, NETWORK_SCREEN_TIMEOUT_SECONDS)
+
     fun stop() = clickElementWithText(stopButton)
 
     fun bottomSheetConfirmStop() = clickElementWithText(bottomSheetConfirmStopButton)

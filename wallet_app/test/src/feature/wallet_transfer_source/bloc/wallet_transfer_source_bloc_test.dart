@@ -35,17 +35,17 @@ void main() {
   }
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: createBloc,
     verify: (bloc) => expect(bloc.state, const WalletTransferInitial()),
   );
 
   blocTest(
-    'WalletTransferGenericError is emitted when transfer can not be acknowledged',
-    build: createBloc,
+    'should emit WalletTransferGenericError when transfer can not be acknowledged',
     setUp: () => when(
       mockPairWalletTransferUseCase.invoke(any),
     ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test'))),
+    build: createBloc,
     act: (bloc) => bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer')),
     expect: () => [
       isA<WalletTransferLoading>(),
@@ -54,8 +54,7 @@ void main() {
   );
 
   blocTest(
-    'verify happy path',
-    build: createBloc,
+    'should complete the happy path',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(mockObserveTransferSessionStateUseCase.invoke()).thenAnswer(
@@ -66,15 +65,15 @@ void main() {
         ]).delay(const Duration(milliseconds: 10)),
       );
     },
+    build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferAgreeEvent());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferPinConfirmedEvent());
       await bloc.stream.firstWhere((state) => state is WalletTransferSuccess);
     },
-    verify: (bloc) => verify(mockStartWalletTransferUseCase.invoke()).called(1),
     expect: () => [
       // Initial state
       isA<WalletTransferLoading>(),
@@ -87,11 +86,11 @@ void main() {
       // State after [readyForTransferConfirmed] is processed (which calls StartWalletTransferUseCase)
       isA<WalletTransferSuccess>(),
     ],
+    verify: (bloc) => verify(mockStartWalletTransferUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'verify network error that occurs during transfer',
-    build: createBloc,
+    'should handle a network error that occurs during transfer',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(mockObserveTransferSessionStateUseCase.invoke()).thenAnswer(
@@ -103,15 +102,15 @@ void main() {
         mockStartWalletTransferUseCase.invoke(),
       ).thenAnswer((_) async => const Result.error(NetworkError(hasInternet: false, sourceError: 'test')));
     },
+    build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferAgreeEvent());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferPinConfirmedEvent());
       await bloc.stream.firstWhere((state) => state is WalletTransferError);
     },
-    verify: (bloc) => verify(mockStartWalletTransferUseCase.invoke()).called(1),
     expect: () => [
       // Initial state
       isA<WalletTransferLoading>(),
@@ -124,25 +123,26 @@ void main() {
       // State after [readyForTransferConfirmed] is processed (which calls StartWalletTransferUseCase)
       isA<WalletTransferError>().having((it) => it.error, 'network', isA<NetworkError>()),
     ],
+    verify: (bloc) => verify(mockStartWalletTransferUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'verify stop requested event',
-    build: createBloc,
+    'should handle the stop requested event',
     setUp: () => when(mockCancelWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null)),
+    build: createBloc,
     act: (bloc) => bloc.add(const WalletTransferStopRequestedEvent()),
     expect: () => [isA<WalletTransferCancelling>(), isA<WalletTransferStopped>()],
     verify: (_) => verify(mockCancelWalletTransferUseCase.invoke()).called(1),
   );
 
   blocTest(
-    'verify back pressed event from confirm pin',
+    'should handle the back pressed event from confirm pin',
     build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferAgreeEvent());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferBackPressedEvent());
     },
     expect: () => [
@@ -154,19 +154,19 @@ void main() {
   );
 
   blocTest(
-    'verify transfer failed with generic error',
-    build: createBloc,
+    'should handle a transfer that failed with a generic error',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         mockObserveTransferSessionStateUseCase.invoke(),
       ).thenAnswer((_) => Stream.value(TransferSessionState.error).delay(const Duration(milliseconds: 10)));
     },
+    build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferAgreeEvent());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferPinConfirmedEvent());
       await bloc.stream.firstWhere((state) => state is WalletTransferFailed);
     },
@@ -180,14 +180,14 @@ void main() {
   );
 
   blocTest(
-    'verify transfer can be cancelled by destination',
-    build: createBloc,
+    'should allow the transfer to be cancelled by the destination',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         mockObserveTransferSessionStateUseCase.invoke(),
       ).thenAnswer((_) => Stream.value(TransferSessionState.cancelled).delay(const Duration(milliseconds: 10)));
     },
+    build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
       await bloc.stream.firstWhere((state) => state is WalletTransferStopped);
@@ -200,24 +200,24 @@ void main() {
   );
 
   blocTest(
-    'verify bloc emits WalletTransferNetworkError when the get status throws a NetworkError',
-    build: createBloc,
+    'should emit WalletTransferNetworkError when the get status throws a NetworkError when bloc',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         mockObserveTransferSessionStateUseCase.invoke(),
       ).thenAnswer(
         (_) async* {
-          await Future.delayed(const Duration(milliseconds: 10));
+          await untilCalled(mockStartWalletTransferUseCase.invoke());
           throw const NetworkError(hasInternet: false, sourceError: 'network_error');
         },
       );
     },
+    build: createBloc,
     act: (bloc) async {
       bloc.add(const WalletTransferAcknowledgeTransferEvent('https://example.org/transfer'));
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferAgreeEvent());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const WalletTransferPinConfirmedEvent());
       await bloc.stream.firstWhere((state) => state is WalletTransferError);
     },
@@ -231,14 +231,14 @@ void main() {
   );
 
   blocTest(
-    'verify that bloc ends up in stopped state when _startWalletTransferUseCase throws an error after being cancelled',
-    build: createBloc,
+    'should end up in the stopped state when _startWalletTransferUseCase throws an error after being cancelled',
     setUp: () {
       when(mockPairWalletTransferUseCase.invoke(any)).thenAnswer((_) async => const Result.success(null));
       when(
         mockObserveTransferSessionStateUseCase.invoke(),
       ).thenAnswer((_) => Stream.value(TransferSessionState.cancelled));
     },
+    build: createBloc,
     act: (bloc) {
       // Arrange _startWalletTransferUseCase to throw an error
       when(mockStartWalletTransferUseCase.invoke()).thenAnswer(
@@ -258,7 +258,7 @@ void main() {
   );
 
   blocTest(
-    'verify autolock is re-enabled when bloc is closed',
+    'should re-enable autolock when the bloc is closed',
     setUp: () => reset(mockAutoLockService),
     build: createBloc,
     verify: (bloc) {
@@ -269,9 +269,9 @@ void main() {
 
   group('WalletStopRequestReason', () {
     blocTest(
-      'is propagated when event contains a reason',
-      build: createBloc,
+      'should be propagated when event contains a reason',
       setUp: () => when(mockCancelWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null)),
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferStopRequestedEvent(reason: WalletStopRequestReason.pinRecovery)),
       expect: () => [
         isA<WalletTransferCancelling>(),
@@ -281,9 +281,9 @@ void main() {
     );
 
     blocTest(
-      'defaults to .generic when event does not contain an explicit reason',
-      build: createBloc,
+      'should default to .generic when the event does not contain an explicit reason',
       setUp: () => when(mockCancelWalletTransferUseCase.invoke()).thenAnswer((_) async => const Result.success(null)),
+      build: createBloc,
       act: (bloc) => bloc.add(const WalletTransferStopRequestedEvent()),
       expect: () => [
         isA<WalletTransferCancelling>(),

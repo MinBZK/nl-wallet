@@ -1,10 +1,14 @@
 use std::collections::HashMap;
 
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use error_category::ErrorCategory;
+use sd_jwt::claims::ObjectClaims;
 use sd_jwt::error::DecoderError;
 use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt::sd_jwt::VerifiedSdJwt;
 use serde_json::Value;
+
+use super::claim_path;
 
 /// All decoded claims of an SD-JWT or SD-JWT presentation, i.e. with disclosures substituted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,11 +21,37 @@ pub enum SdJwtClaimsError {
     Decoding(#[source] DecoderError),
 }
 
+impl claim_path::ClaimNode for Value {
+    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
+        Ok(self.as_object().ok_or(())?.get(key))
+    }
+
+    fn elements(&self) -> Option<&[Self]> {
+        self.as_array().map(Vec::as_slice)
+    }
+}
+
 impl SdJwtClaims {
+    pub fn from_decoded_claims(claims: ObjectClaims) -> Self {
+        Self(claims.into_bare_json().into_iter().collect())
+    }
+
+    /// Select borrowed values and their concrete paths, replacing array wildcards with indices, following
+    /// [OpenID4VCI App. C.1.1].
+    ///
+    /// Missing keys or indices drop only the affected branches. If no values remain, or any path
+    /// component is applied to an incompatible type, the result is empty.
+    /// Selection examines decoded JSON; it does not check selective disclosability.
+    ///
+    /// [OpenID4VCI App. C.1.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.1.1
+    pub fn select(&self, path: &SdJwtClaimsPathPointer) -> Vec<(SdJwtClaimsPathPointer, &Value)> {
+        claim_path::select(path, self.0.get(path.claim()))
+    }
+
     pub fn from_verified_sd_jwt(verified_sd_jwt: &VerifiedSdJwt) -> Result<Self, SdJwtClaimsError> {
         let decoded_claims = verified_sd_jwt.decoded_claims().map_err(SdJwtClaimsError::Decoding)?;
 
-        Ok(Self(decoded_claims.into_bare_json().into_iter().collect()))
+        Ok(Self::from_decoded_claims(decoded_claims))
     }
 
     pub fn from_unsigned_sd_jwt_presentation(
@@ -40,9 +70,11 @@ mod test {
     use futures::FutureExt;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
+    use rstest::rstest;
     use sd_jwt::builder::SdJwtBuilder;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::VerifiedSdJwt;
+    use sd_jwt::test::disclose_claims;
     use serde_json::Value;
     use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
@@ -85,7 +117,7 @@ mod test {
     fn concealable_paths() -> Vec<VecNonEmpty<ClaimPath>> {
         vec![
             path(&[key("birth_date")]),
-            path(&[key("nationalities"), ClaimPath::SelectByIndex(1)]),
+            path(&[key("nationalities"), ClaimPath::SelectByInteger(1)]),
             path(&[key("address"), key("locality")]),
             path(&[key("address")]),
         ]
@@ -117,6 +149,41 @@ mod test {
             .into_verified()
     }
 
+    #[rstest]
+    #[case::nested_wildcards(
+        json!(["rows", null, null, "v"]),
+        json!([[["rows", 0, 0, "v"], "a"], [["rows", 2, 0, "v"], "b"]])
+    )]
+    #[case::wildcard_index_skips_short_arrays(json!(["rows", null, 1]), json!([[["rows", 0, 1], {}]]))]
+    #[case::nested_key(json!(["mixed", 0, "v"]), json!([[["mixed", 0, "v"], true]]))]
+    #[case::object_value(json!(["mixed", 0]), json!([[["mixed", 0], {"v": true}]]))]
+    #[case::terminal_wildcard(
+        json!(["mixed", null]),
+        json!([[["mixed", 0], {"v": true}], [["mixed", 1], 42]])
+    )]
+    #[case::empty_array_value(json!(["rows", 1]), json!([[["rows", 1], []]]))]
+    #[case::empty_array_wildcard(json!(["rows", 1, null]), json!([]))]
+    #[case::missing_index(json!(["rows", 3]), json!([]))]
+    #[case::missing_key(json!(["missing"]), json!([]))]
+    #[case::missing_nested_key(json!(["rows", null, null, "missing"]), json!([]))]
+    #[case::null_value(json!(["nullable"]), json!([[["nullable"], null]]))]
+    #[case::key_on_array(json!(["rows", "v"]), json!([]))]
+    #[case::key_type_mismatch_discards_matches(json!(["mixed", null, "v"]), json!([]))]
+    #[case::index_on_scalar(json!(["mixed", 1, 0]), json!([]))]
+    #[case::wildcard_on_object(json!(["mixed", null, null]), json!([]))]
+    #[case::index_type_mismatch_discards_matches(json!(["mixed_arrays", null, 0]), json!([]))]
+    #[case::wildcard_type_mismatch_discards_matches(json!(["mixed_arrays", null, null]), json!([]))]
+    fn select_decoded_claims(#[case] query: Value, #[case] expected: Value) {
+        let claims = SdJwtClaims(claims_from_json(json!({
+            "rows": [[{"v": "a"}, {}], [], [{"v": "b"}]],
+            "mixed": [{"v": true}, 42],
+            "mixed_arrays": [["a"], 42],
+            "nullable": null,
+        })));
+        let selected = claims.select(&serde_json::from_value(query).unwrap());
+        assert_eq!(serde_json::to_value(selected).unwrap(), expected);
+    }
+
     #[test]
     fn test_sd_jwt_claims_from_verified_sd_jwt() {
         let sd_jwt = example_sd_jwt();
@@ -131,11 +198,7 @@ mod test {
 
     #[test]
     fn test_sd_jwt_claims_from_unsigned_sd_jwt_presentation() {
-        let presentation = example_sd_jwt()
-            .into_presentation_builder()
-            .disclose(&vec_nonempty![key("address"), key("street")])
-            .unwrap()
-            .finish();
+        let presentation = disclose_claims(example_sd_jwt(), [&vec_nonempty![key("address"), key("street")]]);
 
         let SdJwtClaims(claims) = SdJwtClaims::from_unsigned_sd_jwt_presentation(&presentation)
             .expect("SD-JWT claims should decode successfully");

@@ -20,7 +20,7 @@ void main() {
     useCase = GetHelpCategoriesUseCaseImpl(mockHelpContentRepository);
   });
 
-  test('invoke returns Success with the categories from the repository', () async {
+  test('should return Success with the categories from the repository', () async {
     const categories = [
       HelpCategory(
         id: 'cat1',
@@ -38,7 +38,7 @@ void main() {
     expect(result.value, categories);
   });
 
-  test('invoke returns an Error when the repository throws', () async {
+  test('should return an Error when the repository throws', () async {
     when(mockHelpContentRepository.getCategories(locale)).thenThrow(Exception('yaml missing'));
 
     final result = await useCase.invoke(locale);

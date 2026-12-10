@@ -106,8 +106,8 @@ however still a few things we confirm. Most notably:
   `upload-sbom-to-dependency-track` job in pipeline)
 - No blocker or critical Sonar findings (you can check our Sonar instance for
   these findings, ask around for the link if you don't have it)
-- A11y scan is ran and evaluated and actual a11y issues are
-  reported Jira as bugs.
+- AI a11y scan ran and evaluated (see the accessibility violations in Quality
+  Time) and actual a11y issues are reported in Jira as bugs.
 - Nightly performance test pipeline ran and results accepted
 
 The manual E2E tests are usually executed by the test automation engineer.
@@ -333,7 +333,7 @@ be used to explain possible exceptions from the different aspects and steps.
 | Trivy scan ran and results accepted                          |        | Check `trivy-scan` job in `Trigger vulnerability scanning` pipeline                              |
 | ZAP scanner ran and results accepted                         |        | Check ZAP results in Quality Time                                                                |
 | No blocker or critical Sonar findings                        |        | Check Sonar instance for blocker/critical findings                                               |
-| A11y scan evaluated and issues reported to Jira              |        | Verify Browserstack A11y scan results, actual issues reported as bugs                            |
+| A11y scan evaluated and issues reported to Jira              |        | Check AI a11y scan results in Quality Time, actual issues reported as bugs                       |
 | `Nightly performance test` pipeline ran and results accepted |        | Check nightly performance test pipeline results                                                  |
 
 ### Final Release Verification Checklist (Steps 5-11)

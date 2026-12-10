@@ -8,7 +8,11 @@
 import Foundation
 
 extension KeyStoreError {
-    static func from(_ error: SecureEnclaveKeyError) -> Self {
+    static func from(_ error: SecureEnclaveKeyError, protectionEnabledAndLocked: Bool = false) -> Self {
+        // The keychain can deny interaction for other reasons, and unrelated key errors can occur while locked.
+        if protectionEnabledAndLocked, error.isInteractionNotAllowed {
+            return .DeviceLocked
+        }
         return .KeyError(reason: error.localizedDescription)
     }
 }

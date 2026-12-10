@@ -83,7 +83,7 @@ class RevokeCardTests : TestBase() {
         indexWebPage.clickHollandUniversityMdocButton()
         issuerWebPage.openSameDeviceWalletFlow()
         disclosureForIssuanceScreen.switchToNativeContext()
-        assertTrue(disclosureForIssuanceScreen.shareButtonVisible(), "Disclosure screen with revoked card not visible")
+        assertTrue(disclosureForIssuanceScreen.issuanceShareButtonVisible(), "Disclosure screen with revoked card not visible")
     }
 
     @RetryingTest(value = MAX_RETRY_COUNT, name = "{displayName} - {index}")

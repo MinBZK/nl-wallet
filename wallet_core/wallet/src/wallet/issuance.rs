@@ -17,8 +17,8 @@ use error_category::sentry_capture_error;
 use http_utils::client::TlsPinningConfig;
 use http_utils::urls;
 use itertools::Either;
-use itertools::Itertools;
 use jwt::error::JwtVerifyError;
+use language_tags::LanguageTag;
 use openid4vc::disclosure_session::DisclosureClient;
 use openid4vc::wallet_issuance::AuthorizationSession;
 use openid4vc::wallet_issuance::CredentialSelection;
@@ -26,7 +26,6 @@ use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
-use openid4vc::wallet_issuance::OfferedCredentialPreview;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -196,13 +195,8 @@ pub enum WalletIssuanceSession<AS, IS> {
 
 #[derive(Debug, IsVariant)]
 pub enum SessionState<AS, IS> {
-    AuthorizationStarted {
-        authorization_session: AS,
-    },
-    IssuanceAuthorized {
-        preview_attestations: Option<VecNonEmpty<AttestationPresentation>>,
-        protocol_state: IS,
-    },
+    AuthorizationStarted { authorization_session: AS },
+    IssuanceAuthorized { protocol_state: IS },
 }
 
 impl<AS, IS> WalletIssuanceSession<AS, IS> {
@@ -259,23 +253,7 @@ pub struct IssuanceResult {
 #[derive(Debug)]
 pub enum IssuanceStartResult {
     AuthorizationUrl(Url),
-    Previews(VecNonEmpty<AttestationPresentation>),
-    NoPreviews { issuer: Box<Organization> },
-}
-
-#[derive(Debug)]
-pub enum IssuanceContinueResult {
-    Previews(VecNonEmpty<AttestationPresentation>),
-    NoPreviews { issuer: Box<Organization> },
-}
-
-impl From<IssuanceContinueResult> for IssuanceStartResult {
-    fn from(value: IssuanceContinueResult) -> Self {
-        match value {
-            IssuanceContinueResult::Previews(attestations) => Self::Previews(attestations),
-            IssuanceContinueResult::NoPreviews { issuer } => Self::NoPreviews { issuer },
-        }
-    }
+    Authorized { issuer: Box<Organization> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -290,20 +268,11 @@ pub enum PidAttestationFormat {
     Either,
 }
 
-/// Whether an issuance session has credential previews.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PreviewMode {
-    WithPreviews,
-    WithoutPreviews,
-}
-
 /// The credentials received by [`Wallet::receive_credentials`], containing everything needed to process and store them.
-struct ReceivedCredentials<IC> {
+struct ReceivedCredentials {
     credentials: VecNonEmpty<CredentialWithMetadata>,
-    preview_attestations: Option<VecNonEmpty<AttestationPresentation>>,
     organization: Organization,
     pid_purpose: Option<PidIssuancePurpose>,
-    instruction_client: IC,
 }
 
 impl<CR, UR, S, AKH, APC, CID, DCC, CPC, SLC> Wallet<CR, UR, S, AKH, APC, CID, DCC, CPC, SLC>
@@ -439,7 +408,11 @@ where
 
     #[instrument(skip_all)]
     #[sentry_capture_error]
-    pub async fn start_issuance_from_offer(&mut self, offer_uri: Url) -> Result<IssuanceStartResult, IssuanceError>
+    pub async fn start_issuance_from_offer(
+        &mut self,
+        offer_uri: Url,
+        ui_language: LanguageTag,
+    ) -> Result<IssuanceStartResult, IssuanceError>
     where
         UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
     {
@@ -468,6 +441,7 @@ where
                     config.wrpac_trust_anchors(),
                     config.wrprc_trust_anchors(),
                 ),
+                ui_language,
                 String::from(NL_WALLET_CLIENT_ID),
                 redirect_uri,
             )
@@ -496,15 +470,23 @@ where
                 Ok(authorization_url)
             }
             IssuanceFlow::PreAuthorizedCode { issuance_session } => {
-                let result = self.prepare_issuance_acceptance(issuance_session, None).await?;
-                Ok(result.into())
+                let issuer = Box::new(issuance_session.issuer_registration().organization().clone());
+
+                self.session.replace(Session::Issuance(WalletIssuanceSession::new(
+                    None,
+                    SessionState::IssuanceAuthorized {
+                        protocol_state: issuance_session,
+                    },
+                )));
+
+                Ok(IssuanceStartResult::Authorized { issuer })
             }
         }
     }
 
     #[instrument(skip_all)]
     #[sentry_capture_error]
-    pub async fn continue_issuance(&mut self, redirect_uri: Url) -> Result<IssuanceContinueResult, IssuanceError>
+    pub async fn continue_issuance(&mut self, redirect_uri: Url) -> Result<Organization, IssuanceError>
     where
         UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
     {
@@ -555,110 +537,19 @@ where
                 e => IssuanceError::IssuanceSession(e),
             })?;
 
-        self.prepare_issuance_acceptance(issuance_session, purpose).await
-    }
-
-    #[instrument(skip_all)]
-    pub(super) async fn prepare_issuance_acceptance(
-        &mut self,
-        issuance_session: CID::Issuance,
-        pid_purpose: Option<PidIssuancePurpose>,
-    ) -> Result<IssuanceContinueResult, IssuanceError> {
-        let config = self.config_repository.get();
-
-        let preview_attestations = match issuance_session.credential_previews() {
-            None => None,
-            Some(previews) => {
-                let previews = previews.collect();
-                let organization = issuance_session.issuer_registration().organization();
-
-                Some(
-                    self.process_previews(previews, organization, pid_purpose, &config.pid_attributes)
-                        .await?,
-                )
-            }
-        };
-
-        let result = match preview_attestations.clone() {
-            Some(attestations) => IssuanceContinueResult::Previews(attestations),
-            None => IssuanceContinueResult::NoPreviews {
-                issuer: Box::new(issuance_session.issuer_registration().organization().clone()),
-            },
-        };
-
+        let issuer = issuance_session.issuer_registration().organization().clone();
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
-            pid_purpose,
+            purpose,
             SessionState::IssuanceAuthorized {
-                preview_attestations,
                 protocol_state: issuance_session,
             },
         )));
 
-        Ok(result)
+        Ok(issuer)
     }
 
-    /// Accepts an issuance session with previews, which the user has already seen, using the PIN and stores the issued
-    /// credentials. A session without previews is accepted with [`Self::issue_credentials_for_review`] instead.
-    #[instrument(skip_all)]
-    #[sentry_capture_error]
-    pub async fn accept_issuance(&mut self, pin: Pin) -> Result<IssuanceResult, IssuanceError>
-    where
-        UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
-    {
-        info!("Accepting issuance");
-
-        let (attested_key, registration_data, config) = self.check_instruction_preconditions().await?;
-
-        let ReceivedCredentials {
-            credentials,
-            preview_attestations,
-            organization: _,
-            pid_purpose,
-            instruction_client,
-        } = self
-            .receive_credentials(
-                pin,
-                (attested_key, registration_data, Arc::clone(&config)),
-                PreviewMode::WithPreviews,
-            )
-            .await?;
-
-        let attestation_presentations = match preview_attestations {
-            Some(preview_attestations) => preview_attestations,
-            None => return Err(IssuanceError::SessionState),
-        };
-
-        // The Wallet Provider acts on the disclosed recovery code, so disclose it only after every fallible operation
-        // that does not have side effects has run. It does have to precede storing the credentials, as the Wallet
-        // Provider only unblocks the keys of the issued PID upon disclosure.
-        let transfer_session_id = if pid_purpose.is_some() {
-            // Check the recovery code in the issued PID against the one in the stored PID, if any. The issued PID is
-            // not stored yet, so on a mismatch the issued credentials can simply be dropped.
-            let recovery_code_disclosure = self
-                .checked_recovery_code_disclosure(&credentials, &config.pid_attributes)
-                .await?;
-
-            self.disclose_recovery_code(recovery_code_disclosure, &instruction_client)
-                .await?
-                // If we're doing PID renewal as opposed to enrolling, we don't want to transfer.
-                .filter(|_| pid_purpose == Some(PidIssuancePurpose::Enrollment))
-        } else {
-            None
-        };
-
-        // The attestations can be paired with the credentials by position, as `IssuanceSession::accept_issuance`
-        // returns the credentials in the same order as the previews from which `preview_attestations` were created.
-        self.store_issued_credentials(
-            credentials.into_iter().zip_eq(attestation_presentations),
-            transfer_session_id,
-        )
-        .await?;
-
-        Ok(IssuanceResult { transfer_session_id })
-    }
-
-    /// Accepts an issuance session without previews using the PIN and returns the issued credentials as attestations,
-    /// for the user to review. The issued credentials are kept in the session until they are stored by either
+    /// Accepts an issuance session using the PIN and returns the issued credentials as attestations, for the user to
+    /// review. The issued credentials are kept in the session until they are stored by either
     /// [`Self::commit_issued_credentials`] or, for a PID, [`Self::commit_issued_pid`]. They are rejected by cancelling
     /// the session.
     #[instrument(skip_all)]
@@ -680,11 +571,7 @@ where
             pid_purpose,
             ..
         } = self
-            .receive_credentials(
-                pin,
-                (attested_key, registration_data, Arc::clone(&config)),
-                PreviewMode::WithoutPreviews,
-            )
+            .receive_credentials(pin, (attested_key, registration_data, Arc::clone(&config)))
             .await?;
 
         let pid_purpose_and_recovery_code_disclosure = match pid_purpose {
@@ -855,50 +742,6 @@ where
         Ok(renewal_matcher(stored, pid_config, &TimeGenerator))
     }
 
-    /// Creates an [`AttestationPresentation`] for every credential preview, in the same order. Its identity is that of
-    /// the stored attestation the offered credential would renew, if any.
-    async fn process_previews(
-        &self,
-        credential_previews: VecNonEmpty<OfferedCredentialPreview<'_>>,
-        organization: &Organization,
-        pid_purpose: Option<PidIssuancePurpose>,
-        pid_config: &PidAttributesConfiguration,
-    ) -> Result<VecNonEmpty<AttestationPresentation>, IssuanceError> {
-        let mut matcher = self
-            .fetch_renewal_matcher(
-                credential_previews
-                    .iter()
-                    .map(|preview| preview.credential_kind().into_owned())
-                    .collect(),
-                pid_purpose.is_some().then_some(pid_config),
-            )
-            .await?;
-
-        info!("successfully received token and previews from issuer");
-        let attestations = credential_previews
-            .into_nonempty_iter()
-            .map(|preview_data| {
-                // Find the stored attestation this preview renews, if any, to determine its database identity.
-                let identity = matcher(preview_data.format, preview_data.credential_payload);
-
-                AttestationPresentation::create_from_contents(
-                    identity.map_or(AttestationIdentity::Ephemeral, |id| AttestationIdentity::Fixed { id }),
-                    preview_data.format,
-                    preview_data.credential_payload,
-                    preview_data.metadata.clone(),
-                    Box::new(organization.clone()),
-                    pid_config,
-                )
-                .map_err(|error| IssuanceError::Attestation {
-                    organization: Box::new(organization.clone()),
-                    error,
-                })
-            })
-            .collect::<Result<VecNonEmpty<_>, IssuanceError>>()?;
-
-        Ok(attestations)
-    }
-
     /// Creates an [`AttestationPresentation`] for every issued credential, in the same order. Its identity is that of
     /// the stored attestation the credential renews, if any.
     async fn process_issued_credentials(
@@ -941,35 +784,20 @@ where
     }
 
     /// Accepts the issuance session using the PIN and receives the issued credentials, after which the issuance session
-    /// is removed. The session is only accepted if it matches `expected_preview_mode`. On an error the session is kept,
-    /// except if the wallet has been revoked, or for a PIN timeout or block during PID enrollment, which resets the
-    /// wallet. That way, the user can start over with a new PIN. The wallet doesn't contain any attestations yet, so
-    /// nothing is lost. During renewal, it does, so the wallet is only locked.
+    /// is removed. On an error the session is kept, except if the wallet has been revoked, or for a PIN timeout or
+    /// block during PID enrollment, which resets the wallet. That way, the user can start over with a new PIN. The
+    /// wallet doesn't contain any attestations yet, so nothing is lost. During renewal, it does, so the wallet is only
+    /// locked.
     async fn receive_credentials(
         &mut self,
         pin: Pin,
         (attested_key, registration_data, config): AttestedKeyRegistrationDataAndConfig<AKH>,
-        expected_preview_mode: PreviewMode,
-    ) -> Result<ReceivedCredentials<InstructionClient<S, AKH::AppleKey, AKH::GoogleKey, APC>>, IssuanceError> {
+    ) -> Result<ReceivedCredentials, IssuanceError> {
         info!("Checking if there is an active issuance session");
-        let session_preview_mode = match &self.session {
-            Some(Session::Issuance(issuance_session)) => match issuance_session.session_state() {
-                Some(SessionState::IssuanceAuthorized {
-                    preview_attestations: Some(_),
-                    ..
-                }) => PreviewMode::WithPreviews,
-                Some(SessionState::IssuanceAuthorized {
-                    preview_attestations: None,
-                    ..
-                }) => PreviewMode::WithoutPreviews,
-                _ => return Err(IssuanceError::SessionState),
-            },
-            _ => return Err(IssuanceError::SessionState),
-        };
-
-        // Check this before using the PIN or contacting the issuer, so that a session with or without previews that is
-        // accepted by the wrong method is left intact.
-        if session_preview_mode != expected_preview_mode {
+        if !matches!(
+            &self.session,
+            Some(Session::Issuance(session)) if session.session_state().is_some_and(SessionState::is_issuance_authorized)
+        ) {
             return Err(IssuanceError::SessionState);
         }
 
@@ -988,11 +816,7 @@ where
 
         let pid_purpose = issuance_session.pid_purpose();
 
-        let Some(SessionState::IssuanceAuthorized {
-            protocol_state,
-            preview_attestations,
-        }) = issuance_session.session_state_mut()
-        else {
+        let Some(SessionState::IssuanceAuthorized { protocol_state }) = issuance_session.session_state_mut() else {
             return Err(IssuanceError::SessionState);
         };
 
@@ -1031,17 +855,14 @@ where
         };
 
         let organization = protocol_state.issuer_registration().organization().clone();
-        let preview_attestations = preview_attestations.take();
 
         info!("Issuance succeeded; removing issuance session state");
         self.session = None;
 
         Ok(ReceivedCredentials {
             credentials: issued_credentials_with_metadata,
-            preview_attestations,
             organization,
             pid_purpose,
-            instruction_client,
         })
     }
 
@@ -1220,9 +1041,9 @@ mod tests {
     use crypto::server_keys::generate::Ca;
     use futures::FutureExt;
     use itertools::Either;
+    use itertools::Itertools;
     use mockall::predicate::*;
     use oauth::metadata::oauth_metadata::GrantType;
-    use openid4vc::token::CredentialPreview;
     use openid4vc::wallet_issuance::IssuanceFlow;
     use openid4vc::wallet_issuance::OfferedCredentialMetadata;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
@@ -1230,7 +1051,6 @@ mod tests {
     use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSessionData;
     use openid4vc::wallet_issuance::mock::MockIssuanceSession;
-    use openid4vc::wallet_issuance::mock::MockIssuanceSessionCredentialPreviews;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
@@ -1239,7 +1059,6 @@ mod tests {
     use sd_jwt_vc_metadata::VerifiedTypeMetadataDocuments;
     use url::Url;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_at_least::IntoNonEmptyIterator;
     use utils::vec_nonempty;
     use uuid::NoContext;
     use uuid::Timestamp;
@@ -1251,7 +1070,6 @@ mod tests {
     use wallet_account::messages::errors::RevocationReason;
     use wallet_account::messages::instructions::DiscloseRecoveryCodeResult;
     use wallet_account::messages::instructions::Instruction;
-    use wallet_configuration::wallet_config::SdJwtPidClaims;
 
     use super::super::test;
     use super::super::test::TestWalletMockStorage;
@@ -1259,7 +1077,6 @@ mod tests {
     use super::*;
     use crate::account_provider::AccountProviderError;
     use crate::account_provider::AccountProviderResponseError;
-    use crate::attestation::AttributeValue;
     use crate::pin::key::Pin;
     use crate::storage::ChangePinData;
     use crate::storage::InstructionData;
@@ -1275,15 +1092,14 @@ mod tests {
     use crate::wallet::test::create_example_credential_payload;
     use crate::wallet::test::create_example_pid_credential_payload;
     use crate::wallet::test::create_example_pid_mdoc;
-    use crate::wallet::test::create_example_pid_preview_data;
     use crate::wallet::test::create_example_pid_sd_jwt;
-    use crate::wallet::test::create_example_preview_data;
-    use crate::wallet::test::create_preview_from_payload;
     use crate::wallet::test::create_wp_result;
     use crate::wallet::test::decoded_sd_jwt_from_credential_payload;
     use crate::wallet::test::example_pid_payload_and_metadata;
     use crate::wallet::test::example_stored_attestation_copy;
     use crate::wallet::test::mock_issuance_session;
+
+    static DEFAULT_UI_LANGUAGE: LazyLock<LanguageTag> = LazyLock::new(|| "tlh".parse().unwrap());
 
     #[rstest]
     #[case(PidIssuancePurpose::Enrollment, false)]
@@ -1451,7 +1267,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: MockIssuanceSession::default(),
             },
         }));
@@ -1537,7 +1352,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: pid_issuer,
             },
         }));
@@ -1615,51 +1429,23 @@ mod tests {
         // `setup_wallet_with_oauth_session_and_database_mock` already sets up the mock `start` expectation.
         let (mut wallet, redirect_uri) = setup_mock_wallet_in_authorization_state(pid_purpose).await;
 
-        let stored = {
-            let (sd_jwt, metadata) = create_example_pid_sd_jwt();
-            StoredAttestationCopy::new(
-                Uuid::new_v4(),
-                Uuid::new_v4(),
-                ValidityWindow::new_valid_mock(),
-                WithKeyIdentifier {
-                    key_identifier: "key".to_string(),
-                    data: StoredAttestation::SdJwt(sd_jwt),
-                },
-                StoredAttestationMetadata::TypeMetadata(metadata),
-                None,
-                IssuerRegistration::new_mock(),
-            )
-        };
-        // The stored PID is fetched both when matching the previews against it and when comparing its recovery code.
-        wallet
-            .mut_storage()
-            .expect_fetch_unique_attestations_by_credential_kinds()
-            .returning(move |_| Ok(vec![stored.clone()]));
-
-        // Continuing PID issuance should result in one preview `Attestation`.
-        let attestations = wallet
+        // Continuing issuance should result in the issuer, without contacting the storage (no expectations).
+        let issuer = wallet
             .continue_issuance(redirect_uri)
             .await
             .expect("Could not continue PID issuance");
-        let IssuanceContinueResult::Previews(attestations) = attestations else {
-            panic!("issuance session should contain previews");
+
+        assert_eq!(&issuer, IssuerRegistration::new_mock().organization());
+
+        // The session should now be authorized for issuance, for the same PID purpose.
+        let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+            panic!("wallet should have an issuance session");
         };
-
-        assert_eq!(attestations.len().get(), 1);
-
-        let attestation = attestations.into_first();
-
-        if pid_purpose.is_some() {
-            // A new PID always overwrites an older PID
-            assert_matches!(attestation.identity, AttestationIdentity::Fixed { .. });
-        } else {
-            assert_matches!(attestation.identity, AttestationIdentity::Ephemeral);
-        }
-        assert_eq!(attestation.attributes.len(), 4);
-        assert_eq!(attestation.attributes[0].key, vec_nonempty!["family_name".to_string()]);
         assert_matches!(
-            &attestation.attributes[0].value, AttributeValue::Text(string) if string == "De Bruijn"
+            issuance_session.session_state(),
+            Some(SessionState::IssuanceAuthorized { .. })
         );
+        assert_eq!(issuance_session.pid_purpose(), pid_purpose);
     }
 
     #[tokio::test]
@@ -1776,11 +1562,6 @@ mod tests {
         let mut authorization_session = MockAuthorizationSession::new();
         authorization_session.expect_start_issuance_sync().return_once(|| {
             let mut session = MockIssuanceSession::new();
-            let (preview, normalized_metadata) =
-                create_example_pid_preview_data(&MockTimeGenerator::default(), Format::SdJwt);
-            session
-                .expect_credential_previews()
-                .return_const(vec_nonempty![(preview, normalized_metadata)].into());
             session.expect_issuer().return_const(IssuerRegistration::new_mock());
             Ok(session)
         });
@@ -1826,226 +1607,32 @@ mod tests {
         assert_matches!(error, IssuanceError::IssuanceSession { .. });
     }
 
-    #[rstest]
-    // An attestation that is identical to one that the wallet already has should overwrite the old one.
-    #[case::non_pid_identical(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", Some(0), |preview| {preview}
-    )]
-    // An attestation that has a different format but is otherwise identical should not overwrite the existing one.
-    #[case::non_pid_identical_mdoc(
-        None, vec_nonempty![Format::MsoMdoc], "some_attestation_type", None, |preview| {preview}
-    )]
-    // Given two identical previews, onle the first one should overwerite an existing credential.
-    #[case::non_pid_multiple_previews(
-        None, vec_nonempty![Format::SdJwt, Format::SdJwt], "some_attestation_type", Some(0), |preview| {preview}
-    )]
-    // Only the existing SD-JWT credential should be overwritten.
-    #[case::non_pid_multiple_formats1(
-        None, vec_nonempty![Format::SdJwt, Format::MsoMdoc], "some_attestation_type", Some(0), |preview| {preview})]
-    #[case::non_pid_multiple_formats2(
-        None, vec_nonempty![Format::MsoMdoc, Format::SdJwt], "some_attestation_type", Some(1), |preview| {preview}
-    )]
-    // When the attestation_type is different from the one stored in the database, it should be considered as a new
-    // attestation and the identity is None.
-    #[case::non_pid_different(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut preview: CredentialPreview| {
-            preview.credential_payload.attestation_type = String::from("some_other_attestation_type");
-            preview
-        }
-    )]
-    // When the attestation already exists in the database, but the preview has a newer nbf, it should be considered as
-    // a new attestation and the identity is None.
-    #[case::non_pid_newer_nbf(
-        None, vec_nonempty![Format::SdJwt], "some_attestation_type", None,|mut preview: CredentialPreview| {
-            preview.credential_payload.not_before = Some(Utc::now().add(Duration::days(365)).into());
-            preview
-        }
-    )]
-    // A new PID always overwrites an older PID, even in cases where other attestation types would be overwritten.
-    #[case::pid_enrollment(
-        Some(PidIssuancePurpose::Enrollment), vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |preview| {preview}
-    )]
-    #[case::pid_renewal(
-        Some(PidIssuancePurpose::Renewal), vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |preview| {preview}
-    )]
-    #[case::pid_renewal_newer_nbf(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::SdJwt],
-        PID_ATTESTATION_TYPE,
-        Some(0),
-        |mut preview : CredentialPreview| {
-            preview.credential_payload.not_before = Some(Utc::now().add(Duration::days(365)).into());
-            preview
-        }
-    )]
-    // However, the PID should not override a PID credential with the same attestation type but a different format.
-    #[case::pid_renewal_multiple_formats1(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::SdJwt, Format::MsoMdoc],
-        PID_ATTESTATION_TYPE,
-        Some(0),
-        |preview| {preview}
-    )]
-    #[case::pid_renewal_multiple_formats2(
-        Some(PidIssuancePurpose::Renewal),
-        vec_nonempty![Format::MsoMdoc, Format::SdJwt],
-        PID_ATTESTATION_TYPE,
-        Some(1),
-        |preview| {preview}
-    )]
     #[tokio::test]
-    async fn test_continue_issuance_with_renewed_attestation(
-        #[case] purpose: Option<PidIssuancePurpose>,
-        #[case] preview_formats: VecNonEmpty<Format>,
-        #[case] attestation_type: &str,
-        #[case] expect_fixed_index: Option<usize>,
-        #[case] modifier: impl Fn(CredentialPreview) -> CredentialPreview,
-    ) {
-        // Prepare a registered wallet.
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-        let time_generator = MockTimeGenerator::default();
-
-        let preview_count = preview_formats.len();
-        let previews_and_metadata = preview_formats
-            .into_nonempty_iter()
-            .map(|format| {
-                let (payload, metadata) = create_example_credential_payload(&time_generator, format, attestation_type);
-                let preview = modifier(create_preview_from_payload(payload, format, format.to_string().into()));
-
-                (preview, metadata)
-            })
-            .collect::<VecNonEmpty<_>>();
-
-        let ca = Ca::generate_mock();
-        let issuer_key_pair = ca.generate_issuer_mock().unwrap();
-
-        let (payload, stored_metadata) =
-            create_example_credential_payload(&time_generator, Format::SdJwt, attestation_type);
-        let OfferedCredentialMetadata::TypeMetadata {
-            normalized: type_metadata,
-            ..
-        } = stored_metadata
-        else {
-            panic!("an SD-JWT should be described by Type Metadata");
-        };
-        let sd_jwt = payload
-            .into_signed_sd_jwt(Some(&type_metadata), &issuer_key_pair)
-            .now_or_never()
-            .unwrap()
-            .unwrap();
-
-        let attestation_id = Uuid::new_v4();
-        let stored = StoredAttestationCopy::new(
-            attestation_id,
-            Uuid::new_v4(),
-            ValidityWindow::new_valid_mock(),
-            WithKeyIdentifier {
-                key_identifier: "sd_jwt_key_identifier".to_string(),
-                data: StoredAttestation::SdJwt(DecodedSdJwt::try_from(sd_jwt.into_verified()).unwrap()),
-            },
-            StoredAttestationMetadata::TypeMetadata(type_metadata),
-            None,
-            IssuerRegistration::new_mock(),
-        );
-
-        let attestation_id = stored.attestation_id();
-
-        // The stored PID is fetched both when matching the previews against it and when
-        // comparing its recovery code, which now both query by credential kind.
-        let storage = wallet.mut_storage();
-        storage
-            .expect_fetch_unique_attestations_by_credential_kinds()
-            .returning(move |_credential_kinds| Ok(vec![stored.clone()]));
-
-        // Set up the `MockIssuanceSession` directly.
-        let mut issuance_session = MockIssuanceSession::new();
-        issuance_session
-            .expect_credential_previews()
-            .return_const(previews_and_metadata.into());
-        issuance_session
-            .expect_issuer()
-            .return_const(IssuerRegistration::new_mock());
-
-        let attestations = wallet
-            .prepare_issuance_acceptance(issuance_session, purpose)
-            .await
-            .expect("Could not continue issuance");
-        let IssuanceContinueResult::Previews(attestations) = attestations else {
-            panic!("issuance session should contain previews");
-        };
-
-        assert_eq!(attestations.len(), preview_count);
-
-        for (index, attestation) in attestations.iter().enumerate() {
-            if expect_fixed_index.is_some_and(|expected_index| expected_index == index) {
-                assert_matches!(&attestation.identity, AttestationIdentity::Fixed { id } if *id == attestation_id);
-            } else {
-                assert_matches!(&attestation.identity, AttestationIdentity::Ephemeral);
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn test_prepare_issuance_acceptance_fetches_stored_attestations_by_type_and_format() {
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-        let time_generator = MockTimeGenerator::default();
-
-        let (sd_jwt_preview, sd_jwt_type_metadata) = create_example_preview_data(
-            &time_generator,
-            Format::SdJwt,
-            "sd_jwt_attestation_type",
-            "sd_jwt_config_id".to_string().into(),
-        );
-        let (mdoc_preview, mdoc_type_metadata) = create_example_preview_data(
-            &time_generator,
-            Format::MsoMdoc,
-            "mdoc_attestation_type",
-            "mdoc_config_id".to_string().into(),
-        );
-
-        let expected_types_and_formats = HashSet::from([
+    async fn test_fetch_renewal_matcher_fetches_stored_attestations_by_type_and_format() {
+        let incoming_kinds = HashSet::from([
             CredentialKind::new(Format::SdJwt, "sd_jwt_attestation_type".to_string()),
             CredentialKind::new(Format::MsoMdoc, "mdoc_attestation_type".to_string()),
         ]);
 
+        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
+
+        let expected_kinds = incoming_kinds.clone();
         wallet
             .mut_storage()
             .expect_fetch_unique_attestations_by_credential_kinds()
-            .withf(move |actual_types_and_formats| actual_types_and_formats == &expected_types_and_formats)
+            .withf(move |actual_kinds| actual_kinds == &expected_kinds)
             .return_once(|_| Ok(vec![]));
 
-        let mut issuance_session = MockIssuanceSession::new();
-        issuance_session.expect_credential_previews().return_const(
-            vec_nonempty![
-                (sd_jwt_preview, sd_jwt_type_metadata),
-                (mdoc_preview, mdoc_type_metadata),
-            ]
-            .into(),
-        );
-        issuance_session
-            .expect_issuer()
-            .return_const(IssuerRegistration::new_mock());
-
-        let attestations = wallet
-            .prepare_issuance_acceptance(issuance_session, None)
+        let _matcher = wallet
+            .fetch_renewal_matcher(incoming_kinds, None)
             .await
-            .expect("Could not process issuance previews");
-        let IssuanceContinueResult::Previews(attestations) = attestations else {
-            panic!("issuance session should contain previews");
-        };
-
-        assert_eq!(attestations.len().get(), 2);
-        assert!(
-            attestations
-                .iter()
-                .all(|attestation| matches!(attestation.identity, AttestationIdentity::Ephemeral))
-        );
+            .expect("fetching the renewal matcher should succeed");
     }
 
     /// A PID renews the stored PID of the same format, even when the stored PID has another configured PID attestation
     /// type.
     #[tokio::test]
-    async fn test_prepare_issuance_acceptance_pid_renews_stored_pid_of_other_attestation_type() {
+    async fn test_fetch_renewal_matcher_pid_renews_stored_pid_of_other_attestation_type() {
         const RENEW_PID_ATTESTATION_TYPE: &str = "urn:example:pid:nl:2";
 
         let mut config = test::create_wallet_configuration();
@@ -2091,7 +1678,7 @@ mod tests {
             .mut_storage()
             .expect_fetch_unique_attestations_by_credential_kinds()
             .returning(move |credential_kinds| {
-                // Only an SD-JWT PID is offered, which cannot renew a stored mdoc PID.
+                // Only an SD-JWT PID is incoming, which cannot renew a stored mdoc PID.
                 assert!(credential_kinds.iter().all(|kind| kind.format == Format::SdJwt));
 
                 Ok(credential_kinds
@@ -2101,65 +1688,24 @@ mod tests {
                     .collect())
             });
 
-        let preview_data = create_example_preview_data(
-            &time_generator,
-            Format::SdJwt,
-            RENEW_PID_ATTESTATION_TYPE,
-            "config_id".to_string().into(),
-        );
-        let mut issuance_session = MockIssuanceSession::new();
-        issuance_session
-            .expect_credential_previews()
-            .return_const(vec_nonempty![preview_data].into());
-        issuance_session
-            .expect_issuer()
-            .return_const(IssuerRegistration::new_mock());
+        let (incoming_payload, _) =
+            create_example_credential_payload(&time_generator, Format::SdJwt, RENEW_PID_ATTESTATION_TYPE);
 
-        let result = wallet
-            .prepare_issuance_acceptance(issuance_session, Some(PidIssuancePurpose::Renewal))
+        let pid_config = wallet.config_repository.get().pid_attributes.clone();
+        let mut matcher = wallet
+            .fetch_renewal_matcher(
+                HashSet::from([CredentialKind::new(
+                    Format::SdJwt,
+                    RENEW_PID_ATTESTATION_TYPE.to_string(),
+                )]),
+                Some(&pid_config),
+            )
             .await
-            .expect("Could not process issuance previews");
-        let IssuanceContinueResult::Previews(attestations) = result else {
-            panic!("issuance session should contain previews");
-        };
+            .expect("fetching the renewal matcher should succeed");
 
-        let attestation = attestations.into_iter().exactly_one().unwrap();
-        assert_matches!(attestation.identity, AttestationIdentity::Fixed { id } if id == stored_attestation_id);
-    }
-
-    #[rstest]
-    #[tokio::test]
-    async fn test_prepare_issuance_acceptance_without_previews(
-        #[values(None, Some(PidIssuancePurpose::Enrollment), Some(PidIssuancePurpose::Renewal))] purpose: Option<
-            PidIssuancePurpose,
-        >,
-    ) {
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-
-        let mut issuance_session = MockIssuanceSession::new();
-        issuance_session
-            .expect_credential_previews()
-            .return_const(MockIssuanceSessionCredentialPreviews::none());
-        issuance_session
-            .expect_issuer()
-            .return_const(IssuerRegistration::new_mock());
-
-        let result = wallet
-            .prepare_issuance_acceptance(issuance_session, purpose)
-            .await
-            .expect("Could not prepare issuance acceptance");
-
-        assert_matches!(
-            result,
-            IssuanceContinueResult::NoPreviews { issuer }
-                if &*issuer == IssuerRegistration::new_mock().organization()
-        );
         assert_eq!(
-            wallet.session.as_ref().and_then(|session| match session {
-                Session::Issuance(session) => session.pid_purpose(),
-                _ => None,
-            }),
-            purpose
+            matcher(Format::SdJwt, &incoming_payload.contents),
+            Some(stored_attestation_id)
         );
     }
 
@@ -2193,7 +1739,7 @@ mod tests {
             });
 
         let result = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("Could not start issuance from offer");
 
@@ -2205,41 +1751,37 @@ mod tests {
     async fn test_start_issuance_from_offer_pre_authorized_code() {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
-        let time_generator = MockTimeGenerator::default();
-        let (preview, normalized_metadata) = create_example_preview_data(
-            &time_generator,
-            Format::SdJwt,
-            "some_attestation_type",
-            "some_config_id".to_string().into(),
-        );
-
         wallet
             .issuance_discovery
             .expect_start_sync()
             .withf(|selection| matches!(selection, CredentialSelection::All))
             .return_once(move |_| {
                 let mut session = MockIssuanceSession::new();
-                session
-                    .expect_credential_previews()
-                    .return_const(vec_nonempty![(preview, normalized_metadata)].into());
                 session.expect_issuer().return_const(IssuerRegistration::new_mock());
                 Ok(IssuanceFlow::PreAuthorizedCode {
                     issuance_session: session,
                 })
             });
 
-        wallet
-            .mut_storage()
-            .expect_fetch_unique_attestations_by_credential_kinds()
-            .return_once(|_| Ok(vec![]));
-
         let result = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect("Could not start issuance from offer");
 
-        assert_matches!(result, IssuanceStartResult::Previews(attestations) if attestations.len().get() == 1);
-        assert!(wallet.session.is_some());
+        assert_matches!(
+            result,
+            IssuanceStartResult::Authorized { issuer } if &*issuer == IssuerRegistration::new_mock().organization()
+        );
+
+        // The session should now be authorized for issuance, without a PID purpose.
+        let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+            panic!("wallet should have an issuance session");
+        };
+        assert_matches!(
+            issuance_session.session_state(),
+            Some(SessionState::IssuanceAuthorized { .. })
+        );
+        assert_eq!(issuance_session.pid_purpose(), None);
     }
 
     #[tokio::test]
@@ -2249,7 +1791,7 @@ mod tests {
         wallet.lock();
 
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer on a locked wallet should have resulted in an error");
 
@@ -2264,7 +1806,7 @@ mod tests {
         let mut wallet = TestWalletMockStorage::new_unregistered(WalletDeviceVendor::Apple).await;
 
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer on an unregistered wallet should have resulted in an error");
 
@@ -2287,7 +1829,7 @@ mod tests {
 
         // Starting issuance from offer with an active session should result in an error.
         let error = wallet
-            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap())
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
             .await
             .expect_err("Starting issuance from offer with an active session should have resulted in an error");
 
@@ -2341,7 +1883,7 @@ mod tests {
     // Receiving the PID twice in SD-JWT is unrealistic, but let's test it anyway.
     #[case([sd_jwt_pid(), sd_jwt_pid()])]
     #[tokio::test]
-    async fn test_accept_pid_issuance(
+    async fn test_issue_and_commit_pid(
         #[case] pid_credentials: impl IntoIterator<
             Item = (
                 WithKeyIdentifier<StoredAttestation>,
@@ -2386,11 +1928,10 @@ mod tests {
             .unzip::<_, _, Vec<_>, Vec<_>>();
 
         let credential_count = stored_attestations.len();
-        let (pid_issuer, attestations) = mock_issuance_session(stored_attestations, Some(NonZeroU8::MAX));
+        let (pid_issuer, _) = mock_issuance_session(stored_attestations, Some(NonZeroU8::MAX));
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(attestations),
                 protocol_state: pid_issuer,
             },
         }));
@@ -2401,10 +1942,12 @@ mod tests {
             .times(1)
             .return_once(|| Ok(stored_copies));
 
+        // The stored attestations are fetched both to compare the recovery code of the stored PID and to find the
+        // stored attestations that the issued credentials renew.
         wallet
             .mut_storage()
             .expect_fetch_unique_attestations_by_credential_kinds()
-            .times(1)
+            .times(2)
             .returning(|_| Ok(vec![]));
 
         wallet
@@ -2439,11 +1982,15 @@ mod tests {
             .times(1)
             .returning(|_| Ok(()));
 
-        // Accept the PID issuance with the PIN.
-        let result = wallet
-            .accept_issuance(PIN.clone())
+        // Issue the PID for review and commit it with the PIN.
+        wallet
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect("Could not accept PID issuance");
+            .expect("Could not issue PID for review");
+        let result = wallet
+            .commit_issued_pid(PIN.clone())
+            .await
+            .expect("Could not commit issued PID");
 
         assert_eq!(result.transfer_session_id, Some(transfer_session_id.into()));
 
@@ -2536,14 +2083,13 @@ mod tests {
         );
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Generic {
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: None,
                 protocol_state: issuance_session,
             },
         }));
 
         setup_mock_instruction_storage(&mut wallet);
 
-        // Without previews, the stored attestations to renew are looked up by the kinds of the issued credentials.
+        // The stored attestations to renew are looked up by the kinds of the issued credentials.
         let expected_credential_kinds = HashSet::from([
             CredentialKind::new(Format::SdJwt, pid_attestation_type(Format::SdJwt).to_string()),
             CredentialKind::new(Format::MsoMdoc, pid_attestation_type(Format::MsoMdoc).to_string()),
@@ -2630,7 +2176,7 @@ mod tests {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
-        // Have the mock OpenID4VCI session issue the PID in both formats, without previews.
+        // Have the mock OpenID4VCI session issue the PID in both formats.
         let (sd_jwt, sd_jwt_issued_metadata, _) = sd_jwt_pid();
         let (mdoc, mdoc_issued_metadata, _) = mdoc_pid();
         let (issuance_session, _) = mock_issuance_session(
@@ -2640,7 +2186,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             purpose,
             SessionState::IssuanceAuthorized {
-                preview_attestations: None,
                 protocol_state: issuance_session,
             },
         )));
@@ -2778,15 +2323,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_unregistered() {
+    async fn test_issue_pid_for_review_unregistered() {
         // Prepare an unregistered wallet.
         let mut wallet = TestWalletMockStorage::new_unregistered(WalletDeviceVendor::Apple).await;
 
-        // Accepting PID issuance on an unregistered wallet should result in an error.
+        // Issuing the PID for review on an unregistered wallet should result in an error.
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(
             error,
@@ -2795,17 +2340,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_locked() {
+    async fn test_issue_pid_for_review_locked() {
         // Prepare a registered and locked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         wallet.lock();
 
-        // Accepting PID issuance on a locked wallet should result in an error.
+        // Issuing the PID for review on a locked wallet should result in an error.
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(
             error,
@@ -2817,19 +2362,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_session_state() {
+    async fn test_issue_pid_for_review_session_state() {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         // The instruction client should not be prepared, which would check for an unfinished PIN change.
         wallet.mut_storage().expect_fetch_data::<ChangePinData>().never();
 
-        // Accepting PID issuance on a `Wallet` with a `PidIssuerClient`
+        // Issuing the PID for review on a `Wallet` with a `PidIssuerClient`
         // that has no session should result in an error.
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(error, IssuanceError::SessionState);
 
@@ -2837,7 +2382,7 @@ mod tests {
         assert!(!wallet.is_locked());
     }
 
-    async fn test_accept_pid_issuance_error_remote_key(
+    async fn issue_pid_for_review_error_remote_key(
         key_error: RemoteEcdsaKeyError,
         purpose: PidIssuancePurpose,
         expect_reset: bool,
@@ -2878,16 +2423,15 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: pid_issuer,
             },
         }));
 
-        // Accepting PID issuance should result in an error.
+        // Issuing the PID for review should result in an error.
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         (wallet, error)
     }
@@ -2898,7 +2442,7 @@ mod tests {
     #[case(InstructionError::Blocked, true)]
     #[case(InstructionError::InstructionValidation, false)]
     #[tokio::test]
-    async fn test_accept_pid_issuance_error_instruction(
+    async fn test_issue_pid_for_review_error_instruction(
         #[case] instruction_error: InstructionError,
         #[case] is_pin_timeout_or_blocked: bool,
         #[values(PidIssuancePurpose::Enrollment, PidIssuancePurpose::Renewal)] purpose: PidIssuancePurpose,
@@ -2906,12 +2450,9 @@ mod tests {
         // Only a PIN timeout or block during enrollment should reset the wallet.
         let expect_reset = is_pin_timeout_or_blocked && purpose == PidIssuancePurpose::Enrollment;
 
-        let (wallet, error) = test_accept_pid_issuance_error_remote_key(
-            RemoteEcdsaKeyError::from(instruction_error),
-            purpose,
-            expect_reset,
-        )
-        .await;
+        let (wallet, error) =
+            issue_pid_for_review_error_remote_key(RemoteEcdsaKeyError::from(instruction_error), purpose, expect_reset)
+                .await;
 
         // Test that this error is converted to the appropriate variant of `IssuanceError`.
         assert_matches!(error, IssuanceError::Instruction(_));
@@ -2933,8 +2474,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_error_signature() {
-        let (wallet, error) = test_accept_pid_issuance_error_remote_key(
+    async fn test_issue_pid_for_review_error_signature() {
+        let (wallet, error) = issue_pid_for_review_error_remote_key(
             RemoteEcdsaKeyError::from(signature::Error::default()),
             PidIssuancePurpose::Enrollment,
             false,
@@ -2949,8 +2490,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_error_key_not_found() {
-        let (wallet, error) = test_accept_pid_issuance_error_remote_key(
+    async fn test_issue_pid_for_review_error_key_not_found() {
+        let (wallet, error) = issue_pid_for_review_error_remote_key(
             RemoteEcdsaKeyError::KeyNotFound("not found".to_string()),
             PidIssuancePurpose::Enrollment,
             false,
@@ -2965,7 +2506,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_error_pid_issuer() {
+    async fn test_issue_pid_for_review_error_pid_issuer() {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
@@ -2988,16 +2529,15 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: pid_issuer,
             },
         }));
 
-        // Accepting PID issuance should result in an error.
+        // Issuing the PID for review should result in an error.
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(error, IssuanceError::IssuerServer { .. });
 
@@ -3005,20 +2545,17 @@ mod tests {
         assert!(!wallet.is_locked());
     }
 
-    #[rstest]
     #[tokio::test]
-    async fn test_pid_issuance_error_missing_pid_sd_jwt(#[values(true, false)] with_previews: bool) {
+    async fn test_pid_issuance_error_missing_pid_sd_jwt() {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
-        // Have the mock OpenID4VCI session issue the PID only in Mdoc format, with or without previews.
+        // Have the mock OpenID4VCI session issue the PID only in Mdoc format.
         let (mdoc_credential, metadata_documents, _) = mdoc_pid();
-        let (pid_issuer, attestations) =
-            mock_issuance_session([(mdoc_credential, metadata_documents)], Some(NonZeroU8::MAX));
+        let (pid_issuer, _) = mock_issuance_session([(mdoc_credential, metadata_documents)], Some(NonZeroU8::MAX));
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: with_previews.then_some(attestations),
                 protocol_state: pid_issuer,
             },
         }));
@@ -3028,18 +2565,11 @@ mod tests {
             .expect_fetch_data::<ChangePinData>()
             .returning(|| Ok(None));
 
-        // Accepting PID issuance should result in an error.
-        let error = if with_previews {
-            wallet
-                .accept_issuance(PIN.clone())
-                .await
-                .expect_err("Accepting PID issuance should have resulted in an error")
-        } else {
-            wallet
-                .issue_credentials_for_review(PIN.clone())
-                .await
-                .expect_err("Issuing the PID for review should have resulted in an error")
-        };
+        // Issuing the PID for review should result in an error.
+        let error = wallet
+            .issue_credentials_for_review(PIN.clone())
+            .await
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(error, IssuanceError::RecoveryCode(RecoveryCodeError::MissingPid));
 
@@ -3047,20 +2577,17 @@ mod tests {
         assert!(!wallet.is_locked());
     }
 
-    #[rstest]
     #[tokio::test]
-    async fn test_pid_issuance_error_incorrect_recovery_code(#[values(true, false)] with_previews: bool) {
+    async fn test_pid_issuance_error_incorrect_recovery_code() {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
-        // Have the mock OpenID4VCI session issue an SD-JWT PID, with or without previews.
+        // Have the mock OpenID4VCI session issue an SD-JWT PID.
         let (sd_jwt_credential, metadata_documents, _) = sd_jwt_pid();
-        let (pid_issuer, attestations) =
-            mock_issuance_session([(sd_jwt_credential, metadata_documents)], Some(NonZeroU8::MAX));
+        let (pid_issuer, _) = mock_issuance_session([(sd_jwt_credential, metadata_documents)], Some(NonZeroU8::MAX));
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Renewal,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: with_previews.then_some(attestations),
                 protocol_state: pid_issuer,
             },
         }));
@@ -3096,19 +2623,12 @@ mod tests {
 
         setup_mock_instruction_storage(&mut wallet);
 
-        // Accepting PID issuance, or issuing the PID for review, should result in an error, without the issued
-        // credentials being stored (no expectation for `insert_credentials()`) or the recovery code being disclosed.
-        let error = if with_previews {
-            wallet
-                .accept_issuance(PIN.clone())
-                .await
-                .expect_err("Accepting PID issuance should have resulted in an error")
-        } else {
-            wallet
-                .issue_credentials_for_review(PIN.clone())
-                .await
-                .expect_err("Issuing the PID for review should have resulted in an error")
-        };
+        // Issuing the PID for review should result in an error, without the issued credentials being stored (no
+        // expectation for `insert_credentials()`) or the recovery code being disclosed.
+        let error = wallet
+            .issue_credentials_for_review(PIN.clone())
+            .await
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(
             error,
@@ -3121,18 +2641,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_pid_issuance_error_storage() {
+    async fn test_commit_issued_pid_error_storage() {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         // Have the mock OpenID4VCI session issue an SD-JWT PID.
         let (sd_jwt_credential, metadata_documents, _) = sd_jwt_pid();
-        let (pid_issuer, attestations) =
-            mock_issuance_session([(sd_jwt_credential, metadata_documents)], Some(NonZeroU8::MAX));
+        let (pid_issuer, _) = mock_issuance_session([(sd_jwt_credential, metadata_documents)], Some(NonZeroU8::MAX));
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(attestations),
                 protocol_state: pid_issuer,
             },
         }));
@@ -3140,7 +2658,6 @@ mod tests {
         wallet
             .mut_storage()
             .expect_fetch_unique_attestations_by_credential_kinds()
-            .times(1)
             .returning(|_| Ok(vec![]));
 
         // Have the storage return an error on query.
@@ -3154,11 +2671,16 @@ mod tests {
 
         setup_mock_recovery_code_instructions(&mut wallet, None);
 
-        // Accepting PID issuance should result in an error.
-        let error = wallet
-            .accept_issuance(PIN.clone())
+        wallet
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect("Issuing the PID for review should succeed");
+
+        // Committing the issued PID should result in an error.
+        let error = wallet
+            .commit_issued_pid(PIN.clone())
+            .await
+            .expect_err("Committing the issued PID should have resulted in an error");
 
         assert_matches!(error, IssuanceError::AttestationStorage(_));
 
@@ -3171,7 +2693,7 @@ mod tests {
         // Prepare a registered and unlocked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
-        // Have the mock OpenID4VCI session issue the PID in both formats, without previews.
+        // Have the mock OpenID4VCI session issue the PID in both formats.
         let (sd_jwt, sd_jwt_issued_metadata, _) = sd_jwt_pid();
         let (mdoc, mdoc_issued_metadata, _) = mdoc_pid();
         let (pid_issuer, _) = mock_issuance_session(
@@ -3181,7 +2703,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: None,
                 protocol_state: pid_issuer,
             },
         }));
@@ -3274,8 +2795,8 @@ mod tests {
             .returning(|| Ok(vec![]));
     }
 
-    /// Returns a registered and unlocked wallet holding an SD-JWT PID that was issued for review without previews, in a
-    /// PID issuance session for `pid_purpose` or in a generic issuance session if not.
+    /// Returns a registered and unlocked wallet holding an SD-JWT PID that was issued for review, in a PID issuance
+    /// session for `pid_purpose` or in a generic issuance session if not.
     async fn wallet_with_received_pid(pid_purpose: Option<PidIssuancePurpose>) -> TestWalletMockStorage {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
@@ -3284,7 +2805,6 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             pid_purpose,
             SessionState::IssuanceAuthorized {
-                preview_attestations: None,
                 protocol_state: issuance_session,
             },
         )));
@@ -3303,48 +2823,6 @@ mod tests {
             .expect("issuing credentials for review should succeed");
 
         wallet
-    }
-
-    #[rstest]
-    #[tokio::test]
-    async fn test_issuance_error_preview_mode_mismatch(#[values(true, false)] with_previews: bool) {
-        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
-
-        // The instruction client should not be prepared, which would check for an unfinished PIN change.
-        wallet.mut_storage().expect_fetch_data::<ChangePinData>().never();
-
-        // The issuer should not be contacted (no expectation for `accept()`).
-        let (sd_jwt, sd_jwt_issued_metadata, _) = sd_jwt_pid();
-        let (issuance_session, attestations) = mock_issuance_session([(sd_jwt, sd_jwt_issued_metadata)], None);
-        wallet.session = Some(Session::Issuance(WalletIssuanceSession::Generic {
-            session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: with_previews.then_some(attestations),
-                protocol_state: issuance_session,
-            },
-        }));
-
-        // Issuing a session with previews for review, or accepting a session without previews, should fail.
-        let error = if with_previews {
-            wallet
-                .issue_credentials_for_review(PIN.clone())
-                .await
-                .expect_err("issuing credentials for review should fail")
-        } else {
-            wallet
-                .accept_issuance(PIN.clone())
-                .await
-                .expect_err("accepting issuance should fail")
-        };
-
-        assert_matches!(error, IssuanceError::SessionState);
-
-        // The session should be left intact.
-        assert_matches!(
-            &wallet.session,
-            Some(Session::Issuance(WalletIssuanceSession::Generic {
-                session_state: SessionState::IssuanceAuthorized { preview_attestations, .. },
-            })) if preview_attestations.is_some() == with_previews
-        );
     }
 
     #[tokio::test]
@@ -3557,14 +3035,73 @@ mod tests {
         assert!(wallet.session.is_none());
     }
 
-    #[test]
-    fn test_renewal_matcher() {
-        let ca = Ca::generate_mock();
-        let issuer_key_pair = ca.generate_issuer_mock().unwrap();
+    /// A configured SD-JWT PID attestation type other than [`PID_ATTESTATION_TYPE`].
+    const OTHER_PID_ATTESTATION_TYPE: &str = "urn:example:pid:nl:2";
 
+    /// Tests which incoming credential, if any, renews a single stored SD-JWT attestation of `attestation_type`. An
+    /// incoming credential of `attestation_type` is created for each of `incoming_formats`, with `modifier` applied to
+    /// its contents.
+    #[rstest]
+    // An attestation that is identical to the stored one renews it.
+    #[case::identical(false, vec_nonempty![Format::SdJwt], "some_attestation_type", Some(0), |contents| contents)]
+    // An attestation that has a different format but is otherwise identical does not renew the stored one.
+    #[case::identical_mdoc(false, vec_nonempty![Format::MsoMdoc], "some_attestation_type", None, |contents| contents)]
+    // Of two identical attestations, only the first one renews the stored one.
+    #[case::multiple_identical(
+        false, vec_nonempty![Format::SdJwt, Format::SdJwt], "some_attestation_type", Some(0), |contents| contents
+    )]
+    // Only the attestation in the format of the stored one renews it, also when it comes after one that renews nothing.
+    #[case::multiple_formats1(
+        false, vec_nonempty![Format::SdJwt, Format::MsoMdoc], "some_attestation_type", Some(0), |contents| contents
+    )]
+    #[case::multiple_formats2(
+        false, vec_nonempty![Format::MsoMdoc, Format::SdJwt], "some_attestation_type", Some(1), |contents| contents
+    )]
+    // An attestation with a different attestation type does not renew the stored one.
+    #[case::different_attestation_type(
+        false, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
+            contents.attestation_type = String::from("some_other_attestation_type");
+            contents
+        }
+    )]
+    // An attestation with a newer nbf does not renew the stored one.
+    #[case::newer_nbf(
+        false, vec_nonempty![Format::SdJwt], "some_attestation_type", None, |mut contents: CredentialContents| {
+            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
+            contents
+        }
+    )]
+    // During PID issuance, a PID renews the stored PID of the same format, even when other attestations would not...
+    #[case::pid_identical(true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |contents| contents)]
+    #[case::pid_newer_nbf(
+        true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |mut contents: CredentialContents| {
+            contents.not_before = Some(Utc::now().add(Duration::days(365)).into());
+            contents
+        }
+    )]
+    #[case::pid_other_attestation_type(
+        true, vec_nonempty![Format::SdJwt], PID_ATTESTATION_TYPE, Some(0), |mut contents: CredentialContents| {
+            contents.attestation_type = OTHER_PID_ATTESTATION_TYPE.to_string();
+            contents
+        }
+    )]
+    // ...but not a stored PID of another format.
+    #[case::pid_multiple_formats1(
+        true, vec_nonempty![Format::SdJwt, Format::MsoMdoc], PID_ATTESTATION_TYPE, Some(0), |contents| contents
+    )]
+    #[case::pid_multiple_formats2(
+        true, vec_nonempty![Format::MsoMdoc, Format::SdJwt], PID_ATTESTATION_TYPE, Some(1), |contents| contents
+    )]
+    fn test_renewal_matcher(
+        #[case] pid_issuance: bool,
+        #[case] incoming_formats: VecNonEmpty<Format>,
+        #[case] attestation_type: &str,
+        #[case] expected_renewing_index: Option<usize>,
+        #[case] modifier: impl Fn(CredentialContents) -> CredentialContents,
+    ) {
         let time_generator = MockTimeGenerator::default();
 
-        let (payload, metadata) = create_example_pid_credential_payload(&time_generator, Format::SdJwt);
+        let (payload, metadata) = create_example_credential_payload(&time_generator, Format::SdJwt, attestation_type);
         let OfferedCredentialMetadata::TypeMetadata {
             normalized: type_metadata,
             ..
@@ -3572,81 +3109,29 @@ mod tests {
         else {
             panic!("an SD-JWT should be described by Type Metadata");
         };
-        let sd_jwt = payload
-            .into_signed_sd_jwt(Some(&type_metadata), &issuer_key_pair)
-            .now_or_never()
-            .unwrap()
-            .unwrap();
-
-        let attestation_id = Uuid::new_v4();
-        let stored = StoredAttestationCopy::new(
-            attestation_id,
-            Uuid::new_v4(),
-            ValidityWindow::new_valid_mock(),
-            WithKeyIdentifier {
-                key_identifier: "sd_jwt_key_identifier".to_string(),
-                data: StoredAttestation::SdJwt(DecodedSdJwt::try_from(sd_jwt.into_verified()).unwrap()),
-            },
+        let stored = example_stored_attestation_copy(
+            Format::SdJwt,
+            payload,
             StoredAttestationMetadata::TypeMetadata(type_metadata),
-            None,
-            IssuerRegistration::new_mock(),
+            &SigningKey::generate(),
         );
+        let stored_id = stored.attestation_id();
 
-        // When the attestation already exists in the database, we expect the identity to be known.
-        let (preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(
-            matcher(preview.format, &preview.credential_payload),
-            Some(attestation_id)
-        );
+        // Configure a second SD-JWT PID attestation type.
+        let mut pid_config = test::create_wallet_configuration().pid_attributes;
+        let pid_claims = pid_config.sd_jwt[PID_ATTESTATION_TYPE].clone();
+        pid_config
+            .sd_jwt
+            .insert(OTHER_PID_ATTESTATION_TYPE.to_string(), pid_claims);
 
-        // When the existing attestation has a different format, the identity is None.
-        let (preview, _) = create_example_pid_preview_data(&time_generator, Format::MsoMdoc);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(preview.format, &preview.credential_payload), None);
+        let mut matcher = renewal_matcher(vec![stored], pid_issuance.then_some(&pid_config), &time_generator);
 
-        // When the same attestation is offered twice, we expect only the first identity to be known.
-        let (preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(
-            matcher(preview.format, &preview.credential_payload),
-            Some(attestation_id)
-        );
-        assert_eq!(matcher(preview.format, &preview.credential_payload), None);
+        for (index, format) in incoming_formats.into_iter().enumerate() {
+            let (payload, _) = create_example_credential_payload(&time_generator, format, attestation_type);
+            let expected_id = (expected_renewing_index == Some(index)).then_some(stored_id);
 
-        // When the attestation already exists in the database, but the preview has a newer nbf, it should be considered
-        // as a new attestation and the identity is None.
-        let (mut preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
-        preview.credential_payload.not_before = Some(Utc::now().add(Duration::days(365)).into());
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(preview.format, &preview.credential_payload), None);
-
-        // When the attestation doesn't exists in the database, the identity is None.
-        let (mut preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
-        preview.credential_payload.attestation_type = String::from("att_type_1");
-        let mut matcher = renewal_matcher(vec![stored.clone()], None, &time_generator);
-        assert_eq!(matcher(preview.format, &preview.credential_payload), None);
-
-        // If the attestation is the PID, then its identity should match the identity of a stored PID
-        // even when that wouldn't be the case for non-PID attestations.
-        let paths = SdJwtPidClaims {
-            login_path: vec_nonempty!["login".parse().unwrap()],
-            recovery_code_path: vec_nonempty!["recovery_code".parse().unwrap()],
-        };
-        let pid_config: PidAttributesConfiguration = PidAttributesConfiguration {
-            mso_mdoc: HashMap::new(),
-            sd_jwt: HashMap::from([
-                (PID_ATTESTATION_TYPE.to_string(), paths.clone()),
-                ("att_type_1".to_string(), paths),
-            ]),
-        };
-        let (mut preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
-        preview.credential_payload.attestation_type = String::from("att_type_1");
-        let mut matcher = renewal_matcher(vec![stored], Some(&pid_config), &time_generator);
-        assert_eq!(
-            matcher(preview.format, &preview.credential_payload),
-            Some(attestation_id)
-        );
+            assert_eq!(matcher(format, &modifier(payload.contents)), expected_id);
+        }
     }
 
     /// When several stored attestations match, the oldest one according to its UUIDv7 attestation id is matched first,
@@ -3695,16 +3180,17 @@ mod tests {
         let stored = vec![stored_copy(newest_id), stored_copy(oldest_id)];
 
         // The same attestation offered twice renews a different stored attestation each time, the oldest one first.
-        let (preview, _) = create_example_pid_preview_data(&time_generator, Format::SdJwt);
+        let (CredentialPayload { contents, .. }, _) =
+            create_example_pid_credential_payload(&time_generator, Format::SdJwt);
         let mut matcher = renewal_matcher(stored, None, &time_generator);
-        assert_eq!(matcher(preview.format, &preview.credential_payload), Some(oldest_id));
-        assert_eq!(matcher(preview.format, &preview.credential_payload), Some(newest_id));
+        assert_eq!(matcher(Format::SdJwt, &contents), Some(oldest_id));
+        assert_eq!(matcher(Format::SdJwt, &contents), Some(newest_id));
     }
 
     #[tokio::test]
-    async fn test_accept_issuance_error_revoked_user_request() {
+    async fn test_issue_pid_for_review_error_revoked_user_request() {
         // UserRequest revocation always resets the wallet, regardless of session type.
-        let (wallet, error) = test_accept_pid_issuance_error_remote_key(
+        let (wallet, error) = issue_pid_for_review_error_remote_key(
             RemoteEcdsaKeyError::Instruction(InstructionError::AccountRevoked(AccountRevokedData {
                 revocation_reason: RevocationReason::UserRequest,
                 can_register_new_account: true,
@@ -3731,7 +3217,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_accept_issuance_error_revoked_admin_request() {
+    async fn test_issue_pid_for_review_error_revoked_admin_request() {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         wallet
@@ -3762,15 +3248,14 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                preview_attestations: Some(vec_nonempty![AttestationPresentation::new_mock()]),
                 protocol_state: pid_issuer,
             },
         }));
 
         let error = wallet
-            .accept_issuance(PIN.clone())
+            .issue_credentials_for_review(PIN.clone())
             .await
-            .expect_err("Accepting PID issuance should have resulted in an error");
+            .expect_err("Issuing the PID for review should have resulted in an error");
 
         assert_matches!(
             error,

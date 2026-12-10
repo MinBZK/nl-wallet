@@ -12,8 +12,7 @@ doctest = false
 
 [features]
 # Include mock implementations and constructors for testing
-mock = ["dep:hmac", "dep:rand", "hsm/mock"]
-utoipa = ["utoipa/chrono", "wallet_account/utoipa"]
+test = ["dep:hmac", "dep:rand", "hsm/test"]
 
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }
@@ -32,18 +31,18 @@ subtle.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 trait-variant.workspace = true
+utoipa = { workspace = true, features = ["chrono"] }
 uuid.workspace = true
 
 hmac = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
-utoipa = { workspace = true, optional = true }
 
 android_attest.path = "../../lib/android_attest"
 apple_app_attest.path = "../../lib/apple_app_attest"
 crypto.path = "../../lib/crypto"
 hsm.path = "../../lib/hsm"
 utils.path = "../../lib/utils"
-wallet_account.path = "../wallet_account"
+wallet_account = { path = "../wallet_account", features = ["utoipa"] }
 
 [dev-dependencies]
 rstest.workspace = true

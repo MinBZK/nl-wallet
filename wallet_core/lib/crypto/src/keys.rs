@@ -226,7 +226,7 @@ pub trait CredentialEcdsaKey: WithVerifyingKey {
 #[as_ref(forward)]
 pub struct AppleAssertion(Vec<u8>);
 
-#[cfg(any(test, feature = "mock_secure_keys"))]
+#[cfg(any(test, feature = "test"))]
 mod mock_secure_keys {
     use aes_gcm::Aes256Gcm;
     use p256::ecdsa::SigningKey;

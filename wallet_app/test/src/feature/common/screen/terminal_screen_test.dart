@@ -11,7 +11,7 @@ import '../../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('TerminalScreen - general error', (tester) async {
+    testGoldens('TerminalScreen - general error light', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         TerminalScreen(
@@ -25,10 +25,11 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('terminal/general_error');
+
+      await screenMatchesGolden('terminal/general_error.light');
     });
 
-    testGoldens('TerminalScreen - with secondary button', (tester) async {
+    testGoldens('TerminalScreen - with secondary button light', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         TerminalScreen(
@@ -46,7 +47,8 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('terminal/with_secondary_button');
+
+      await screenMatchesGolden('terminal/with_secondary_button.light');
     });
 
     testGoldens('TerminalScreen - with secondary button - dark - landscape', (tester) async {
@@ -69,6 +71,7 @@ void main() {
         brightness: Brightness.dark,
         surfaceSize: iphoneXSizeLandscape,
       );
+
       await screenMatchesGolden('terminal/with_secondary_button.dark.landscape');
     });
   });

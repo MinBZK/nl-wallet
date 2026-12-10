@@ -14,6 +14,7 @@ default:
 
 variables:
   CACHE_COMPRESSION_LEVEL: "fastest"
+  CACHE_POLICY: pull
   FF_USE_FASTZIP: "true"
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
@@ -24,6 +25,7 @@ variables:
   BUNDLE_RETRY: 10
   DO_NOT_TRACK: "true"
   PYTHONUNBUFFERED: 1
+  RUSTUP_AUTO_INSTALL: "0"
 
 # Kubernetes is used to deploy, but also to access our secrets for various services.
 # By default it uses the GitLab CI variables, but can be overridden using the variables repo.
@@ -42,36 +44,16 @@ variables:
 
 .default-branch:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "parent_pipeline"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - &default-branch
+      if:
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule" &&
+        $CI_PIPELINE_SOURCE != "parent_pipeline"
       variables:
         CACHE_POLICY: pull-push
 
 .default-branch-manual:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "parent_pipeline"
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      variables:
-        CACHE_POLICY: pull-push
-      when: manual
-      # jobs that have "when: manual" in rules are non optional in Gitlab CI/CD
-      allow_failure: true
-
-.merge-request:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
-      variables:
-        CACHE_POLICY: pull
-
-.merge-request-manual:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      interruptible: true
-      variables:
-        CACHE_POLICY: pull
+    - <<: *default-branch
       when: manual
       # jobs that have "when: manual" in rules are non optional in Gitlab CI/CD
       allow_failure: true
@@ -80,16 +62,19 @@ variables:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request, rules]
+    - !reference [.full-mr-child, rules]
 
 .default-or-merge-request-manual:
   rules:
     - !reference [.default-branch, rules]
     - !reference [.merge-request-manual, rules]
+    - !reference [.full-mr-child-manual, rules]
 
 .default-manual-or-merge-request-manual:
   rules:
     - !reference [.default-branch-manual, rules]
     - !reference [.merge-request-manual, rules]
+    - !reference [.full-mr-child-manual, rules]
 
 .on-schedule-automation:
   rules:
@@ -109,6 +94,11 @@ variables:
     - if: $SCHEDULED == "scan" && $CI_PIPELINE_SOURCE == "parent_pipeline"
     - if: $SCHEDULED == "scan" && $CI_PIPELINE_SOURCE == "web"
 
+.on-schedule-zap-scan:
+  rules:
+    - if: $SCHEDULED == "zap-scan" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $SCHEDULED == "zap-scan" && $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
 .on-schedule-security:
   rules:
     - if: $SCHEDULED == "security" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -117,9 +107,7 @@ variables:
 
 .on-schedule-rust-features-check:
   rules:
-    - if:
-        $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH ==
-        $CI_DEFAULT_BRANCH
+    - if: $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $SCHEDULED == "rust-features-check" && $CI_PIPELINE_SOURCE == "parent_pipeline"
 
 .on-schedule-nightly-performance-test:
@@ -141,11 +129,7 @@ variables:
 
 .ruby-cache:
   cache:
-    key: ruby-${CI_COMMIT_REF_SLUG}
-    paths:
-      - "vendor/bundle"
-
-.ruby-cache-macos:
-  extends: .ruby-cache
-  cache:
-    key: ruby-macos-${CI_COMMIT_REF_SLUG}
+    - key: ruby
+      paths:
+        - "vendor/bundle"
+      policy: $CACHE_POLICY

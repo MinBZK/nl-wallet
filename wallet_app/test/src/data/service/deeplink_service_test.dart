@@ -31,63 +31,61 @@ void main() {
     );
   });
 
-  group('uri events', () {
-    test('Navigation request should be passed on to the navigation service if the app is resumed', () async {
-      const navigationRequest = GenericNavigationRequest('/mock');
-      when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
-      await appLinks.mockUriEvent(Uri.parse('https://example.org'));
+  test('should pass a navigation request on to the navigation service if the app is resumed', () async {
+    const navigationRequest = GenericNavigationRequest('/mock');
+    when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
+    await appLinks.mockUriEvent(Uri.parse('https://example.org'));
 
-      // Make sure the navigation request was passed on
-      verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
-    });
+    // Make sure the navigation request was passed on
+    verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
+  });
 
-    test('Navigation request should not be passed on to the navigation service when the app is paused', () async {
-      // Provide NavigationRequest
-      mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
-      const navigationRequest = GenericNavigationRequest('/mock');
-      when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
-      // Make sure it gets queued
-      await appLinks.mockUriEvent(Uri.parse('https://example.org'));
+  test('should not pass a navigation request on to the navigation service when the app is paused', () async {
+    // Provide NavigationRequest
+    mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
+    const navigationRequest = GenericNavigationRequest('/mock');
+    when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
+    // Make sure it gets queued
+    await appLinks.mockUriEvent(Uri.parse('https://example.org'));
 
-      // Make sure navigation request was not passed on
-      verifyNever(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
-    });
+    // Make sure navigation request was not passed on
+    verifyNever(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
+  });
 
-    test('Navigation request be queued and passed on once the app is resumed', () async {
-      // Provide NavigationRequest
-      mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
-      const navigationRequest = GenericNavigationRequest('/mock');
-      when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
-      // Make sure it gets queued
-      await appLinks.mockUriEvent(Uri.parse('https://example.org'));
+  test('should queue a navigation request and pass it on once the app is resumed', () async {
+    // Provide NavigationRequest
+    mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
+    const navigationRequest = GenericNavigationRequest('/mock');
+    when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
+    // Make sure it gets queued
+    await appLinks.mockUriEvent(Uri.parse('https://example.org'));
 
-      // Make sure it's not passed on yet
-      verifyNever(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
+    // Make sure it's not passed on yet
+    verifyNever(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
 
-      // Transition the app to the resumed state
-      mockAppLifecycleService.notifyStateChanged(AppLifecycleState.resumed);
-      await Future.delayed(kResumeDebounceDuration * 1.5);
+    // Transition the app to the resumed state
+    mockAppLifecycleService.notifyStateChanged(AppLifecycleState.resumed);
+    await Future.delayed(kResumeDebounceDuration * 1.5);
 
-      // Make sure the navigation request is now passed on
-      verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
-    });
+    // Make sure the navigation request is now passed on
+    verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true));
+  });
 
-    test('Navigation request is only handled once as the app cycles through lifecycles', () async {
-      // Provide NavigationRequest
-      const navigationRequest = GenericNavigationRequest('/mock');
-      when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
-      // Insert the uri
-      await appLinks.mockUriEvent(Uri.parse('https://example.org'));
+  test('should only handle a navigation request once as the app cycles through lifecycles', () async {
+    // Provide NavigationRequest
+    const navigationRequest = GenericNavigationRequest('/mock');
+    when(mockDecodeUriUseCase.invoke(any)).thenAnswer((_) async => const Result.success(navigationRequest));
+    // Insert the uri
+    await appLinks.mockUriEvent(Uri.parse('https://example.org'));
 
-      // Transition the app through paused and resumed states
-      mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
-      mockAppLifecycleService.notifyStateChanged(AppLifecycleState.resumed);
-      await Future.delayed(kResumeDebounceDuration * 1.5);
+    // Transition the app through paused and resumed states
+    mockAppLifecycleService.notifyStateChanged(AppLifecycleState.paused);
+    mockAppLifecycleService.notifyStateChanged(AppLifecycleState.resumed);
+    await Future.delayed(kResumeDebounceDuration * 1.5);
 
-      // Make sure the navigation request was only passed on once
-      // (note that this test fails when commenting out the clearController in the DeeplinkService)
-      verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true)).called(1);
-    });
+    // Make sure the navigation request was only passed on once
+    // (note that this test fails when commenting out the clearController in the DeeplinkService)
+    verify(mockNavigationService.handleNavigationRequest(navigationRequest, queueIfNotReady: true)).called(1);
   });
 }
 

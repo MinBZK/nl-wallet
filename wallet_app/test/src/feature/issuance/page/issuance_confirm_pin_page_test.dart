@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wallet/src/domain/model/issuance/disclose_for_issuance_result.dart';
+import 'package:wallet/src/domain/model/card/wallet_card.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/feature/issuance/page/issuance_confirm_pin_for_disclosure_page.dart';
 import 'package:wallet/src/feature/pin/bloc/pin_bloc.dart';
@@ -25,7 +25,7 @@ void main() {
           onConfirmWithPinFailed: (_, _) {},
         ),
       );
-      await screenMatchesGolden('issuance_confirm_pin/light');
+      await screenMatchesGolden('issuance_confirm_pin/default.light');
     });
 
     testGoldens('Confirm page dark', (tester) async {
@@ -37,12 +37,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('issuance_confirm_pin/dark');
+      await screenMatchesGolden('issuance_confirm_pin/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('IssuanceConfirmPinPage renders the correct title & subtitle', (tester) async {
+    testWidgets('should render the correct title & subtitle in IssuanceConfirmPinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
@@ -59,7 +59,7 @@ void main() {
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('renders a custom title when provided', (tester) async {
+    testWidgets('should render a custom title when provided', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
           bloc: PinBloc(Mocks.create()),
@@ -70,13 +70,14 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(PinPage), findsOneWidget);
       expect(find.text('Custom title', findRichText: true), findsOneWidget);
       expect(find.text(l10n.issuanceConfirmPinPageTitle, findRichText: true), findsNothing);
     });
 
-    testWidgets('invokes onPinValidated with the DiscloseForIssuanceResult when the pin is validated', (tester) async {
-      final expected = DiscloseForIssuanceResult.previews([WalletMockData.card]);
+    testWidgets('should invoke onPinValidated with the issued cards when the pin is validated', (tester) async {
+      final expected = [WalletMockData.card];
       final bloc = _MockPinBloc();
       whenListen(
         bloc,
@@ -84,7 +85,7 @@ void main() {
         initialState: const PinEntryInProgress(0),
       );
 
-      DiscloseForIssuanceResult? result;
+      List<WalletCard>? result;
       await tester.pumpWidgetWithAppWrapper(
         IssuanceConfirmPinForDisclosurePage(
           bloc: bloc,
@@ -96,7 +97,7 @@ void main() {
       expect(result, expected);
     });
 
-    testWidgets('invokes onConfirmWithPinFailed when the bloc emits an error state', (tester) async {
+    testWidgets('should invoke onConfirmWithPinFailed when the bloc emits an error state', (tester) async {
       final bloc = _MockPinBloc();
       const error = PinValidateError(error: GenericError('error', sourceError: 'test'));
       whenListen(bloc, Stream.fromIterable([error]), initialState: const PinEntryInProgress(0));
