@@ -1263,6 +1263,7 @@ async fn token_rejects_grant_type_mismatch() {
         oauth_request: oauth::token::TokenRequest {
             grant_type: TokenRequestGrantType::PreAuthorizedCode {
                 pre_authorized_code: code,
+                tx_code: None,
             },
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
             redirect_uri: Some(REDIRECT_URI.parse().unwrap()),
@@ -1498,7 +1499,10 @@ async fn pre_authorized_code_flow_rejects_token_request_scope() {
 
     let token_request = VciTokenRequest {
         oauth_request: oauth::token::TokenRequest {
-            grant_type: TokenRequestGrantType::PreAuthorizedCode { pre_authorized_code },
+            grant_type: TokenRequestGrantType::PreAuthorizedCode {
+                pre_authorized_code,
+                tx_code: None,
+            },
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
             redirect_uri: None,
             scope: Some(HashSet::from([
@@ -1800,7 +1804,10 @@ async fn pre_authorized_code_flow_credential_request() {
 
     let token_request = VciTokenRequest {
         oauth_request: oauth::token::TokenRequest {
-            grant_type: TokenRequestGrantType::PreAuthorizedCode { pre_authorized_code },
+            grant_type: TokenRequestGrantType::PreAuthorizedCode {
+                pre_authorized_code,
+                tx_code: None,
+            },
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
             redirect_uri: None,
             scope: None,

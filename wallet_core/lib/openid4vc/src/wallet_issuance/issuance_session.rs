@@ -1568,7 +1568,7 @@ mod tests {
     #[test]
     fn map_pre_authorized_token_error_translates_only_pre_authorized_invalid_grant() {
         use oauth::token::AuthorizationCode;
-        let pre_authorized = VciTokenRequest::new_pre_authorized(AuthorizationCode::from("the-code".to_string()));
+        let pre_authorized = VciTokenRequest::new_pre_authorized(AuthorizationCode::from("the-code".to_string()), None);
         let authorization_code = VciTokenRequest::new_authorization_code(
             AuthorizationCode::from("the-code".to_string()),
             "https://example.com/redirect".parse().unwrap(),

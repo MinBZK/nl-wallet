@@ -421,7 +421,7 @@ pub(super) mod tests {
             .await;
         let client = HttpVcMessageClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap());
         let url = server.url("/token").parse().unwrap();
-        let request = VciTokenRequest::new_pre_authorized("code".to_string().into());
+        let request = VciTokenRequest::new_pre_authorized("code".to_string().into(), None);
         let issuer = server.base_url().parse().unwrap();
         let mechanism =
             ClientAttestationChallengeMechanism::ChallengeEndpoint(server.url("/challenge").parse().unwrap())
@@ -504,7 +504,7 @@ pub(super) mod tests {
             .await;
         let client = HttpVcMessageClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap());
         let url = server.url("/token").parse().unwrap();
-        let request = VciTokenRequest::new_pre_authorized("code".to_string().into());
+        let request = VciTokenRequest::new_pre_authorized("code".to_string().into(), None);
         let mut dpop = DpopState::generate();
         dpop.nonce = Some("old_nonce".parse().unwrap());
         let result = AttestedRequest {
@@ -588,7 +588,7 @@ pub(super) mod tests {
             .await;
         let client = HttpVcMessageClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap());
         let url = server.url("/token").parse().unwrap();
-        let request = VciTokenRequest::new_pre_authorized("code".to_string().into());
+        let request = VciTokenRequest::new_pre_authorized("code".to_string().into(), None);
         let error = AttestedRequest {
             endpoint: &url,
             audience: &server.base_url().parse().unwrap(),

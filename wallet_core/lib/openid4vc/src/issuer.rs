@@ -2288,7 +2288,7 @@ mod tests {
                     .challenge_endpoint
                     .unwrap(),
             ),
-            VciTokenRequest::new_mock_with_pre_authorized_code(code),
+            VciTokenRequest::new_pre_authorized(code, None),
             &MockWiaClient::from_ca(wptl_ca),
             &oauth_metadata.oauth_metadata.issuer,
             DpopState::generate(),
@@ -2366,7 +2366,7 @@ mod tests {
                     .challenge_endpoint
                     .unwrap(),
             ),
-            VciTokenRequest::new_mock_with_pre_authorized_code(session_token),
+            VciTokenRequest::new_pre_authorized(session_token, None),
             wia_client,
             &oauth_metadata.oauth_metadata.issuer,
             DpopState::generate(),
@@ -2464,7 +2464,7 @@ mod tests {
             .unwrap()
             .pre_authorized_code;
 
-        let token_request = VciTokenRequest::new_mock_with_pre_authorized_code(code);
+        let token_request = VciTokenRequest::new_pre_authorized(code, None);
         let dpop = Dpop::new(
             &SigningKey::generate(),
             pre_authorizing_issuer.issuer().issuer_data.server_url.join("token"),

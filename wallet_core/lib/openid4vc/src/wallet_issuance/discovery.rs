@@ -877,7 +877,8 @@ where
     ) -> Result<HttpIssuanceSession, WalletIssuanceError> {
         let message_client = HttpVcMessageClient::new(self.http_client.clone());
 
-        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code);
+        // TODO (PVW-6576): Include a `tx_code` if the Credential Offer indicates that the Issuer expects one.
+        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code, None);
 
         // In the pre-authorized code flow, no PAR request was sent whose response might have included a
         // challenge for Attestation-Based Client Authentication. So we can either use the challenge_endpoint,
