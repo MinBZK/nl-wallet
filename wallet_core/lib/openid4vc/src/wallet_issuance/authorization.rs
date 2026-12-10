@@ -540,14 +540,12 @@ mod tests {
     use oauth::errors::AuthorizationErrorCode;
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
-    use oauth::pkce::MockPkcePair;
-    use oauth::pkce::PkceCodeChallenge;
+    use oauth::pkce::PkcePair;
     use oauth::pkce::S256PkcePair;
     use p256::SecretKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
     use serde_json::json;
-    use serial_test::serial;
     use url::Url;
     use wscd::payload::wia::WIA_CLIENT_CHALLENGE_HEADER_NAME;
     use wscd::wia::mock::MockWiaClient;
@@ -589,7 +587,7 @@ mod tests {
         url
     }
 
-    fn create_session() -> HttpAuthorizationSession<MockPkcePair> {
+    fn create_session() -> HttpAuthorizationSession<S256PkcePair> {
         let config_id: CredentialConfigurationId = "config_id".to_string().into();
         let issuer_metadata = IssuerMetadata::new_mock(
             ISSUER_URL.parse().unwrap(),
@@ -598,12 +596,7 @@ mod tests {
                 CredentialKind::new(Format::SdJwt, "test".to_string()),
             )],
         );
-        let mut pkce_pair = MockPkcePair::new();
-        pkce_pair
-            .expect_to_pkce_code_challenge()
-            .return_const(PkceCodeChallenge::S256 {
-                code_challenge: "challenge".to_string(),
-            });
+        let pkce_pair = S256PkcePair::generate();
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         HttpAuthorizationSession {
             credential_configurations: issuer_metadata.credential_configurations_supported,
@@ -670,7 +663,6 @@ mod tests {
     #[case::without_issuer_state(None)]
     #[case::with_issuer_state(Some("foobar"))]
     #[tokio::test]
-    #[serial(MockPkcePair)]
     async fn test_auth_url(#[case] issuer_state: Option<&str>) {
         let server = MockServer::start_async().await;
 
@@ -714,17 +706,6 @@ mod tests {
 
         let auth_endpoints = authorization_endpoints(&server.base_url().parse().unwrap());
 
-        let pkce_context = MockPkcePair::generate_context();
-        pkce_context.expect().return_once(|| {
-            let mut pkce_pair = MockPkcePair::new();
-            pkce_pair
-                .expect_to_pkce_code_challenge()
-                .return_const(PkceCodeChallenge::S256 {
-                    code_challenge: "challenge".to_string(),
-                });
-            pkce_pair
-        });
-
         let config_id: CredentialConfigurationId = "config_id".to_string().into();
         let issuer_metadata = IssuerMetadata::new_mock(
             server.base_url().parse().unwrap(),
@@ -734,7 +715,7 @@ mod tests {
             )],
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let session = HttpAuthorizationSession::<MockPkcePair>::create(
+        let session = HttpAuthorizationSession::<S256PkcePair>::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -781,7 +762,6 @@ mod tests {
     #[case::challenge_endpoint(true, false, ExpectedChallengeMechanism::ChallengeEndpoint)]
     #[case::header_with_endpoint(true, true, ExpectedChallengeMechanism::Both)]
     #[tokio::test]
-    #[serial(MockPkcePair)]
     async fn test_auth_url_client_auth_challenge_mechanism(
         #[case] challenge_endpoint_configured: bool,
         #[case] header_present: bool,
@@ -825,17 +805,6 @@ mod tests {
             auth_endpoints
         };
 
-        let pkce_context = MockPkcePair::generate_context();
-        pkce_context.expect().return_once(|| {
-            let mut pkce_pair = MockPkcePair::new();
-            pkce_pair
-                .expect_to_pkce_code_challenge()
-                .return_const(PkceCodeChallenge::S256 {
-                    code_challenge: "challenge".to_string(),
-                });
-            pkce_pair
-        });
-
         let config_id: CredentialConfigurationId = "config_id".to_string().into();
         let issuer_metadata = IssuerMetadata::new_mock(
             server.base_url().parse().unwrap(),
@@ -846,7 +815,7 @@ mod tests {
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         let wia_client = RecordingWiaClient::default();
-        let result = HttpAuthorizationSession::<MockPkcePair>::create(
+        let result = HttpAuthorizationSession::<S256PkcePair>::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -921,7 +890,7 @@ mod tests {
         }
 
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let error = HttpAuthorizationSession::<MockPkcePair>::create(
+        let error = HttpAuthorizationSession::<S256PkcePair>::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
