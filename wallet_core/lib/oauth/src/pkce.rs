@@ -22,9 +22,6 @@ pub trait PkcePair {
     /// The code verifier of this pair, which is a random string of characters.
     fn into_code_verifier(self) -> String;
 
-    /// Into a verifier and code challenge (base64 encoded) of this pair.
-    fn into_parts(self) -> (String, String);
-
     /// The PKCE code challenge of this pair.
     fn to_pkce_code_challenge(&self) -> PkceCodeChallenge;
 }
@@ -55,10 +52,6 @@ impl PkcePair for S256PkcePair {
         self.code_verifier
     }
 
-    fn into_parts(self) -> (String, String) {
-        (self.code_verifier, self.code_challenge)
-    }
-
     fn to_pkce_code_challenge(&self) -> PkceCodeChallenge {
         PkceCodeChallenge::S256 {
             code_challenge: self.code_challenge.to_owned(),
@@ -78,6 +71,11 @@ impl S256PkcePair {
 
     pub fn code_verifier(&self) -> &str {
         &self.code_verifier
+    }
+
+    /// Into a verifier and code challenge (base64 encoded) of this pair.
+    pub fn into_parts(self) -> (String, String) {
+        (self.code_verifier, self.code_challenge)
     }
 
     pub fn challenge_for(verifier: &str) -> String {
