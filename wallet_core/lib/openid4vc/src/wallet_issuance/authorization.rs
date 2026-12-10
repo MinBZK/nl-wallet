@@ -19,8 +19,7 @@ use oauth::errors::AuthorizationErrorCode;
 use oauth::errors::RemoteErrorCode;
 use oauth::errors::RemoteErrorResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
-use oauth::pkce::PkcePair;
-use oauth::pkce::S256PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::token::AuthorizationCode;
 use reqwest::Method;
 use reqwest::Response;
@@ -225,7 +224,7 @@ impl AttestedRequest<'_> {
 
 /// The state of an in-progress OAuth authorization code flow.
 #[derive(Debug)]
-pub struct HttpAuthorizationSession<P = S256PkcePair> {
+pub struct HttpAuthorizationSession {
     credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
     credential_issuer: IssuerIdentifier,
     issuer_endpoints: IssuerEndpoints,
@@ -239,7 +238,7 @@ pub struct HttpAuthorizationSession<P = S256PkcePair> {
 
     auth_url: Url,
     redirect_uri: Url,
-    pkce_pair: P,
+    pkce_code_verifier: PkceS256CodeVerifier,
     state: String,
     dpop: DpopState,
 }
@@ -257,12 +256,12 @@ pub struct HttpAuthorizationSessionData {
     authorization_server: IssuerIdentifier,
     auth_url: Url,
     redirect_uri: Url,
-    code_verifier: String,
+    pkce_code_verifier: PkceS256CodeVerifier,
     state: String,
     dpop: DpopState,
 }
 
-impl<P: PkcePair> HttpAuthorizationSession<P> {
+impl HttpAuthorizationSession {
     /// POST the authorization parameters to the PAR endpoint, then build the authorization URL
     /// using the returned `request_uri`. Returns an error if the provider has no PAR endpoint,
     /// the PAR request is rejected, or the URL cannot be constructed.
@@ -302,7 +301,7 @@ impl<P: PkcePair> HttpAuthorizationSession<P> {
             return Err(WalletIssuanceError::IssuerMetadataNoScope(no_scope_config_ids));
         }
 
-        let pkce_pair = P::generate();
+        let pkce_code_verifier = PkceS256CodeVerifier::generate();
         let state = BASE64_URL_SAFE_NO_PAD.encode(crypto::utils::random_bytes(16));
 
         let par_request = VciAuthorizationRequest::for_auth_code(
@@ -311,7 +310,7 @@ impl<P: PkcePair> HttpAuthorizationSession<P> {
             state.clone(),
             issuer_state,
             scope,
-            &pkce_pair,
+            &pkce_code_verifier,
         );
 
         let mut dpop = DpopState::generate();
@@ -386,7 +385,7 @@ impl<P: PkcePair> HttpAuthorizationSession<P> {
             http_client,
             auth_url,
             redirect_uri,
-            pkce_pair,
+            pkce_code_verifier,
             state,
             dpop,
         })
@@ -445,7 +444,7 @@ impl HttpAuthorizationSession {
             http_client,
             auth_url: data.auth_url,
             redirect_uri: data.redirect_uri,
-            pkce_pair: S256PkcePair::from_code_verifier(data.code_verifier),
+            pkce_code_verifier: data.pkce_code_verifier,
             state: data.state,
             dpop: data.dpop,
         }
@@ -477,7 +476,7 @@ impl AuthorizationSession for HttpAuthorizationSession {
             authorization_server: self.authorization_server.clone(),
             auth_url: self.auth_url.clone(),
             redirect_uri: self.redirect_uri.clone(),
-            code_verifier: self.pkce_pair.code_verifier().to_string(),
+            pkce_code_verifier: self.pkce_code_verifier.clone(),
             state: self.state.clone(),
             dpop: self.dpop.clone(),
         }
@@ -494,11 +493,8 @@ impl AuthorizationSession for HttpAuthorizationSession {
         // Create the Token Request to be sent to the issuer with the minimal amount of information required. This does
         // not include either a `scope` or `authorization_details` field, as we have no need to further restrict the
         // credentials requested at this point.
-        let token_request = VciTokenRequest::new_authorization_code(
-            authorization_code,
-            self.redirect_uri,
-            self.pkce_pair.into_code_verifier(),
-        );
+        let token_request =
+            VciTokenRequest::new_authorization_code(authorization_code, self.redirect_uri, self.pkce_code_verifier);
 
         HttpIssuanceSession::create(
             message_client,
@@ -540,8 +536,7 @@ mod tests {
     use oauth::errors::AuthorizationErrorCode;
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
-    use oauth::pkce::PkcePair;
-    use oauth::pkce::S256PkcePair;
+    use oauth::pkce::PkceS256CodeVerifier;
     use p256::SecretKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
@@ -587,7 +582,7 @@ mod tests {
         url
     }
 
-    fn create_session() -> HttpAuthorizationSession<S256PkcePair> {
+    fn create_session() -> HttpAuthorizationSession {
         let config_id: CredentialConfigurationId = "config_id".to_string().into();
         let issuer_metadata = IssuerMetadata::new_mock(
             ISSUER_URL.parse().unwrap(),
@@ -596,7 +591,6 @@ mod tests {
                 CredentialKind::new(Format::SdJwt, "test".to_string()),
             )],
         );
-        let pkce_pair = S256PkcePair::generate();
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         HttpAuthorizationSession {
             credential_configurations: issuer_metadata.credential_configurations_supported,
@@ -613,7 +607,7 @@ mod tests {
             http_client: HttpClient::try_new(default_reqwest_client_builder()).unwrap(),
             auth_url: ISSUER_URL.parse().unwrap(),
             redirect_uri: REDIRECT_URI.parse().unwrap(),
-            pkce_pair,
+            pkce_code_verifier: PkceS256CodeVerifier::generate(),
             state: CSRF_TOKEN.to_string(),
             dpop: DpopState::generate(),
         }
@@ -715,7 +709,7 @@ mod tests {
             )],
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let session = HttpAuthorizationSession::<S256PkcePair>::create(
+        let session = HttpAuthorizationSession::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -815,7 +809,7 @@ mod tests {
         );
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         let wia_client = RecordingWiaClient::default();
-        let result = HttpAuthorizationSession::<S256PkcePair>::create(
+        let result = HttpAuthorizationSession::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -890,7 +884,7 @@ mod tests {
         }
 
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        let error = HttpAuthorizationSession::<S256PkcePair>::create(
+        let error = HttpAuthorizationSession::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -1032,7 +1026,7 @@ mod tests {
             ),
             auth_url: ISSUER_URL.parse().unwrap(),
             redirect_uri: REDIRECT_URI.parse().unwrap(),
-            code_verifier: "verifier".to_string(),
+            pkce_code_verifier: PkceS256CodeVerifier::new("verifier".to_string()),
             state: CSRF_TOKEN.to_string(),
             authorization_server: ISSUER_URL.parse().unwrap(),
             dpop: DpopState::generate(),
@@ -1050,7 +1044,7 @@ mod tests {
             http_client: HttpClient::try_new(default_reqwest_client_builder()).unwrap(),
             auth_url: persisted.auth_url.clone(),
             redirect_uri: persisted.redirect_uri.clone(),
-            pkce_pair: S256PkcePair::from_code_verifier(persisted.code_verifier.clone()),
+            pkce_code_verifier: persisted.pkce_code_verifier.clone(),
             state: persisted.state.clone(),
             dpop: persisted.dpop.clone(),
             authorization_server: ISSUER_URL.parse().unwrap(),
@@ -1089,7 +1083,7 @@ mod tests {
         );
         assert_eq!(restored_persisted.auth_url, persisted.auth_url);
         assert_eq!(restored_persisted.redirect_uri, persisted.redirect_uri);
-        assert_eq!(restored_persisted.code_verifier, persisted.code_verifier);
+        assert_eq!(restored_persisted.pkce_code_verifier, persisted.pkce_code_verifier);
         assert_eq!(restored_persisted.state, persisted.state);
         assert_eq!(
             restored_persisted.dpop.signing_key.verifying_key(),
@@ -1150,7 +1144,7 @@ mod tests {
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         let mut endpoints = authorization_endpoints(&server.base_url().parse().unwrap());
         endpoints.challenge_endpoint = None;
-        let error = HttpAuthorizationSession::<S256PkcePair>::create(
+        let error = HttpAuthorizationSession::create(
             HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),
@@ -1262,7 +1256,7 @@ mod tests {
         let client = HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap();
         let mut endpoints = authorization_endpoints(&server.base_url().parse().unwrap());
         endpoints.challenge_endpoint = None;
-        let session = HttpAuthorizationSession::<S256PkcePair>::create(
+        let session = HttpAuthorizationSession::create(
             client.clone(),
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer.clone(),

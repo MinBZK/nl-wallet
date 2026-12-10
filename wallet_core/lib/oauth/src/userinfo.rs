@@ -187,6 +187,7 @@ mod tests {
     use crate::metadata::oauth_metadata::AuthorizationServerMetadata;
     use crate::metadata::oauth_metadata::OidcProviderMetadata;
     use crate::metadata::oauth_metadata::OpenIdMetadataExtension;
+    use crate::pkce::PkceS256CodeVerifier;
     use crate::token::AccessToken;
     use crate::token::AuthorizationCode;
     use crate::token::AuthorizationCodeGrantType;
@@ -210,7 +211,7 @@ mod tests {
             client_id: None,
             redirect_uri: Some("https://example.com/callback".parse::<Url>().unwrap()),
             scope: None,
-            code_verifier: Some("test-verifier".to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new("test-verifier".to_string())),
         }
     }
 

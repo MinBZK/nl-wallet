@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use oauth::authorization::AuthorizationCodeRequest;
 pub use oauth::authorization::AuthorizationRequestBase;
 pub use oauth::authorization::ResponseType;
-use oauth::pkce::PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use serde::Deserialize;
 use serde::Serialize;
@@ -47,10 +47,10 @@ impl VciAuthorizationRequest {
         state: String,
         issuer_state: Option<String>,
         scope: HashSet<Scope>,
-        pkce_pair: &impl PkcePair,
+        pkce_code_verifier: &PkceS256CodeVerifier,
     ) -> Self {
         Self {
-            auth_request: AuthorizationCodeRequest::new(client_id, redirect_uri, state, scope, pkce_pair),
+            auth_request: AuthorizationCodeRequest::new(client_id, redirect_uri, state, scope, pkce_code_verifier),
             issuer_state,
             authorization_details: None,
         }

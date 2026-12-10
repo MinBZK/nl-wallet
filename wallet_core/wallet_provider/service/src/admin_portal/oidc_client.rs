@@ -183,7 +183,7 @@ mod tests {
     use oauth::authorization::AuthorizationCodeRequest;
     use oauth::metadata::oauth_metadata::AuthorizationServerMetadata;
     use oauth::metadata::well_known::WellKnownMetadata;
-    use oauth::pkce::S256PkcePair;
+    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::scope::Scope;
     use oauth::token::AuthorizationCode;
     use oauth::token::AuthorizationCodeGrantType;
@@ -317,7 +317,7 @@ mod tests {
             client_id: Some("test-client".to_string()),
             redirect_uri: Some(redirect_uri),
             scope: None,
-            code_verifier: Some("test-verifier".to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new("test-verifier".to_string())),
         }
     }
 
@@ -441,13 +441,9 @@ mod tests {
         ));
     }
 
-    fn authorization_pkce_pair() -> S256PkcePair {
-        S256PkcePair::from_code_verifier("test-code-verifier".to_string())
-    }
-
     fn oidc_authorization_request(
         scope: HashSet<Scope>,
-        pkce_pair: &S256PkcePair,
+        pkce_code_verifier: &PkceS256CodeVerifier,
         login_hint: Option<String>,
     ) -> OidcAuthorizationRequest {
         OidcAuthorizationRequest {
@@ -456,7 +452,7 @@ mod tests {
                 redirect_uri(),
                 "session-state".to_string(),
                 scope,
-                pkce_pair,
+                pkce_code_verifier,
             ),
             nonce: Some(Nonce::new_random()),
             login_hint,
@@ -471,9 +467,9 @@ mod tests {
         let client = OidcHttpClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(), issuer);
         let redirect_uri: Url = redirect_uri();
         let scope = HashSet::from(["openid".parse::<Scope>().unwrap(), "profile".parse().unwrap()]);
-        let pkce_pair = authorization_pkce_pair();
+        let pkce_code_verifier = PkceS256CodeVerifier::new("test-code-verifier".to_string());
 
-        let oidc_request = oidc_authorization_request(scope, &pkce_pair, Some("user@example.org".to_string()));
+        let oidc_request = oidc_authorization_request(scope, &pkce_code_verifier, Some("user@example.org".to_string()));
         let url = client
             .authorization_url(&oidc_request, &metadata)
             .expect("should build the URL");
@@ -492,10 +488,7 @@ mod tests {
         );
         assert_eq!(query["state"], "session-state");
         assert!(!query["nonce"].is_empty());
-        assert_eq!(
-            query["code_challenge"],
-            S256PkcePair::challenge_for("test-code-verifier")
-        );
+        assert_eq!(query["code_challenge"], pkce_code_verifier.to_challenge(),);
         assert_eq!(query["code_challenge_method"], "S256");
         assert_eq!(query["login_hint"], "user@example.org");
     }
@@ -506,7 +499,8 @@ mod tests {
         let issuer: IssuerIdentifier = server.base_url().parse().unwrap();
         let metadata = metadata(&issuer);
         let client = OidcHttpClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(), issuer);
-        let oidc_request = oidc_authorization_request(HashSet::new(), &authorization_pkce_pair(), None);
+        let pkce_code_verifier = PkceS256CodeVerifier::new("test-code-verifier".to_string());
+        let oidc_request = oidc_authorization_request(HashSet::new(), &pkce_code_verifier, None);
         let url = client
             .authorization_url(&oidc_request, &metadata)
             .expect("should build the URL");
@@ -522,7 +516,8 @@ mod tests {
         let mut metadata = metadata(&issuer);
         metadata.oauth_metadata.authorization_endpoint = None;
         let client = OidcHttpClient::new(HttpClient::try_new(httpmock_reqwest_client_builder()).unwrap(), issuer);
-        let oidc_request = oidc_authorization_request(HashSet::new(), &authorization_pkce_pair(), None);
+        let pkce_code_verifier = PkceS256CodeVerifier::new("test-code-verifier".to_string());
+        let oidc_request = oidc_authorization_request(HashSet::new(), &pkce_code_verifier, None);
         let error = client
             .authorization_url(&oidc_request, &metadata)
             .expect_err("should fail");

@@ -16,7 +16,7 @@ use utils::spec::SpecForbidden;
 use utils::spec::SpecOptional;
 
 use crate::pkce::PkceCodeChallenge;
-use crate::pkce::PkcePair;
+use crate::pkce::PkceS256CodeVerifier;
 use crate::scope::Scope;
 
 /// Media type for a JWT-Secured Authorization Request (JAR), as defined by
@@ -122,12 +122,12 @@ impl AuthorizationCodeRequest {
         redirect_uri: Url,
         state: String,
         scope: HashSet<Scope>,
-        pkce_pair: &impl PkcePair,
+        pkce_code_verifier: &PkceS256CodeVerifier,
     ) -> Self {
         Self {
             oauth_request: AuthorizationRequestBase::new(HashSet::from([ResponseType::Code]), client_id, Some(state)),
             redirect_uri: redirect_uri.into(),
-            code_challenge: pkce_pair.to_pkce_code_challenge(),
+            code_challenge: pkce_code_verifier.to_pkce_code_challenge(),
             scope,
         }
     }

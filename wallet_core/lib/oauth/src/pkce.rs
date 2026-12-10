@@ -7,76 +7,26 @@ use serde::Serialize;
 /// The maximum length for a PKCE verifier is 128 characters.
 const CODE_VERIFIER_LENGTH: usize = 128;
 
-/// This represents a code verifier and code challenge pair for
-/// a PKCE exchange.
-pub trait PkcePair {
-    /// Randomly generate a PKCE code verifier and its accompanying challenge.
-    fn generate() -> Self
-    where
-        Self: Sized;
+// The struct contains the code verifier.
+#[derive(Debug, Clone, PartialEq, Eq, derive_more::Constructor, derive_more::AsRef, Serialize, Deserialize)]
+pub struct PkceS256CodeVerifier(String);
 
-    /// The code verifier of this pair, which is a random string of characters.
-    fn code_verifier(&self) -> &str;
-
-    /// The code verifier of this pair, which is a random string of characters.
-    fn into_code_verifier(self) -> String;
-
-    /// The PKCE code challenge of this pair.
-    fn to_pkce_code_challenge(&self) -> PkceCodeChallenge;
-}
-
-// The struct contains the code verifier and code challenge.
-#[derive(Debug)]
-pub struct S256PkcePair {
-    pub code_verifier: String,
-    pub code_challenge: String,
-}
-
-impl PkcePair for S256PkcePair {
-    fn generate() -> Self
-    where
-        Self: Sized,
-    {
+impl PkceS256CodeVerifier {
+    pub fn generate() -> Self {
         // This randomly generated string only uses alphanumeric
         // characters and does not use 4 of the characters allowed
         // by the standard.
-        let code_verifier = random_string(CODE_VERIFIER_LENGTH);
-
-        Self::from_code_verifier(code_verifier)
+        Self(random_string(CODE_VERIFIER_LENGTH))
     }
 
-    fn code_verifier(&self) -> &str {
-        &self.code_verifier
+    pub fn to_challenge(&self) -> String {
+        BASE64_URL_SAFE_NO_PAD.encode(sha256(self.0.as_bytes()))
     }
 
-    fn into_code_verifier(self) -> String {
-        self.code_verifier
-    }
-
-    fn to_pkce_code_challenge(&self) -> PkceCodeChallenge {
+    pub fn to_pkce_code_challenge(&self) -> PkceCodeChallenge {
         PkceCodeChallenge::S256 {
-            code_challenge: self.code_challenge.to_owned(),
+            code_challenge: self.to_challenge(),
         }
-    }
-}
-
-impl S256PkcePair {
-    pub fn from_code_verifier(code_verifier: String) -> Self {
-        let code_challenge = Self::challenge_for(&code_verifier);
-
-        Self {
-            code_verifier,
-            code_challenge,
-        }
-    }
-
-    /// Into a verifier and code challenge (base64 encoded) of this pair.
-    pub fn into_parts(self) -> (String, String) {
-        (self.code_verifier, self.code_challenge)
-    }
-
-    pub fn challenge_for(verifier: &str) -> String {
-        BASE64_URL_SAFE_NO_PAD.encode(sha256(verifier.as_bytes()))
     }
 }
 

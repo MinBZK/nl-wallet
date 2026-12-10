@@ -22,8 +22,7 @@ use oauth::authorization::AuthorizationCodeRequest;
 use oauth::authorization::OidcAuthorizationRequest;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::metadata::well_known::WellKnownMetadata;
-use oauth::pkce::PkcePair;
-use oauth::pkce::S256PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use oauth::token::AuthorizationCode;
 use oauth::token::AuthorizationCodeGrantType;
@@ -420,14 +419,15 @@ where
 
         let session_state = random_token();
         let nonce = Nonce::new_random();
-        let pkce_pair = S256PkcePair::generate();
+
+        let pkce_code_verifier = PkceS256CodeVerifier::generate();
 
         self.repository
             .insert_login_attempt(
                 session_state.clone(),
                 AdminPortalLoginAttempt {
                     nonce: nonce.to_string(),
-                    code_verifier: pkce_pair.code_verifier().to_string(),
+                    code_verifier: pkce_code_verifier.as_ref().to_owned(),
                     created_at: self.time.generate(),
                 },
             )
@@ -441,7 +441,7 @@ where
                 self.redirect_uri.clone(),
                 session_state.to_string(),
                 scope.clone(),
-                &pkce_pair,
+                &pkce_code_verifier,
             ),
             nonce: Some(nonce.clone()),
             login_hint: login_hint.map(str::to_string),
@@ -506,7 +506,7 @@ where
             client_id: Some(self.keycloak_client_id.to_string()),
             redirect_uri: Some(self.redirect_uri.clone()),
             scope: None,
-            code_verifier: Some(login_attempt.code_verifier.to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new(login_attempt.code_verifier)),
         };
         let (token_response, jwks) = try_join!(
             async {
