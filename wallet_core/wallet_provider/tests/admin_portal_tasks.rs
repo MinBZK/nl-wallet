@@ -43,12 +43,12 @@ use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
 use wallet_provider_domain::model::admin_portal_session::CsrfToken;
 use wallet_provider_domain::model::admin_task::BlockUserParameters;
 use wallet_provider_domain::model::admin_task::CreateAdminTask;
+use wallet_provider_domain::model::admin_task::ReviewAdminTask;
 use wallet_provider_domain::model::admin_task::ReviewVerdict;
 use wallet_provider_domain::model::admin_task::RevokeSolutionParameters;
 use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
 use wallet_provider_domain::model::admin_task::TaskPayload;
 use wallet_provider_domain::model::admin_task::TaskStatus;
-use wallet_provider_domain::model::admin_task::TaskType;
 use wallet_provider_domain::model::admin_task::UnblockUserParameters;
 use wallet_provider_domain::model::admin_task::WithdrawAdminTask;
 use wallet_provider_domain::model::wallet_flag::WalletFlag;
@@ -89,13 +89,8 @@ async fn test_admin_portal_app() -> (Router, Repositories, TestState) {
     )
 }
 
-async fn seed_session(repositories: &Repositories, user: &TestUser, privileges: &[TaskType]) -> String {
-    let roles = privileges.iter().map(|p| format!("privilege_{p}")).collect::<Vec<_>>();
-    seed_session_with_roles(repositories, user, &roles).await
-}
-
-/// Seeds a session with explicit Keycloak realm roles, e.g. for privileges that do not come from a task type.
-async fn seed_session_with_roles(repositories: &Repositories, user: &TestUser, roles: &[String]) -> String {
+async fn seed_session(repositories: &Repositories, user: &TestUser, privileges: &[Privilege]) -> String {
+    let roles = privileges.iter().map(|p| format!("privilege_{p}")).collect();
     let session_id = Uuid::new_v4().to_string();
     repositories
         .insert_user_session(
@@ -104,7 +99,7 @@ async fn seed_session_with_roles(repositories: &Repositories, user: &TestUser, r
                 csrf_token: CsrfToken::generate(),
                 user_id: user.id.clone(),
                 display_name: user.display_name.clone(),
-                roles: roles.to_vec(),
+                roles,
                 id_token: "the-id-token".to_string(),
                 expires_at: Utc::now() + chrono::TimeDelta::minutes(5),
             },
@@ -244,8 +239,8 @@ async fn test_concurrent_task_mutations(
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let creator_cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
-    let reviewer_cookie = seed_session(&repositories, &bob, &[TaskType::RevokeWallet]).await;
+    let creator_cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
+    let reviewer_cookie = seed_session(&repositories, &bob, &[Privilege::RevokeWallet]).await;
     let task_id = seed_task(&repositories, &alice).await;
 
     let creator_token = csrf_token(&app, &creator_cookie).await;
@@ -318,7 +313,7 @@ async fn test_concurrent_task_mutations(
 async fn test_check_wallet_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let wallet_id = seed_wallet(&repositories).await;
 
     let token = csrf_token(&app, &cookie).await;
@@ -337,7 +332,7 @@ async fn test_check_wallet_succeeds() {
 async fn test_check_wallet_bad_request() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
 
     let token = csrf_token(&app, &cookie).await;
 
@@ -352,7 +347,7 @@ async fn test_check_wallet_bad_request() {
 async fn test_check_recovery_code_counts_active_and_inactive_wallets() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::BlockUser]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::BlockUser]).await;
     let recovery_code = new_recovery_code();
     seed_wallet_with_recovery_code(&repositories, &recovery_code).await;
     let revoked_wallet = seed_wallet_with_recovery_code(&repositories, &recovery_code).await;
@@ -383,7 +378,7 @@ async fn test_check_recovery_code_counts_active_and_inactive_wallets() {
 async fn test_check_recovery_code_unknown_returns_unknown_status() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::BlockUser]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::BlockUser]).await;
 
     let token = csrf_token(&app, &cookie).await;
 
@@ -410,7 +405,7 @@ async fn test_check_recovery_code_unknown_returns_unknown_status() {
 async fn test_create_block_user_task_accepts_unknown_recovery_code() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::BlockUser]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::BlockUser]).await;
     let token = csrf_token(&app, &cookie).await;
     // No wallet has this recovery code, which is allowed: a wallet may not have been created yet.
     let payload = block_user_payload(&[new_recovery_code()]);
@@ -432,7 +427,7 @@ async fn test_block_user_task_approval_revokes_wallet() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie = seed_session(&repositories, &bob, &[TaskType::BlockUser]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::BlockUser]).await;
     let token = csrf_token(&app, &cookie).await;
 
     let recovery_code = new_recovery_code();
@@ -479,7 +474,7 @@ async fn test_block_user_task_approval_revokes_wallet() {
 async fn test_create_unblock_user_task_accepts_denied_recovery_code() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::UnblockUser]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::UnblockUser]).await;
     let token = csrf_token(&app, &cookie).await;
     let recovery_code = new_recovery_code();
     deny_recovery_code(&repositories, &recovery_code).await;
@@ -509,7 +504,7 @@ async fn test_unblock_user_task_approval_allows_recovery_code() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie = seed_session(&repositories, &bob, &[TaskType::UnblockUser]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::UnblockUser]).await;
     let token = csrf_token(&app, &cookie).await;
     let recovery_code = new_recovery_code();
     deny_recovery_code(&repositories, &recovery_code).await;
@@ -549,8 +544,8 @@ async fn test_revoke_solution_task_creation_and_approval() {
     let (app, repositories, _state) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let creator_cookie = seed_session(&repositories, &alice, &[TaskType::RevokeSolution]).await;
-    let reviewer_cookie = seed_session(&repositories, &bob, &[TaskType::RevokeSolution]).await;
+    let creator_cookie = seed_session(&repositories, &alice, &[Privilege::RevokeSolution]).await;
+    let reviewer_cookie = seed_session(&repositories, &bob, &[Privilege::RevokeSolution]).await;
 
     let creator_token = csrf_token(&app, &creator_cookie).await;
     let request = post_json_request_with_csrf(
@@ -602,7 +597,7 @@ async fn test_revoke_solution_task_creation_and_approval() {
 async fn test_create_task_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let token = csrf_token(&app, &cookie).await;
     let wallet_id = seed_wallet(&repositories).await;
     let payload = TaskPayload::RevokeWallet(RevokeWalletParameters {
@@ -626,7 +621,7 @@ async fn test_create_task_succeeds() {
 async fn test_withdraw_task_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let token = csrf_token(&app, &cookie).await;
     let task_id = seed_task(&repositories, &alice).await;
 
@@ -654,7 +649,7 @@ async fn test_review_task_approve_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie = seed_session(&repositories, &bob, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::RevokeWallet]).await;
     let token = csrf_token(&app, &cookie).await;
     let wallet_id = seed_wallet(&repositories).await;
     let payload = TaskPayload::RevokeWallet(RevokeWalletParameters {
@@ -684,7 +679,7 @@ async fn test_review_task_approve_stores_failed_execution_for_unknown_wallet() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie = seed_session(&repositories, &bob, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::RevokeWallet]).await;
     let token = csrf_token(&app, &cookie).await;
     let task_id = seed_task(&repositories, &alice).await;
 
@@ -729,12 +724,82 @@ fn review_request(task_id: Uuid, cookie: &str, token: &str, verdict: ReviewVerdi
     )
 }
 
+#[rstest::rstest]
+#[case::creator(true, false, &[], false, StatusCode::OK)]
+#[case::reviewer(false, true, &[], false, StatusCode::OK)]
+#[case::task_privilege(false, false, &[Privilege::RevokeWallet], false, StatusCode::OK)]
+#[case::show_all_tasks(false, false, &[Privilege::ShowAllTasks], false, StatusCode::OK)]
+#[case::unrelated_privilege(false, false, &[Privilege::BlockUser], false, StatusCode::FORBIDDEN)]
+#[case::missing_task(false, false, &[Privilege::ShowAllTasks], true, StatusCode::NOT_FOUND)]
+#[serial_test::serial(hsm)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_retrieve_task(
+    #[case] is_creator: bool,
+    #[case] is_reviewer: bool,
+    #[case] privileges: &[Privilege],
+    #[case] missing_task: bool,
+    #[case] expected_status: StatusCode,
+) {
+    let (app, repositories, _db_setup) = test_admin_portal_app().await;
+    let creator = TestUser::new("creator");
+    let reviewer = TestUser::new("reviewer");
+    let other = TestUser::new("other");
+    let user = if is_creator {
+        &creator
+    } else if is_reviewer {
+        &reviewer
+    } else {
+        &other
+    };
+    let cookie = seed_session(&repositories, user, privileges).await;
+    let task_id = seed_task(&repositories, &creator).await;
+    let transaction = repositories.begin_transaction().await.unwrap();
+    repositories
+        .review_task(
+            &transaction,
+            ReviewAdminTask {
+                task_id,
+                reviewed_at: Utc::now(),
+                reviewed_by_user_id: reviewer.id.clone(),
+                reviewed_by_display_name: reviewer.display_name.clone(),
+                review_comment: "not today".to_string(),
+                review_verdict: ReviewVerdict::Reject,
+            },
+        )
+        .await
+        .unwrap()
+        .expect("task should be reviewed");
+    transaction.commit().await.unwrap();
+
+    let requested_id = if missing_task { Uuid::new_v4() } else { task_id };
+    let request = Request::builder()
+        .method("GET")
+        .uri(format!("/tasks/{requested_id}"))
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), expected_status);
+
+    if expected_status == StatusCode::OK {
+        let task: TaskResponse = json_body(response).await;
+        assert_eq!(task.task_id, task_id);
+        assert_eq!(task.created_by, creator.display_name);
+        assert_eq!(task.payload, revoke_wallet_payload());
+        assert_eq!(task.task_reason, "because reasons");
+        assert_eq!(task.status, TaskStatus::Rejected);
+        assert_eq!(task.reviewed_by, Some(reviewer.display_name));
+        assert_eq!(task.review_comment.as_deref(), Some("not today"));
+        assert_eq!(task.is_own_task, is_creator);
+    }
+}
+
 #[serial_test::serial(hsm)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn test_list_tasks_open_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let task_id = seed_task(&repositories, &alice).await;
 
     let request = Request::builder()
@@ -756,7 +821,7 @@ async fn test_list_tasks_open_succeeds() {
 async fn test_list_tasks_history_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let cookie = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let task_id = seed_task(&repositories, &alice).await;
     let transaction = repositories.begin_transaction().await.unwrap();
     repositories
@@ -793,7 +858,7 @@ async fn test_list_tasks_reviewable_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie = seed_session(&repositories, &bob, &[TaskType::RevokeWallet]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::RevokeWallet]).await;
     let task_id = seed_task(&repositories, &alice).await;
 
     let request = Request::builder()
@@ -816,8 +881,7 @@ async fn test_list_tasks_all_open_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie =
-        seed_session_with_roles(&repositories, &bob, &[format!("privilege_{}", Privilege::ShowAllTasks)]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::ShowAllTasks]).await;
     let task_id = seed_task(&repositories, &alice).await;
 
     let request = Request::builder()
@@ -840,8 +904,7 @@ async fn test_list_tasks_all_completed_succeeds() {
     let (app, repositories, _db_setup) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
     let bob = TestUser::new("bob");
-    let cookie =
-        seed_session_with_roles(&repositories, &bob, &[format!("privilege_{}", Privilege::ShowAllTasks)]).await;
+    let cookie = seed_session(&repositories, &bob, &[Privilege::ShowAllTasks]).await;
     let task_id = seed_task(&repositories, &alice).await;
     let transaction = repositories.begin_transaction().await.unwrap();
     repositories
@@ -907,8 +970,8 @@ async fn csrf_token_requires_authentication() {
 async fn csrf_token_is_stable_and_unique_per_login_session() {
     let (app, repositories, _state) = test_admin_portal_app().await;
     let alice = TestUser::new("alice");
-    let first_session_id = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
-    let second_session_id = seed_session(&repositories, &alice, &[TaskType::RevokeWallet]).await;
+    let first_session_id = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
+    let second_session_id = seed_session(&repositories, &alice, &[Privilege::RevokeWallet]).await;
     let token = csrf_token(&app, &first_session_id).await;
     assert_ne!(token, first_session_id);
     assert_eq!(token, csrf_token(&app, &first_session_id).await);
