@@ -32,6 +32,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use strum::Display;
 use strum::EnumString;
+use strum::IntoEnumIterator;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
@@ -93,18 +94,6 @@ impl From<&TaskPayload> for Privilege {
     }
 }
 
-impl From<Privilege> for Option<TaskType> {
-    fn from(source: Privilege) -> Option<TaskType> {
-        match source {
-            Privilege::RevokeWallet => Some(TaskType::RevokeWallet),
-            Privilege::BlockUser => Some(TaskType::BlockUser),
-            Privilege::UnblockUser => Some(TaskType::UnblockUser),
-            Privilege::RevokeSolution => Some(TaskType::RevokeSolution),
-            Privilege::ShowAllTasks => None,
-        }
-    }
-}
-
 /// The logged-in user, as reported to the Admin Portal frontend.
 #[derive(Debug)]
 pub struct LoggedInUser {
@@ -153,7 +142,7 @@ impl LoggedInUser {
 
     /// The task types this user may create and review.
     pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> + '_ {
-        self.privileges.iter().filter_map(|privilege| (*privilege).into())
+        TaskType::iter().filter(|&task_type| self.is_authorized_to(task_type.into()))
     }
 }
 
