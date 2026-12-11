@@ -490,6 +490,8 @@ impl Attributes {
             return Vec::new();
         };
         claim_path::select(&path, self.0.get(path.claim().as_str()))
+            .map(VecNonEmpty::into_inner)
+            .unwrap_or_default()
     }
 
     /// Insert the specified attribute at the specified location.
