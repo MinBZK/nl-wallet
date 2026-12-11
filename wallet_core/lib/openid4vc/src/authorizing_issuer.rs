@@ -426,8 +426,7 @@ mod tests {
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::metadata::oauth_metadata::GrantType;
     use oauth::par::PAR_TTL;
-    use oauth::pkce::PkcePair;
-    use oauth::pkce::S256PkcePair;
+    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::token::AuthorizationCode;
     use p256::ecdsa::SigningKey;
     use url::Url;
@@ -498,7 +497,7 @@ mod tests {
             WALLET_STATE.to_string(),
             None,
             HashSet::from([WALLET_SCOPE.parse().unwrap()]),
-            &S256PkcePair::generate(),
+            &PkceS256CodeVerifier::generate(),
         )
     }
 

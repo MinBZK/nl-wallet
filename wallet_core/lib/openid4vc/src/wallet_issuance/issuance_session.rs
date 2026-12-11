@@ -1511,6 +1511,7 @@ mod tests {
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::metadata::well_known::WellKnownMetadata;
+    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::token::TokenType;
     use p256::elliptic_curve::Generate;
     use reqwest::Method;
@@ -1571,7 +1572,7 @@ mod tests {
         let authorization_code = VciTokenRequest::new_authorization_code(
             AuthorizationCode::from("the-code".to_string()),
             "https://example.com/redirect".parse().unwrap(),
-            "code-verifier".to_string(),
+            PkceS256CodeVerifier::new("code-verifier".to_string()),
         );
 
         // Pre-authorized flow + invalid_grant is unambiguously "code no longer valid".
