@@ -32,6 +32,7 @@ use wallet_provider_domain::repository::WalletUserRepository;
 use super::AdminPortalService;
 use super::LoggedInUser;
 use super::MissingPrivileges;
+use super::Privilege;
 use crate::account_server::UserState;
 use crate::admin_portal::execution::block_users;
 use crate::admin_portal::execution::revoke_solution;
@@ -138,10 +139,14 @@ pub enum TaskListViewKind {
     Open,
     History,
     Reviewable,
+    AllOpen,
+    AllCompleted,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ListTasksError {
+    #[error(transparent)]
+    MissingPrivilege(MissingPrivileges),
     #[error("persistence error: {0}")]
     Storage(#[source] PersistenceError),
     #[error("error while auditing: {0}")]
@@ -179,7 +184,8 @@ where
                 .reviewed_by_user_id
                 .as_ref()
                 .is_some_and(|reviewer| *reviewer == user.user_id)
-            || user.is_authorized_to(task.payload.task_type())
+            || user.is_authorized_to(Privilege::from(&task.payload))
+            || user.is_authorized_to(Privilege::ShowAllTasks)
         {
             Ok(task)
         } else {
@@ -200,7 +206,7 @@ where
         TX: Committable,
         UR: TransactionStarter<TransactionType = TX> + WalletUserRepository<TransactionType = TX>,
     {
-        user.verify_authorized_to(payload.task_type())
+        user.verify_authorized_to(Privilege::from(payload))
             .map_err(CreateTaskError::MissingPrivilege)?;
 
         // Verify payload
@@ -313,7 +319,7 @@ where
 
         // Enforce business rule: A reviewer may only review tasks of types it has the privilege for.
         reviewer
-            .verify_authorized_to(existing.payload.task_type())
+            .verify_authorized_to(Privilege::from(&existing.payload))
             .map_err(ReviewTaskError::MissingPrivilege)?;
 
         // Enforce business rule: A reviewer may NOT review its own tasks.
@@ -367,6 +373,16 @@ where
                 user_id,
                 authorized_task_types: user.authorized_task_types().collect(),
             },
+            TaskListViewKind::AllOpen => {
+                user.verify_authorized_to(Privilege::ShowAllTasks)
+                    .map_err(ListTasksError::MissingPrivilege)?;
+                TaskListView::AllOpen
+            }
+            TaskListViewKind::AllCompleted => {
+                user.verify_authorized_to(Privilege::ShowAllTasks)
+                    .map_err(ListTasksError::MissingPrivilege)?;
+                TaskListView::AllCompleted
+            }
         };
 
         self.repository.list_tasks(view).await.map_err(ListTasksError::Storage)
@@ -599,17 +615,17 @@ mod tests {
 
     #[fixture]
     fn creator() -> LoggedInUser {
-        user(CREATOR, &[TaskType::RevokeWallet])
+        user(CREATOR, [Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn reviewer() -> LoggedInUser {
-        user(REVIEWER, &[TaskType::RevokeWallet])
+        user(REVIEWER, [Privilege::RevokeWallet])
     }
 
     #[fixture]
     fn unprivileged_reviewer() -> LoggedInUser {
-        user(REVIEWER, &[TaskType::BlockUser])
+        user(REVIEWER, [Privilege::BlockUser])
     }
 
     /// Creates the service under test, generating `now` as time and `id` as UUID.
@@ -652,24 +668,49 @@ mod tests {
         })
     }
 
-    /// The state of a task, as returned by the mocked repository.
-    #[derive(Debug, Clone, Copy)]
-    enum State {
-        Created,
-        Withdrawn,
-        Approved,
-        Rejected,
-        Executed,
+    /// Returns a payload of `task_type`, with fixed parameters.
+    fn payload_for(task_type: TaskType) -> TaskPayload {
+        match task_type {
+            TaskType::RevokeWallet => revoke_wallet_payload(),
+            TaskType::BlockUser => TaskPayload::BlockUser(BlockUserParameters {
+                recovery_codes: vec_nonempty![RecoveryCode::from("recovery-code-1".to_string())].into(),
+            }),
+            TaskType::UnblockUser => unblock_user_payload(&["recovery-code-1"]),
+            TaskType::RevokeSolution => TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
+        }
     }
 
-    /// Returns a revoke wallet task created by [`CREATOR`] in `state`, reviewed by [`REVIEWER`] if applicable.
+    /// The state of a task, as returned by the mocked repository, together with the type of the task.
+    #[derive(Debug, Clone, Copy)]
+    enum State {
+        Created(TaskType),
+        Withdrawn(TaskType),
+        Approved(TaskType),
+        Rejected(TaskType),
+        Executed(TaskType),
+    }
+
+    impl State {
+        fn task_type(self) -> TaskType {
+            match self {
+                State::Created(task_type)
+                | State::Withdrawn(task_type)
+                | State::Approved(task_type)
+                | State::Rejected(task_type)
+                | State::Executed(task_type) => task_type,
+            }
+        }
+    }
+
+    /// Returns a task of the type in `state`, created by [`CREATOR`] in `state`, reviewed by [`REVIEWER`] if
+    /// applicable.
     fn task_in(state: State, id: Uuid) -> AdminTask {
         let created = AdminTask::from(CreateAdminTask {
             id,
             created_at: DateTime::UNIX_EPOCH,
             created_by_user_id: CREATOR.to_string(),
             created_by_display_name: "User 1".to_string(),
-            payload: revoke_wallet_payload(),
+            payload: payload_for(state.task_type()),
             task_reason: TASK_REASON.to_string(),
         });
         let reviewed = |verdict: ReviewVerdict| AdminTask {
@@ -682,16 +723,16 @@ mod tests {
         };
 
         match state {
-            State::Created => created,
-            State::Withdrawn => AdminTask {
+            State::Created(_) => created,
+            State::Withdrawn(_) => AdminTask {
                 status: TaskStatus::Withdrawn,
                 withdrawal_comment: Some(WITHDRAWAL_COMMENT.to_string()),
                 withdrawn_at: Some(DateTime::UNIX_EPOCH),
                 ..created
             },
-            State::Approved => reviewed(ReviewVerdict::Approve),
-            State::Rejected => reviewed(ReviewVerdict::Reject),
-            State::Executed => AdminTask {
+            State::Approved(_) => reviewed(ReviewVerdict::Approve),
+            State::Rejected(_) => reviewed(ReviewVerdict::Reject),
+            State::Executed(_) => AdminTask {
                 executed_at: Some(DateTime::UNIX_EPOCH),
                 execution_successful: Some(true),
                 ..reviewed(ReviewVerdict::Approve)
@@ -877,7 +918,7 @@ mod tests {
             .expect_insert_task()
             .returning(|task| Ok(AdminTask::from(task)));
         let user_state = setup_user_state(wallet_user_repository(&[])).await;
-        let creator = user(CREATOR, &[TaskType::RevokeSolution]);
+        let creator = user(CREATOR, [Privilege::RevokeSolution]);
 
         let result = service(repository, now, task_id)
             .create_task(
@@ -905,7 +946,7 @@ mod tests {
             .create_task(&revoke_wallet_payload(), TASK_REASON, &user, &user_state, &MockAuditLog)
             .await;
 
-        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [TaskType::RevokeWallet]);
+        assert_matches!(result, Err(CreateTaskError::MissingPrivilege(missing)) if missing.required() == [Privilege::RevokeWallet]);
     }
 
     #[rstest]
@@ -984,7 +1025,7 @@ mod tests {
             .create_task(
                 &unblock_user_payload(&["recovery-code-1", "recovery-code-2"]),
                 TASK_REASON,
-                &user(CREATOR, &[TaskType::UnblockUser]),
+                &user(CREATOR, [Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1013,7 +1054,7 @@ mod tests {
             .create_task(
                 &payload,
                 TASK_REASON,
-                &user(CREATOR, &[TaskType::UnblockUser]),
+                &user(CREATOR, [Privilege::UnblockUser]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1027,10 +1068,10 @@ mod tests {
     #[rstest]
     #[tokio::test]
     async fn withdraw_task_stores_withdrawal_of_created_task(now: DateTime<Utc>, task_id: Uuid, creator: LoggedInUser) {
-        let created = task_in(State::Created, task_id);
+        let created = task_in(State::Created(TaskType::RevokeWallet), task_id);
         let withdrawn = AdminTask {
             withdrawn_at: Some(now),
-            ..task_in(State::Withdrawn, task_id)
+            ..task_in(State::Withdrawn(TaskType::RevokeWallet), task_id)
         };
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
@@ -1061,7 +1102,7 @@ mod tests {
         task_id: Uuid,
         creator: LoggedInUser,
     ) {
-        let withdrawn = task_in(State::Withdrawn, task_id);
+        let withdrawn = task_in(State::Withdrawn(TaskType::RevokeWallet), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(withdrawn.clone()));
@@ -1098,7 +1139,11 @@ mod tests {
     ) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
 
         let result = service(repository, now, task_id)
             .withdraw_task(task_id, WITHDRAWAL_COMMENT, &other_user, &MockAuditLog)
@@ -1116,7 +1161,11 @@ mod tests {
     ) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
         repository.expect_withdraw_task().times(1).return_once(|_, _| Ok(None));
 
         let result = service(repository, now, task_id)
@@ -1131,7 +1180,11 @@ mod tests {
     async fn withdraw_task_reports_update_failure(now: DateTime<Utc>, task_id: Uuid, creator: LoggedInUser) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
         repository
             .expect_withdraw_task()
             .times(1)
@@ -1186,11 +1239,15 @@ mod tests {
     ) {
         let approved = AdminTask {
             reviewed_at: Some(now),
-            ..task_in(State::Approved, task_id)
+            ..task_in(State::Approved(TaskType::RevokeWallet), task_id)
         };
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
         let stored = approved.clone();
         repository.expect_review_task().times(1).return_once(move |_, review| {
             assert_eq!(review.task_id, task_id);
@@ -1217,8 +1274,8 @@ mod tests {
     }
 
     #[rstest]
-    #[case::approved(ReviewVerdict::Approve, State::Approved)]
-    #[case::rejected(ReviewVerdict::Reject, State::Rejected)]
+    #[case::approved(ReviewVerdict::Approve, State::Approved(TaskType::RevokeWallet))]
+    #[case::rejected(ReviewVerdict::Reject, State::Rejected(TaskType::RevokeWallet))]
     #[tokio::test]
     async fn review_task_returns_already_reviewed_task_without_updating_it(
         now: DateTime<Utc>,
@@ -1266,7 +1323,11 @@ mod tests {
     async fn review_task_rejects_the_tasks_own_creator(now: DateTime<Utc>, task_id: Uuid, creator: LoggedInUser) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
 
         let result = service(repository, now, task_id)
             .review_task(task_id, ReviewVerdict::Approve, REVIEW_COMMENT, &creator, &MockAuditLog)
@@ -1284,7 +1345,11 @@ mod tests {
     ) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Created, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Created(TaskType::RevokeWallet), task_id)),
+        );
 
         let result = service(repository, now, task_id)
             .review_task(
@@ -1296,7 +1361,7 @@ mod tests {
             )
             .await;
 
-        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [TaskType::RevokeWallet]);
+        assert_matches!(result, Err(ReviewTaskError::MissingPrivilege(missing)) if missing.required() == [Privilege::RevokeWallet]);
     }
 
     #[rstest]
@@ -1322,24 +1387,26 @@ mod tests {
     }
 
     #[rstest]
-    #[case::open(TaskListViewKind::Open, &[], TaskListView::Open { user_id: CREATOR.to_string() })]
-    #[case::history(TaskListViewKind::History, &[], TaskListView::History { user_id: CREATOR.to_string() })]
+    #[case::open(TaskListViewKind::Open, vec![], TaskListView::Open { user_id: CREATOR.to_string() })]
+    #[case::history(TaskListViewKind::History, vec![], TaskListView::History { user_id: CREATOR.to_string() })]
     #[case::reviewable(
         TaskListViewKind::Reviewable,
-        &[TaskType::RevokeWallet],
+        vec![Privilege::RevokeWallet],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![TaskType::RevokeWallet] },
     )]
     #[case::reviewable_without_privileges(
         TaskListViewKind::Reviewable,
-        &[],
+        vec![],
         TaskListView::Reviewable { user_id: CREATOR.to_string(), authorized_task_types: vec![] },
     )]
+    #[case::all_open(TaskListViewKind::AllOpen, vec![Privilege::ShowAllTasks], TaskListView::AllOpen)]
+    #[case::all_completed(TaskListViewKind::AllCompleted, vec![Privilege::ShowAllTasks], TaskListView::AllCompleted)]
     #[tokio::test]
     async fn list_tasks_queries_view_for_the_caller(
         now: DateTime<Utc>,
         task_id: Uuid,
         #[case] view_kind: TaskListViewKind,
-        #[case] privileges: &[TaskType],
+        #[case] privileges: Vec<Privilege>,
         #[case] expected_view: TaskListView,
     ) {
         let mut repository = MockAdminPortalRepository::new();
@@ -1355,6 +1422,27 @@ mod tests {
     }
 
     #[rstest]
+    #[case::all_open(TaskListViewKind::AllOpen)]
+    #[case::all_completed(TaskListViewKind::AllCompleted)]
+    #[tokio::test]
+    async fn list_tasks_rejects_missing_privilege_to_see_all_tasks(
+        now: DateTime<Utc>,
+        task_id: Uuid,
+        #[case] view_kind: TaskListViewKind,
+    ) {
+        let repository = MockAdminPortalRepository::new();
+
+        let result = service(repository, now, task_id)
+            .list_tasks(view_kind, &user(REVIEWER, [Privilege::BlockUser]), &MockAuditLog)
+            .await;
+
+        assert_matches!(
+            result,
+            Err(ListTasksError::MissingPrivilege(missing)) if missing.required() == [Privilege::ShowAllTasks]
+        );
+    }
+
+    #[rstest]
     #[case::successful(&["wallet-1"], None, true)]
     #[case::already_revoked(&["wallet-1"], Some(0), true)]
     #[case::unknown_wallet(&[], None, false)]
@@ -1366,7 +1454,7 @@ mod tests {
         #[case] revoked_count: Option<u64>,
         #[case] expected_successful: bool,
     ) {
-        let approved = task_in(State::Approved, task_id);
+        let approved = task_in(State::Approved(TaskType::RevokeWallet), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(approved.clone()));
@@ -1386,16 +1474,7 @@ mod tests {
     #[rstest]
     #[tokio::test]
     async fn execute_task_stores_block_user_result(now: DateTime<Utc>, task_id: Uuid) {
-        let approved = AdminTask {
-            payload: TaskPayload::BlockUser(BlockUserParameters {
-                recovery_codes: vec_nonempty![
-                    RecoveryCode::from("recovery-code-1".to_string()),
-                    RecoveryCode::from("recovery-code-2".to_string())
-                ]
-                .into(),
-            }),
-            ..task_in(State::Approved, task_id)
-        };
+        let approved = task_in(State::Approved(TaskType::BlockUser), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(approved.clone()));
@@ -1450,10 +1529,7 @@ mod tests {
     #[rstest]
     #[tokio::test]
     async fn execute_revoke_solution_rejected_when_disabled(now: DateTime<Utc>, task_id: Uuid) {
-        let approved = AdminTask {
-            payload: TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
-            ..task_in(State::Approved, task_id)
-        };
+        let approved = task_in(State::Approved(TaskType::RevokeSolution), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(approved.clone()));
@@ -1474,7 +1550,7 @@ mod tests {
         let result = service(repository, now, task_id)
             .execute_task(
                 task_id,
-                &user(REVIEWER, &[TaskType::RevokeSolution]),
+                &user(REVIEWER, [Privilege::RevokeSolution]),
                 &user_state,
                 &MockAuditLog,
             )
@@ -1495,10 +1571,7 @@ mod tests {
         #[case] fail: bool,
         #[case] expected_successful: bool,
     ) {
-        let approved = AdminTask {
-            payload: TaskPayload::RevokeSolution(RevokeSolutionParameters {}),
-            ..task_in(State::Approved, task_id)
-        };
+        let approved = task_in(State::Approved(TaskType::RevokeSolution), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(approved.clone()));
@@ -1517,7 +1590,7 @@ mod tests {
             },
         );
         let audit_log = InMemoryAuditLog::default();
-        let approver = user(REVIEWER, &[TaskType::RevokeSolution]);
+        let approver = user(REVIEWER, [Privilege::RevokeSolution]);
         let mut service = service(repository, now, task_id);
         service.revoke_solution_enabled = true;
         let executed = service
@@ -1542,10 +1615,7 @@ mod tests {
         #[case] allowed: Result<u64, PersistenceError>,
         #[case] expected_successful: bool,
     ) {
-        let approved = AdminTask {
-            payload: unblock_user_payload(&["recovery-code-1", "recovery-code-2"]),
-            ..task_in(State::Approved, task_id)
-        };
+        let approved = task_in(State::Approved(TaskType::UnblockUser), task_id);
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
         expect_find_task(&mut repository, task_id, Some(approved.clone()));
@@ -1566,7 +1636,13 @@ mod tests {
     async fn execute_task_skips_task_that_is_not_approved_or_already_executed(
         now: DateTime<Utc>,
         task_id: Uuid,
-        #[values(State::Created, State::Withdrawn, State::Rejected, State::Executed)] state: State,
+        #[values(
+            State::Created(TaskType::RevokeWallet),
+            State::Withdrawn(TaskType::RevokeWallet),
+            State::Rejected(TaskType::RevokeWallet),
+            State::Executed(TaskType::RevokeWallet)
+        )]
+        state: State,
     ) {
         let task = task_in(state, task_id);
         let mut repository = MockAdminPortalRepository::new();
@@ -1611,7 +1687,11 @@ mod tests {
     async fn execute_task_reports_invalid_state_when_execution_result_is_not_stored(now: DateTime<Utc>, task_id: Uuid) {
         let mut repository = MockAdminPortalRepository::new();
         expect_transaction(&mut repository);
-        expect_find_task(&mut repository, task_id, Some(task_in(State::Approved, task_id)));
+        expect_find_task(
+            &mut repository,
+            task_id,
+            Some(task_in(State::Approved(TaskType::RevokeWallet), task_id)),
+        );
         repository
             .expect_store_execution_result()
             .times(1)
@@ -1647,14 +1727,15 @@ mod tests {
     }
 
     #[rstest]
-    #[case::creator(CREATOR, &[], State::Created)]
-    #[case::reviewer(REVIEWER, &[], State::Approved)]
-    #[case::privileged_user("user-3", &[TaskType::RevokeWallet], State::Created)]
+    #[case::creator(CREATOR, vec![], State::Created(TaskType::RevokeWallet))]
+    #[case::reviewer(REVIEWER, vec![], State::Approved(TaskType::RevokeWallet))]
+    #[case::privileged_user("user-3", vec![Privilege::RevokeWallet], State::Created(TaskType::RevokeWallet))]
+    #[case::teamleader("user-3", vec![Privilege::ShowAllTasks], State::Created(TaskType::RevokeWallet))]
     #[tokio::test]
-    async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] task_types: &[TaskType], #[case] state: State) {
+    async fn retrieve_task_happy_flow(#[case] user_id: &str, #[case] privileges: Vec<Privilege>, #[case] state: State) {
         let id = Uuid::new_v4();
         let task = task_in(state, id);
-        let result = retrieve_task_with_lookup_result(id, Some(task.clone()), &user(user_id, task_types))
+        let result = retrieve_task_with_lookup_result(id, Some(task.clone()), &user(user_id, privileges))
             .await
             .unwrap();
         assert_eq!(result, task);
@@ -1663,7 +1744,7 @@ mod tests {
     #[tokio::test]
     async fn retrieve_task_returns_not_found() {
         let id = Uuid::new_v4();
-        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", &[])).await;
+        let result = retrieve_task_with_lookup_result(id, None, &user("user-1", [])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::NotFound(task_id)) if task_id == id);
     }
@@ -1671,8 +1752,8 @@ mod tests {
     #[tokio::test]
     async fn retrieve_task_rejects_unrelated_user_without_task_privilege() {
         let id = Uuid::new_v4();
-        let task = task_in(State::Created, id);
-        let result = retrieve_task_with_lookup_result(id, Some(task), &user("user-3", &[TaskType::BlockUser])).await;
+        let task = task_in(State::Created(TaskType::RevokeWallet), id);
+        let result = retrieve_task_with_lookup_result(id, Some(task), &user("user-3", [Privilege::BlockUser])).await;
 
         assert_matches!(result, Err(RetrieveTaskError::UnAuthorized));
     }

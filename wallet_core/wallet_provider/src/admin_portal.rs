@@ -92,8 +92,9 @@ impl IntoResponse for TaskApiError {
             Self::Create(CreateTaskError::RecoveryCodesNotDenied(_)) => StatusCode::NOT_FOUND,
             Self::Retrieve(RetrieveTaskError::UnAuthorized)
             | Self::Create(CreateTaskError::MissingPrivilege(_) | CreateTaskError::RevokeSolutionDisabled)
-            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled)
-            | Self::Review(ReviewTaskError::MissingPrivilege(_)) => StatusCode::FORBIDDEN,
+            | Self::List(ListTasksError::MissingPrivilege(_))
+            | Self::Review(ReviewTaskError::MissingPrivilege(_))
+            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled) => StatusCode::FORBIDDEN,
             Self::Retrieve(RetrieveTaskError::NotFound(_))
             | Self::Withdraw(WithdrawTaskError::NotFound(_))
             | Self::Review(ReviewTaskError::NotFound(_))
@@ -344,6 +345,11 @@ impl From<LoggedInUser> for MeResponse {
             ..
         }: LoggedInUser,
     ) -> Self {
+        let mut privileges = privileges
+            .into_iter()
+            .map(|privilege| privilege.to_string())
+            .collect_vec();
+        privileges.sort();
         Self {
             display_name,
             privileges,
@@ -727,11 +733,27 @@ mod tests {
     use rstest::rstest;
     use utils::vec_nonempty;
     use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::PersistenceError;
     use wallet_provider_service::admin_portal::MissingPrivileges;
+    use wallet_provider_service::admin_portal::Privilege;
 
     use super::*;
+
+    #[test]
+    fn me_response_uses_unprefixed_privilege_names() {
+        let user = LoggedInUser {
+            user_id: "user-1".to_string(),
+            display_name: "User One".to_string(),
+            privileges: HashSet::from([Privilege::RevokeWallet, Privilege::ShowAllTasks]),
+        };
+
+        let response = serde_json::to_value(MeResponse::from(user)).unwrap();
+        assert_eq!(response["displayName"], "User One");
+        assert_eq!(
+            response["privileges"],
+            serde_json::json!(["revoke_wallet", "show_all_tasks"])
+        );
+    }
 
     fn storage_error() -> PersistenceError {
         PersistenceError::NoRowsUpdated
@@ -765,7 +787,7 @@ mod tests {
         let user = LoggedInUser {
             user_id: "user-1".to_string(),
             display_name: "User One".to_string(),
-            privileges: vec![],
+            privileges: HashSet::new(),
         };
         let task = AdminTask {
             id: Uuid::new_v4(),
@@ -796,7 +818,7 @@ mod tests {
         StatusCode::BAD_REQUEST
     )]
     #[case::create_missing_privilege(
-        TaskApiError::Create(CreateTaskError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        TaskApiError::Create(CreateTaskError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::create_solution_disabled(
@@ -841,7 +863,7 @@ mod tests {
         StatusCode::NOT_FOUND
     )]
     #[case::review_missing_privilege(
-        TaskApiError::Review(ReviewTaskError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        TaskApiError::Review(ReviewTaskError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::review_invalid_state(TaskApiError::Review(ReviewTaskError::InvalidState), StatusCode::CONFLICT)]
@@ -880,7 +902,7 @@ mod tests {
 
     #[rstest]
     #[case::missing_privilege(
-        WalletApiError::Check(GetWalletRevocationStateError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        WalletApiError::Check(GetWalletRevocationStateError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::not_found(
@@ -897,7 +919,7 @@ mod tests {
 
     #[rstest]
     #[case::missing_privilege(
-        RecoveryCodeApiError::Summary(GetRecoveryCodeSummaryError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::BlockUser]))),
+        RecoveryCodeApiError::Summary(GetRecoveryCodeSummaryError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::BlockUser]))),
         StatusCode::FORBIDDEN
     )]
     #[case::storage(
@@ -945,6 +967,8 @@ mod tests {
 
 #[cfg(all(test, feature = "db_test", feature = "hsm_test"))]
 mod http_tests {
+    use std::collections::HashSet;
+
     use axum::body::Body;
     use axum::body::to_bytes;
     use axum::http::HeaderValue;
@@ -957,8 +981,8 @@ mod http_tests {
     use tower::ServiceExt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::AdminPortalRepository;
+    use wallet_provider_service::admin_portal::Privilege;
 
     use super::*;
     use crate::test_support::TestState;
@@ -972,7 +996,11 @@ mod http_tests {
     }
 
     async fn setup_state_with_valid_user() -> (TestState, CookieJar, AdminPortalUserSession) {
-        setup_state_with_user_roles(vec!["privilege_admin".to_string(), "offline_access".to_string()]).await
+        setup_state_with_user_roles(vec![
+            "privilege_show_all_tasks".to_string(),
+            "offline_access".to_string(),
+        ])
+        .await
     }
 
     /// Sets up the state with a stored session for a user with `roles`. Returns the state, a cookie jar holding the
@@ -1208,7 +1236,7 @@ mod http_tests {
 
         assert_eq!(user.user_id, "user_id");
         assert_eq!(user.display_name, "Jane Doe");
-        assert_eq!(user.privileges, vec!["admin"]);
+        assert_eq!(user.privileges, HashSet::from([Privilege::ShowAllTasks]));
 
         let response = me(AuthenticatedAdminUser(user)).await;
 
@@ -1217,7 +1245,7 @@ mod http_tests {
         let json: Value = json_body(response).await;
         assert_eq!(
             json,
-            serde_json::json!({"displayName": "Jane Doe", "privileges": ["admin"]})
+            serde_json::json!({"displayName": "Jane Doe", "privileges": ["show_all_tasks"]})
         );
     }
 
@@ -1246,7 +1274,7 @@ mod http_tests {
             CsrfProtectedAdminUser(LoggedInUser {
                 user_id: "alice".to_owned(),
                 display_name: "Alice".to_owned(),
-                privileges: vec![TaskType::RevokeWallet.to_string()],
+                privileges: HashSet::from([Privilege::RevokeWallet]),
             }),
             Json::from_bytes(&serde_json::to_vec(&body).unwrap()),
         )
@@ -1278,7 +1306,7 @@ mod http_tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
-    async fn check_wallet_with(wallet_id: &str, privileges: Vec<String>) -> Response {
+    async fn check_wallet_with(wallet_id: &str, privileges: HashSet<Privilege>) -> Response {
         let state = setup_state().await;
         check_wallet(
             State(Arc::clone(&state)),
@@ -1325,7 +1353,7 @@ mod http_tests {
     #[serial_test::serial(hsm)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn check_wallet_rejects_missing_privilege_with_forbidden() {
-        let response = check_wallet_with("wallet-1", vec![]).await;
+        let response = check_wallet_with("wallet-1", HashSet::new()).await;
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
@@ -1333,7 +1361,7 @@ mod http_tests {
     #[serial_test::serial(hsm)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn check_wallet_reports_unknown_wallet_with_not_found() {
-        let response = check_wallet_with("wallet-1", vec![TaskType::RevokeWallet.to_string()]).await;
+        let response = check_wallet_with("wallet-1", HashSet::from([Privilege::RevokeWallet])).await;
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
