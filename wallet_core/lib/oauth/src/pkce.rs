@@ -8,7 +8,9 @@ use serde::Serialize;
 const CODE_VERIFIER_LENGTH: usize = 128;
 
 // The struct contains the code verifier.
-#[derive(Debug, Clone, PartialEq, Eq, derive_more::Constructor, derive_more::AsRef, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, derive_more::Constructor, derive_more::AsRef, derive_more::Into, Serialize, Deserialize,
+)]
 pub struct PkceS256CodeVerifier(String);
 
 impl PkceS256CodeVerifier {
