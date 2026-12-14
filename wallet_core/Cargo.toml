@@ -148,7 +148,7 @@ data-url = "0.3.2"
 der = { version = "0.8.2", features = ["std"] }
 derive_more = "2.1.1"
 dotenvy = "0.15.7"
-ecdsa = "0.17.0"
+ecdsa = "0.17.1"
 etag = "4.0.0"
 flate2 = "1.1.5"
 futures = { version = "0.3.31", default-features = false, features = ["std"] }
