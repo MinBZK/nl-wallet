@@ -26,6 +26,7 @@ use serde_with::serde_as;
 use utils::vec_at_least::VecNonEmpty;
 
 use crate::decoded_claims::claim_path;
+use crate::decoded_claims::claim_path::TypeMismatch;
 use crate::metadata::AttestationClaims;
 use crate::metadata::ClaimConstraint;
 
@@ -249,15 +250,17 @@ pub enum AttributesTraversalBehaviour {
 }
 
 impl claim_path::ClaimNode for Attribute {
-    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
-        let Self::Object(map) = self else { return Err(()) };
+    fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
+        let Self::Object(map) = self else {
+            return Err(TypeMismatch);
+        };
         Ok(map.get(key))
     }
 
-    fn elements(&self) -> Option<&[Self]> {
+    fn elements(&self) -> Result<&[Self], TypeMismatch> {
         match self {
-            Self::Array(elements) => Some(elements),
-            _ => None,
+            Self::Array(elements) => Ok(elements),
+            _ => Err(TypeMismatch),
         }
     }
 }

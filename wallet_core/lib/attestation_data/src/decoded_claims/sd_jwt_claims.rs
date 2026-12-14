@@ -11,6 +11,7 @@ use utils::vec_at_least::VecNonEmpty;
 
 use super::claim_path;
 use super::claim_path::SelectionError;
+use super::claim_path::TypeMismatch;
 
 /// All decoded claims of an SD-JWT or SD-JWT presentation, i.e. with disclosures substituted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,12 +25,12 @@ pub enum SdJwtClaimsError {
 }
 
 impl claim_path::ClaimNode for Value {
-    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
-        Ok(self.as_object().ok_or(())?.get(key))
+    fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
+        Ok(self.as_object().ok_or(TypeMismatch)?.get(key))
     }
 
-    fn elements(&self) -> Option<&[Self]> {
-        self.as_array().map(Vec::as_slice)
+    fn elements(&self) -> Result<&[Self], TypeMismatch> {
+        self.as_array().map(Vec::as_slice).ok_or(TypeMismatch)
     }
 }
 
