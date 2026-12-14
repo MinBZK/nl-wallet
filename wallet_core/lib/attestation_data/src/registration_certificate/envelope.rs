@@ -161,6 +161,7 @@ pub fn verify_registration_certificate_envelope(
         }
         RegistrationCertificateEnvelope::Cwt(unverified) => {
             let (_, payload) = unverified
+                .message()
                 .verify_against_trust_anchors(trust_anchors, time, None)
                 .map_err(RegistrationCertificateEnvelopeError::Cwt)?;
             payload
@@ -213,10 +214,13 @@ mod tests {
     fn parse_items_request_registration_certificate(#[case] tags: &[u8]) {
         let authority = MockRegistrationCertificateAuthority::new();
         let certificate = authority.sign_cwt(&RegistrationCertificateFixture(valid_payload_json()));
-        let encoded_certificate = [tags, certificate.as_slice()].concat();
+        let tagged_certificate = [tags, certificate.as_slice()].concat();
         let request = items_request(Some(IndexMap::from_iter([
             ("unknownBefore".to_string(), Value::Bool(true)),
-            (REQUEST_INFO_WRPRC_KEY.to_string(), Value::Bytes(encoded_certificate)),
+            (
+                REQUEST_INFO_WRPRC_KEY.to_string(),
+                Value::Bytes(tagged_certificate.clone()),
+            ),
             ("unknownAfter".to_string(), Value::Text("preserve me".to_string())),
         ])));
         let encoded_request = cbor_serialize(&request).unwrap();
@@ -225,7 +229,7 @@ mod tests {
         let envelope = RegistrationCertificateEnvelope::from_request_info(&request).unwrap();
 
         assert_matches!(&envelope, RegistrationCertificateEnvelope::Cwt(_));
-        assert_eq!(envelope.to_vec().unwrap(), certificate);
+        assert_eq!(envelope.to_vec().unwrap(), tagged_certificate);
         // Preserve the original CWT tags, unknown fields, and map order used by reader authentication.
         assert_eq!(cbor_serialize(&request).unwrap(), encoded_request);
 
@@ -309,13 +313,14 @@ mod tests {
         } else {
             &[]
         };
-        let data = BASE64_URL_SAFE.encode([tags, certificate.as_slice()].concat());
+        let tagged_certificate = [tags, certificate.as_slice()].concat();
+        let data = BASE64_URL_SAFE.encode(&tagged_certificate);
         assert!(data.ends_with('='));
 
         let envelope = RegistrationCertificateEnvelope::try_from(data).unwrap();
 
         assert_matches!(&envelope, RegistrationCertificateEnvelope::Cwt(_));
-        assert_eq!(envelope.to_vec().unwrap(), certificate);
+        assert_eq!(envelope.to_vec().unwrap(), tagged_certificate);
     }
 
     // This test guards against accidentally applying OpenID4VP's extra base64url encoding to CP.
