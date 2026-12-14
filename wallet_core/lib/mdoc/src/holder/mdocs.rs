@@ -296,3 +296,36 @@ pub mod mock {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::assert_matches;
+
+    use coset::iana;
+    use crypto::server_keys::generate::Ca;
+
+    use super::Mdoc;
+    use crate::Error;
+    use crate::examples::IsoCertTimeGenerator;
+    use crate::verifier::VerificationError;
+
+    #[tokio::test]
+    async fn new_rejects_issuer_algorithm_that_is_not_accepted() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        // The issuer signature of this mdoc uses ES256.
+        let issuer_signed = Mdoc::new_example_resigned(&ca).await.into_issuer_signed();
+
+        let error = Mdoc::new(
+            issuer_signed,
+            &IsoCertTimeGenerator,
+            &ca.to_trust_anchors(),
+            &[iana::Algorithm::ES384],
+        )
+        .expect_err("an mdoc signed with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::UnsupportedIssuerAlgorithm(iana::Algorithm::ES256))
+        );
+    }
+}

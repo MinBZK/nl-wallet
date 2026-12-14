@@ -75,6 +75,7 @@ wscd = { path = "../wscd", optional = true }
 
 [dev-dependencies]
 axum-server.workspace = true
+coset.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 language-tags.workspace = true

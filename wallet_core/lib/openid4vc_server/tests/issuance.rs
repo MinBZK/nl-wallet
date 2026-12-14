@@ -12,6 +12,7 @@ use std::time::Duration;
 use attestation_data::credential_payload::CredentialPayload;
 use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
 use attestation_types::credential_format::Format;
+use coset::iana;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::crl::mock::MockCertificateCrlVerifier;
@@ -406,6 +407,7 @@ async fn authorization_code_flow(
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&server.issuer_trust_anchors, &server.wptl_ca.to_trust_anchors()),
+            &[iana::Algorithm::ES256],
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -438,6 +440,7 @@ async fn ltc1_issuance_allows_missing_optional_attribute() {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&server.issuer_trust_anchors, &server.wptl_ca.to_trust_anchors()),
+            &[iana::Algorithm::ES256],
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -546,6 +549,7 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_ca.to_trust_anchors()),
+            &[iana::Algorithm::ES256],
             &wscd,
             &MockTimeGenerator::default(),
         )

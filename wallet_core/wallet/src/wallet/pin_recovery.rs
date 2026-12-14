@@ -31,6 +31,7 @@ use super::PersistedPinRecoverySessionData;
 use super::Session;
 use super::Wallet;
 use super::WalletRegistration;
+use super::issuance::MDOC_ISSUER_ALGORITHMS;
 use super::issuance::PidAttestationFormat;
 use super::recovery_code::RecoveryCodeError;
 use crate::account_provider::AccountProviderClient;
@@ -354,6 +355,7 @@ where
             .accept_issuance(
                 NonZeroU8::MIN,
                 config.accept_issuance_anchors(),
+                MDOC_ISSUER_ALGORITHMS,
                 &pin_recovery_wscd,
                 &TimeGenerator,
             )

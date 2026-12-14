@@ -2303,6 +2303,7 @@ mod tests {
             .accept_issuance(
                 NonZeroU8::MIN,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+                &[iana::Algorithm::ES256],
                 &IssuanceMockRemoteWscd::new(&wptl_ca),
                 &MockTimeGenerator::default(),
             )
