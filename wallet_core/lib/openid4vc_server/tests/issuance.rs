@@ -1876,12 +1876,10 @@ async fn pre_authorized_code_flow_credential_request(
 
     // Retrieve the client authorization challenge from the issuer.
     let base = issuer.issuer_identifier().as_base_url().as_ref().as_str();
-    let challenge = fetch_client_auth_challenge(
-        &HttpClient::new(http_client.clone()),
-        format!("{base}issuance/client_auth_challenge").parse().unwrap(),
-    )
-    .await
-    .unwrap();
+    let challenge_endpoint = format!("{base}issuance/client_auth_challenge").parse::<Url>().unwrap();
+    let challenge = fetch_client_auth_challenge(&HttpClient::new(http_client.clone()), challenge_endpoint.clone())
+        .await
+        .unwrap();
 
     // Build the TokenRequest and send it to the issuer to get the TokenResponse.
     let wia = MockWiaClient::from_ca(&wptl_ca)
@@ -1895,13 +1893,57 @@ async fn pre_authorized_code_flow_credential_request(
         .pre_authorized_code
         .unwrap()
         .pre_authorized_code;
+    let token_url = format!("{base}issuance/token",).parse::<Url>().unwrap();
+
+    // If the Pre-Authorized session was created with a Transaction Code, try sending a Token Request with an incorrect
+    // `tx_code` first. Doing this and subsequently sending a correct one should be allowed. Note that this requires
+    // provisioning a fresh WIA, as the generated challenge is single-use.
+    if with_transaction_code {
+        let challenge = fetch_client_auth_challenge(&HttpClient::new(http_client.clone()), challenge_endpoint)
+            .await
+            .unwrap();
+
+        let wia = MockWiaClient::from_ca(&wptl_ca)
+            .issue_wia(issuer.issuer_identifier().to_string(), Some(challenge))
+            .await
+            .unwrap();
+
+        let (_dpop_key, dpop_header) = dpop_header_for_token_request(token_url.clone());
+
+        let token_request = VciTokenRequest {
+            oauth_request: oauth::token::TokenRequest {
+                grant_type: TokenRequestGrantType::PreAuthorizedCode {
+                    pre_authorized_code: pre_authorized_code.clone(),
+                    tx_code: Some("wrong_code".to_string()),
+                },
+                client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
+                redirect_uri: None,
+                scope: None,
+                code_verifier: None,
+            },
+            authorization_details: None,
+        };
+
+        let response = http_client
+            .post(token_url.clone())
+            .header(WIA_HEADER_NAME, wia.wia().serialization())
+            .header(WIA_POP_HEADER_NAME, wia.wia_pop().serialization())
+            .header(DPOP_HEADER_NAME, dpop_header.clone())
+            .form(&token_request)
+            .send()
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = response.text().await.unwrap();
+        assert!(body.contains("invalid_tx_code"), "unexpected body: {body}");
+    };
 
     let token_request = VciTokenRequest {
         oauth_request: oauth::token::TokenRequest {
             grant_type: TokenRequestGrantType::PreAuthorizedCode {
                 pre_authorized_code,
-                // TODO (PVW-6575): Include the correct transaction code, if one is used in the session.
-                tx_code: None,
+                tx_code: with_transaction_code.then(|| "coffee".to_string()),
             },
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
             redirect_uri: None,
@@ -1911,9 +1953,8 @@ async fn pre_authorized_code_flow_credential_request(
         authorization_details: None,
     };
 
-    let token_url = format!("{base}issuance/token",).parse::<Url>().unwrap();
-
     let (dpop_key, dpop_header) = dpop_header_for_token_request(token_url.clone());
+
     let response = http_client
         .post(token_url)
         .header(WIA_HEADER_NAME, wia.wia().serialization())

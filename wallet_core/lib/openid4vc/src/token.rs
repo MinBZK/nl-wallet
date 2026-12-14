@@ -91,6 +91,14 @@ impl VciTokenRequest {
             } => pre_authorized_code,
         }
     }
+
+    /// Retrieve the Transaction Code from this Token Request, if the grant type is Pre-Authorized.
+    pub fn tx_code(&self) -> Option<&str> {
+        match &self.oauth_request.grant_type {
+            TokenRequestGrantType::AuthorizationCode { .. } => None,
+            TokenRequestGrantType::PreAuthorizedCode { tx_code, .. } => tx_code.as_deref(),
+        }
+    }
 }
 
 #[skip_serializing_none]

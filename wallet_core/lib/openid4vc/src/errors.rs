@@ -142,6 +142,11 @@ pub enum VciTokenErrorCode {
     UnauthorizedClient,
     UnsupportedGrantType,
     InvalidScope,
+
+    // From the OpenID4VCI 1.1 draft specification.
+    // See: <https://openid.github.io/OpenID4VCI/openid-4-verifiable-credential-issuance-1_1-wg-draft.html#section-7.3>
+    InvalidTxCode,
+
     // RFC 9449, Section 8.
     UseDpopNonce,
 
@@ -171,6 +176,7 @@ impl ErrorStatusCode for VciTokenErrorCode {
             | Self::UnauthorizedClient
             | Self::UnsupportedGrantType
             | Self::InvalidScope
+            | Self::InvalidTxCode
             | Self::UseDpopNonce
             | Self::UseAttestationChallenge => StatusCode::BAD_REQUEST,
             Self::InvalidClient | Self::InvalidClientAttestation | Self::UseFreshAttestation => {
@@ -289,6 +295,10 @@ impl ErrorWithCode for TokenRequestError {
             Self::UnknownClient(_) => VciTokenErrorCode::InvalidClient,
 
             Self::ClientIdMismatch { .. } => VciTokenErrorCode::InvalidGrant,
+
+            Self::UnexpectedTransactionCode | Self::MissingTransactionCode => VciTokenErrorCode::InvalidRequest,
+
+            Self::TransactionCodeMismatch => VciTokenErrorCode::InvalidTxCode,
 
             Self::AuthorizationDetailsUnsupported => VciTokenErrorCode::InvalidRequest,
 
