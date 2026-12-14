@@ -22,10 +22,18 @@ pub enum CborError {
     Deserialization(#[from] ciborium::de::Error<std::io::Error>),
     #[error("serialization failed: {0}")]
     Serialization(#[from] ciborium::ser::Error<std::io::Error>),
+    #[error("deserialization failed: data found after the CBOR data item")]
+    TrailingData,
 }
 
-pub fn cbor_deserialize<T: DeserializeOwned, R: std::io::Read>(reader: R) -> Result<T, CborError> {
-    Ok(ciborium::de::from_reader(reader)?)
+/// Deserialize a single CBOR data item, rejecting any data that follows it.
+pub fn cbor_deserialize<T: DeserializeOwned>(mut bytes: &[u8]) -> Result<T, CborError> {
+    let value = ciborium::de::from_reader(&mut bytes)?;
+    if !bytes.is_empty() {
+        return Err(CborError::TrailingData);
+    }
+
+    Ok(value)
 }
 
 pub fn cbor_serialize<T: Serialize>(value: &T) -> Result<Vec<u8>, CborError> {
@@ -77,5 +85,47 @@ where
 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Self::try_new(deserialize_as_cbor_value::<C, _>(deserializer)?).map_err(de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::assert_matches;
+
+    use serde::Deserialize;
+    use serde::Serialize;
+
+    use super::CborError;
+    use super::cbor_deserialize;
+    use super::cbor_serialize;
+
+    #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+    struct ToyMessage {
+        string: String,
+    }
+
+    fn toy_message() -> ToyMessage {
+        ToyMessage {
+            string: "Hello, world!".to_owned(),
+        }
+    }
+
+    #[test]
+    fn cbor_deserialize_reads_a_single_data_item() {
+        let bytes = cbor_serialize(&toy_message()).unwrap();
+
+        let decoded: ToyMessage = cbor_deserialize(bytes.as_slice()).unwrap();
+
+        assert_eq!(decoded, toy_message());
+    }
+
+    #[test]
+    fn cbor_deserialize_rejects_data_after_the_data_item() {
+        let mut bytes = cbor_serialize(&toy_message()).unwrap();
+        bytes.push(0);
+
+        let result = cbor_deserialize::<ToyMessage>(bytes.as_slice());
+
+        assert_matches!(result, Err(CborError::TrailingData));
     }
 }

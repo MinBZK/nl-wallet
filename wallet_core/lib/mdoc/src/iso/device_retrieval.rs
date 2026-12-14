@@ -403,7 +403,7 @@ mod tests {
     fn test_items_request_rejects_empty_maps(#[case] value: Value) {
         let bytes = cbor_serialize(&value).unwrap();
 
-        cbor_deserialize::<ItemsRequest, _>(bytes.as_slice()).expect_err("empty maps should be rejected");
+        cbor_deserialize::<ItemsRequest>(bytes.as_slice()).expect_err("empty maps should be rejected");
     }
 
     #[test]

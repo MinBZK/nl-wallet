@@ -5,6 +5,7 @@ use std::time::Duration;
 use attestation_types::credential_format::Format;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CborError;
 use jwt::error::JwtParseError;
 use url::Url;
 use utils::generator::Generator;
@@ -49,7 +50,7 @@ pub enum StatusListTokenParseError {
     Jwt(#[source] JwtParseError),
 
     #[error("could not parse status list token CWT: {0}")]
-    Cwt(#[source] ciborium::de::Error<std::io::Error>),
+    Cwt(#[source] CborError),
 }
 
 impl From<StatusListJwt> for StatusListToken {

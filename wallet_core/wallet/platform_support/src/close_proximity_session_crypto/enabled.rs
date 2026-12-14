@@ -344,8 +344,7 @@ mod tests {
         let e_device_key = secret_key(1);
         let e_reader_key = secret_key(2);
         let encoded_reader_key = encoded_cose_key(&e_reader_key);
-        let e_reader_key_bytes =
-            TaggedBytes(cose::cbor_deserialize::<CoseKey, _>(encoded_reader_key.as_slice()).unwrap());
+        let e_reader_key_bytes = TaggedBytes(cose::cbor_deserialize::<CoseKey>(encoded_reader_key.as_slice()).unwrap());
         let session_transcript_bytes = session_transcript_bytes(&encoded_reader_key);
         let session_transcript = SessionTranscript::try_from_bytes(&session_transcript_bytes).unwrap();
         let reader_session = SessionEncryption::new(
@@ -369,8 +368,7 @@ mod tests {
         let e_device_key = secret_key(1);
         let e_reader_key = secret_key(2);
         let encoded_reader_key = encoded_cose_key(&e_reader_key);
-        let e_reader_key_bytes =
-            TaggedBytes(cose::cbor_deserialize::<CoseKey, _>(encoded_reader_key.as_slice()).unwrap());
+        let e_reader_key_bytes = TaggedBytes(cose::cbor_deserialize::<CoseKey>(encoded_reader_key.as_slice()).unwrap());
         let session_transcript_bytes = session_transcript_bytes(&encoded_reader_key);
         let session_transcript = SessionTranscript::try_from_bytes(&session_transcript_bytes).unwrap();
 
