@@ -1003,6 +1003,7 @@ mod http_tests {
     use axum::http::header;
     use chrono::TimeDelta;
     use crypto::utils::random_string;
+    use http::header::SET_COOKIE;
     use serde_json::Value;
     use serde_json::json;
     use tower::ServiceExt;
@@ -1126,7 +1127,11 @@ mod http_tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn logout_redirects_to_error_page_for_database_errors() {
         let state = setup_state_with_database_errors().await;
-        let cookie_jar = CookieJar::new().add(Cookie::new(SESSION_ID_COOKIE, "my_session"));
+        let cookie_jar = CookieJar::new().add(session_cookie("my_session".into()));
+
+        // Build request parts with the cookie jar and get a cookie-jar with the session cookie set
+        let mut parts = request_parts(&cookie_jar);
+        let cookie_jar = CookieJar::from_request_parts(&mut parts, &state).await.unwrap();
 
         let response = logout(State(Arc::clone(&state)), cookie_jar).await;
 
@@ -1137,6 +1142,12 @@ mod http_tests {
             location
                 .query_pairs()
                 .any(|(key, value)| key == "reason" && !value.is_empty())
+        );
+
+        let set_cookie = response.headers().get(SET_COOKIE).unwrap().to_str().unwrap();
+        assert!(
+            set_cookie.starts_with("__Host-Http-sid=; HttpOnly; Secure; Path=/; Max-Age=0; Expires="),
+            "Set-Cookie: {set_cookie}"
         );
     }
 
