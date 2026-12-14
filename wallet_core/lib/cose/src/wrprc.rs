@@ -5,6 +5,7 @@
 
 use chrono::DateTime;
 use chrono::Utc;
+use ciborium::tag::Captured;
 use ciborium::value::Value;
 use coset::AsCborValue;
 use coset::CborSerializable;
@@ -27,6 +28,7 @@ use crate::Cose;
 use crate::CoseError;
 use crate::CoseTyp;
 use crate::CwtSign1;
+use crate::CwtTagError;
 use crate::CwtTagged;
 use crate::HeaderWithAlg;
 use crate::HeaderWithTyp;
@@ -159,6 +161,9 @@ pub enum WrprcCwtError {
 
     #[error("CBOR error: {0}")]
     Cbor(#[source] CborError),
+
+    #[error("invalid CBOR tags: {0}")]
+    Tag(#[source] CwtTagError),
 }
 
 /// A parsed, but not yet authenticated, WRPRC encoded as a CWT.
@@ -175,8 +180,13 @@ pub type SignedWrprcCwt<T> = SignedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
 impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
     /// Parse a WRPRC CWT in any of the forms of [`CwtTagged`], which is kept when serializing it again.
+    ///
+    /// Deserializing with serde accepts the same forms, but reports every error as text inside a [`CborError`]. This
+    /// function returns typed errors instead, and already rejects a message without payload or with an unsupported
+    /// algorithm, which is otherwise only found when verifying.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, WrprcCwtError> {
-        let tagged: CwtTagged<Value, _> = cbor_deserialize(bytes).map_err(WrprcCwtError::Cbor)?;
+        let captured: Captured<Captured<Value>> = cbor_deserialize(bytes).map_err(WrprcCwtError::Cbor)?;
+        let tagged = CwtTagged::from_captured(captured).map_err(WrprcCwtError::Tag)?;
 
         tagged.try_map(|value| {
             let cose = CoseSign1::from_cbor_value(value).map_err(WrprcCwtError::CoseSerialization)?;
@@ -760,22 +770,36 @@ mod tests {
             UnverifiedWrprcCwt::<ToyMessage>::from_slice(&protected_header_not_bytes),
             Err(WrprcCwtError::CoseSerialization(_))
         );
+    }
 
-        let cwt_tag_without_cose_tag = Value::Tag(
-            CborTag::Cwt as u64,
-            Box::new(Value::Array(vec![
-                Value::Bytes(Vec::new()),
-                Value::Map(Vec::new()),
-                Value::Bytes(Vec::new()),
-                Value::Bytes(vec![0; 64]),
-            ])),
-        )
-        .to_vec()
-        .unwrap();
-        assert_matches!(
-            UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tag_without_cose_tag),
-            Err(WrprcCwtError::Cbor(_))
-        );
+    #[rstest]
+    #[case::cwt_tag_without_cose_tag(&[CborTag::Cwt], CwtTagError::MissingCoseTag(CborTag::CoseSign1 as u64))]
+    #[case::cwt_tag_around_other_cose_tag(
+        &[CborTag::Cwt, CborTag::CoseMac0],
+        CwtTagError::MissingCoseTag(CborTag::CoseSign1 as u64)
+    )]
+    #[case::other_cose_tag(&[CborTag::CoseMac0], CwtTagError::UnexpectedTag(CborTag::CoseMac0 as u64))]
+    #[case::other_cose_tag_inside_cose_sign1_tag(
+        &[CborTag::CoseSign1, CborTag::CoseMac0],
+        CwtTagError::UnexpectedTag(CborTag::CoseMac0 as u64)
+    )]
+    #[case::cose_sign1_tag_twice(
+        &[CborTag::CoseSign1, CborTag::CoseSign1],
+        CwtTagError::UnexpectedTag(CborTag::CoseSign1 as u64)
+    )]
+    fn wrprc_cwt_with_other_tags_is_rejected(#[case] tags: &[CborTag], #[case] expected: CwtTagError) {
+        let tagged = tags
+            .iter()
+            .rev()
+            .fold(Value::Array(Vec::new()), |value, tag| {
+                Value::Tag(*tag as u64, Box::new(value))
+            })
+            .to_vec()
+            .unwrap();
+
+        let error = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&tagged).unwrap_err();
+
+        assert_matches!(error, WrprcCwtError::Tag(tag_error) if tag_error == expected);
     }
 
     #[tokio::test]
@@ -883,6 +907,10 @@ mod tests {
     fn structural_errors_without_input_values_are_critical() {
         assert_eq!(
             WrprcCwtError::CoseSerialization(coset::CoseError::DuplicateMapKey).category(),
+            Category::Critical
+        );
+        assert_eq!(
+            WrprcCwtError::Tag(CwtTagError::UnexpectedTag(42)).category(),
             Category::Critical
         );
     }

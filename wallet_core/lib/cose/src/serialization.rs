@@ -23,6 +23,7 @@ pub enum CborError {
     #[error("serialization failed: {0}")]
     Serialization(#[from] ciborium::ser::Error<std::io::Error>),
     #[error("deserialization failed: data found after the CBOR data item")]
+    #[category(critical)]
     TrailingData,
 }
 

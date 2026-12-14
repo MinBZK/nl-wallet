@@ -3,6 +3,7 @@ use ciborium::tag::Required;
 use coset::CoseMac0;
 use coset::CoseSign1;
 use coset::iana;
+use error_category::ErrorCategory;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -13,6 +14,15 @@ use crate::UnverifiedCose;
 use crate::header::NoHeader;
 
 const CWT_TAG: u64 = iana::CborTag::Cwt as u64;
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error, ErrorCategory)]
+#[category(critical)]
+pub enum CwtTagError {
+    #[error("unexpected CBOR tag: {0}")]
+    UnexpectedTag(u64),
+    #[error("CWT tag must be followed by CBOR tag {0}")]
+    MissingCoseTag(u64),
+}
 
 /// The forms in which a CWT can be received: untagged, tagged as COSE message, or tagged as CWT around a tagged
 /// COSE message. Serializing writes the form that was received.
@@ -41,6 +51,21 @@ impl<V, const COSE_TAG: u64> CwtTagged<V, COSE_TAG> {
         }
     }
 
+    /// Build a CWT from a value and the up to two CBOR tags that were found around it.
+    pub(crate) fn from_captured(
+        Captured(outer_tag, Captured(inner_tag, value)): Captured<Captured<V>>,
+    ) -> Result<Self, CwtTagError> {
+        match (outer_tag, inner_tag) {
+            (None, None) => Ok(Self::Untagged(value)),
+            (Some(tag), None) if tag == COSE_TAG => Ok(Self::Cose(Required(value))),
+            (Some(CWT_TAG), Some(tag)) if tag == COSE_TAG => Ok(Self::Cwt(Required(Required(value)))),
+            (Some(CWT_TAG), _) => Err(CwtTagError::MissingCoseTag(COSE_TAG)),
+            // The outer tag is the expected COSE tag, so the inner tag is the one that should not be there.
+            (Some(outer), Some(inner)) if outer == COSE_TAG => Err(CwtTagError::UnexpectedTag(inner)),
+            (Some(tag), _) | (None, Some(tag)) => Err(CwtTagError::UnexpectedTag(tag)),
+        }
+    }
+
     pub(crate) fn try_map<W, E>(self, map: impl FnOnce(V) -> Result<W, E>) -> Result<CwtTagged<W, COSE_TAG>, E> {
         let mapped = match self {
             Self::Untagged(value) => CwtTagged::Untagged(map(value)?),
@@ -54,17 +79,7 @@ impl<V, const COSE_TAG: u64> CwtTagged<V, COSE_TAG> {
 
 impl<'de, V: Deserialize<'de>, const COSE_TAG: u64> Deserialize<'de> for CwtTagged<V, COSE_TAG> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let Captured(outer_tag, Captured(inner_tag, value)) = Captured::<Captured<V>>::deserialize(deserializer)?;
-
-        match (outer_tag, inner_tag) {
-            (None, None) => Ok(Self::Untagged(value)),
-            (Some(tag), None) if tag == COSE_TAG => Ok(Self::Cose(Required(value))),
-            (Some(CWT_TAG), Some(tag)) if tag == COSE_TAG => Ok(Self::Cwt(Required(Required(value)))),
-            (Some(CWT_TAG), _) => Err(de::Error::custom(format!(
-                "CWT tag must be followed by CBOR tag {COSE_TAG}"
-            ))),
-            (Some(tag), _) | (None, Some(tag)) => Err(de::Error::custom(format!("unexpected CBOR tag: {tag}"))),
-        }
+        Self::from_captured(Captured::deserialize(deserializer)?).map_err(de::Error::custom)
     }
 }
 
