@@ -152,6 +152,9 @@
 - Disclosure and issuance sessions on the servers now expire as soon as
   `storage.expiration_minutes` has passed. Before, a session only expired at
   the next periodic cleanup, which could be minutes later.
+- The screen for a wallet that is blocked by the recovery code now explains how
+  to use NL Wallet again once the block is lifted: remove the app, install it
+  again and create a new wallet.
 
 ## Wallet app improvements
 
