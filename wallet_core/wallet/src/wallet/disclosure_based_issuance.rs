@@ -388,6 +388,7 @@ mod tests {
             "https://issuer.example.com".parse().unwrap(),
             vec_nonempty!["config_id".to_string().into()].into(),
             "123".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 

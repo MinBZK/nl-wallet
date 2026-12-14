@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use language_tags::LanguageTag;
 use nonempty_collections::IntoNonEmptyIterator;
 use oauth::token::AuthorizationCode;
 use utils::vec_at_least::NonEmptyIterator;
@@ -24,6 +25,7 @@ use crate::issuer::IssuanceError;
 use crate::issuer::Issuer;
 use crate::server_state::SessionStore;
 use crate::server_state::SessionStoreError;
+use crate::transaction_code::TransactionCodeParameters;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PreAuthorizedSessionError {
@@ -76,21 +78,27 @@ where
         &self,
         issuable_documents: VecNonEmpty<IssuableDocument>,
         offer_type: CredentialOfferType,
+        transaction_code_parameters: Option<TransactionCodeParameters>,
     ) -> Result<CredentialOfferContainer, PreAuthorizedSessionError> {
         let credential_ids_and_documents = self
             .issuer
             .validate_issuable_documents(issuable_documents)
             .map_err(PreAuthorizedSessionError::IssuableDocument)?;
 
+        // In case the Full Credential offer needs to be generated, collect the Credential Configuration IDs and
+        // potential Transaction Code details to be included in the offer at this point.
         let config_ids = credential_ids_and_documents
             .nonempty_iter()
             .map(|(config_id, _document)| config_id.clone())
             .collect();
+        let tx_code = transaction_code_parameters
+            .as_ref()
+            .map(|parameters| parameters.to_pre_auth_transaction_code(None));
 
         let token = self
             .issuer
             .write_auth_code_issued_session(AuthCodeIssued {
-                grant: Grant::PreAuthorizedCode,
+                grant: Grant::PreAuthorizedCode(transaction_code_parameters),
                 credential_ids_and_documents,
             })
             .await
@@ -102,6 +110,7 @@ where
                     self.issuer.issuer_identifier().clone(),
                     config_ids,
                     token.into(),
+                    tx_code,
                 );
 
                 CredentialOfferContainer::new_offer(credential_offer)
@@ -127,13 +136,20 @@ where
     /// Note that this is exposed as a HTTP endpoint in `openid4vc_server`, which places the Pre-Authorized Code in the
     /// path of the URL. Depending on how this application is deployed, this may have security implications. However, as
     /// the Issuer is currently not production-grade software, this is not an issue for now.
-    pub async fn credential_offer(&self, code: AuthorizationCode) -> Result<CredentialOffer, IssuanceError> {
+    pub async fn credential_offer(
+        &self,
+        code: AuthorizationCode,
+        language: Option<&LanguageTag>,
+    ) -> Result<CredentialOffer, IssuanceError> {
         let session = self.issuer.get_session::<AuthCodeIssued>(code.clone()).await?;
 
-        if !matches!(session.session_data().grant, Grant::PreAuthorizedCode) {
+        let Grant::PreAuthorizedCode(transaction_code_parameters) = &session.session_data().grant else {
             return Err(IssuanceError::UnknownSession(code));
-        }
+        };
 
+        let tx_code = transaction_code_parameters
+            .as_ref()
+            .map(|parameters| parameters.to_pre_auth_transaction_code(language));
         let config_ids = session
             .state
             .data
@@ -142,8 +158,12 @@ where
             .map(|(config_id, _document)| config_id)
             .collect();
 
-        let credential_offer =
-            CredentialOffer::new_pre_authorized(self.issuer.metadata().credential_issuer.clone(), config_ids, code);
+        let credential_offer = CredentialOffer::new_pre_authorized(
+            self.issuer.metadata().credential_issuer.clone(),
+            config_ids,
+            code,
+            tx_code,
+        );
 
         Ok(credential_offer)
     }
@@ -157,6 +177,7 @@ mod tests {
     use std::sync::Arc;
 
     use attestation_types::credential_format::Format;
+    use language_tags::LanguageTag;
     use oauth::metadata::oauth_metadata::GrantType;
     use oauth::token::AuthorizationCode;
     use p256::ecdsa::SigningKey;
@@ -179,6 +200,7 @@ mod tests {
     use crate::test::MockObtainingStatusListService;
     use crate::test::mock_issuable_documents;
     use crate::test::setup_mock_issuer;
+    use crate::transaction_code::TransactionCodeParameters;
 
     fn setup_mock_pre_authorizing_issuer() -> PreAuthorizingIssuer<
         SigningKey,
@@ -219,13 +241,31 @@ mod tests {
             CredentialOfferType::ByReference,
         )]
         offer_type: CredentialOfferType,
+        #[values(
+            /// without_transaction_code
+            false,
+            /// with_transaction_code
+            true,
+        )]
+        with_transaction_code: bool,
+        #[values(
+            /// no_language
+            false,
+            /// english_language
+            true,
+        )]
+        has_accept_language: bool,
     ) {
         // Create a new Pre-Authorized issuance session, with either a by-value or by-reference inciting Credential
         // Offer, that would be presented to the Wallet.
         let pre_authorizing_issuer = setup_mock_pre_authorizing_issuer();
 
         let inciting_credential_offer_container = pre_authorizing_issuer
-            .new_session(mock_issuable_documents(NonZeroUsize::MIN), offer_type)
+            .new_session(
+                mock_issuable_documents(NonZeroUsize::MIN),
+                offer_type,
+                with_transaction_code.then(TransactionCodeParameters::new_mock),
+            )
             .await
             .unwrap();
 
@@ -235,13 +275,19 @@ mod tests {
             CredentialOfferContainer::CredentialOffer(offer) => {
                 assert_matches!(offer_type, CredentialOfferType::ByValue);
 
-                offer
+                let pre_authorized = offer
                     .grants
                     .as_ref()
                     .and_then(|grants| grants.pre_authorized_code.as_ref())
-                    .expect("generated inciting Credential Offer should contain Pre-Authorized grant")
-                    .pre_authorized_code
-                    .clone()
+                    .expect("generated inciting Credential Offer should contain Pre-Authorized grant");
+
+                if with_transaction_code {
+                    assert!(pre_authorized.tx_code.is_some());
+                } else {
+                    assert!(pre_authorized.tx_code.is_none());
+                }
+
+                pre_authorized.pre_authorized_code.clone()
             }
             CredentialOfferContainer::CredentialOfferUri(uri) => {
                 let pre_authorized_code = uri.as_url().path_segments().unwrap().next_back().unwrap();
@@ -255,13 +301,21 @@ mod tests {
         };
 
         // Generate a full Credential Offer for this issuance session and validate its contents.
+        let language = has_accept_language.then(|| LanguageTag::parse("en").unwrap());
         let credential_offer = pre_authorizing_issuer
-            .credential_offer(pre_authorized_code.clone())
+            .credential_offer(pre_authorized_code.clone(), language.as_ref())
             .await
             .expect("generating full Pre-Authorized Credential Offer should succeed");
 
         if let CredentialOfferContainer::CredentialOffer(offer) = &inciting_credential_offer_container {
-            assert_eq!(credential_offer, **offer);
+            // If the inciting Credential Offer was by value, it should be equal to the fetched offer, unless the offer
+            // contains a Transaction Code and was fetched using an `Accept-Language` header. In that case, the offer
+            // contents should differ.
+            if with_transaction_code && has_accept_language {
+                assert_ne!(credential_offer, **offer);
+            } else {
+                assert_eq!(credential_offer, **offer);
+            }
         }
 
         assert_eq!(
@@ -279,8 +333,13 @@ mod tests {
             .expect("generated Credential Offer should contain Pre-Authorized grant");
 
         assert_eq!(pre_authorized.pre_authorized_code, pre_authorized_code);
-        assert!(pre_authorized.tx_code.is_none());
         assert!(pre_authorized.authorization_server.is_none());
+
+        if with_transaction_code {
+            assert!(pre_authorized.tx_code.is_some());
+        } else {
+            assert!(pre_authorized.tx_code.is_none());
+        }
     }
 
     #[tokio::test]
@@ -288,7 +347,7 @@ mod tests {
         let pre_authorizing_issuer = setup_mock_pre_authorizing_issuer();
 
         let error = pre_authorizing_issuer
-            .credential_offer("12345".to_string().into())
+            .credential_offer("12345".to_string().into(), None)
             .await
             .expect_err("generating full Pre-Authorized Credential Offer should fail");
 
@@ -322,7 +381,7 @@ mod tests {
 
         let code = AuthorizationCode::from(token);
         let error = pre_authorizing_issuer
-            .credential_offer(code.clone())
+            .credential_offer(code.clone(), None)
             .await
             .expect_err("generating full Pre-Authorized Credential Offer should fail");
 

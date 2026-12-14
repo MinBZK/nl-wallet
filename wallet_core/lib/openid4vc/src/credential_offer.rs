@@ -108,11 +108,12 @@ impl CredentialOffer {
         credential_issuer: IssuerIdentifier,
         credential_configuration_ids: VecNonEmptyUnique<CredentialConfigurationId>,
         pre_authorized_code: AuthorizationCode,
+        tx_code: Option<PreAuthTransactionCode>,
     ) -> Self {
         Self {
             credential_issuer,
             credential_configuration_ids,
-            grants: Some(Grants::new_pre_authorized(pre_authorized_code)),
+            grants: Some(Grants::new_pre_authorized(pre_authorized_code, tx_code)),
         }
     }
 }
@@ -146,9 +147,9 @@ impl Grants {
         }
     }
 
-    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode) -> Self {
+    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode, tx_code: Option<PreAuthTransactionCode>) -> Self {
         Self {
-            pre_authorized_code: Some(GrantPreAuthorizedCode::new(pre_authorized_code)),
+            pre_authorized_code: Some(GrantPreAuthorizedCode::new(pre_authorized_code, tx_code)),
             ..Self::default()
         }
     }
@@ -205,10 +206,10 @@ pub struct GrantPreAuthorizedCode {
 }
 
 impl GrantPreAuthorizedCode {
-    pub fn new(pre_authorized_code: AuthorizationCode) -> Self {
+    pub fn new(pre_authorized_code: AuthorizationCode, tx_code: Option<PreAuthTransactionCode>) -> Self {
         Self {
             pre_authorized_code,
-            tx_code: None,
+            tx_code,
             authorization_server: None,
         }
     }
@@ -460,6 +461,7 @@ mod tests {
             "https://issuer.example.com".parse().unwrap(),
             vec!["MyCredential".to_string().into()].try_into().unwrap(),
             "abc123".to_string().into(),
+            None,
         );
 
         let container = CredentialOfferContainer::new_offer(offer);
@@ -497,6 +499,7 @@ mod tests {
             "https://issuer.example.com".parse().unwrap(),
             vec!["MyCredential".to_string().into()].try_into().unwrap(),
             "abc123".to_string().into(),
+            None,
         );
         let container = CredentialOfferContainer::new_offer(offer);
 

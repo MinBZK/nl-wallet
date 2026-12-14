@@ -1446,9 +1446,10 @@ mod test {
         // Construct a Credential Offer based on the scenario.
         let grants = match scenario {
             IssuanceDiscoveryScenario::AuthorizationCode => Some(Grants::new_authorization(None)),
-            IssuanceDiscoveryScenario::PreAuthorizedCode => {
-                Some(Grants::new_pre_authorized("fake_pre_auth_code".to_string().into()))
-            }
+            IssuanceDiscoveryScenario::PreAuthorizedCode => Some(Grants::new_pre_authorized(
+                "fake_pre_auth_code".to_string().into(),
+                None,
+            )),
             IssuanceDiscoveryScenario::NoGrants { .. } => None,
             IssuanceDiscoveryScenario::EmptyGrants { .. } => Some(Grants::default()),
         };
@@ -1716,6 +1717,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -1775,6 +1777,7 @@ mod test {
             issuer_identifier,
             config_ids.into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let credential_kinds = HashSet::from([CredentialKindRef::new(Format::MsoMdoc, PID_ATTESTATION_TYPE)]);
@@ -2206,6 +2209,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2272,6 +2276,7 @@ mod test {
             credential_issuer,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2363,6 +2368,7 @@ mod test {
             credential_issuer,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2818,7 +2824,10 @@ mod test {
                 "another_id".to_string().into()
             ]
             .into(),
-            grants: Some(Grants::new_pre_authorized("fake_pre_auth_code".to_string().into())),
+            grants: Some(Grants::new_pre_authorized(
+                "fake_pre_auth_code".to_string().into(),
+                None,
+            )),
         };
         let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
@@ -2871,6 +2880,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -2917,6 +2927,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -2963,6 +2974,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3011,6 +3023,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3052,6 +3065,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_SD_JWT.clone(), CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3127,6 +3141,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 

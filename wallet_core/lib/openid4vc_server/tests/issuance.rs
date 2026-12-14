@@ -18,6 +18,7 @@ use crypto::x509::crl::mock::MockCertificateCrlVerifier;
 use http::HeaderValue;
 use http::header;
 use http::header::ACCEPT;
+use http::header::ACCEPT_LANGUAGE;
 use http::header::AUTHORIZATION;
 use http::header::CONTENT_TYPE;
 use http_utils::reqwest::APPLICATION_JWT;
@@ -53,6 +54,7 @@ use openid4vc::credential::CredentialRequestIdentifier;
 use openid4vc::credential::CredentialResponse;
 use openid4vc::credential::CredentialResponseEncryption;
 use openid4vc::credential::Credentials;
+use openid4vc::credential_offer::CredentialOffer;
 use openid4vc::credential_offer::CredentialOfferContainer;
 use openid4vc::errors::CredentialErrorCode;
 use openid4vc::errors::VciTokenErrorCode;
@@ -82,6 +84,9 @@ use openid4vc::test::setup_mock_issuer;
 use openid4vc::token::TokenRequestGrantType;
 use openid4vc::token::VciTokenRequest;
 use openid4vc::token::VciTokenResponse;
+use openid4vc::transaction_code::TransactionCode;
+use openid4vc::transaction_code::TransactionCodeLength;
+use openid4vc::transaction_code::TransactionCodeParameters;
 use openid4vc::wallet_issuance::AcceptIssuanceTrustAnchors;
 use openid4vc::wallet_issuance::AuthorizationSession;
 use openid4vc::wallet_issuance::CredentialSelection;
@@ -475,7 +480,7 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
 
     let documents = mock_issuable_documents(attestation_count);
     let credential_offer_container = pre_authorizing_issuer
-        .new_session(documents.clone(), offer_type)
+        .new_session(documents.clone(), offer_type, None)
         .await
         .unwrap();
 
@@ -599,7 +604,7 @@ async fn pre_authorized_code_flow_rejects_unknown_client_id() {
 
     let documents = mock_issuable_documents(attestation_count);
     let credential_offer_container = pre_authorizing_issuer
-        .new_session(documents, CredentialOfferType::ByValue)
+        .new_session(documents, CredentialOfferType::ByValue, None)
         .await
         .unwrap();
 
@@ -1483,7 +1488,11 @@ async fn pre_authorized_code_flow_rejects_token_request_scope() {
     let token_url: Url = format!("{base}issuance/token",).parse().unwrap();
 
     let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-        .new_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
+        .new_session(
+            mock_issuable_documents(attestation_count),
+            CredentialOfferType::ByValue,
+            None,
+        )
         .await
         .unwrap()
     else {
@@ -1756,8 +1765,17 @@ async fn nonce_endpoint_returns_fresh_nonces_without_a_session() {
     assert_ne!(first_dpop, second_dpop);
 }
 
+#[rstest]
 #[tokio::test]
-async fn pre_authorized_code_flow_credential_request() {
+async fn pre_authorized_code_flow_credential_request(
+    #[values(
+        /// without_transaction_code
+        false,
+        /// with_transaction_code
+        true
+    )]
+    with_transaction_code: bool,
+) {
     // Prepare an issuer with a new Pre-Authorized Code flow.
     let attestation_count = NonZeroUsize::MIN;
     let PreAuthCodeFlowServer {
@@ -1768,19 +1786,95 @@ async fn pre_authorized_code_flow_credential_request() {
     } = start_pre_authorized_code_flow_server(attestation_count).await;
     let issuer = pre_authorizing_issuer.issuer();
 
-    let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-        .new_session(mock_issuable_documents(attestation_count), CredentialOfferType::ByValue)
+    let transaction_code = with_transaction_code.then(|| TransactionCodeParameters {
+        code: TransactionCode::Text {
+            code: "coffee".parse().unwrap(),
+        },
+        length_type: TransactionCodeLength::Variable,
+        descriptions: HashMap::from([
+            (
+                LanguageTag::parse("en").unwrap(),
+                "Warm caffeinated drink.".parse().unwrap(),
+            ),
+            (
+                LanguageTag::parse("ja").unwrap(),
+                "英語でコーヒーです。".parse().unwrap(),
+            ),
+        ]),
+        fallback_description: "☕".parse().unwrap(),
+    });
+    let CredentialOfferContainer::CredentialOffer(mut credential_offer) = pre_authorizing_issuer
+        .new_session(
+            mock_issuable_documents(attestation_count),
+            CredentialOfferType::ByValue,
+            transaction_code,
+        )
         .await
         .unwrap()
     else {
         panic!("generated Credential Offer should be by value");
     };
 
-    // Retrieve the client authorization challenge from the issuer.
     let http_client = tls_reqwest_client_builder([tls_trust_anchor.into_certificate()])
         .build()
         .unwrap();
 
+    // Retrieve the Credential Offer from the issuer and check its contents.
+    let pre_authorized_code = &credential_offer
+        .grants
+        .as_ref()
+        .and_then(|grants| grants.pre_authorized_code.as_ref())
+        .unwrap()
+        .pre_authorized_code;
+    let offer_url = format!(
+        "{}issuance/{}/{}",
+        pre_authorizing_issuer.issuer().issuer_identifier().as_base_url(),
+        CREDENTIAL_OFFER_ENDPOINT_PATH,
+        pre_authorized_code
+    )
+    .parse::<Url>()
+    .unwrap();
+
+    let mut fetched_offer = http_client
+        .request(Method::GET, offer_url.clone())
+        .header(ACCEPT_LANGUAGE, "en")
+        .send()
+        .await
+        .expect("fetching Credential Offer should succeed")
+        .error_for_status()
+        .expect("fetching Credential Offer should return 2xx response")
+        .json::<CredentialOffer>()
+        .await
+        .expect("fetched Credential Offer should complete and decode from JSON");
+
+    if with_transaction_code {
+        let (original_tx_code, fetched_tx_code) = [&mut credential_offer, &mut fetched_offer]
+            .into_iter()
+            .map(|offer| {
+                offer
+                    .grants
+                    .as_mut()
+                    .and_then(|grants| grants.pre_authorized_code.as_mut())
+                    .and_then(|pre_authorized_code| pre_authorized_code.tx_code.as_mut())
+                    .expect("tx_code description should be in Credential Offer")
+            })
+            .collect_tuple()
+            .unwrap();
+
+        // If the Pre-Authorized session includes a transaction code, including the `Accept-Language` header while
+        // fetching the Credential Offer should cause its description to change.
+        assert_eq!(original_tx_code.description.as_deref(), Some("☕"));
+        assert_eq!(fetched_tx_code.description.as_deref(), Some("Warm caffeinated drink."));
+
+        // Other than the transaction code description, the initial Credential Offer and the fetched one should be the
+        // same. Reset the description in preparation for that comparison below.
+        original_tx_code.description = None;
+        fetched_tx_code.description = None;
+    }
+
+    assert_eq!(*credential_offer, fetched_offer);
+
+    // Retrieve the client authorization challenge from the issuer.
     let base = issuer.issuer_identifier().as_base_url().as_ref().as_str();
     let challenge = fetch_client_auth_challenge(
         &HttpClient::new(http_client.clone()),
@@ -1806,6 +1900,7 @@ async fn pre_authorized_code_flow_credential_request() {
         oauth_request: oauth::token::TokenRequest {
             grant_type: TokenRequestGrantType::PreAuthorizedCode {
                 pre_authorized_code,
+                // TODO (PVW-6575): Include the correct transaction code, if one is used in the session.
                 tx_code: None,
             },
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),

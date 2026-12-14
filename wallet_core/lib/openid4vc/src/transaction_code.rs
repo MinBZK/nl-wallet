@@ -193,8 +193,8 @@ pub struct TransactionCodeParameters {
 impl TransactionCodeParameters {
     /// Convert the Transaction Code parameters to [`PreAuthTransactionCode`], which is then included in the Credential
     /// Offer. The supplied [`LanguageTag`] can be taken from the `Accept-Language` header of the HTTP request that
-    /// fetches the Credential Offer, if the initial offer is by reference. If the initial offer is by value or if the
-    /// header is absent, the `fallback_description` will be used instead.
+    /// fetches the Credential Offer, if the initial offer is by reference. If the initial offer is by value, if the
+    /// header is absent or if the requested language is not present, the `fallback_description` will be used instead.
     ///
     /// Note that this matching is extremely naive, as it will only do exactly matching on the provided [`LanguageTag`].
     /// This is an intentional limitation, as the Issuer is currently not production-grade.
@@ -213,18 +213,14 @@ impl TransactionCodeParameters {
             TransactionCodeLength::Static => Some(code_length),
         };
 
-        // Find the matching description, based on whether we got passed a specific language. Note that this may still
-        // return `None` if a language was provided and we do not have a description for that language.
-        let description = match language {
-            None => Some(&self.fallback_description),
-            Some(language) => self.descriptions.get(language),
-        }
-        .map(|description| description.clone().into());
+        let description = language
+            .and_then(|language| self.descriptions.get(language))
+            .unwrap_or(&self.fallback_description);
 
         PreAuthTransactionCode {
             input_mode: Some(input_mode),
             length,
-            description,
+            description: Some(description.clone().into()),
         }
     }
 
@@ -236,13 +232,38 @@ impl TransactionCodeParameters {
     }
 }
 
+#[cfg(any(test, feature = "test"))]
+pub mod mock {
+    use serde_json::json;
+
+    use super::TransactionCodeParameters;
+
+    impl TransactionCodeParameters {
+        pub fn example_json() -> serde_json::Value {
+            json!({
+                "code": "12345",
+                "code_type": "numeric",
+                "length_type": "static",
+                "descriptions": {
+                    "en": "The same code you use on your luggage.",
+                    "ja": "スーツケースのコードと同じです。",
+                },
+                "fallback_description": "🧳"
+            })
+        }
+
+        pub fn new_mock() -> Self {
+            serde_json::from_value(Self::example_json()).unwrap()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
 
     use language_tags::LanguageTag;
     use rstest::rstest;
-    use serde_json::json;
 
     use super::TransactionCode;
     use super::TransactionCodeLength;
@@ -372,25 +393,11 @@ mod tests {
         assert_matches!(parse_error, NumericCodeError::NotNumeric);
     }
 
-    fn transaction_code_parameters_example_json() -> serde_json::Value {
-        json!({
-            "code": "12345",
-            "code_type": "numeric",
-            "length_type": "static",
-            "descriptions": {
-                "en": "The same code you use on your luggage.",
-                "ja": "スーツケースのコードと同じです。",
-            },
-            "fallback_description": "🧳"
-        })
-    }
-
     #[test]
     fn test_transaction_code_parameters_serialization() {
         // Deserializing the above example JSON should result in a valid `TransactionCodeParameters`.
-        let parameters =
-            serde_json::from_value::<TransactionCodeParameters>(transaction_code_parameters_example_json())
-                .expect("transaction code parameters should deserialize successfully");
+        let parameters = serde_json::from_value::<TransactionCodeParameters>(TransactionCodeParameters::example_json())
+            .expect("transaction code parameters should deserialize successfully");
 
         let TransactionCode::Numeric { code } = &parameters.code else {
             panic!("transaction code should be numeric");
@@ -413,7 +420,7 @@ mod tests {
         // Serializing the `TransactionCodeParameters` should result in the same JSON as the input JSON.
         assert_eq!(
             serde_json::to_value(parameters).unwrap(),
-            transaction_code_parameters_example_json()
+            TransactionCodeParameters::example_json()
         );
     }
 
@@ -434,9 +441,7 @@ mod tests {
         )]
         text_code: Option<&str>,
     ) {
-        let mut parameters =
-            serde_json::from_value::<TransactionCodeParameters>(transaction_code_parameters_example_json())
-                .expect("transaction code parameters should deserialize successfully");
+        let mut parameters = TransactionCodeParameters::new_mock();
         parameters.length_type = length_type;
 
         let (expected_code, expected_input_mode) = if let Some(text_code) = text_code {
@@ -468,12 +473,12 @@ mod tests {
             Some("The same code you use on your luggage.")
         );
 
-        // Requesting an unknown language code should result in an empty description.
+        // Requesting an unknown language code should result in the fallback description.
         let pre_auth_transaction_code =
             parameters.to_pre_auth_transaction_code(Some(&LanguageTag::parse("nl").unwrap()));
-        assert!(pre_auth_transaction_code.description.is_none());
+        assert_eq!(pre_auth_transaction_code.description.as_deref(), Some("🧳"));
 
-        // Requesting no language code should result in the fallback description.
+        // Requesting no language code should also result in the fallback description.
         let pre_auth_transaction_code = parameters.to_pre_auth_transaction_code(None);
         assert_eq!(pre_auth_transaction_code.description.as_deref(), Some("🧳"));
     }

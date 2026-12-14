@@ -120,6 +120,7 @@ use crate::server_state::SessionToken;
 use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
+use crate::transaction_code::TransactionCodeParameters;
 
 pub const CREDENTIAL_OFFER_ENDPOINT_PATH: &str = "credential_offer";
 pub const CREDENTIAL_ENDPOINT_PATH: &str = "credential";
@@ -340,7 +341,7 @@ pub struct AuthRequestValues {
 
 #[derive(Debug, Clone, strum::Display, Serialize, Deserialize)]
 pub enum Grant {
-    PreAuthorizedCode,
+    PreAuthorizedCode(Option<TransactionCodeParameters>),
     AuthorizationCode(AuthRequestValues),
 }
 
@@ -1055,7 +1056,7 @@ impl Grant {
     /// Verify that the `grant_type` of the token request matches the grant captured for this session.
     fn verify_grant_type(&self, token_request: &VciTokenRequest) -> Result<(), TokenRequestError> {
         match (self, &token_request.oauth_request.grant_type) {
-            (Grant::PreAuthorizedCode, TokenRequestGrantType::PreAuthorizedCode { .. }) => Ok(()),
+            (Grant::PreAuthorizedCode(_), TokenRequestGrantType::PreAuthorizedCode { .. }) => Ok(()),
             (Grant::AuthorizationCode(_), TokenRequestGrantType::AuthorizationCode { .. }) => Ok(()),
             _ => Err(TokenRequestError::UnexpectedGrantType {
                 expected: self.to_string(),
@@ -1091,7 +1092,7 @@ impl Grant {
         accepted_wallet_client_ids: &HashSet<String>,
     ) -> Result<(), TokenRequestError> {
         match self {
-            Grant::PreAuthorizedCode => {
+            Grant::PreAuthorizedCode(_) => {
                 if !accepted_wallet_client_ids.contains(&client_id) {
                     return Err(TokenRequestError::UnknownClient(client_id));
                 }
@@ -1132,7 +1133,7 @@ impl Grant {
                 }
             }
 
-            Grant::PreAuthorizedCode => {
+            Grant::PreAuthorizedCode(_) => {
                 // If the Token Request was Pre-Authorized, we choose not to support scope values at all.
                 // TODO (PVW-6161): Support scope values for the Pre-Authorized Code flow.
                 if let Some(scope) = token_request.oauth_request.scope.as_ref() {
@@ -1224,6 +1225,9 @@ impl Session<AuthCodeIssued> {
         session_data
             .grant
             .verify_client_id(client_id, &issuer_data.accepted_wallet_client_ids)?;
+
+        // TODO (PVW-6575): If the grant type is Pre-Authorized and includes a Transaction Code, verify the presence and
+        //                  contents of the `tx_code` in the Token Request.
 
         if token_request.authorization_details.is_some() {
             return Err(TokenRequestError::AuthorizationDetailsUnsupported);
@@ -2241,7 +2245,11 @@ mod tests {
     ) -> WalletIssuanceError {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(
+                mock_issuable_documents(NonZeroUsize::MIN),
+                CredentialOfferType::ByValue,
+                None,
+            )
             .await
             .unwrap()
         else {
@@ -2320,7 +2328,11 @@ mod tests {
     ) -> WalletIssuanceError {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = message_client
             .pre_authorizing_issuer
-            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(
+                mock_issuable_documents(NonZeroUsize::MIN),
+                CredentialOfferType::ByValue,
+                None,
+            )
             .await
             .unwrap()
         else {
@@ -2450,7 +2462,11 @@ mod tests {
     /// proof that verifies against the issuer's token endpoint
     async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-            .new_session(mock_issuable_documents(NonZeroUsize::MIN), CredentialOfferType::ByValue)
+            .new_session(
+                mock_issuable_documents(NonZeroUsize::MIN),
+                CredentialOfferType::ByValue,
+                None,
+            )
             .await
             .unwrap()
         else {
@@ -3507,7 +3523,7 @@ mod tests {
 
         let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
         let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
-            .new_session(documents, CredentialOfferType::ByValue)
+            .new_session(documents, CredentialOfferType::ByValue, None)
             .await
             .unwrap()
         else {

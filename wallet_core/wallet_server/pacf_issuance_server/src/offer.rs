@@ -62,7 +62,9 @@ async fn offer(
     // generating an offer that is by reference.
     let credential_offer_container = state
         .pre_authorizing_issuer
-        .new_session(request.documents, CredentialOfferType::ByReference)
+        // TODO (PVW-6575): Accept `TransactionCodeParameters` at this endpoint and pass them to the
+        //                  `PreAuthorizingIssuer`.
+        .new_session(request.documents, CredentialOfferType::ByReference, None)
         .await
         .map_err(OfferError::PreAuthorizedSession)?;
 

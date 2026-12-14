@@ -139,10 +139,10 @@ where
             .try_into()
             .map_err(|_| BoxedErrorWithCode::new(IssuanceResultHandlerError::NoIssuableAttestations))?;
 
-        // Encode the full Credential Offer directly into the redirect URI.
+        // Encode the full Credential Offer directly into the redirect URI, do not provide a Transaction Code.
         let credential_offer_container = self
             .pre_authorizing_issuer
-            .new_session(to_issue, CredentialOfferType::ByValue)
+            .new_session(to_issue, CredentialOfferType::ByValue, None)
             .await
             .map_err(|e| BoxedErrorWithCode::new(IssuanceResultHandlerError::PreAuthorizedSession(e)))?;
 
@@ -338,7 +338,7 @@ mod tests {
         else {
             panic!("session absent or in unexpected state")
         };
-        assert_matches!(session.grant, Grant::PreAuthorizedCode);
+        assert_matches!(session.grant, Grant::PreAuthorizedCode(None));
 
         // The session should contain an issuable attestation with our earlier disclosed attestation type.
         let (_config_id, document) = session.credential_ids_and_documents.as_ref().first().unwrap();
