@@ -41,7 +41,7 @@ pub(crate) enum Step<K> {
 }
 
 /// The selected nodes, each with the concrete path components that lead to it.
-type Selection<'a, C, T> = VecNonEmpty<(Vec<C>, &'a T)>;
+pub(crate) type Selection<'a, C, T> = VecNonEmpty<(Vec<C>, &'a T)>;
 
 /// Apply one step to every selected node. Missing keys or indices drop only the affected nodes.
 ///

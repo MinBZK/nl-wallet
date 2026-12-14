@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use attestation_types::claim_path::ArrayIndex;
+use attestation_types::claim_path::MdocClaimsPathPointer;
+use attestation_types::claim_path::MdocPathComponent;
 use ciborium::Value;
 use ciborium::value::Integer;
 use derive_more::Display;
@@ -10,9 +13,17 @@ use mdoc::IssuerSigned;
 use mdoc::NameSpace;
 use mdoc::holder::Mdoc;
 use mdoc::holder::disclosure::PartialMdoc;
+use utils::vec_at_least::IntoNonEmptyIterator;
+use utils::vec_at_least::NonEmptyIterator;
+use utils::vec_at_least::VecNonEmpty;
+use utils::vec_nonempty;
 
 use super::claim_path::ClaimNode;
+use super::claim_path::Selection;
+use super::claim_path::SelectionError;
+use super::claim_path::Step;
 use super::claim_path::TypeMismatch;
+use super::claim_path::select_step;
 
 /// All decoded claims of a (partial) mdoc, grouped per namespace.
 ///
@@ -135,6 +146,74 @@ impl MdocClaims {
 
         Ok(Self(claims))
     }
+
+    /// Select borrowed values and their concrete paths, replacing array wildcards with indices, following
+    /// [OpenID4VCI App. C.2.1].
+    ///
+    /// A path with wildcards can select multiple values. For example, if the data element `rows` is
+    /// `[{"v": "a"}, {"v": "b"}]`, the path `[namespace, "rows", null, "v"]` selects `"a"` at
+    /// `[namespace, "rows", 0, "v"]` and `"b"` at `[namespace, "rows", 1, "v"]`.
+    ///
+    /// An integer component selects a map entry if all selected values are maps, or an array element if all selected
+    /// values are arrays and the integer is non-negative. Missing keys or indices drop only the affected branches.
+    /// If no values remain, the result is [`SelectionError::Missing`]. If any path component is applied to an
+    /// incompatible type, the result is [`SelectionError::TypeMismatch`].
+    ///
+    /// [OpenID4VCI App. C.2.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.2.1
+    pub fn select(
+        &self,
+        path: &MdocClaimsPathPointer,
+    ) -> Result<VecNonEmpty<(MdocClaimsPathPointer, &Value)>, SelectionError> {
+        let first = self
+            .0
+            .get(path.namespace())
+            .and_then(|attributes| attributes.get(path.data_element()))
+            .ok_or(SelectionError::Missing)?;
+
+        let selected =
+            path.components()
+                .iter()
+                .try_fold(vec_nonempty![(Vec::new(), first)], |selected, component| {
+                    let step = match component {
+                        MdocPathComponent::Key(key) => Step::Key(MapKey::Text(key)),
+                        MdocPathComponent::Integer(integer) => integer_step(&selected, *integer)?,
+                        MdocPathComponent::All => Step::All,
+                    };
+                    select_step(selected, step, component, |index| {
+                        MdocPathComponent::Integer(index.into())
+                    })
+                })?;
+
+        let selected = selected
+            .into_nonempty_iter()
+            .map(|(components, value)| {
+                let path = MdocClaimsPathPointer::new(
+                    path.namespace().to_string(),
+                    path.data_element().to_string(),
+                    components,
+                );
+                (path, value)
+            })
+            .collect();
+
+        Ok(selected)
+    }
+}
+
+/// Interpret an integer path component as a map key if all selected values are maps, or as an array index if all
+/// selected values are arrays and the integer is non-negative.
+fn integer_step<'a, C>(selected: &Selection<C, Value>, integer: i64) -> Result<Step<MapKey<'a>>, SelectionError> {
+    if selected.iter().all(|(_, value)| value.is_map()) {
+        return Ok(Step::Key(MapKey::Integer(integer.into())));
+    }
+
+    if selected.iter().all(|(_, value)| value.is_array())
+        && let Ok(index) = ArrayIndex::try_from(integer)
+    {
+        return Ok(Step::Index(index));
+    }
+
+    Err(SelectionError::TypeMismatch)
 }
 
 /// Recursively checks that all CBOR maps in `value` have unique text or integer keys.
@@ -166,6 +245,7 @@ mod test {
     use std::assert_matches;
     use std::collections::HashMap;
 
+    use attestation_types::claim_path::MdocClaimsPathPointer;
     use attestation_types::claim_path::MdocDataElementPath;
     use ciborium::Value;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -177,6 +257,7 @@ mod test {
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
+    use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
 
     use super::MapKey;
@@ -185,6 +266,7 @@ mod test {
     use super::MdocClaimsError;
     use super::UnsupportedKeyType;
     use super::check_map_keys;
+    use crate::decoded_claims::SelectionError;
     use crate::decoded_claims::claim_path::ClaimNode;
 
     const DOC_TYPE: &str = "com.example.doc_type";
@@ -421,6 +503,122 @@ mod test {
     #[case::tagged_array(Value::Tag(0, Box::new(Value::Array(vec![]))))]
     fn test_value_elements_type_mismatch(#[case] value: Value) {
         value.elements().expect_err("value should not be an array");
+    }
+
+    fn array(values: impl IntoIterator<Item = Value>) -> Value {
+        Value::Array(values.into_iter().collect())
+    }
+
+    fn selection_claims() -> MdocClaims {
+        let attributes = HashMap::from([
+            (
+                "rows".to_string(),
+                array([
+                    array([map("v".into(), "a".into()), Value::Map(vec![])]),
+                    array([]),
+                    array([map("v".into(), "b".into())]),
+                ]),
+            ),
+            ("mixed".to_string(), array([map("v".into(), true.into()), 42.into()])),
+            ("mixed_arrays".to_string(), array([array(["a".into()]), 42.into()])),
+            ("integer_keys".to_string(), example_map()),
+            (
+                "maps".to_string(),
+                array([map(Value::from(1), "a".into()), map(Value::from(1), "b".into())]),
+            ),
+            (
+                "maps_and_arrays".to_string(),
+                array([map(Value::from(0), "map".into()), array(["array".into()])]),
+            ),
+            ("nullable".to_string(), Value::Null),
+        ]);
+
+        MdocClaims(HashMap::from([(NAME_SPACE.to_string(), attributes)]))
+    }
+
+    fn selected(path: serde_json::Value, value: Value) -> (MdocClaimsPathPointer, Value) {
+        (serde_json::from_value(path).unwrap(), value)
+    }
+
+    #[rstest]
+    #[case::data_element(
+        json!([NAME_SPACE, "nullable"]),
+        Ok(vec![selected(json!([NAME_SPACE, "nullable"]), Value::Null)])
+    )]
+    #[case::nested_wildcards(
+        json!([NAME_SPACE, "rows", null, null, "v"]),
+        Ok(vec![
+            selected(json!([NAME_SPACE, "rows", 0, 0, "v"]), "a".into()),
+            selected(json!([NAME_SPACE, "rows", 2, 0, "v"]), "b".into()),
+        ])
+    )]
+    #[case::wildcard_index_skips_short_arrays(
+        json!([NAME_SPACE, "rows", null, 1]),
+        Ok(vec![selected(json!([NAME_SPACE, "rows", 0, 1]), Value::Map(vec![]))])
+    )]
+    #[case::text_key(
+        json!([NAME_SPACE, "integer_keys", "key"]),
+        Ok(vec![selected(json!([NAME_SPACE, "integer_keys", "key"]), "text".into())])
+    )]
+    #[case::positive_integer_key(
+        json!([NAME_SPACE, "integer_keys", 1]),
+        Ok(vec![selected(json!([NAME_SPACE, "integer_keys", 1]), "positive".into())])
+    )]
+    #[case::negative_integer_key(
+        json!([NAME_SPACE, "integer_keys", -1]),
+        Ok(vec![selected(json!([NAME_SPACE, "integer_keys", -1]), "negative".into())])
+    )]
+    #[case::text_key_of_integer(
+        json!([NAME_SPACE, "integer_keys", "1"]),
+        Ok(vec![selected(json!([NAME_SPACE, "integer_keys", "1"]), "text one".into())])
+    )]
+    #[case::integer_key_after_wildcard(
+        json!([NAME_SPACE, "maps", null, 1]),
+        Ok(vec![
+            selected(json!([NAME_SPACE, "maps", 0, 1]), "a".into()),
+            selected(json!([NAME_SPACE, "maps", 1, 1]), "b".into()),
+        ])
+    )]
+    #[case::missing_name_space(json!([OTHER_NAME_SPACE, "nullable"]), Err(SelectionError::Missing))]
+    #[case::missing_data_element(json!([NAME_SPACE, "missing"]), Err(SelectionError::Missing))]
+    #[case::missing_index(json!([NAME_SPACE, "rows", 3]), Err(SelectionError::Missing))]
+    #[case::missing_integer_key(json!([NAME_SPACE, "integer_keys", 2]), Err(SelectionError::Missing))]
+    #[case::missing_text_key(json!([NAME_SPACE, "integer_keys", "missing"]), Err(SelectionError::Missing))]
+    #[case::empty_array_wildcard(json!([NAME_SPACE, "rows", 1, null]), Err(SelectionError::Missing))]
+    #[case::negative_index(json!([NAME_SPACE, "rows", -1]), Err(SelectionError::TypeMismatch))]
+    #[case::integer_on_maps_and_arrays(
+        json!([NAME_SPACE, "maps_and_arrays", null, 0]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    #[case::integer_on_scalar(json!([NAME_SPACE, "nullable", 0]), Err(SelectionError::TypeMismatch))]
+    #[case::text_key_on_array(json!([NAME_SPACE, "rows", "v"]), Err(SelectionError::TypeMismatch))]
+    #[case::key_type_mismatch_discards_matches(
+        json!([NAME_SPACE, "mixed", null, "v"]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    #[case::index_type_mismatch_discards_matches(
+        json!([NAME_SPACE, "mixed_arrays", null, 0]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    #[case::wildcard_on_map(json!([NAME_SPACE, "integer_keys", null]), Err(SelectionError::TypeMismatch))]
+    #[case::wildcard_type_mismatch_discards_matches(
+        json!([NAME_SPACE, "mixed_arrays", null, null]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    fn test_mdoc_claims_select(
+        #[case] path: serde_json::Value,
+        #[case] expected: Result<Vec<(MdocClaimsPathPointer, Value)>, SelectionError>,
+    ) {
+        let claims = selection_claims();
+
+        let selected = claims.select(&serde_json::from_value(path).unwrap()).map(|selected| {
+            selected
+                .into_iter()
+                .map(|(path, value)| (path, value.clone()))
+                .collect::<Vec<_>>()
+        });
+
+        assert_eq!(selected, expected);
     }
 
     #[test]
