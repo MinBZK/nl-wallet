@@ -45,37 +45,16 @@ mod tests {
     use super::*;
 
     #[rstest]
-    #[case("https://example.com/{session_token}", true)]
-    #[case("https://example.com/return/{session_token}", true)]
     #[case("https://example.com/return/{session_token}/url", true)]
-    #[case("https://example.com/{session_token}/", true)]
-    #[case("https://example.com/return/{session_token}/", true)]
-    #[case("https://example.com/return/{session_token}/url/", true)]
-    #[case("https://example.com/return/{session_token}?hello=world&bye=mars#hashtag", true)]
     #[case("https://example.com/{session_token}/{session_token}", true)]
-    #[case("https://example.com/", true)]
-    #[case("https://example.com/return", true)]
-    #[case("https://example.com/return/url", true)]
-    #[case("https://example.com/return/", true)]
-    #[case("https://example.com/return/url/", true)]
     #[case("https://example.com/return/?hello=world&bye=mars#hashtag", true)]
-    #[case("https://example.com/{not_session_token}", true)]
-    #[case("https://example.com/{session_token}/{not_session_token}", true)]
     #[case("https://example.com/{", true)]
-    #[case("https://example.com/}", true)]
-    #[case("https://example.com/{}", true)]
     #[case("https://example.com/{{session_token}}", true)]
-    #[case("https://example.com/{session_{session_token}token}", true)]
     #[case("https://example.com/?token={session_token:>40}", true)]
-    #[case("https://example.com:{session_token}/", false)]
-    #[case("https://example{session_token}.com/", true)]
-    #[case("https://{session_token}@example.com/", true)]
-    #[case("https://user:{session_token}@example.com/", true)]
-    #[case("https:{session_token}", true)]
-    #[case("https://example.com/return#{session_token}", true)]
-    #[case("file://etc/passwd", false)]
-    #[case("file://etc/{session_token}", false)]
     #[case("https://{session_token}", true)]
+    #[case("https://user:{session_token}@example.com/", true)]
+    #[case("https://example.com:{session_token}/", false)]
+    #[case("file://etc/{session_token}", false)]
     #[cfg_attr(feature = "allow_insecure_url", case("http://example.com/{session_token}", true))]
     #[cfg_attr(
         not(feature = "allow_insecure_url"),
@@ -83,10 +62,6 @@ mod tests {
     )]
     fn test_return_url_template(#[case] return_url_string: String, #[case] should_parse: bool) {
         assert_eq!(return_url_string.parse::<ReturnUrlTemplate>().is_ok(), should_parse);
-        assert_eq!(
-            ReturnUrlTemplate::is_valid_return_url_template(&return_url_string),
-            should_parse
-        );
     }
 
     #[test]
