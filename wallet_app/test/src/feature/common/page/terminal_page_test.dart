@@ -119,4 +119,19 @@ void main() {
       await screenMatchesGolden('terminal/2_buttons.dark.landscape');
     });
   });
+
+  group('widgets', () {
+    testWidgets('should render bullet points', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const TerminalPage(
+          title: 'Title',
+          description: 'Description',
+          bulletPoints: ['First', 'Second'],
+        ),
+      );
+
+      expect(find.text('First'), findsOneWidget);
+      expect(find.text('Second'), findsOneWidget);
+    });
+  });
 }

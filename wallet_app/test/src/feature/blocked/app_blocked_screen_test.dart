@@ -12,6 +12,7 @@ import 'package:wallet/src/wallet_core/error/core_error.dart';
 import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/test_utils.dart';
 
 class MockAppBlockedBloc extends MockBloc<AppBlockedEvent, AppBlockedState> implements AppBlockedBloc {}
 
@@ -113,6 +114,49 @@ void main() {
         ],
       );
       await screenMatchesGolden('app_blocked_by_admin.dark');
+    });
+  });
+
+  group('widgets', () {
+    testWidgets('should show the reinstall steps when blocked by admin without new account', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
+          MockAppBlockedBloc(),
+          const AppBlockedByAdmin(
+            WalletStateBlocked(
+              BlockedReason.blockedByWalletProvider,
+              canRegisterNewAccount: false,
+            ),
+          ),
+        ),
+      );
+
+      final l10n = await TestUtils.englishLocalizations;
+      for (final step in l10n.appBlockedScreenPermanentSteps.split('\n')) {
+        expect(find.text(step), findsOneWidget);
+      }
+    });
+
+    testWidgets('should not show the reinstall steps when blocked by admin with new account', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const AppBlockedScreen().withState<AppBlockedBloc, AppBlockedState>(
+          MockAppBlockedBloc(),
+          const AppBlockedByAdmin(
+            WalletStateBlocked(
+              BlockedReason.blockedByWalletProvider,
+              canRegisterNewAccount: true,
+            ),
+          ),
+        ),
+        providers: [
+          RepositoryProvider<ResetWalletUseCase>(create: (_) => MockResetWalletUseCase()),
+        ],
+      );
+
+      final l10n = await TestUtils.englishLocalizations;
+      for (final step in l10n.appBlockedScreenPermanentSteps.split('\n')) {
+        expect(find.text(step), findsNothing);
+      }
     });
   });
 
