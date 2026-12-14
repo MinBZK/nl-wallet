@@ -33,7 +33,6 @@ use http_utils::reqwest::ReqwestTrustAnchor;
 use http_utils::reqwest::tls_pinned_client_builder;
 use http_utils::urls::BaseUrl;
 use itertools::Itertools;
-use oauth::pkce::PkceS256CodeVerifier;
 use serde::Deserialize;
 use serde::Serialize;
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -283,13 +282,8 @@ struct LoginQuery {
 }
 
 async fn login(State(state): State<Arc<AdminPortalState>>, Query(query): Query<LoginQuery>) -> Response {
-    let pkce_code_verifier = PkceS256CodeVerifier::generate();
-    match state
-        .service
-        .authorization_url(&pkce_code_verifier, query.login_hint.as_deref())
-        .await
-    {
-        Ok(auth_url) => {
+    match state.service.authorization_url(query.login_hint.as_deref()).await {
+        Ok((auth_url, pkce_code_verifier)) => {
             let max_age =
                 Duration::seconds(i64::try_from(state.service.login_attempt_ttl().as_secs()).unwrap_or(i64::MAX));
             let cookie_jar = CookieJar::new().add(login_cookie(pkce_code_verifier.into(), max_age));

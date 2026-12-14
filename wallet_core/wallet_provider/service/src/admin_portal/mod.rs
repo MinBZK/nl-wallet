@@ -425,13 +425,10 @@ where
             .await
     }
 
-    /// Starts a login attempt: stores nonce state for the pending exchange and returns the
-    /// Keycloak authorization URL that the browser should be redirected to.
-    pub async fn authorization_url(
-        &self,
-        pkce_code_verifier: &PkceS256CodeVerifier,
-        login_hint: Option<&str>,
-    ) -> Result<Url, LoginError> {
+    /// Starts a login attempt: stores nonce state for the pending exchange and returns
+    /// the Keycloak authorization URL that the browser should be redirected to and the
+    /// used PKCE code verifier.
+    pub async fn authorization_url(&self, login_hint: Option<&str>) -> Result<(Url, PkceS256CodeVerifier), LoginError> {
         self.cleanup_expired().await;
         let metadata = self.oidc_client.fetch_metadata().await.map_err(LoginError::Oidc)?;
 
@@ -450,13 +447,15 @@ where
             .map_err(LoginError::Storage)?;
 
         let scope: &HashSet<Scope> = &ADMIN_SCOPES;
+        let pkce_code_verifier = PkceS256CodeVerifier::generate();
+
         let oidc_request = OidcAuthorizationRequest {
             auth_request: AuthorizationCodeRequest::new(
                 self.keycloak_client_id.to_string(),
                 self.redirect_uri.clone(),
                 session_state.to_string(),
                 scope.clone(),
-                pkce_code_verifier,
+                &pkce_code_verifier,
             ),
             nonce: Some(nonce.clone()),
             login_hint: login_hint.map(str::to_string),
@@ -468,7 +467,7 @@ where
 
         info!("login redirect issued for issuer {}", metadata.issuer_identifier());
 
-        Ok(auth_url)
+        Ok((auth_url, pkce_code_verifier))
     }
 
     /// Handles the OIDC callback: exchanges the authorization code for tokens, validates them and
@@ -683,7 +682,6 @@ mod tests {
     use jsonwebtoken::jwk::Jwk;
     use jsonwebtoken::jwk::JwkSet;
     use mockall::predicate;
-    use oauth::pkce::PkceS256CodeVerifier;
     use serde::Serialize;
     use serde_json::json;
     use url::Url;
@@ -1029,8 +1027,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let pkce_code_verifier = PkceS256CodeVerifier::generate();
-        let url = service.authorization_url(&pkce_code_verifier, None).await.unwrap();
+        let (url, pkce_code_verifier) = service.authorization_url(None).await.unwrap();
 
         let (state, session) = captured.lock().unwrap().take().unwrap();
         assert_eq!(session.created_at, TEST_NOW);
@@ -1063,10 +1060,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let url = service
-            .authorization_url(&PkceS256CodeVerifier::generate(), Some("user@example.org"))
-            .await
-            .unwrap();
+        let (url, _) = service.authorization_url(Some("user@example.org")).await.unwrap();
 
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
         assert_eq!(query["login_hint"], "user@example.org");
@@ -1084,7 +1078,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.authorization_url(&PkceS256CodeVerifier::generate(), None).await;
+        let result = service.authorization_url(None).await;
 
         assert_matches!(result, Err(LoginError::Storage(PersistenceError::NoRowsUpdated)));
     }
