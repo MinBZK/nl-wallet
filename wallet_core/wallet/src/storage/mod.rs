@@ -16,12 +16,12 @@ use attestation_data::organization::Organization;
 use attestation_types::credential_kind::CredentialKind;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CborError;
 #[cfg(any(test, feature = "test"))]
 pub use database_storage::test_storage::MockHardwareDatabaseStorage;
 use derive_more::Constructor;
 use error_category::ErrorCategory;
 use mdoc::utils::cose::CoseError;
-use mdoc::utils::serialization::CborError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
 use sd_jwt_vc_metadata::TypeMetadataChainError;
 use sea_orm::DbErr;

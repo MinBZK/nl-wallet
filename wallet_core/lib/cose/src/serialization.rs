@@ -24,7 +24,7 @@ pub enum CborError {
     Serialization(#[from] ciborium::ser::Error<std::io::Error>),
 }
 
-pub(crate) fn cbor_deserialize<T: DeserializeOwned, R: std::io::Read>(reader: R) -> Result<T, CborError> {
+pub fn cbor_deserialize<T: DeserializeOwned, R: std::io::Read>(reader: R) -> Result<T, CborError> {
     Ok(ciborium::de::from_reader(reader)?)
 }
 

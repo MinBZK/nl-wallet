@@ -259,9 +259,10 @@ pub type ErrorCode = i32;
 
 #[cfg(test)]
 mod tests {
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
+
     use super::DeviceResponseStatus;
-    use crate::utils::serialization::cbor_deserialize;
-    use crate::utils::serialization::cbor_serialize;
 
     #[test]
     fn test_device_response_status_serializes_to_wire_values() {

@@ -176,10 +176,10 @@ mod tests {
 
     use base64::prelude::*;
     use ciborium::value::Value;
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
     use indexmap::IndexMap;
     use mdoc::ItemsRequest;
-    use mdoc::utils::serialization::cbor_deserialize;
-    use mdoc::utils::serialization::cbor_serialize;
     use rstest::rstest;
     use utils::generator::TimeGenerator;
     use utils::vec_at_least::IntoNonEmptyIterator;

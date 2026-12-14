@@ -20,6 +20,9 @@ use aes_gcm::Aes256Gcm;
 use aes_gcm::Nonce;
 use aes_gcm::aead::Aead;
 use aes_gcm::aead::KeyInit;
+use cose::CborError;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use crypto::utils::KeyBytes;
 use crypto::utils::hkdf;
 use crypto::utils::sha256;
@@ -38,9 +41,6 @@ use crate::iso::engagement::EReaderKeyBytes;
 use crate::iso::engagement::SessionTranscript;
 use crate::iso::engagement::SessionTranscriptBytes;
 use crate::utils::crypto::CryptoError;
-use crate::utils::serialization::CborError;
-use crate::utils::serialization::cbor_deserialize;
-use crate::utils::serialization::cbor_serialize;
 
 // ISO 18013-5:2021 derives separate directional traffic keys from the same ECDH shared secret and
 // transcript-derived salt. These HKDF `info` labels provide the required domain separation:

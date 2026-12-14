@@ -1,5 +1,6 @@
 use chrono::DateTime;
 use chrono::Utc;
+use cose::cbor_serialize;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
 use crypto::x509::CertificateExtendedKeyUsage;
@@ -15,7 +16,6 @@ use crate::errors::Error;
 use crate::errors::Result;
 use crate::iso::device_retrieval::ItemsRequest;
 use crate::utils::cose::ClonePayload;
-use crate::utils::serialization;
 use crate::utils::serialization::CborSeq;
 use crate::utils::serialization::TaggedBytes;
 
@@ -49,7 +49,7 @@ impl DocRequest {
                 let reader_auth_payload = TaggedBytes(CborSeq(reader_auth_payload));
 
                 // Perform verification and return the `Certificate`.
-                let cose = reader_auth.clone_with_payload(serialization::cbor_serialize(&reader_auth_payload)?);
+                let cose = reader_auth.clone_with_payload(cbor_serialize(&reader_auth_payload)?);
                 cose.verify_against_trust_anchors(trust_anchors, time, Some(CertificateExtendedKeyUsage::MdlReader))?;
                 let cert = cose.unprotected_header().x5chain().first().clone();
 
@@ -69,7 +69,7 @@ impl DocRequest {
 
         let reader_auth_payload = ReaderAuthenticationKeyed::new(session_transcript, &self.items_request);
         let reader_auth_payload = TaggedBytes(CborSeq(reader_auth_payload));
-        let cose = reader_auth.clone_with_payload(serialization::cbor_serialize(&reader_auth_payload)?);
+        let cose = reader_auth.clone_with_payload(cbor_serialize(&reader_auth_payload)?);
 
         cose.verify_against_trust_anchors_with_crl(
             trust_anchors,

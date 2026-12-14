@@ -6,6 +6,8 @@ use std::fmt::Debug;
 use attestation_types::claim_path::MdocDataElementPath;
 use ciborium::de::Error as CiboriumError;
 use ciborium::value::Value;
+use cose::CborError;
+use cose::cbor_deserialize;
 use coset::CoseSign1;
 use indexmap::IndexMap;
 use nonempty_collections::FromNonEmptyIterator;
@@ -26,12 +28,10 @@ use crate::iso::mdocs::*;
 use crate::utils::cose::HeaderWithAlg;
 use crate::utils::cose::HeaderWithX5chain;
 use crate::utils::cose::UnverifiedCose;
-use crate::utils::serialization::CborError;
 use crate::utils::serialization::CborSeq;
 use crate::utils::serialization::ReaderAuthenticationString;
 use crate::utils::serialization::RequiredValue;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_deserialize;
 
 /// Sent by the RP to the holder to request the disclosure of attributes out of one or more mdocs.
 /// For each mdoc out of which attributes are requested, a [`DocRequest`] is included.
@@ -318,6 +318,8 @@ mod tests {
 
     use attestation_types::claim_path::MdocDataElementPath;
     use ciborium::value::Value;
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
     use rstest::rstest;
     use utils::vec_at_least::NonEmptyIterator;
     use utils::vec_at_least::VecNonEmpty;
@@ -327,8 +329,6 @@ mod tests {
     use super::DeviceRequestParseError;
     use super::ItemsRequest;
     use crate::examples::Example;
-    use crate::utils::serialization::cbor_deserialize;
-    use crate::utils::serialization::cbor_serialize;
 
     #[test]
     fn test_device_request_try_from_bytes_reports_malformed_cbor() {
