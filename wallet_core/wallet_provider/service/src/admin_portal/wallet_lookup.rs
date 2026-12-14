@@ -144,7 +144,7 @@ impl<R, T, U> AdminPortalService<R, T, U> {
         // recovery can still restore it.
         let active_wallets = wallet_states
             .iter()
-            .filter(|state| !matches!(state, WalletUserState::Revoked | WalletUserState::Transferred))
+            .filter(|state| !matches!(state, WalletUserState::Revoked))
             .count();
 
         Ok(RecoveryCodeSummary {
@@ -353,7 +353,7 @@ mod tests {
     #[case::counts(
         vec![WalletUserState::Active, WalletUserState::Blocked, WalletUserState::Revoked, WalletUserState::Transferred],
         false,
-        RecoveryCodeSummary { active_wallets: 2, inactive_wallets: 2, is_denied: false }
+        RecoveryCodeSummary { active_wallets: 3, inactive_wallets: 1, is_denied: false }
     )]
     #[case::unknown(vec![], false, RecoveryCodeSummary { active_wallets: 0, inactive_wallets: 0, is_denied: false })]
     #[case::denied(
