@@ -340,9 +340,9 @@ the foreground.</p></li>
 <li><p>The screen with the data of a card now has the same title as the card that
 opens it, for example “5 from Address” instead of “5 data from Address”.</p></li>
 <li><p>The PIN screen for deleting a card now has a back button.</p></li>
-<li><p>The “Recent activity” on the card details of the PID now also includes
-sharing and issuance events of the other PID formats, so these events are no
-longer missing.</p></li>
+<li><p>The “Recent activity” on the card details of the PID now also includes sharing
+and issuance events of the other PID formats, so these events are no longer
+missing.</p></li>
 <li><p>The card details of the PID no longer show a large gap between the “Replace
 card via DigiD” and “Back” buttons.</p></li>
 <li><p>The NL Wallet logo on the revocation portal, the admin portal, the demo pages
@@ -351,11 +351,14 @@ iOS.</p></li>
 <li><p>The “Menu” button on the dashboard is no longer cut off when the font size is
 set larger than 200%.</p></li>
 <li><p>Disclosure and issuance sessions on the servers now expire as soon as
-<code class="docutils literal notranslate"><span class="pre">storage.expiration_minutes</span></code> has passed. Before, a session only expired at
-the next periodic cleanup, which could be minutes later.</p></li>
+<code class="docutils literal notranslate"><span class="pre">storage.expiration_minutes</span></code> has passed. Before, a session only expired at the
+next periodic cleanup, which could be minutes later.</p></li>
 <li><p>The screen for a wallet that is blocked by the recovery code now explains how
 to use NL Wallet again once the block is lifted: remove the app, install it
 again and create a new wallet.</p></li>
+<li><p>The Admin Portal now stores PKCE code verifier in a cookie session to bind the
+login attempt to the client’s browser and prevent CSRF attacks. Thanks Vo Le
+Anh Tuan (Swinburne University of Technology).</p></li>
 </ul>
 </section>
 <section id="wallet-app-improvements">
