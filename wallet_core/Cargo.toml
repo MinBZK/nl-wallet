@@ -126,7 +126,7 @@ backtrace = "0.3.76"
 base64 = "0.23.1"
 bitflags = "2.10.0"
 # bollard version is same as testcontainers
-bollard = "0.20.0"
+bollard = "0.22.0"
 built = "0.8.1"
 cfg_eval = "0.1.2"
 chrono = { version = "0.4.42", default-features = false, features = ["std"] }
@@ -148,7 +148,7 @@ data-url = "0.3.2"
 der = { version = "0.8.2", features = ["std"] }
 derive_more = "2.1.1"
 dotenvy = "0.15.7"
-ecdsa = "0.17.0"
+ecdsa = "0.17.1"
 etag = "4.0.0"
 flate2 = "1.1.5"
 futures = { version = "0.3.31", default-features = false, features = ["std"] }
@@ -238,8 +238,8 @@ strfmt = "0.2.5"
 strum = "0.28.0"
 syn = "2.0.111"
 tempfile = "3.23.0"
-testcontainers = "0.27.2"
-testcontainers-modules = "0.15.0"
+testcontainers = "0.29.2"
+testcontainers-modules = "0.16.0"
 thiserror = "2.0.17"
 time = "0.3.44"
 tokio = { version = "1.48.0", default-features = false, features = ["parking_lot"] }
