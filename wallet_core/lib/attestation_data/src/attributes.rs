@@ -250,6 +250,8 @@ pub enum AttributesTraversalBehaviour {
 }
 
 impl claim_path::ClaimNode for Attribute {
+    type Key<'k> = &'k str;
+
     fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
         let Self::Object(map) = self else {
             return Err(TypeMismatch);

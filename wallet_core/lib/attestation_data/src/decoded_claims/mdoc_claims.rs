@@ -11,6 +11,9 @@ use mdoc::NameSpace;
 use mdoc::holder::Mdoc;
 use mdoc::holder::disclosure::PartialMdoc;
 
+use super::claim_path::ClaimNode;
+use super::claim_path::TypeMismatch;
+
 /// All decoded claims of a (partial) mdoc, grouped per namespace.
 ///
 /// Nested CBOR maps only have text or integer keys, without duplicates.
@@ -52,9 +55,9 @@ pub enum UnsupportedKeyType {
     Other,
 }
 
-/// Supported CBOR map key, used to detect duplicates.
-#[derive(PartialEq, Eq, Hash)]
-enum MapKey<'a> {
+/// Supported CBOR map key.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum MapKey<'a> {
     Text(&'a str),
     Integer(Integer),
 }
@@ -73,6 +76,29 @@ impl<'a> MapKey<'a> {
             Value::Map(_) => Err(UnsupportedKeyType::Map),
             // `Value` is non-exhaustive.
             _ => Err(UnsupportedKeyType::Other),
+        }
+    }
+}
+
+/// Tagged values are typed values, such as dates, so selection does not look inside them.
+impl ClaimNode for Value {
+    type Key<'k> = MapKey<'k>;
+
+    fn entry(&self, key: MapKey<'_>) -> Result<Option<&Self>, TypeMismatch> {
+        let Self::Map(entries) = self else {
+            return Err(TypeMismatch);
+        };
+        let value = entries
+            .iter()
+            .find_map(|(entry_key, value)| (MapKey::parse(entry_key) == Ok(key)).then_some(value));
+
+        Ok(value)
+    }
+
+    fn elements(&self) -> Result<&[Self], TypeMismatch> {
+        match self {
+            Self::Array(elements) => Ok(elements),
+            _ => Err(TypeMismatch),
         }
     }
 }
@@ -153,11 +179,13 @@ mod test {
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
 
+    use super::MapKey;
     use super::MapKeyError;
     use super::MdocClaims;
     use super::MdocClaimsError;
     use super::UnsupportedKeyType;
     use super::check_map_keys;
+    use crate::decoded_claims::claim_path::ClaimNode;
 
     const DOC_TYPE: &str = "com.example.doc_type";
     const NAME_SPACE: &str = "com.example.name_space";
@@ -344,6 +372,55 @@ mod test {
         let error = check_map_keys(&value).expect_err("map keys should be invalid");
 
         assert_matches!(error, MapKeyError::Duplicate);
+    }
+
+    fn example_map() -> Value {
+        Value::Map(vec![
+            ("key".into(), "text".into()),
+            (Value::from(1), "positive".into()),
+            (Value::from(-1), "negative".into()),
+            ("1".into(), "text one".into()),
+        ])
+    }
+
+    #[rstest]
+    #[case::text(MapKey::Text("key"), Some("text"))]
+    #[case::positive_integer(MapKey::Integer(1.into()), Some("positive"))]
+    #[case::negative_integer(MapKey::Integer((-1).into()), Some("negative"))]
+    #[case::text_of_integer(MapKey::Text("1"), Some("text one"))]
+    #[case::missing_text(MapKey::Text("missing"), None)]
+    #[case::missing_integer(MapKey::Integer(2.into()), None)]
+    fn test_value_entry(#[case] key: MapKey, #[case] expected: Option<&str>) {
+        let value = example_map();
+
+        let entry = value.entry(key).expect("value should be a map");
+
+        assert_eq!(entry.map(|entry| entry.as_text().unwrap()), expected);
+    }
+
+    #[rstest]
+    #[case::array(Value::Array(vec![]))]
+    #[case::text(Value::from("key"))]
+    #[case::tagged_map(Value::Tag(0, Box::new(example_map())))]
+    fn test_value_entry_type_mismatch(#[case] value: Value) {
+        value.entry(MapKey::Text("key")).expect_err("value should not be a map");
+    }
+
+    #[test]
+    fn test_value_elements() {
+        let value = Value::Array(vec![Value::from(1), Value::Null]);
+
+        let elements = value.elements().expect("value should be an array");
+
+        assert_eq!(elements, [Value::from(1), Value::Null]);
+    }
+
+    #[rstest]
+    #[case::map(example_map())]
+    #[case::text(Value::from("key"))]
+    #[case::tagged_array(Value::Tag(0, Box::new(Value::Array(vec![]))))]
+    fn test_value_elements_type_mismatch(#[case] value: Value) {
+        value.elements().expect_err("value should not be an array");
     }
 
     #[test]

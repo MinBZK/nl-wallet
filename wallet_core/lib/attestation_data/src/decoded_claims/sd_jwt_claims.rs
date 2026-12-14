@@ -25,6 +25,8 @@ pub enum SdJwtClaimsError {
 }
 
 impl claim_path::ClaimNode for Value {
+    type Key<'k> = &'k str;
+
     fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
         Ok(self.as_object().ok_or(TypeMismatch)?.get(key))
     }

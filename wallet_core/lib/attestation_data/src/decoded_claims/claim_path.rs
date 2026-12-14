@@ -22,16 +22,20 @@ pub(crate) struct TypeMismatch;
 
 /// A node of decoded claims that a claims path pointer can step into.
 pub(crate) trait ClaimNode: Sized {
+    /// A key to look up in a map.
+    type Key<'k>: Copy;
+
     /// Look up a key in a map: `None` if it is missing, [`TypeMismatch`] if this is not a map.
-    fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch>;
+    fn entry(&self, key: Self::Key<'_>) -> Result<Option<&Self>, TypeMismatch>;
 
     /// The elements of an array, or [`TypeMismatch`] if this is not an array.
     fn elements(&self) -> Result<&[Self], TypeMismatch>;
 }
 
 /// One step of a claims path pointer, after its component has been interpreted for the format.
-pub(crate) enum Step<'a> {
-    Key(&'a str),
+#[derive(Clone, Copy)]
+pub(crate) enum Step<K> {
+    Key(K),
     Index(ArrayIndex),
     All,
 }
@@ -45,7 +49,7 @@ type Selection<'a, C, T> = VecNonEmpty<(Vec<C>, &'a T)>;
 /// index of each element.
 pub(crate) fn select_step<'a, C: Clone, T: ClaimNode>(
     selected: Selection<'a, C, T>,
-    step: &Step<'_>,
+    step: Step<T::Key<'_>>,
     component: &C,
     index_component: impl Fn(ArrayIndex) -> C,
 ) -> Result<Selection<'a, C, T>, SelectionError> {
@@ -81,7 +85,7 @@ pub(crate) fn select_step<'a, C: Clone, T: ClaimNode>(
 }
 
 /// Resolve a typed claims path against a JSON-shaped value, keeping the concrete indices of wildcard matches.
-pub(crate) fn select<'a, T: ClaimNode>(
+pub(crate) fn select<'a, T: for<'k> ClaimNode<Key<'k> = &'k str>>(
     path: &SdJwtClaimsPathPointer,
     first: Option<&'a T>,
 ) -> Result<VecNonEmpty<(SdJwtClaimsPathPointer, &'a T)>, SelectionError> {
@@ -96,7 +100,7 @@ pub(crate) fn select<'a, T: ClaimNode>(
                 SdJwtPathComponent::Index(index) => Step::Index(*index),
                 SdJwtPathComponent::All => Step::All,
             };
-            select_step(selected, &step, component, SdJwtPathComponent::Index)
+            select_step(selected, step, component, SdJwtPathComponent::Index)
         })?;
 
     let selected = selected
