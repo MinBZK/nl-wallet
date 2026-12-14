@@ -908,7 +908,9 @@ yP3ST1F3e7Cha7l54e71Lg==
             self.server
                 .mock_async(move |when, then| {
                     when.method(POST)
-                        .path(format!("/realms/{TEST_REALM}/protocol/openid-connect/token"));
+                        .path(format!("/realms/{TEST_REALM}/protocol/openid-connect/token"))
+                        .form_urlencoded_tuple("code", "code")
+                        .form_urlencoded_tuple("code_verifier", "code-verifier");
                     then.status(200).json_body(json!({
                         "id_token": id_token,
                         "access_token": access_token,
