@@ -145,6 +145,8 @@ pub enum GetAuthRequestError {
     JwtSign(#[from] JwtSignError),
     #[error("presence or absence of return url template does not match configuration for the required use case")]
     ReturnUrlConfigurationMismatch,
+    #[error("could not fill in return url template: {0}")]
+    ReturnUrlTemplate(#[source] url::ParseError),
     #[error("unknown use case: {0}")]
     UnknownUseCase(String),
     #[error("missing query parameters")]
@@ -1335,7 +1337,7 @@ impl Session<Created> {
             usecase.session_type_return_url,
             session_type,
             self.state().redirect_uri_template.clone(),
-        );
+        )?;
 
         // Construct the Authorization Request.
         let nonce = Nonce::new_random();
@@ -1369,18 +1371,23 @@ impl Session<Created> {
         session_type_return_url: SessionTypeReturnUrl,
         session_type: SessionType,
         redirect_uri_template: RedirectUriTemplate,
-    ) -> Option<RedirectUri> {
-        must_use_return_url(session_type_return_url, session_type).then(|| {
-            let nonce = random_string(32);
-            let mut uri = redirect_uri_template.template.into_url(session_token);
-            uri.query_pairs_mut().append_pair("nonce", &nonce);
+    ) -> Result<Option<RedirectUri>, GetAuthRequestError> {
+        if !must_use_return_url(session_type_return_url, session_type) {
+            return Ok(None);
+        }
 
-            RedirectUri {
-                uri,
-                nonce,
-                share_on_error: redirect_uri_template.share_on_error,
-            }
-        })
+        let nonce = random_string(32);
+        let mut uri = redirect_uri_template
+            .template
+            .into_url(session_token)
+            .map_err(GetAuthRequestError::ReturnUrlTemplate)?;
+        uri.query_pairs_mut().append_pair("nonce", &nonce);
+
+        Ok(Some(RedirectUri {
+            uri,
+            nonce,
+            share_on_error: redirect_uri_template.share_on_error,
+        }))
     }
 }
 
