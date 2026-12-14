@@ -15,7 +15,7 @@ use clap::Parser;
 use clap::Subcommand;
 use clap::ValueEnum;
 use clio::CachedInput;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::KeyPair;
 use crypto::server_keys::generate;
 use crypto::x509::CertificateConfiguration;
@@ -627,7 +627,7 @@ impl jwt::JwtTyp for RegistrationCertificatePayload {
 }
 
 impl cose::CoseTyp for RegistrationCertificatePayload {
-    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+    const TYP: &'static str = cose::wrprc::WRPRC_CWT_TYPE;
 }
 
 async fn sign_registration_certificate(

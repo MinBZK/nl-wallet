@@ -1,6 +1,6 @@
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
@@ -42,7 +42,7 @@ impl jwt::JwtTyp for RegistrationCertificateFixture {
 }
 
 impl cose::CoseTyp for RegistrationCertificateFixture {
-    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+    const TYP: &'static str = cose::wrprc::WRPRC_CWT_TYPE;
 }
 
 #[derive(Debug, Clone)]

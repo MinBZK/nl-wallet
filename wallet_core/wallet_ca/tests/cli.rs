@@ -16,7 +16,7 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::Duration as ChronoDuration;
 use chrono::Utc;
-use cose::wrprc_cwt::UnverifiedWrprcCwt;
+use cose::wrprc::UnverifiedWrprcCwt;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
 use crypto::x509::CertificateExtendedKeyUsage;

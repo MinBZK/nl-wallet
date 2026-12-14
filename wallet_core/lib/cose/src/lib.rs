@@ -12,7 +12,7 @@ mod message;
 mod serialization;
 mod sign1;
 
-pub mod wrprc_cwt;
+pub mod wrprc;
 
 pub use cbor_int_map::*;
 pub use cwt::*;

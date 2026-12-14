@@ -9,7 +9,7 @@ use attestation_data::registration_certificate::mock::STATUS_LIST_URI;
 use attestation_data::x509::RelyingParty;
 use chrono::Duration;
 use chrono::Utc;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::KeyPair;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;

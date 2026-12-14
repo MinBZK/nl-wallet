@@ -9,7 +9,7 @@ use chrono::Duration;
 use chrono::TimeZone;
 use chrono::Utc;
 use cose::CoseError;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::x509::DistinguishedName;
 use jwt::SignedJwt;

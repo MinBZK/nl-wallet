@@ -296,7 +296,7 @@ mod tests {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use base64::prelude::*;
-    use cose::wrprc_cwt::SignedWrprcCwt;
+    use cose::wrprc::SignedWrprcCwt;
     use crypto::keys::PublicKeyRef;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
