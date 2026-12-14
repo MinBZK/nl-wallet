@@ -682,7 +682,7 @@ impl CheckRecoveryCodeResponse {
 
 impl From<RecoveryCodeSummary> for CheckRecoveryCodeResponse {
     fn from(summary: RecoveryCodeSummary) -> Self {
-        let status = if summary.is_denied {
+        let status = if summary.is_blocked {
             RecoveryCodeStatus::Denied
         } else if summary.wallet_count() > 0 {
             RecoveryCodeStatus::Allowed
@@ -692,8 +692,8 @@ impl From<RecoveryCodeSummary> for CheckRecoveryCodeResponse {
 
         Self {
             status,
-            active_wallet_count: summary.active_wallets,
-            inactive_wallet_count: summary.inactive_wallets,
+            active_wallet_count: summary.revokable_wallets,
+            inactive_wallet_count: summary.revoked_wallets,
         }
     }
 }
