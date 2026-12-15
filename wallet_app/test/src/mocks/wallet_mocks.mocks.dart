@@ -3331,9 +3331,7 @@ class MockTypedWalletCore extends _i1.Mock implements _i72.TypedWalletCore {
   ) as _i11.Future<_i10.IdentifyUriResult>);
 
   @override
-  _i11.Future<_i10.Organization> continueIssuanceWithRedirectUri(
-    String? uri,
-  ) => (super.noSuchMethod(
+  _i11.Future<_i10.Organization> continueIssuanceWithRedirectUri(String? uri) => (super.noSuchMethod(
     Invocation.method(#continueIssuanceWithRedirectUri, [uri]),
     returnValue: _i11.Future<_i10.Organization>.value(
       _FakeOrganization_14(
