@@ -5,7 +5,6 @@
 
 use chrono::DateTime;
 use chrono::Utc;
-use ciborium::tag::Captured;
 use ciborium::value::Value;
 use coset::AsCborValue;
 use coset::CoseSign1;
@@ -22,6 +21,7 @@ use serde::Serialize;
 use utils::generator::Generator;
 use utils::vec_nonempty;
 
+use crate::CapturedTags;
 use crate::CborError;
 use crate::Cose;
 use crate::CoseError;
@@ -183,8 +183,8 @@ impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
     /// function returns typed errors instead, and already rejects a message without payload or with an unsupported
     /// algorithm, which is otherwise only found when verifying.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, WrprcCwtError> {
-        let captured: Captured<Captured<Value>> = cbor_deserialize(bytes).map_err(WrprcCwtError::Cbor)?;
-        let tagged = CwtTagged::from_captured(captured).map_err(WrprcCwtError::Tag)?;
+        let captured: CapturedTags<Value> = cbor_deserialize(bytes).map_err(WrprcCwtError::Cbor)?;
+        let tagged = CwtTagged::try_from(captured).map_err(WrprcCwtError::Tag)?;
 
         tagged.try_map(|value| {
             let cose = CoseSign1::from_cbor_value(value).map_err(WrprcCwtError::CoseSerialization)?;
