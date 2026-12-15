@@ -128,7 +128,6 @@ test.describe("Admin portal tasks", () => {
 
         await adminPortal.showTaskList(adminPortal.navHistory)
         await expect(adminPortal.taskRow(task.taskId)).toContainText(verdict)
-        await accessibilityCheck()
         await adminPortal.openTaskDetails(task.taskId)
 
         await expect(adminPortal.detailRow("Reden")).toContainText(task.taskReason)

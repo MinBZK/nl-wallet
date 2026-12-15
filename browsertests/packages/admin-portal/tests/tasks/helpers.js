@@ -8,6 +8,11 @@ export const test = base.extend({
   // Every task test starts with the operator session of auth.setup.js, instead of logging in through KeyCloak.
   storageState: authFile("operator"),
 
+  /** Tasks created in the wizard are withdrawn after the test, also when it fails. */
+  adminPortal: async ({ page, operatorApi }, use) => {
+    await use(new AdminPortalPage(page, (taskId) => operatorApi.withdrawAfterTest(taskId)))
+  },
+
   /** A second browser session, with the session of the teamlead. */
   teamleadSession: async ({ browser }, use) => {
     const context = await browser.newContext({ storageState: authFile("teamlead") })

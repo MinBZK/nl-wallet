@@ -28,7 +28,6 @@ test.describe("Admin portal tasks", () => {
     page,
     adminPortal,
     accessibilityCheck,
-    operatorApi,
     blockedRecoveryCode,
   }) => {
     await adminPortal.openAs(USERS.operator)
@@ -37,7 +36,6 @@ test.describe("Admin portal tasks", () => {
 
     await test.step("The wizard creates the task", async () => {
       taskId = await adminPortal.createUnblockUserTask(blockedRecoveryCode, "Browsertest")
-      operatorApi.withdrawAfterTest(taskId)
       await accessibilityCheck()
     })
 
