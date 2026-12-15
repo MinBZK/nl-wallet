@@ -119,6 +119,8 @@ pub static ALL_SUPPORTED_ALGORITHMS: LazyLock<SupportedAlgorithms> = LazyLock::n
         iana::Algorithm::ESP256,
         iana::Algorithm::ES384,
         iana::Algorithm::ESP384,
+        iana::Algorithm::ESB256,
+        iana::Algorithm::ESB384,
     ],
     device_algorithms: vec_nonempty![
         iana::Algorithm::ES256,

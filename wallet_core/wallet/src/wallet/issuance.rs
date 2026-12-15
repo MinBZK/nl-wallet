@@ -274,6 +274,8 @@ pub(super) const MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
     iana::Algorithm::ESP256,
     iana::Algorithm::ES384,
     iana::Algorithm::ESP384,
+    iana::Algorithm::ESB256,
+    iana::Algorithm::ESB384,
 ];
 
 /// The credentials received by [`Wallet::receive_credentials`], containing everything needed to process and store them.
