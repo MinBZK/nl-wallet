@@ -295,7 +295,7 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
       case WalletTransferSuccess():
         _navigateToSplashScreen(context);
       default:
-        Fimber.d('Unhandled onPopInvoked for state: $state');
+        Fimber.d('Unhandled onPopInvoked for state: ${state.runtimeType}');
     }
   }
 

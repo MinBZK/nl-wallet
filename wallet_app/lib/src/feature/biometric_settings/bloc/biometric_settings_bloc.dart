@@ -59,7 +59,7 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
         await _enableBiometrics(localState, emit);
       }
     } else {
-      Fimber.e("Can't toggle biometric unlock while in state: $state");
+      Fimber.e("Can't toggle biometric unlock while in state: ${state.runtimeType}");
     }
   }
 

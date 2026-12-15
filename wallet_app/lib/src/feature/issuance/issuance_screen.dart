@@ -421,7 +421,7 @@ class IssuanceScreen extends StatelessWidget {
       case IssuanceMissingAttributes():
         return ReportingGroup.disclosureMissingAttributes;
       default:
-        Fimber.d('No ReportingOptions provided for $state');
+        Fimber.d('No ReportingOptions provided for ${state.runtimeType}');
         return <ReportingOption>[];
     }
   }
