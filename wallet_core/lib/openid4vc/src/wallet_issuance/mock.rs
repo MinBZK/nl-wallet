@@ -163,7 +163,7 @@ impl IssuanceSession for MockIssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         _trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        _mdoc_issuer_algorithms: &[iana::Algorithm],
+        _accepted_issuer_algorithms: &[iana::Algorithm],
         _wscd: &W,
         _time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError> {

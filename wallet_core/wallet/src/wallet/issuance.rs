@@ -269,7 +269,7 @@ pub enum PidAttestationFormat {
     Either,
 }
 
-pub(super) const MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
+pub(super) const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
     iana::Algorithm::ES256,
     iana::Algorithm::ESP256,
     iana::Algorithm::ES384,
@@ -837,7 +837,7 @@ where
             .accept_issuance(
                 NonZeroU8::MAX,
                 config.accept_issuance_anchors(),
-                MDOC_ISSUER_ALGORITHMS,
+                ACCEPTED_MDOC_ISSUER_ALGORITHMS,
                 &remote_wscd,
                 &TimeGenerator,
             )

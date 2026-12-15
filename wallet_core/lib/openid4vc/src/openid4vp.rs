@@ -51,8 +51,8 @@ use jwt::nonce::Nonce;
 use mdoc::DeviceResponse;
 use mdoc::SessionTranscript;
 use mdoc::utils::serialization::CborBase64;
-use mdoc::verifier::ALL_SUPPORTED_ALGORITHMS;
-use mdoc::verifier::SupportedAlgorithms;
+use mdoc::verifier::SUPPORTED_DEVICE_ALGORITHMS;
+use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
 use oauth::jose::JwsAlgorithm;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
@@ -99,12 +99,19 @@ const RESPONSE_ENCRYPTION_ALGORITHMS: &[EncryptionAlgorithm] =
 
 pub const REGISTRATION_CERTIFICATE_FORMAT: &str = "registration_cert";
 
-/// The algorithms that a verifier advertises and accepts for the authentication of an mdoc: every issuer algorithm
-/// that the `mdoc` crate supports, and only signatures for the device authentication. A MAC needs an ephemeral reader
-/// key, which OpenID4VP does not have.
-static MDOC_ALGORITHMS: LazyLock<SupportedAlgorithms> = LazyLock::new(|| SupportedAlgorithms {
-    issuer_algorithms: ALL_SUPPORTED_ALGORITHMS.issuer_algorithms.clone(),
-    device_algorithms: vec_nonempty![iana::Algorithm::ES256, iana::Algorithm::ESP256],
+/// The issuer algorithms that a verifier accepts and advertises for mdocs: all that the `mdoc` crate can verify.
+static ACCEPTED_MDOC_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<iana::Algorithm>> = &SUPPORTED_ISSUER_ALGORITHMS;
+
+/// The device algorithms that a verifier accepts and advertises for mdocs: only signatures, as a MAC needs an
+/// ephemeral reader key, which OpenID4VP does not have.
+static ACCEPTED_MDOC_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> = LazyLock::new(|| {
+    SUPPORTED_DEVICE_ALGORITHMS
+        .iter()
+        .copied()
+        .filter(|algorithm| *algorithm != iana::Algorithm::HMAC_256_256)
+        .collect_vec()
+        .try_into()
+        .expect("the mdoc crate supports at least one device signature algorithm")
 });
 
 fn cose_algorithm_identifiers(algorithms: &VecNonEmpty<iana::Algorithm>) -> VecNonEmpty<CoseAlgorithmIdentifier> {
@@ -602,8 +609,8 @@ impl NormalizedVpAuthorizationRequest {
                 jwks: Jwks::new(vec_nonempty![jwk]),
                 vp_formats_supported: VpFormatsSupported {
                     mso_mdoc: Some(MsoMdocAlgValues {
-                        issuerauth_alg_values: Some(cose_algorithm_identifiers(&MDOC_ALGORITHMS.issuer_algorithms)),
-                        deviceauth_alg_values: Some(cose_algorithm_identifiers(&MDOC_ALGORITHMS.device_algorithms)),
+                        issuerauth_alg_values: Some(cose_algorithm_identifiers(ACCEPTED_MDOC_ISSUER_ALGORITHMS)),
+                        deviceauth_alg_values: Some(cose_algorithm_identifiers(&ACCEPTED_MDOC_DEVICE_ALGORITHMS)),
                     }),
                     sd_jwt: Some(SdJwtAlgValues {
                         sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
@@ -1113,7 +1120,8 @@ impl VpAuthorizationResponse {
                 time,
                 trust_anchors,
                 revocation_verifier,
-                &MDOC_ALGORITHMS,
+                ACCEPTED_MDOC_ISSUER_ALGORITHMS.as_slice(),
+                ACCEPTED_MDOC_DEVICE_ALGORITHMS.as_slice(),
             )
             .await?;
 
@@ -1222,7 +1230,7 @@ mod tests {
     use mdoc::examples::Example;
     use mdoc::holder::Mdoc;
     use mdoc::holder::disclosure::PartialMdoc;
-    use mdoc::verifier::ALL_SUPPORTED_ALGORITHMS;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
     use oauth::authorization::ResponseType;
     use oauth::jose::JwsAlgorithm;
     use rstest::rstest;
@@ -1425,8 +1433,7 @@ mod tests {
         // The verifier accepts every issuer algorithm that the `mdoc` crate supports.
         assert_eq!(
             mso_mdoc.issuerauth_alg_values.unwrap().into_inner(),
-            ALL_SUPPORTED_ALGORITHMS
-                .issuer_algorithms
+            SUPPORTED_ISSUER_ALGORITHMS
                 .iter()
                 .copied()
                 .map(CoseAlgorithmIdentifier::from)

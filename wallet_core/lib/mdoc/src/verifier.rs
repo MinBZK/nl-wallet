@@ -94,39 +94,37 @@ pub enum VerificationError {
     #[category(critical)]
     UnexpectedCACommonNameCount(usize),
 
-    #[error("unsupported issuer algorithm: {0:?}")]
+    #[error("issuer algorithm not accepted: {0:?}")]
     #[category(critical)]
-    UnsupportedIssuerAlgorithm(iana::Algorithm),
+    IssuerAlgorithmNotAccepted(iana::Algorithm),
 
-    #[error("unsupported device algorithm: {0:?}")]
+    #[error("device algorithm not accepted: {0:?}")]
     #[category(critical)]
-    UnsupportedDeviceAlgorithm(iana::Algorithm),
+    DeviceAlgorithmNotAccepted(iana::Algorithm),
 }
 
-/// The COSE algorithms that the caller accepts for the authentication of an mdoc.
-#[derive(Debug, Clone)]
-pub struct SupportedAlgorithms {
-    /// The algorithms accepted for the issuer signature, i.e. the `IssuerAuth`.
-    pub issuer_algorithms: VecNonEmpty<iana::Algorithm>,
-    /// The algorithms accepted for the device signature or MAC, i.e. the `DeviceAuth`.
-    pub device_algorithms: VecNonEmpty<iana::Algorithm>,
-}
-
-/// All algorithms that this crate can verify.
-pub static ALL_SUPPORTED_ALGORITHMS: LazyLock<SupportedAlgorithms> = LazyLock::new(|| SupportedAlgorithms {
-    issuer_algorithms: vec_nonempty![
+/// The algorithms that this crate can verify for the issuer signature, i.e. the `IssuerAuth`: those that ISO/IEC
+/// 18013-5 allows and that the `cose` crate can verify.
+pub static SUPPORTED_ISSUER_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> = LazyLock::new(|| {
+    vec_nonempty![
         iana::Algorithm::ES256,
         iana::Algorithm::ESP256,
         iana::Algorithm::ES384,
         iana::Algorithm::ESP384,
         iana::Algorithm::ESB256,
         iana::Algorithm::ESB384,
-    ],
-    device_algorithms: vec_nonempty![
+    ]
+});
+
+/// The algorithms that this crate can verify for the device signature or MAC, i.e. the `DeviceAuth`: those that
+/// ISO/IEC 18013-5 allows, that the `cose` crate can verify and that this crate's own limits permit. The device key is
+/// parsed as a P-256 key, so only P-256 signatures can be verified.
+pub static SUPPORTED_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> = LazyLock::new(|| {
+    vec_nonempty![
         iana::Algorithm::ES256,
         iana::Algorithm::ESP256,
         iana::Algorithm::HMAC_256_256,
-    ],
+    ]
 });
 
 impl DeviceResponse {
@@ -139,7 +137,8 @@ impl DeviceResponse {
     /// - `time` - a generator of the current time.
     /// - `trust_anchors` - trust anchors against which verification is done.
     /// - `revocation_verifier` - verifies the revocation status of the mdocs.
-    /// - `supported_algorithms` - the algorithms accepted for the issuer and device authentication of the mdocs.
+    /// - `accepted_issuer_algorithms` - the algorithms accepted for the issuer authentication of the mdocs.
+    /// - `accepted_device_algorithms` - the algorithms accepted for the device authentication of the mdocs.
     #[expect(clippy::too_many_arguments, reason = "verification needs all of these inputs")]
     pub async fn verify<C>(
         &self,
@@ -148,7 +147,8 @@ impl DeviceResponse {
         time: &impl Generator<DateTime<Utc>>,
         trust_anchors: &TrustAnchors,
         revocation_verifier: &RevocationVerifier<C>,
-        supported_algorithms: &SupportedAlgorithms,
+        accepted_issuer_algorithms: &[iana::Algorithm],
+        accepted_device_algorithms: &[iana::Algorithm],
     ) -> Result<Vec<DisclosedDocument>>
     where
         C: StatusListClient,
@@ -176,7 +176,8 @@ impl DeviceResponse {
                             time,
                             trust_anchors,
                             revocation_verifier,
-                            supported_algorithms,
+                            accepted_issuer_algorithms,
+                            accepted_device_algorithms,
                         )
                         .await
                         .inspect_err(|error| {
@@ -238,11 +239,11 @@ impl IssuerSigned {
         validity: ValidityRequirement,
         time: &impl Generator<DateTime<Utc>>,
         trust_anchors: &TrustAnchors,
-        algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
     ) -> Result<IssuerSignedVerificationResult> {
         let algorithm = self.issuer_auth.algorithm()?;
-        if !algorithms.contains(&algorithm) {
-            Err(VerificationError::UnsupportedIssuerAlgorithm(algorithm))?;
+        if !accepted_issuer_algorithms.contains(&algorithm) {
+            Err(VerificationError::IssuerAlgorithmNotAccepted(algorithm))?;
         }
         let TaggedBytes(mso) = self.issuer_auth.verify_against_trust_anchors(
             trust_anchors,
@@ -329,14 +330,14 @@ impl Document {
         time: &impl Generator<DateTime<Utc>>,
         trust_anchors: &TrustAnchors,
         revocation_verifier: &RevocationVerifier<C>,
-        supported_algorithms: &SupportedAlgorithms,
+        accepted_issuer_algorithms: &[iana::Algorithm],
+        accepted_device_algorithms: &[iana::Algorithm],
     ) -> Result<DisclosedDocument>
     where
         C: StatusListClient,
     {
-        // Check that the device signature is from a supported algorithm.
-        // Issuer signature algorithms is checked separately when verifying the issuer signed.
-        self.verify_device_signature_alg(supported_algorithms.device_algorithms.as_slice())?;
+        // The issuer signature algorithm is checked when verifying the issuer signed.
+        self.verify_device_signature_alg(accepted_device_algorithms)?;
 
         debug!("verifying document with doc_type: {:?}", &self.doc_type);
         debug!("verify issuer_signed");
@@ -348,7 +349,7 @@ impl Document {
             ValidityRequirement::Valid,
             time,
             trust_anchors,
-            supported_algorithms.issuer_algorithms.as_slice(),
+            accepted_issuer_algorithms,
         )?;
 
         debug!("verifying mso.doc_type matches document doc_type");
@@ -422,14 +423,14 @@ impl Document {
         Ok(disclosed_document)
     }
 
-    fn verify_device_signature_alg(&self, supported_algorithms: &[iana::Algorithm]) -> Result<()> {
+    fn verify_device_signature_alg(&self, accepted_device_algorithms: &[iana::Algorithm]) -> Result<()> {
         let device_signature_alg = match &self.device_signed.device_auth {
             DeviceAuth::DeviceSignature(device_sig) => device_sig.algorithm(),
             DeviceAuth::DeviceMac(device_mac) => device_mac.algorithm(),
         }?;
 
-        if !supported_algorithms.contains(&device_signature_alg) {
-            Err(VerificationError::UnsupportedDeviceAlgorithm(device_signature_alg))?
+        if !accepted_device_algorithms.contains(&device_signature_alg) {
+            Err(VerificationError::DeviceAlgorithmNotAccepted(device_signature_alg))?
         }
         Ok(())
     }
@@ -443,6 +444,9 @@ mod tests {
 
     use chrono::Duration;
     use chrono::Utc;
+    use cose::Cose;
+    use coset::CoseMac0;
+    use coset::CoseSign1;
     use crypto::examples::Examples;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -537,7 +541,8 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &ALL_SUPPORTED_ALGORITHMS,
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
             )
             .await
             .unwrap();
@@ -584,7 +589,8 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &ALL_SUPPORTED_ALGORITHMS,
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
             )
             .await
             .expect("verifying DeviceResponse should succeed");
@@ -628,17 +634,15 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &SupportedAlgorithms {
-                    issuer_algorithms: vec_nonempty![iana::Algorithm::ES384],
-                    device_algorithms: vec_nonempty![iana::Algorithm::ES256],
-                },
+                &[iana::Algorithm::ES384],
+                SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
             )
             .await
             .expect_err("an issuer signature with an algorithm that is not accepted should be rejected");
 
         assert_matches!(
             error,
-            Error::Verification(VerificationError::UnsupportedIssuerAlgorithm(iana::Algorithm::ES256))
+            Error::Verification(VerificationError::IssuerAlgorithmNotAccepted(iana::Algorithm::ES256))
         );
     }
 
@@ -656,17 +660,32 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &SupportedAlgorithms {
-                    issuer_algorithms: vec_nonempty![iana::Algorithm::ES256],
-                    device_algorithms: vec_nonempty![iana::Algorithm::ESP256],
-                },
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                &[iana::Algorithm::ESP256],
             )
             .await
             .expect_err("a device signature with an algorithm that is not accepted should be rejected");
 
         assert_matches!(
             error,
-            Error::Verification(VerificationError::UnsupportedDeviceAlgorithm(iana::Algorithm::ES256))
+            Error::Verification(VerificationError::DeviceAlgorithmNotAccepted(iana::Algorithm::ES256))
         );
+    }
+
+    #[test]
+    fn supported_algorithms_are_allowed_and_verifiable_by_cose() {
+        let cose_algorithms = <CoseSign1 as Cose>::ALGORITHMS
+            .iter()
+            .chain(<CoseMac0 as Cose>::ALGORITHMS)
+            .collect_vec();
+
+        for algorithm in SUPPORTED_ISSUER_ALGORITHMS.iter() {
+            assert!(ALLOWED_ISSUER_ALGORITHMS.contains(algorithm), "{algorithm:?}");
+            assert!(<CoseSign1 as Cose>::ALGORITHMS.contains(algorithm), "{algorithm:?}");
+        }
+        for algorithm in SUPPORTED_DEVICE_ALGORITHMS.iter() {
+            assert!(ALLOWED_DEVICE_ALGORITHMS.contains(algorithm), "{algorithm:?}");
+            assert!(cose_algorithms.contains(&algorithm), "{algorithm:?}");
+        }
     }
 }

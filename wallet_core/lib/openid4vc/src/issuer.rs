@@ -1768,7 +1768,6 @@ mod tests {
     use attestation_types::status_claim::StatusClaim;
     use base64::prelude::*;
     use chrono::Timelike;
-    use coset::iana;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use crypto::utils::random_string;
@@ -1783,6 +1782,7 @@ mod tests {
     use jwk_simple::KeyUse;
     use mdoc::MdocStatus;
     use mdoc::verifier::IssuerSignedVerificationResult;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
     use mdoc::verifier::ValidityRequirement;
     use oauth::dpop::Dpop;
     use oauth::errors::ErrorResponse;
@@ -2303,7 +2303,7 @@ mod tests {
             .accept_issuance(
                 NonZeroU8::MIN,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-                &[iana::Algorithm::ES256],
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                 &IssuanceMockRemoteWscd::new(&wptl_ca),
                 &MockTimeGenerator::default(),
             )
@@ -2939,7 +2939,7 @@ mod tests {
                             ValidityRequirement::AllowNotYetValid,
                             &time,
                             &trust_anchors,
-                            &[iana::Algorithm::ES256],
+                            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                         )
                         .expect("issued mdoc should verify correctly");
 

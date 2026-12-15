@@ -908,7 +908,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         key_result: IssuanceKeyResult,
         dpop_nonce: Option<DpopNonce>,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        mdoc_issuer_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
         time: &G,
     ) -> Result<CredentialWithMetadata, WalletIssuanceError>
     where
@@ -1076,7 +1076,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                     let (mdocs, credential_payloads) = credentials.into_issued_mdocs(
                         key_ids_and_public_keys,
                         trust_anchors.issuer_trust_anchors,
-                        mdoc_issuer_algorithms,
+                        accepted_issuer_algorithms,
                     )?;
 
                     (
@@ -1124,7 +1124,7 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        mdoc_issuer_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>
@@ -1192,7 +1192,7 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
                         key_result,
                         dpop_nonce,
                         trust_anchors,
-                        mdoc_issuer_algorithms,
+                        accepted_issuer_algorithms,
                         time,
                     )
                 }),
@@ -1214,7 +1214,7 @@ impl Credentials {
         self,
         key_identifiers_and_public_keys: VecNonEmpty<(String, PublicKey)>,
         issuer_trust_anchors: &TrustAnchors,
-        issuer_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
     ) -> Result<(VecNonEmpty<MdocCopy>, VecNonEmpty<CredentialPayload>), WalletIssuanceError> {
         let Self::MsoMdoc(mdoc_credentials) = self else {
             return Err(WalletIssuanceError::UnexpectedCredentialResponseType {
@@ -1248,8 +1248,13 @@ impl Credentials {
                 }
 
                 // Construct the new mdoc; this also verifies it against the trust anchors.
-                let mdoc = Mdoc::new(issuer_signed, &TimeGenerator, issuer_trust_anchors, issuer_algorithms)
-                    .map_err(WalletIssuanceError::MdocVerification)?;
+                let mdoc = Mdoc::new(
+                    issuer_signed,
+                    &TimeGenerator,
+                    issuer_trust_anchors,
+                    accepted_issuer_algorithms,
+                )
+                .map_err(WalletIssuanceError::MdocVerification)?;
 
                 let issued_credential_payload = CredentialPayload::from_mdoc(mdoc.clone())?;
 
@@ -1501,7 +1506,6 @@ mod tests {
     use base64::prelude::*;
     use chrono::Utc;
     use cose::TypedCose;
-    use coset::iana;
     use crypto::server_keys::KeyPair;
     use crypto::server_keys::generate::Ca;
     use derive_more::Constructor;
@@ -1523,6 +1527,7 @@ mod tests {
     use mdoc::IssuerSigned;
     use mdoc::MdocStatus;
     use mdoc::utils::serialization::TaggedBytes;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
     use mime::APPLICATION_JSON;
     use mockall::predicate::eq;
     use oauth::errors::ErrorResponse;
@@ -3104,7 +3109,7 @@ mod tests {
             .accept_issuance(
                 max_copy_count,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-                &[iana::Algorithm::ES256],
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                 &wscd,
                 &MockTimeGenerator::default(),
             )
@@ -3186,7 +3191,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MIN,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3229,7 +3234,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3327,7 +3332,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &single_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3368,7 +3373,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &duplicate_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3419,7 +3424,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3461,7 +3466,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3503,7 +3508,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3547,7 +3552,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3593,7 +3598,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3639,7 +3644,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3701,7 +3706,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3742,7 +3747,7 @@ mod tests {
                                 issuer_signed,
                                 &MockTimeGenerator::default(),
                                 &trust_anchors,
-                                &[iana::Algorithm::ES256],
+                                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                             )
                             .unwrap(),
                         }
@@ -4082,7 +4087,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4126,7 +4131,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&signer.issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4188,7 +4193,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            &[iana::Algorithm::ES256],
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4290,7 +4295,7 @@ mod tests {
                 .into_issued_mdocs(
                     key_identifiers_and_public_keys,
                     issuer_trust_anchors,
-                    &[iana::Algorithm::ES256],
+                    SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                 )
                 .map(|_| ()),
             (Credentials::SdJwt(_), metadata) => credentials

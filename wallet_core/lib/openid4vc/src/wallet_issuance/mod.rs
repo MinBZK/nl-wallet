@@ -581,7 +581,7 @@ pub trait IssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        mdoc_issuer_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>
