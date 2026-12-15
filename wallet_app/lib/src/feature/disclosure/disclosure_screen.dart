@@ -378,7 +378,7 @@ class DisclosureScreen extends StatelessWidget {
       case DisclosureMissingAttributes():
         return ReportingGroup.disclosureMissingAttributes;
       default:
-        Fimber.d('No ReportingOptions provided for $state');
+        Fimber.d('No ReportingOptions provided for ${state.runtimeType}');
         return <ReportingOption>[];
     }
   }

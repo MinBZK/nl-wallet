@@ -14,7 +14,6 @@ import '../../../../domain/usecase/session/cancel_session_usecase.dart';
 import '../../../../util/extension/core_error_extension.dart';
 
 part 'qr_present_event.dart';
-
 part 'qr_present_state.dart';
 
 class QrPresentBloc extends Bloc<QrPresentEvent, QrPresentState> {
@@ -111,7 +110,7 @@ class QrPresentBloc extends Bloc<QrPresentEvent, QrPresentState> {
   Future<dynamic> close() async {
     unawaited(_bluetoothSubscription?.cancel());
     unawaited(_connectionSubscription?.cancel());
-    Fimber.d('Closing QrPresentBLoC with state: $state');
+    Fimber.d('Closing QrPresentBLoC with state: ${state.runtimeType}');
     switch (state) {
       case QrPresentConnected(deviceRequestReceived: true):
         break; // Navigating to [DisclosureScreen], no need to cancel session.
