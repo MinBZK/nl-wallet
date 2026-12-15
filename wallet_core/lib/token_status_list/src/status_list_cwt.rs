@@ -203,7 +203,7 @@ pub mod verification {
 
             let claims = StatusListTokenClaims::from(claims.0);
             claims
-                .verify(url, time)
+                .verify_subject(url)
                 .map_err(StatusListCwtVerificationError::Claims)?;
 
             Ok(claims)

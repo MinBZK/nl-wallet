@@ -139,7 +139,7 @@ pub mod verification {
             )?;
             let claims = StatusListTokenClaims::from(claims);
             claims
-                .verify(url, time)
+                .verify_subject(url)
                 .map_err(StatusListJwtVerificationError::Claims)?;
 
             Ok(claims)
@@ -208,14 +208,16 @@ pub mod mock {
 #[cfg(all(test, feature = "verification"))]
 mod test {
     use std::assert_matches;
-    use std::ops::Add;
+    use std::ops::Sub;
 
-    use chrono::DateTime;
     use chrono::Days;
+    use chrono::Utc;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use jwt::DEFAULT_VALIDATION;
+    use jwt::error::JwtVerifyError;
     use jwt::error::JwtX5cVerifyError;
+    use jwt::error::ValidationErrorKind;
     use utils::generator::mock::MockTimeGenerator;
 
     use crate::status_list_jwt::mock::mock_status_list_jwt;
@@ -281,16 +283,21 @@ mod test {
             StatusListJwtVerificationError::Claims(StatusListTokenClaimsVerificationError::UnexpectedSubject { .. })
         );
 
-        let err = signed
+        // jsonwebtoken checks `exp` against the system clock, not against the given time.
+        let expired_at = Utc::now().sub(Days::new(1)).timestamp();
+        let (_, _, expired) = mock_status_list_jwt(&keypair, Some(expired_at), Some(SLT_TTL)).await;
+        let err = expired
             .parse_and_verify(
                 &ca.to_trust_anchors(),
                 &expected_claims.sub,
-                &MockTimeGenerator::new(DateTime::from_timestamp(SLT_EXP, 0).unwrap().add(Days::new(1))),
+                &MockTimeGenerator::default(),
             )
             .expect_err("should not verify when jwt is expired");
         assert_matches!(
             err,
-            StatusListJwtVerificationError::Claims(StatusListTokenClaimsVerificationError::Expired)
+            StatusListJwtVerificationError::JwtVerification(JwtX5cVerifyError::JwtVerify(JwtVerifyError::Validation(
+                error
+            ))) if *error.kind() == ValidationErrorKind::ExpiredSignature
         );
 
         signed

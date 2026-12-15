@@ -382,7 +382,8 @@ mod test {
             .unwrap();
         assert_eq!(RevocationStatus::Corrupted, status);
 
-        // Corrupted when the JWT is expired
+        // Corrupted when the token is expired at the given time. A CWT is used, as jsonwebtoken checks the `exp` of a
+        // JWT against the system clock instead.
         let status = verifier
             .verify(
                 &ca.to_trust_anchors(),
@@ -390,7 +391,7 @@ mod test {
                     uri: "https://example.com/statuslists/1".parse().unwrap(),
                     idx: 1,
                 }),
-                StatusListFormat::Jwt,
+                StatusListFormat::Cwt,
                 SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::new(Utc::now().add(Days::new(2))),
             )
@@ -537,32 +538,22 @@ mod test {
         }
     }
 
-    #[rstest]
-    #[case::token_expiry(true)]
-    #[case::signer_expiry(false)]
-    fn test_verify_cached_token_with_each_callers_time(#[case] token_expiry: bool) {
-        let now = Utc::now();
-        let expires = now + TEN_MINUTES;
-        let ca = Ca::generate_mock();
-        let keypair = ca
-            .generate_key_pair(
-                DistinguishedName::create_mock("status list signer"),
-                CertificateConfiguration {
-                    not_after: (!token_expiry).then_some(expires),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-        let (_, _, token) = mock_status_list_jwt(&keypair, token_expiry.then_some(expires.timestamp()), None)
-            .now_or_never()
-            .unwrap();
+    /// Verify a cached token several times, where only the caller's verification time changes: the token is rejected
+    /// after `expires`, and accepted again before it, while the cache's monotonic TTL has not elapsed.
+    fn assert_cached_token_follows_callers_time(
+        ca: &Ca,
+        token: StatusListToken,
+        format: StatusListFormat,
+        now: DateTime<Utc>,
+        expires: DateTime<Utc>,
+    ) {
         let uri: Url = "https://example.com/statuslists/1".parse().unwrap();
         let mut client = MockStatusListClient::new();
         client
             .expect_fetch()
-            .with(eq(uri.clone()), eq(StatusListFormat::Jwt))
+            .with(eq(uri.clone()), eq(format))
             .times(1)
-            .returning(move |_, _| Ok(token.clone().into()));
+            .returning(move |_, _| Ok(token.clone()));
         let verifier = RevocationVerifier::new(
             Arc::new(client),
             10,
@@ -572,7 +563,6 @@ mod test {
         );
         let status_claim = StatusList(StatusListClaim { uri, idx: 1 });
 
-        // Only the caller's verification time changes; the cache's monotonic TTL has not elapsed.
         for (time, expected) in [
             (now, RevocationStatus::Valid),
             (expires + Duration::from_secs(61), RevocationStatus::Corrupted),
@@ -582,7 +572,7 @@ mod test {
                 .verify(
                     &ca.to_trust_anchors(),
                     status_claim.clone(),
-                    StatusListFormat::Jwt,
+                    format,
                     SUPPORTED_SIGN1_ALGORITHMS,
                     &MockTimeGenerator::new(time),
                 )
@@ -590,6 +580,56 @@ mod test {
                 .unwrap();
             assert_eq!(expected, status);
         }
+    }
+
+    /// A CWT is used, as jsonwebtoken checks the `exp` of a JWT against the system clock instead of the caller's time.
+    #[test]
+    fn test_verify_cached_token_expiry_with_each_callers_time() {
+        let now = Utc::now();
+        let expires = now + TEN_MINUTES;
+        let ca = Ca::generate_mock();
+        let keypair = ca
+            .generate_key_pair(
+                DistinguishedName::create_mock("status list signer"),
+                CertificateConfiguration::default(),
+            )
+            .unwrap();
+        let (token, _) = mock_status_list_cwt(&keypair, expires).now_or_never().unwrap();
+
+        assert_cached_token_follows_callers_time(&ca, token.into(), StatusListFormat::Cwt, now, expires);
+    }
+
+    #[rstest]
+    fn test_verify_cached_token_signer_expiry_with_each_callers_time(
+        #[values(StatusListFormat::Jwt, StatusListFormat::Cwt)] format: StatusListFormat,
+    ) {
+        let now = Utc::now();
+        let expires = now + TEN_MINUTES;
+        let ca = Ca::generate_mock();
+        let keypair = ca
+            .generate_key_pair(
+                DistinguishedName::create_mock("status list signer"),
+                CertificateConfiguration {
+                    not_after: Some(expires),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        // A status list CWT requires `exp`, which is set well after the signer expires.
+        let token: StatusListToken = match format {
+            StatusListFormat::Jwt => mock_status_list_jwt(&keypair, None, None)
+                .now_or_never()
+                .unwrap()
+                .2
+                .into(),
+            StatusListFormat::Cwt => mock_status_list_cwt(&keypair, now + Days::new(1))
+                .now_or_never()
+                .unwrap()
+                .0
+                .into(),
+        };
+
+        assert_cached_token_follows_callers_time(&ca, token, format, now, expires);
     }
 
     #[test]
