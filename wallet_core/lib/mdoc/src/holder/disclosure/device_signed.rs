@@ -80,7 +80,7 @@ mod tests {
     use crate::examples::Example;
     use crate::examples::IsoCertTimeGenerator;
     use crate::holder::Mdoc;
-    use crate::verifier::SupportedAlgorithms;
+    use crate::verifier::ALL_SUPPORTED_ALGORITHMS;
 
     #[tokio::test]
     async fn test_mac_device_signed() {
@@ -118,7 +118,7 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &SupportedAlgorithms::default(),
+                &ALL_SUPPORTED_ALGORITHMS,
             )
             .await
             .unwrap();

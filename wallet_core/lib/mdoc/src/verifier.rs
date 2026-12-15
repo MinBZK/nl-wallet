@@ -1,5 +1,7 @@
 //! RP software, for verifying mdoc disclosures, see [`DeviceResponse::verify()`].
 
+use std::sync::LazyLock;
+
 use attestation_types::status_claim::StatusClaim;
 use chrono::DateTime;
 use chrono::Utc;
@@ -101,30 +103,29 @@ pub enum VerificationError {
     UnsupportedDeviceAlgorithm(iana::Algorithm),
 }
 
+/// The COSE algorithms that the caller accepts for the authentication of an mdoc.
+#[derive(Debug, Clone)]
 pub struct SupportedAlgorithms {
+    /// The algorithms accepted for the issuer signature, i.e. the `IssuerAuth`.
     pub issuer_algorithms: VecNonEmpty<iana::Algorithm>,
+    /// The algorithms accepted for the device signature or MAC, i.e. the `DeviceAuth`.
     pub device_algorithms: VecNonEmpty<iana::Algorithm>,
 }
 
-impl Default for SupportedAlgorithms {
-    fn default() -> Self {
-        Self {
-            issuer_algorithms: vec_nonempty![
-                iana::Algorithm::ES256,
-                iana::Algorithm::ESP256,
-                iana::Algorithm::ES384,
-                iana::Algorithm::ESP384
-            ],
-            device_algorithms: vec_nonempty![
-                iana::Algorithm::ES256,
-                iana::Algorithm::ESP256,
-                iana::Algorithm::ES384,
-                iana::Algorithm::ESP384,
-                iana::Algorithm::HMAC_256_256
-            ],
-        }
-    }
-}
+/// All algorithms that this crate can verify.
+pub static ALL_SUPPORTED_ALGORITHMS: LazyLock<SupportedAlgorithms> = LazyLock::new(|| SupportedAlgorithms {
+    issuer_algorithms: vec_nonempty![
+        iana::Algorithm::ES256,
+        iana::Algorithm::ESP256,
+        iana::Algorithm::ES384,
+        iana::Algorithm::ESP384,
+    ],
+    device_algorithms: vec_nonempty![
+        iana::Algorithm::ES256,
+        iana::Algorithm::ESP256,
+        iana::Algorithm::HMAC_256_256,
+    ],
+});
 
 impl DeviceResponse {
     /// Verify a [`DeviceResponse`], returning the verified attributes, grouped per doctype and namespace.
@@ -135,30 +136,10 @@ impl DeviceResponse {
     ///   signed by the holder.
     /// - `time` - a generator of the current time.
     /// - `trust_anchors` - trust anchors against which verification is done.
+    /// - `revocation_verifier` - verifies the revocation status of the mdocs.
+    /// - `supported_algorithms` - the algorithms accepted for the issuer and device authentication of the mdocs.
+    #[expect(clippy::too_many_arguments, reason = "verification needs all of these inputs")]
     pub async fn verify<C>(
-        &self,
-        eph_reader_key: Option<&SecretKey>,
-        session_transcript: &SessionTranscript,
-        time: &impl Generator<DateTime<Utc>>,
-        trust_anchors: &TrustAnchors,
-        revocation_verifier: &RevocationVerifier<C>,
-    ) -> Result<Vec<DisclosedDocument>>
-    where
-        C: StatusListClient,
-    {
-        self.verify_inner(
-            eph_reader_key,
-            session_transcript,
-            time,
-            trust_anchors,
-            revocation_verifier,
-            &SupportedAlgorithms::default(),
-        )
-        .await
-    }
-
-    #[expect(clippy::too_many_arguments, reason = "private function")]
-    async fn verify_inner<C>(
         &self,
         eph_reader_key: Option<&SecretKey>,
         session_transcript: &SessionTranscript,
@@ -454,6 +435,7 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::ops::Add;
     use std::sync::Arc;
 
@@ -553,6 +535,7 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
+                &ALL_SUPPORTED_ALGORITHMS,
             )
             .await
             .unwrap();
@@ -599,6 +582,7 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
+                &ALL_SUPPORTED_ALGORITHMS,
             )
             .await
             .expect("verifying DeviceResponse should succeed");
@@ -607,6 +591,80 @@ mod tests {
         assert_eq!(
             disclosed_document.revocation_status,
             Some(RevocationStatus::Undetermined)
+        );
+    }
+
+    /// Sign a `DeviceResponse` for a mock mdoc. Both its issuer signature and its device signature use ES256.
+    async fn sign_device_response(ca: &Ca) -> (DeviceResponse, SessionTranscript) {
+        let key = MockRemoteEcdsaKey::new("mdoc_key".to_owned(), SigningKey::generate());
+        let partial_mdoc = PartialMdoc::new_mock_with_ca_key_and_status(ca, &key, None);
+        let session_transcript = SessionTranscript::new_mock();
+        let wscd = DisclosureMockRemoteWscd::new(vec![key.clone()]);
+
+        let device_responses = DeviceResponse::sign_multiple_from_partial_mdocs(
+            vec_nonempty![(partial_mdoc, key.identifier.clone())],
+            &session_transcript,
+            &wscd,
+        )
+        .await
+        .expect("signing DeviceResponse from mdoc should succeed");
+
+        (device_responses.into_first(), session_transcript)
+    }
+
+    #[tokio::test]
+    async fn verify_rejects_issuer_algorithm_that_is_not_accepted() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let (device_response, session_transcript) = sign_device_response(&ca).await;
+
+        let error = device_response
+            .verify(
+                None,
+                &session_transcript,
+                &MockTimeGenerator::default(),
+                &ca.to_trust_anchors(),
+                &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
+                    ca.generate_issuer_status_list_mock().unwrap(),
+                ))),
+                &SupportedAlgorithms {
+                    issuer_algorithms: vec_nonempty![iana::Algorithm::ES384],
+                    device_algorithms: vec_nonempty![iana::Algorithm::ES256],
+                },
+            )
+            .await
+            .expect_err("an issuer signature with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::UnsupportedIssuerAlgorithm(iana::Algorithm::ES256))
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_rejects_device_algorithm_that_is_not_accepted() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let (device_response, session_transcript) = sign_device_response(&ca).await;
+
+        let error = device_response
+            .verify(
+                None,
+                &session_transcript,
+                &MockTimeGenerator::default(),
+                &ca.to_trust_anchors(),
+                &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
+                    ca.generate_issuer_status_list_mock().unwrap(),
+                ))),
+                &SupportedAlgorithms {
+                    issuer_algorithms: vec_nonempty![iana::Algorithm::ES256],
+                    device_algorithms: vec_nonempty![iana::Algorithm::ESP256],
+                },
+            )
+            .await
+            .expect_err("a device signature with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::UnsupportedDeviceAlgorithm(iana::Algorithm::ES256))
         );
     }
 }

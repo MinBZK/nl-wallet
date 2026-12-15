@@ -30,6 +30,7 @@ use crate::test;
 use crate::test::DebugCollapseBts;
 use crate::utils::serialization::CborSeq;
 use crate::utils::serialization::TaggedBytes;
+use crate::verifier::ALL_SUPPORTED_ALGORITHMS;
 
 fn create_example_device_response(
     device_request: DeviceRequest,
@@ -109,6 +110,7 @@ async fn do_and_verify_iso_example_disclosure() {
             &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                 ca.generate_issuer_status_list_mock().unwrap(),
             ))),
+            &ALL_SUPPORTED_ALGORITHMS,
         )
         .await
         .unwrap();
@@ -153,6 +155,7 @@ async fn iso_examples_custom_disclosure() {
             &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                 ca.generate_issuer_status_list_mock().unwrap(),
             ))),
+            &ALL_SUPPORTED_ALGORITHMS,
         )
         .await
         .unwrap();

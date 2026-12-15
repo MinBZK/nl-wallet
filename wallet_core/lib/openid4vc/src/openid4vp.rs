@@ -52,6 +52,8 @@ use jwt::nonce::Nonce;
 use mdoc::DeviceResponse;
 use mdoc::SessionTranscript;
 use mdoc::utils::serialization::CborBase64;
+use mdoc::verifier::ALL_SUPPORTED_ALGORITHMS;
+use mdoc::verifier::SupportedAlgorithms;
 use oauth::jose::JwsAlgorithm;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
@@ -96,6 +98,14 @@ const RESPONSE_ENCRYPTION_ALGORITHMS: &[EncryptionAlgorithm] =
     &[EncryptionAlgorithm::A128Gcm, EncryptionAlgorithm::A256Gcm];
 
 pub const REGISTRATION_CERTIFICATE_FORMAT: &str = "registration_cert";
+
+/// The algorithms that a verifier accepts for the authentication of an mdoc: every issuer algorithm that the `mdoc`
+/// crate supports, and only signatures for the device authentication. A MAC needs an ephemeral reader key, which
+/// OpenID4VP does not have.
+static MDOC_ALGORITHMS: LazyLock<SupportedAlgorithms> = LazyLock::new(|| SupportedAlgorithms {
+    issuer_algorithms: ALL_SUPPORTED_ALGORITHMS.issuer_algorithms.clone(),
+    device_algorithms: vec_nonempty![iana::Algorithm::ES256, iana::Algorithm::ESP256],
+});
 
 /// OpenID4VP request uri.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1089,7 +1099,14 @@ impl VpAuthorizationResponse {
         // Verify the cryptographic integrity of each mdoc `DeviceResponse`
         // and obtain a `DisclosedDocuments` for each.
         let disclosed_documents = device_response
-            .verify(None, session_transcript, time, trust_anchors, revocation_verifier)
+            .verify(
+                None,
+                session_transcript,
+                time,
+                trust_anchors,
+                revocation_verifier,
+                &MDOC_ALGORITHMS,
+            )
             .await?;
 
         // Then attempt to convert the disclosed documents to `DisclosedAttestation`s.
