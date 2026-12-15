@@ -16,7 +16,6 @@ use attestation_types::claim_path::SdJwtClaimsPathPointerError;
 use attestation_types::claim_path::TypedClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKindRef;
-use cose::CoseAlgorithmIdentifier;
 use coset::iana;
 use derive_more::AsRef;
 use derive_more::Constructor;
@@ -58,6 +57,7 @@ use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 use wscd::payload::key_attestation::AttackPotentialResistance;
 
+use crate::cose_algorithm::CoseAlgorithmIdentifier;
 use crate::jwe::JweCompressionAlgorithm;
 use crate::jwe::JweEncryptionAlgorithm;
 use crate::jwks::Jwks;
