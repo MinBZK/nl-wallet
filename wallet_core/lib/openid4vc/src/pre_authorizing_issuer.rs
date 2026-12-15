@@ -23,6 +23,7 @@ use crate::issuer::IssuableDocumentError;
 use crate::issuer::IssuanceData;
 use crate::issuer::IssuanceError;
 use crate::issuer::Issuer;
+use crate::issuer::TransactionCodeState;
 use crate::server_state::SessionStore;
 use crate::server_state::SessionStoreError;
 use crate::transaction_code::TransactionCodeParameters;
@@ -98,7 +99,7 @@ where
         let token = self
             .issuer
             .write_auth_code_issued_session(AuthCodeIssued {
-                grant: Grant::PreAuthorizedCode(transaction_code_parameters),
+                grant: Grant::PreAuthorizedCode(transaction_code_parameters.map(TransactionCodeState::new)),
                 credential_ids_and_documents,
             })
             .await
@@ -143,13 +144,13 @@ where
     ) -> Result<CredentialOffer, IssuanceError> {
         let session = self.issuer.get_session::<AuthCodeIssued>(code.clone()).await?;
 
-        let Grant::PreAuthorizedCode(transaction_code_parameters) = &session.session_data().grant else {
+        let Grant::PreAuthorizedCode(tx_code_state) = &session.session_data().grant else {
             return Err(IssuanceError::UnknownSession(code));
         };
 
-        let tx_code = transaction_code_parameters
+        let tx_code = tx_code_state
             .as_ref()
-            .map(|parameters| parameters.to_pre_auth_transaction_code(language));
+            .map(|state| state.parameters.to_pre_auth_transaction_code(language));
         let config_ids = session
             .state
             .data

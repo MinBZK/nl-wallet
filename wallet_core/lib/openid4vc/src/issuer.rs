@@ -125,6 +125,10 @@ use crate::transaction_code::TransactionCodeParameters;
 pub const CREDENTIAL_OFFER_ENDPOINT_PATH: &str = "credential_offer";
 pub const CREDENTIAL_ENDPOINT_PATH: &str = "credential";
 
+/// The maximum number of times the Wallet can send a Token Request with an incorrect `tx_code` before the entire
+/// session is invalidated.
+pub const TRANSACTION_CODE_MAX_ATTEMPTS: u8 = 3;
+
 // Errors are structured as follows in this module: the handler for a token request on the one hand, and the handlers
 // for the other endpoints on the other hand, have specific error types. (There is also a general error type included
 // by both of them for errors that can occur in all endpoints.) The reason for this split in the errors is that per
@@ -337,6 +341,22 @@ pub struct AuthCodeIssued {
     pub credential_ids_and_documents: VecNonEmpty<(CredentialConfigurationId, IssuableDocument)>,
 }
 
+/// Session state for a Pre-Authorized session that includes a Transaction Code.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TransactionCodeState {
+    pub parameters: TransactionCodeParameters,
+    pub attempt_count: u8,
+}
+
+impl TransactionCodeState {
+    pub fn new(parameters: TransactionCodeParameters) -> Self {
+        TransactionCodeState {
+            parameters,
+            attempt_count: 0,
+        }
+    }
+}
+
 /// Values present in the (pushed) Authorization Request that initiated the Authorization Code Flow.
 #[derive(Debug, Clone, PartialEq, Eq, Constructor, Serialize, Deserialize)]
 pub struct AuthRequestValues {
@@ -350,7 +370,7 @@ pub struct AuthRequestValues {
 
 #[derive(Debug, Clone, strum::Display, Serialize, Deserialize)]
 pub enum Grant {
-    PreAuthorizedCode(Option<TransactionCodeParameters>),
+    PreAuthorizedCode(Option<TransactionCodeState>),
     AuthorizationCode(AuthRequestValues),
 }
 
@@ -1068,16 +1088,22 @@ enum ProcessTokenRequestErrorSession {
 
 impl ProcessTokenRequestErrorSession {
     /// Decide if an error that occurred within an [`AuthCodeIssued`] is retryable or not and construct a
-    /// [`ProcessTokenRequestErrorSession`] accordingly. Only a Transaction Code mismatch is retryable, a missing or
-    /// unexpected code is considered an error on the Wallet's part and terminates the session.
+    /// [`ProcessTokenRequestErrorSession`] accordingly. Only a Transaction Code mismatch is retryable (that is unless
+    /// the maximum number of attempts has been reached), a missing or unexpected code is considered an error on the
+    /// Wallet's part and terminates the session.
     ///
     /// A retryable error will also cause the `last_active` timestamp on the session to be updated, which would normally
     /// occur automatically when the state transitions.
     fn new(mut session: Session<AuthCodeIssued>, error: &TokenRequestError) -> Self {
-        match error {
-            // TODO (PVW-6575): Persist number of retries in session.
-            TokenRequestError::TransactionCodeMismatch => {
+        match (error, &mut session.state.data.grant) {
+            // Let the Wallet retry sending the transaction code only if the maximum number of attempts has not yet been
+            // reached. Note that this error can only occur when the grant is Pre-Authorized, but including it in the
+            // match prevents having to write a panic.
+            (TokenRequestError::TransactionCodeMismatch, Grant::PreAuthorizedCode(Some(tx_code_state)))
+                if tx_code_state.attempt_count < TRANSACTION_CODE_MAX_ATTEMPTS - 1 =>
+            {
                 session.state.last_active = Utc::now();
+                tx_code_state.attempt_count += 1;
 
                 ProcessTokenRequestErrorSession::Retryable(session)
             }
@@ -1178,13 +1204,13 @@ impl Grant {
                     return Err(TokenRequestError::UnexpectedTransactionCode);
                 }
             }
-            Grant::PreAuthorizedCode(Some(tx_code_params)) => {
+            Grant::PreAuthorizedCode(Some(tx_code_state)) => {
                 let tx_code = tx_code.ok_or(TokenRequestError::MissingTransactionCode)?;
 
                 // Note that this compares the exact received bytes in `tx_code` against the configured code and does
                 // not perform any sort of Unicode normalization. It is the responsibility of the credential issuer to
                 // choose a Transaction Code whose encoding is unambiguous.
-                if tx_code_params.code() != tx_code {
+                if tx_code_state.parameters.code() != tx_code {
                     return Err(TokenRequestError::TransactionCodeMismatch);
                 }
             }
@@ -2186,27 +2212,27 @@ mod tests {
 
     #[rstest]
     #[case::pre_authorized_correct_tx_code(
-        Grant::PreAuthorizedCode(Some(TransactionCodeParameters::new_mock())),
+        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
         Some("12345"),
         Ok(())
     )]
     #[case::pre_authorized_missing_tx_code(
-        Grant::PreAuthorizedCode(Some(TransactionCodeParameters::new_mock())),
+        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
         None,
         Err(TokenRequestError::MissingTransactionCode)
     )]
     #[case::pre_authorized_tx_code_mismatch(
-        Grant::PreAuthorizedCode(Some(TransactionCodeParameters::new_mock())),
+        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
         Some("54321"),
         Err(TokenRequestError::TransactionCodeMismatch)
     )]
     #[case::pre_authorized_tx_code_too_short(
-        Grant::PreAuthorizedCode(Some(TransactionCodeParameters::new_mock())),
+        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
         Some("1234"),
         Err(TokenRequestError::TransactionCodeMismatch)
     )]
     #[case::pre_authorized_tx_code_too_long(
-        Grant::PreAuthorizedCode(Some(TransactionCodeParameters::new_mock())),
+        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
         Some("123456"),
         Err(TokenRequestError::TransactionCodeMismatch)
     )]
@@ -2600,16 +2626,17 @@ mod tests {
     /// Builds a [`VciTokenRequest`] for a fresh Pre-Authorized session on `Issuer`, along with a `Dpop` proof that
     /// verifies against the issuer's token endpoint.
     async fn mock_token_request_and_dpop(pre_authorizing_issuer: &MockPreAuthorizingIssuer) -> (VciTokenRequest, Dpop) {
-        mock_token_request_and_dpop_with_tx_code(pre_authorizing_issuer, None, None).await
+        let code = mock_pre_authorized_session(pre_authorizing_issuer, None).await;
+
+        mock_token_request_and_dpop_for_code(pre_authorizing_issuer, code, None)
     }
 
-    /// Same as [`mock_token_request_and_dpop`], but adds both an optional [`TransactionCodeParameters`] contained
-    /// within the fresh session and an optional `tx_code` present on the [`VciTokenRequest`].
-    async fn mock_token_request_and_dpop_with_tx_code(
+    /// Creates a fresh Pre-Authorized session on `Issuer`, optionally containing [`TransactionCodeParameters`] and
+    /// returns its Pre-Authorized Code.
+    async fn mock_pre_authorized_session(
         pre_authorizing_issuer: &MockPreAuthorizingIssuer,
         transaction_code_parameters: Option<TransactionCodeParameters>,
-        tx_code: Option<&str>,
-    ) -> (VciTokenRequest, Dpop) {
+    ) -> AuthorizationCode {
         let CredentialOfferContainer::CredentialOffer(credential_offer) = pre_authorizing_issuer
             .new_session(
                 mock_issuable_documents(NonZeroUsize::MIN),
@@ -2622,13 +2649,21 @@ mod tests {
             panic!("generated Credential Offer should be by value");
         };
 
-        let code = credential_offer
+        credential_offer
             .grants
             .unwrap()
             .pre_authorized_code
             .unwrap()
-            .pre_authorized_code;
+            .pre_authorized_code
+    }
 
+    /// Builds a [`VciTokenRequest`] for an existing Pre-Authorized session with an optional `tx_code`, along with a
+    /// fresh `Dpop` proof that verifies against the issuer's token endpoint.
+    fn mock_token_request_and_dpop_for_code(
+        pre_authorizing_issuer: &MockPreAuthorizingIssuer,
+        code: AuthorizationCode,
+        tx_code: Option<&str>,
+    ) -> (VciTokenRequest, Dpop) {
         let token_request = VciTokenRequest::new_pre_authorized(code, tx_code.map(str::to_string));
         let dpop = Dpop::new(
             &SigningKey::generate(),
@@ -2726,90 +2761,170 @@ mod tests {
         assert_matches!(error, TokenRequestError::Wia(WiaError::InvalidChallenge));
     }
 
+    enum ExpectedTokenRequestOutcome {
+        Success,
+        RetryableError {
+            error: TokenRequestError,
+            tx_code_attempt_count: u8,
+        },
+        NonRetryableError(TokenRequestError),
+    }
+
+    fn retryable_tx_code_mismatches(
+        tx_code: &str,
+        count: u8,
+    ) -> impl Iterator<Item = (Option<&str>, ExpectedTokenRequestOutcome)> {
+        (1..=count).map(move |attempt_count| {
+            (
+                Some(tx_code),
+                ExpectedTokenRequestOutcome::RetryableError {
+                    error: TokenRequestError::TransactionCodeMismatch,
+                    tx_code_attempt_count: attempt_count,
+                },
+            )
+        })
+    }
+
     #[rstest]
-    #[case::ok_without_transaction_code(false, None, None, false)]
-    #[case::ok_correct_transaction_code(true, Some("12345"), None, false)]
-    #[case::error_unexpected_transaction_code(
+    #[case::ok_without_tx_code(false, vec![(None, ExpectedTokenRequestOutcome::Success)])]
+    #[case::ok_correct_tx_code(true, vec![(Some("12345"), ExpectedTokenRequestOutcome::Success)])]
+    #[case::error_unexpected_tx_code(
         false,
-        Some("12345"),
-        Some(TokenRequestError::UnexpectedTransactionCode),
-        false
+        vec![(
+            Some("12345"),
+            ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::UnexpectedTransactionCode),
+        )]
     )]
-    #[case::error_missing_transaction_code(true, None, Some(TokenRequestError::MissingTransactionCode), false)]
-    #[case::error_transaction_code_mismatch(
+    #[case::error_missing_tx_code(
         true,
-        Some("54321"),
-        Some(TokenRequestError::TransactionCodeMismatch),
-        true
+        vec![(None, ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::MissingTransactionCode))]
+    )]
+    #[case::error_tx_code_mismatch(true, retryable_tx_code_mismatches("54321", 1).collect())]
+    #[case::ok_tx_code_mismatch_then_correct(
+        true,
+        retryable_tx_code_mismatches("54321", TRANSACTION_CODE_MAX_ATTEMPTS - 1)
+            .chain([(Some("12345"), ExpectedTokenRequestOutcome::Success)])
+            .collect()
+    )]
+    #[case::error_tx_code_max_mismatches(
+        true,
+        retryable_tx_code_mismatches("54321", TRANSACTION_CODE_MAX_ATTEMPTS - 1)
+            .chain([(
+                Some("54321"),
+                ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch),
+            )])
+            .collect()
+    )]
+    #[case::error_tx_code_max_mismatches_then_correct(
+        true,
+        retryable_tx_code_mismatches("54321", TRANSACTION_CODE_MAX_ATTEMPTS - 1)
+            .chain([
+                (
+                    Some("54321"),
+                    ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch),
+                ),
+                (
+                    Some("12345"),
+                    ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::IssuanceError(
+                        IssuanceError::UnexpectedState,
+                    )),
+                ),
+            ])
+            .collect()
+    )]
+    #[case::error_tx_code_mismatch_then_missing(
+        true,
+        retryable_tx_code_mismatches("54321", 1)
+            .chain([(None, ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::MissingTransactionCode))])
+            .collect()
     )]
     #[tokio::test]
     async fn test_pre_authorized_session_process_token_request_tx_code(
         #[case] session_has_transaction_code: bool,
-        #[case] tx_code: Option<&str>,
-        #[case] expected_error: Option<TokenRequestError>,
-        #[case] expect_retryable: bool,
+        #[case] tx_code_attempts: Vec<(Option<&str>, ExpectedTokenRequestOutcome)>,
     ) {
+        // Set up a `PreAuthorizingIssuer` with a single Pre-Authorized session.
         let (issuer, _trust_anchor, issuer_identifier, wptl_ca) = setup_simple_mock_issuer();
         let pre_authorizing_issuer = PreAuthorizingIssuer::new(issuer);
         let issuer = pre_authorizing_issuer.issuer();
-        let (token_request, dpop) = mock_token_request_and_dpop_with_tx_code(
+        let code = mock_pre_authorized_session(
             &pre_authorizing_issuer,
             session_has_transaction_code.then(TransactionCodeParameters::new_mock),
-            tx_code,
         )
         .await;
-        let session_token = SessionToken::from(token_request.code().clone());
+        let session_token = SessionToken::from(code.clone());
 
-        let initial_last_active = issuer
+        // Remember last iteration's `last_active` timestamp.
+        let mut previous_last_active = issuer
             .sessions
             .get(&session_token)
             .await
             .unwrap()
-            .expect("session should be present in storage before processing Token Request")
+            .expect("session should be present in storage before processing the Token Request")
             .last_active;
 
-        let nonce = issuer.generate_nonce().await.unwrap();
-        let wia = MockWiaClient::from_ca(&wptl_ca)
-            .issue_wia(issuer_identifier.to_string(), Some(nonce))
-            .await
-            .unwrap();
+        for (tx_code, expected_outcome) in tx_code_attempts {
+            // For each configured attempt, generate a `VciTokenRequest` and `Dpop`, then have the `Issuer` process this
+            // Token Request.
+            let (token_request, dpop) =
+                mock_token_request_and_dpop_for_code(&pre_authorizing_issuer, code.clone(), tx_code);
 
-        let result = issuer.process_token_request(token_request, dpop, wia).await;
+            let nonce = issuer.generate_nonce().await.unwrap();
+            let wia = MockWiaClient::from_ca(&wptl_ca)
+                .issue_wia(issuer_identifier.to_string(), Some(nonce))
+                .await
+                .unwrap();
 
-        let session = issuer
-            .sessions
-            .get(&session_token)
-            .await
-            .unwrap()
-            .expect("session should be present in storage after processing Token Request");
+            let result = issuer.process_token_request(token_request, dpop, wia).await;
 
-        assert!(session.last_active > initial_last_active);
+            let session = issuer
+                .sessions
+                .get(&session_token)
+                .await
+                .unwrap()
+                .expect("session should be present in storage after processing the Token Request");
 
-        match expected_error {
-            None => {
-                let _token_response = result.expect("processing Token Request should succeed");
+            // Match the result of processing the Token Request with the expected outcome.
+            match expected_outcome {
+                ExpectedTokenRequestOutcome::Success => {
+                    let _token_response = result.expect("processing Token Request should succeed");
 
-                // Check that the session has advanced to the next state.
-                assert_matches!(session.data, IssuanceData::AccessTokenIssued(_));
-            }
-            Some(expected_error) => {
-                let error = result.expect_err("processing Token Request should fail");
+                    assert_matches!(session.data, IssuanceData::AccessTokenIssued(_));
+                }
+                ExpectedTokenRequestOutcome::RetryableError {
+                    error: expected_error,
+                    tx_code_attempt_count: expected_attempt_count,
+                } => {
+                    let error = result.expect_err("processing Token Request should fail");
 
-                assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&expected_error));
+                    assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&expected_error));
 
-                // Check that the session is either in the `AuthCodeIssued` state when the error should be retryable or
-                // in the `Done` state if it is not.
-                if expect_retryable {
-                    assert_matches!(session.data, IssuanceData::AuthCodeIssued(_));
-                } else {
+                    // When the returned error is retryable, check that both `attempt_count` and `last_active` were
+                    // updated on the session.
                     assert_matches!(
-                        session.data,
+                        &session.data,
+                        IssuanceData::AuthCodeIssued(auth_code_issued) if matches!(
+                            &auth_code_issued.grant,
+                            Grant::PreAuthorizedCode(Some(tx_code_state))
+                                if tx_code_state.attempt_count == expected_attempt_count
+                        )
+                    );
+                    assert!(session.last_active > previous_last_active);
+                }
+                ExpectedTokenRequestOutcome::NonRetryableError(expected_error) => {
+                    let error = result.expect_err("processing Token Request should fail");
+
+                    assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&expected_error));
+                    assert_matches!(
+                        &session.data,
                         IssuanceData::Done(Done {
                             session_result: SessionResult::Failed { .. }
                         })
                     );
                 }
             }
+
+            previous_last_active = session.last_active;
         }
     }
 
