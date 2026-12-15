@@ -18,45 +18,56 @@ impl DisclosureType {
         credential_requests: impl IntoIterator<Item = &'a NormalizedCredentialRequest>,
         config: &impl DisclosureTypeConfig,
     ) -> Self {
-        // Consider the disclosure type a login if there is only one credential request...
-        credential_requests
+        // Consider the disclosure type a login if there is only one credential request, which is for a login claim.
+        let is_login = credential_requests
             .into_iter()
             .exactly_one()
-            .ok()
-            .and_then(|request| {
-                match request {
-                    // ...and for mdoc the doc type is one of the known login types, there is only one claim
-                    // requested and that claim is the login path and will not be retained by the verifier...
-                    NormalizedCredentialRequest::MsoMdoc {
-                        doctype_value, claims, ..
-                    } => claims.iter().exactly_one().ok().is_some_and(|attribute_request| {
-                        attribute_request.intent_to_retain == Some(false)
-                            && config
-                                .mdoc_login_path(doctype_value)
-                                .is_some_and(|path| ClaimPath::matches_key_path(&attribute_request.path, path))
-                    }),
-                    // ...or for SD-JWT the VCTs are a subset of the known login types,
-                    // there is only one claim requested and that claim is the login path.
-                    NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } => {
-                        claims.iter().exactly_one().ok().is_some_and(|attribute_request| {
-                            vct_values
-                                .iter()
-                                .map(|vct| config.sd_jwt_login_path(vct))
-                                .collect::<Option<Vec<_>>>()
-                                // Using `any` which means that we could generate a false positive if the configured
-                                // paths are different between the VCTs. Note that whether this is a login flow is in
-                                // this case dependent on the VCT of the response, which we do not know here yet.
-                                .is_some_and(|paths| {
-                                    paths
-                                        .into_iter()
-                                        .any(|path| ClaimPath::matches_key_path(&attribute_request.path, path))
-                                })
-                        })
-                    }
-                }
-                .then_some(DisclosureType::Login)
-            })
-            .unwrap_or(DisclosureType::Regular)
+            .is_ok_and(|request| is_login_request(request, config));
+
+        if is_login { Self::Login } else { Self::Regular }
+    }
+}
+
+fn is_login_request(request: &NormalizedCredentialRequest, config: &impl DisclosureTypeConfig) -> bool {
+    match request {
+        // For mdoc the doc type is one of the known login types, there is only one claim requested,
+        // that claim is the login path and it will not be retained by the verifier.
+        NormalizedCredentialRequest::MsoMdoc {
+            doctype_value, claims, ..
+        } => {
+            let Ok(claim) = claims.iter().exactly_one() else {
+                return false;
+            };
+            if claim.intent_to_retain != Some(false) {
+                return false;
+            }
+            let Some(login_path) = config.mdoc_login_path(doctype_value) else {
+                return false;
+            };
+
+            ClaimPath::matches_key_path(&claim.path, login_path)
+        }
+        // For SD-JWT the VCTs are a subset of the known login types,
+        // there is only one claim requested and that claim is the login path.
+        NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } => {
+            let Ok(claim) = claims.iter().exactly_one() else {
+                return false;
+            };
+            let Some(key_path) = claim.path.key_path() else {
+                return false;
+            };
+            let Some(login_paths) = vct_values
+                .iter()
+                .map(|vct| config.sd_jwt_login_path(vct))
+                .collect::<Option<Vec<_>>>()
+            else {
+                return false;
+            };
+
+            // Using `any` means a false positive is possible if the configured paths differ between the VCTs.
+            // Whether this is a login flow then depends on the VCT of the response, which is not known yet.
+            login_paths.into_iter().any(|path| key_path.iter().copied().eq(path))
+        }
     }
 }
 

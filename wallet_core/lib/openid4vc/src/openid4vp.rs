@@ -1060,7 +1060,9 @@ impl VpAuthorizationResponse {
                 let (id, mut attestations) = disclosed_attestations.remove_entry(credential_request.id()).unwrap();
 
                 for attestation in &mut attestations {
-                    attestation.attributes.prune(credential_request.claim_paths());
+                    attestation
+                        .attributes
+                        .prune(&credential_request.claim_paths().collect_vec());
                 }
 
                 DisclosedAttestations { id, attestations }
@@ -2634,7 +2636,13 @@ mod tests {
         let holder_key = MockRemoteEcdsaKey::new_random("mdoc_key".to_string());
         let partial_mdoc = PartialMdoc::try_new(
             Mdoc::new_mock_with_ca_and_key(&ca, &holder_key).now_or_never().unwrap(),
-            auth_request.credential_requests.as_ref().first().unwrap().claim_paths(),
+            &auth_request
+                .credential_requests
+                .as_ref()
+                .first()
+                .unwrap()
+                .claim_paths()
+                .collect_vec(),
         )
         .unwrap();
 
@@ -2838,7 +2846,13 @@ mod tests {
             Mdoc::new_mock_with_ca_and_key(&ca, &mdoc_holder_key)
                 .now_or_never()
                 .unwrap(),
-            auth_request.credential_requests.as_ref().first().unwrap().claim_paths(),
+            &auth_request
+                .credential_requests
+                .as_ref()
+                .first()
+                .unwrap()
+                .claim_paths()
+                .collect_vec(),
         )
         .unwrap();
 

@@ -62,6 +62,22 @@ impl SdJwtClaimsPathPointer {
         self.components.push(component);
     }
 
+    /// The claim name followed by the keys of all path components, if the pointer selects only by key.
+    pub fn key_path(&self) -> Option<VecNonEmpty<&str>> {
+        let keys = self
+            .components
+            .iter()
+            .map(|component| match component {
+                SdJwtPathComponent::Key(key) => Some(key.as_str()),
+                SdJwtPathComponent::Index(_) | SdJwtPathComponent::All => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+
+        let mut key_path = vec_nonempty![self.claim.as_str()];
+        key_path.extend(keys);
+        Some(key_path)
+    }
+
     /// Convert to a generic claim path.
     pub fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
         let mut path = vec_nonempty![ClaimPath::SelectByKey(self.claim.clone())];
@@ -231,6 +247,16 @@ mod test {
     fn test_sd_jwt_claims_path_pointer_display(#[case] json: Value, #[case] expected: &str) {
         let path: SdJwtClaimsPathPointer = serde_json::from_value(json).unwrap();
         assert_eq!(path.to_string(), expected);
+    }
+
+    #[rstest]
+    #[case::claim(json!(["claim"]), Some(vec!["claim"]))]
+    #[case::keys(json!(["claim", "key", "nested"]), Some(vec!["claim", "key", "nested"]))]
+    #[case::index(json!(["claim", 0, "key"]), None)]
+    #[case::wildcard(json!(["claim", "key", null]), None)]
+    fn test_sd_jwt_claims_path_pointer_key_path(#[case] json: Value, #[case] expected: Option<Vec<&str>>) {
+        let path: SdJwtClaimsPathPointer = serde_json::from_value(json).unwrap();
+        assert_eq!(path.key_path().map(VecNonEmpty::into_inner), expected);
     }
 
     #[test]

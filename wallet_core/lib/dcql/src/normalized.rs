@@ -93,10 +93,10 @@ impl NormalizedCredentialRequest {
         .map(String::as_str)
     }
 
-    pub fn claim_paths(&self) -> impl Iterator<Item = &VecNonEmpty<ClaimPath>> {
+    pub fn claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
         match self {
-            Self::MsoMdoc { claims, .. } => Either::Left(claims.iter().map(|claim| &claim.path)),
-            Self::SdJwt { claims, .. } => Either::Right(claims.iter().map(|claim| &claim.path)),
+            Self::MsoMdoc { claims, .. } => Either::Left(claims.iter().map(|claim| claim.path.clone())),
+            Self::SdJwt { claims, .. } => Either::Right(claims.iter().map(|claim| claim.path.to_vec_nonempty())),
         }
     }
 
@@ -124,7 +124,7 @@ pub struct MdocAttributeRequest {
 /// Request for a single SD-JWT attribute with the given [path].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SdJwtAttributeRequest {
-    pub path: VecNonEmpty<ClaimPath>,
+    pub path: SdJwtClaimsPathPointer,
 }
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
@@ -355,12 +355,10 @@ impl TryFrom<ClaimsQuery> for SdJwtAttributeRequest {
             return Err(UnsupportedDcqlFeatures::IntentToRetainPresent);
         }
 
-        // Normalized requests expose generic claim paths for both credential formats.
         let path =
             SdJwtClaimsPathPointer::try_from(source.path).map_err(UnsupportedDcqlFeatures::InvalidSdJwtClaimPath)?;
-        Ok(Self {
-            path: path.into_vec_nonempty(),
-        })
+
+        Ok(Self { path })
     }
 }
 
@@ -369,7 +367,7 @@ impl From<SdJwtAttributeRequest> for ClaimsQuery {
         Self {
             // Just set the identifier to `None`, as it is only useful for `claim_sets`, which we do not support.
             id: None,
-            path: value.path,
+            path: value.path.into_vec_nonempty(),
             values: vec![],
             intent_to_retain: None,
         }
@@ -378,6 +376,7 @@ impl From<SdJwtAttributeRequest> for ClaimsQuery {
 
 #[cfg(any(test, feature = "test"))]
 pub mod mock {
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use attestation_types::pid_constants::ROOT_PID_ATTESTATION_TYPE;
@@ -718,8 +717,11 @@ pub mod mock {
                         .collect_vec()
                         .try_into()
                         .expect("should have at least one credential type for SD-JWT"),
-                    claims: paths_iter
-                        .map(|path| SdJwtAttributeRequest { path })
+                    claims: paths
+                        .iter()
+                        .map(|path| SdJwtAttributeRequest {
+                            path: SdJwtClaimsPathPointer::from_keys(path),
+                        })
                         .collect_vec()
                         .try_into()
                         .expect("should contain at least one claim"),
@@ -768,6 +770,8 @@ pub mod mock {
 
 #[cfg(test)]
 mod test {
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
+    use attestation_types::claim_path::SdJwtClaimsPathPointerError;
     use rstest::rstest;
     use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
@@ -872,20 +876,26 @@ mod test {
     }
 
     #[rstest]
-    #[case(vec_nonempty![ClaimPath::SelectAll])]
-    #[case(vec_nonempty![ClaimPath::SelectByInteger(0)])]
-    #[case(vec_nonempty![key("rows"), ClaimPath::SelectAll, ClaimPath::SelectByInteger(-1)])]
-    fn sd_jwt_rejects_invalid_claim_path(#[case] path: VecNonEmpty<ClaimPath>) {
+    #[case(vec_nonempty![ClaimPath::SelectAll], false)]
+    #[case(vec_nonempty![ClaimPath::SelectByInteger(0)], false)]
+    #[case(vec_nonempty![key("rows"), ClaimPath::SelectAll, ClaimPath::SelectByInteger(-1)], true)]
+    fn sd_jwt_rejects_invalid_claim_path(#[case] path: VecNonEmpty<ClaimPath>, #[case] negative_index: bool) {
         let query = ClaimsQuery {
             id: None,
-            path,
+            path: path.clone(),
             values: vec![],
             intent_to_retain: None,
         };
-        assert!(matches!(
+        let expected = if negative_index {
+            SdJwtClaimsPathPointerError::NegativeArrayIndex(path)
+        } else {
+            SdJwtClaimsPathPointerError::NoLeadingClaimName(path)
+        };
+
+        assert_eq!(
             SdJwtAttributeRequest::try_from(query),
-            Err(UnsupportedDcqlFeatures::InvalidSdJwtClaimPath(_))
-        ));
+            Err(UnsupportedDcqlFeatures::InvalidSdJwtClaimPath(expected))
+        );
     }
 
     fn mdoc_example_query_mutate_first_credential_query<F>(mutate: F) -> Query
@@ -1030,7 +1040,7 @@ mod test {
             vct_values: vec_nonempty!["pid".to_string()],
             aki: vec![],
             claims: vec_nonempty![SdJwtAttributeRequest {
-                path: vec_nonempty![ClaimPath::SelectByKey("family_name".to_string())],
+                path: SdJwtClaimsPathPointer::from_keys(&["family_name"]),
             }],
         }]
         .try_into()

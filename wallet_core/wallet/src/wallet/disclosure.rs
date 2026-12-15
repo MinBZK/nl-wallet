@@ -698,9 +698,10 @@ where
         request: &NormalizedCredentialRequest,
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
+        let claim_paths = request.claim_paths().collect_vec();
         let non_requested_claims = sd_jwt
             .as_ref()
-            .unrequested_plain_claims(request.claim_paths())
+            .unrequested_plain_claims(claim_paths.iter())
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
         if !non_requested_claims.is_empty() {
             Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(
@@ -1189,7 +1190,12 @@ mod tests {
         let (stored_attestation, _) = example_pid_stored_attestation_copy(requested_format);
         let disclosable_attestation = DisclosableAttestation::try_new(
             stored_attestation,
-            credential_requests.as_ref().first().unwrap().claim_paths(),
+            &credential_requests
+                .as_ref()
+                .first()
+                .unwrap()
+                .claim_paths()
+                .collect_vec(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -3169,9 +3175,10 @@ mod tests {
             &[&[PID_ADDRESS_GROUP]],
         )]);
         let request = &requests.as_ref()[0];
-        assert!(copy.matches_requested_attributes(request.claim_paths()));
+        let claim_paths = request.claim_paths().collect_vec();
+        assert!(copy.matches_requested_attributes(&claim_paths));
 
-        let candidate = DisclosableAttestation::try_new(copy, request.claim_paths(), &EmptyPresentationConfig).unwrap();
+        let candidate = DisclosableAttestation::try_new(copy, &claim_paths, &EmptyPresentationConfig).unwrap();
         assert_eq!(candidate.presentation().attributes.len(), expected.flattened().len());
         let PartialAttestation::SdJwt(presentation) = candidate.into_partial_attestation().data else {
             panic!("expected an SD-JWT presentation");
@@ -3232,7 +3239,7 @@ mod tests {
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let presentation = disclose_claims(credential, request.claim_paths());
+        let presentation = disclose_claims(credential, &request.claim_paths().collect_vec());
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
@@ -3571,12 +3578,6 @@ mod tests {
     #[case::sdjwt_same_name_under_another_claim(
         Format::SdJwt, PID_ATTESTATION_TYPE, ClaimPath::select_by_keys(&["account", PID_RECOVERY_CODE]), false,
     )]
-    #[case::sdjwt_root_wildcard(
-        Format::SdJwt,
-        PID_ATTESTATION_TYPE,
-        vec_nonempty![ClaimPath::SelectAll],
-        false,
-    )]
     #[case::sdjwt_not_reco(
         Format::SdJwt,
         PID_ATTESTATION_TYPE,
@@ -3611,7 +3612,9 @@ mod tests {
                 id: "identifier".try_into().unwrap(),
                 vct_values: vec_nonempty![credential_type.to_owned()],
                 aki: vec![],
-                claims: vec_nonempty![SdJwtAttributeRequest { path }],
+                claims: vec_nonempty![SdJwtAttributeRequest {
+                    path: SdJwtClaimsPathPointer::try_from(path).unwrap(),
+                }],
             },
         };
 

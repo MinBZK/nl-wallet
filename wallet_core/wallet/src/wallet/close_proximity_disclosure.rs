@@ -2704,7 +2704,12 @@ mod tests {
         );
         let disclosable_attestation = DisclosableAttestation::try_new(
             pid,
-            credential_requests.as_ref().first().unwrap().claim_paths(),
+            &credential_requests
+                .as_ref()
+                .first()
+                .unwrap()
+                .claim_paths()
+                .collect_vec(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -2784,7 +2789,12 @@ mod tests {
     ) -> VpDisclosableAttestation {
         DisclosableAttestation::try_new(
             stored_attestation_copy,
-            credential_requests.as_ref().first().unwrap().claim_paths(),
+            &credential_requests
+                .as_ref()
+                .first()
+                .unwrap()
+                .claim_paths()
+                .collect_vec(),
             &EmptyPresentationConfig,
         )
         .unwrap()
