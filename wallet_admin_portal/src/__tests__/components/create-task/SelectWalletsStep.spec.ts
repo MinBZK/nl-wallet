@@ -84,7 +84,7 @@ describe('SelectWalletsStep', () => {
     expect(findWallet).toHaveBeenCalledWith('1920-HYS1-2020-11')
     expect(wrapper.text()).toContain('Wallet gevonden')
     expect(wrapper.text()).toContain('1920-HYS1-2020-11')
-    expect(wrapper.text()).toContain('Status: Actief')
+    expect(wrapper.text()).toContain('Status: Wallet kan worden ingetrokken')
   })
 
   it('shows the status of a revoked wallet', async () => {
@@ -93,7 +93,7 @@ describe('SelectWalletsStep', () => {
 
     await search(wrapper, WALLET.id)
 
-    expect(wrapper.text()).toContain('Status: Ingetrokken')
+    expect(wrapper.text()).toContain('Status: Wallet is al ingetrokken')
   })
 
   it('does not search for an empty query', async () => {
@@ -112,7 +112,7 @@ describe('SelectWalletsStep', () => {
     await search(wrapper, '1920-HYS1-2020-10')
 
     const input = wrapper.get('input[type="text"]')
-    expect(wrapper.get('.error').text()).toContain('Geen wallet gevonden')
+    expect(wrapper.get('.error').text()).toContain('Wallet is niet gevonden')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('aria-describedby')).toBe(wrapper.get('.error').attributes('id'))
     expect(input.attributes('aria-describedby')).toBeTruthy()
@@ -126,7 +126,7 @@ describe('SelectWalletsStep', () => {
     await search(wrapper, WALLET.id)
 
     expect(wrapper.get('.error').text()).toContain('Zoeken is mislukt')
-    expect(wrapper.text()).not.toContain('Geen wallet gevonden')
+    expect(wrapper.text()).not.toContain('Wallet is niet gevonden')
   })
 
   it('ignores a found wallet when the query changed during the search', async () => {
@@ -212,7 +212,7 @@ describe('SelectWalletsStep', () => {
 
     expect(wrapper.text()).toContain('Wallet gevonden')
     expect(wrapper.text()).toContain(REVOKED_WALLET.id)
-    expect(wrapper.text()).toContain('Status: Ingetrokken')
+    expect(wrapper.text()).toContain('Status: Wallet is al ingetrokken')
     expect(buttonByText(wrapper, 'Kies deze wallet')).toBeUndefined()
   })
 

@@ -1,7 +1,7 @@
 <template>
   <ItemRow
     :title="recoveryCode.code"
-    :warning="showWarning ? 'Status: onbekend' : undefined"
+    :warning="showWarning ? 'Status: Gebruiker is niet gevonden' : undefined"
     :lines="lines"
     :action-label="actionLabel"
     @action="emit('action')"
@@ -14,8 +14,8 @@ import ItemRow from './ItemRow.vue'
 import type { RecoveryCode, RecoveryCodeStatus } from '@/types/recovery-code.ts'
 
 const STATUS_LABELS: Record<Exclude<RecoveryCodeStatus, 'notKnown'>, string> = {
-  allowed: 'Actief',
-  denied: 'Geblokkeerd in de deny list',
+  allowed: 'Gebruiker kan worden geblokkeerd',
+  denied: 'Gebruiker is al geblokkeerd',
 }
 
 const props = defineProps<{
@@ -38,9 +38,9 @@ const lines = computed(() => {
   if (status === 'denied') return [statusLine]
   return [
     statusLine,
-    `Actieve Wallet-ID's: ${activeWalletCount}`,
-    `Wallet-ID's die niet actief zijn: ${inactiveWalletCount}`,
-    `Totaal aantal Wallet-ID's: ${activeWalletCount + inactiveWalletCount}`,
+    `Nog in te trekken wallets: ${activeWalletCount}`,
+    `Al ingetrokken wallets: ${inactiveWalletCount}`,
+    `Totaal aantal wallets: ${activeWalletCount + inactiveWalletCount}`,
   ]
 })
 </script>
