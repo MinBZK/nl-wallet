@@ -395,7 +395,6 @@ mod tests {
     #[case::at_expiry(Some(0))]
     #[case::one_second_after_expiry(Some(-1))]
     #[case::just_inside_leeway(Some(-59))]
-    #[case::at_leeway_boundary(Some(-60))]
     #[tokio::test]
     async fn verify_wrprc_cwt_accepts_payload_that_is_not_expired(#[case] seconds: Option<i64>) {
         let claims = ToyClaims {
@@ -409,7 +408,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case::just_outside_leeway(-61)]
+    #[case::at_leeway_boundary(-60)]
     #[case::well_outside_leeway(-120)]
     #[tokio::test]
     async fn verify_wrprc_cwt_rejects_expired_payload(#[case] seconds: i64) {

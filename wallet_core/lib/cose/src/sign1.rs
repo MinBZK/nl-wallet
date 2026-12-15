@@ -346,13 +346,13 @@ impl<T, P, U> UnverifiedCose<CoseSign1, T, P, U> {
 fn verify_validity(claims: &impl Validity, time: DateTime<Utc>) -> Result<(), CoseError> {
     if claims
         .expiration()
-        .is_some_and(|expiration| expiration < time - VALIDITY_LEEWAY)
+        .is_some_and(|expiration| expiration + VALIDITY_LEEWAY <= time)
     {
         return Err(CoseError::Expired);
     }
     if claims
         .not_before()
-        .is_some_and(|not_before| not_before > time + VALIDITY_LEEWAY)
+        .is_some_and(|not_before| time < not_before - VALIDITY_LEEWAY)
     {
         return Err(CoseError::NotYetValid);
     }
@@ -473,7 +473,7 @@ mod tests {
     #[rstest]
     #[case::absent(None)]
     #[case::in_the_future(Some(60))]
-    #[case::at_leeway_boundary(Some(-60))]
+    #[case::just_inside_leeway(Some(-59))]
     #[tokio::test]
     async fn verify_against_trust_anchors_accepts_cwt_that_is_not_expired(#[case] seconds: Option<i64>) {
         let time = whole_second_time();
@@ -488,7 +488,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case::just_outside_leeway(-61)]
+    #[case::at_leeway_boundary(-60)]
     #[case::well_outside_leeway(-120)]
     #[tokio::test]
     async fn verify_against_trust_anchors_rejects_expired_cwt(#[case] seconds: i64) {
