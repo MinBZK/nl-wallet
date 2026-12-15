@@ -59,9 +59,12 @@ const reviewableTask: TaskResponse = {
   taskParameters: {},
 }
 
-/** Stubs fetch to answer each `view` list with the given tasks and any other request with [other]. */
 const CSRF_TOKEN = 'csrf-token'
 
+/**
+ * Stubs successful fetches with `CSRF_TOKEN` for token requests, `lists[view] ?? []`
+ * for task lists, and `other` for all remaining requests.
+ */
 function stubFetch(
   lists: Partial<Record<'open' | 'history' | 'reviewable', TaskResponse[]>>,
   other?: TaskResponse,
