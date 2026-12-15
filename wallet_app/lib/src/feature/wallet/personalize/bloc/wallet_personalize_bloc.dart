@@ -73,7 +73,7 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
       onSuccess: (_) => emit(const WalletPersonalizeDigidVerified()),
       onError: (error) {
         switch (error) {
-          case DeniedPidIssuanceError():
+          case AuthorizationDeniedError():
             add(WalletPersonalizeLoginWithDigidFailed(cancelledByUser: true, error: error));
           case RedirectUriError():
             // Currently seeing 'accessDenied/loginRequired' when pressing cancel in the digid connector. Verify on prod. (PVW-2352)

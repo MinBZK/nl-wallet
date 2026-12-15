@@ -69,7 +69,7 @@ class RenewPidBloc extends Bloc<RenewPidEvent, RenewPidState> {
     switch (error) {
       case WrongIdentityError():
         emit(const RenewPidDigidMismatch());
-      case DeniedPidIssuanceError():
+      case AuthorizationDeniedError():
         emit(const RenewPidDigidLoginCancelled());
       case RedirectUriError():
         if ([RedirectError.accessDenied, RedirectError.loginRequired].contains(error.redirectError)) {

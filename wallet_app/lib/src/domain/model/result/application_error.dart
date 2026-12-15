@@ -124,8 +124,8 @@ class WrongIdentityError extends ApplicationError {
   const WrongIdentityError({required super.sourceError});
 }
 
-class DeniedPidIssuanceError extends ApplicationError {
-  const DeniedPidIssuanceError({required super.sourceError});
+class AuthorizationDeniedError extends ApplicationError {
+  const AuthorizationDeniedError({required super.sourceError});
 }
 
 class RelyingPartyError extends ApplicationError {
