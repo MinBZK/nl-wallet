@@ -157,7 +157,7 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
-  Future<Organization> crateApiFullContinueIssuance({required String uri}) async {
+  Future<Organization> crateApiFullContinueIssuanceWithRedirectUri({required String uri}) async {
     if (uri.contains('mock') && _issuanceManager.hasActiveIssuanceSession) {
       return _issuanceManager.sessionAttestations!.first.issuer;
     }

@@ -6,6 +6,6 @@ enum IssuanceType {
   /// Start issuance via OpenID4VCI offer. Calls `core.startIssuanceFromOffer()`.
   credentialOffer,
 
-  /// Resume issuance after external authorization. Calls `core.continueIssuance()`.
+  /// Resume issuance after external authorization. Calls `core.continueIssuanceWithRedirectUri()`.
   authorizationCallback,
 }

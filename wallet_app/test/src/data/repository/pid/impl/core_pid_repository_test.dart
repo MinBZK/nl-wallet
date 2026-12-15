@@ -49,11 +49,11 @@ void main() {
 
   test('should propagate continue pid issuance to the core', () async {
     const mockContinueUri = 'mock_continue_issuance_url';
-    when(core.continueIssuance(mockContinueUri)).thenAnswer((_) async => CoreMockData.organization);
+    when(core.continueIssuanceWithRedirectUri(mockContinueUri)).thenAnswer((_) async => CoreMockData.organization);
 
     await pidRepository.continuePidIssuance(mockContinueUri);
 
-    verify(core.continueIssuance(mockContinueUri));
+    verify(core.continueIssuanceWithRedirectUri(mockContinueUri));
   });
 
   test('should map the issued attestations to attributes on issue pid for review', () async {

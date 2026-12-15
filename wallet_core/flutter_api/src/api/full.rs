@@ -396,7 +396,7 @@ pub async fn start_issuance_from_offer(offer_uri: String, ui_language: String) -
 }
 
 #[flutter_api_error]
-pub async fn continue_issuance(uri: String) -> anyhow::Result<Organization> {
+pub async fn continue_issuance_with_redirect_uri(uri: String) -> anyhow::Result<Organization> {
     let url = Url::parse(&uri)?;
 
     let mut wallet = wallet().write().await;

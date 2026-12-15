@@ -91,7 +91,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
 
   @override
   Future<Organization> continueIssuance(String uri) async {
-    final issuer = await _walletCore.continueIssuance(uri);
+    final issuer = await _walletCore.continueIssuanceWithRedirectUri(uri);
     return _relyingPartyMapper.map(issuer);
   }
 

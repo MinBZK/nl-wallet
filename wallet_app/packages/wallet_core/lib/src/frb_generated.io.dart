@@ -2760,14 +2760,17 @@ class WalletCoreWire implements BaseWire {
             )
           >();
 
-  void wire__crate__api__full__continue_issuance(
+  void wire__crate__api__full__continue_issuance_with_redirect_uri(
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,
   ) {
-    return _wire__crate__api__full__continue_issuance(port_, uri);
+    return _wire__crate__api__full__continue_issuance_with_redirect_uri(
+      port_,
+      uri,
+    );
   }
 
-  late final _wire__crate__api__full__continue_issuancePtr =
+  late final _wire__crate__api__full__continue_issuance_with_redirect_uriPtr =
       _lookup<
         ffi.NativeFunction<
           ffi.Void Function(
@@ -2775,9 +2778,12 @@ class WalletCoreWire implements BaseWire {
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
-      >('frbgen_wallet_core_wire__crate__api__full__continue_issuance');
-  late final _wire__crate__api__full__continue_issuance = _wire__crate__api__full__continue_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+      >(
+        'frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_uri',
+      );
+  late final _wire__crate__api__full__continue_issuance_with_redirect_uri =
+      _wire__crate__api__full__continue_issuance_with_redirect_uriPtr
+          .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
   void wire__crate__api__full__continue_pin_recovery(
     int port_,

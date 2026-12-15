@@ -705,8 +705,8 @@ void frbgen_wallet_core_wire__crate__api__full__continue_disclosure_based_issuan
                                                                                    struct wire_cst_list_prim_u_8_strict *pin,
                                                                                    struct wire_cst_list_prim_u_8_strict *ui_language);
 
-void frbgen_wallet_core_wire__crate__api__full__continue_issuance(int64_t port_,
-                                                                  struct wire_cst_list_prim_u_8_strict *uri);
+void frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_uri(int64_t port_,
+                                                                                    struct wire_cst_list_prim_u_8_strict *uri);
 
 void frbgen_wallet_core_wire__crate__api__full__continue_pin_recovery(int64_t port_,
                                                                       struct wire_cst_list_prim_u_8_strict *uri);
@@ -941,7 +941,7 @@ static int64_t dummy_method_to_enforce_bundling(void) {
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_change_pin);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_close_proximity_disclosure);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_disclosure_based_issuance);
-    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_issuance);
+    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_uri);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__continue_pin_recovery);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__create_pid_issuance_redirect_uri);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_wire__crate__api__full__create_pid_renewal_redirect_uri);

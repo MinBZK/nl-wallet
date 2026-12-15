@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -765685813;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1230835875;
 
 // Section: executor
 
@@ -584,13 +584,13 @@ fn wire__crate__api__full__continue_disclosure_based_issuance_impl(
         },
     )
 }
-fn wire__crate__api__full__continue_issuance_impl(
+fn wire__crate__api__full__continue_issuance_with_redirect_uri_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     uri: impl CstDecode<String>,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "continue_issuance",
+            debug_name: "continue_issuance_with_redirect_uri",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -599,7 +599,7 @@ fn wire__crate__api__full__continue_issuance_impl(
             move |context| async move {
                 transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
-                        let output_ok = crate::api::full::continue_issuance(api_uri).await?;
+                        let output_ok = crate::api::full::continue_issuance_with_redirect_uri(api_uri).await?;
                         Ok(output_ok)
                     })()
                     .await,
@@ -7600,11 +7600,11 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__continue_issuance(
+    pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_uri(
         port_: i64,
         uri: *mut wire_cst_list_prim_u_8_strict,
     ) {
-        wire__crate__api__full__continue_issuance_impl(port_, uri)
+        wire__crate__api__full__continue_issuance_with_redirect_uri_impl(port_, uri)
     }
 
     #[unsafe(no_mangle)]
