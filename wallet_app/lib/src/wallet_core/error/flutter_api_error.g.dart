@@ -33,7 +33,7 @@ const _$FlutterApiErrorTypeEnumMap = {
   FlutterApiErrorType.issuer: 'Issuer',
   FlutterApiErrorType.verifier: 'Verifier',
   FlutterApiErrorType.wrongIdentity: 'WrongIdentity',
-  FlutterApiErrorType.deniedPidIssuance: 'DeniedPidIssuance',
+  FlutterApiErrorType.authorizationDenied: 'AuthorizationDenied',
   FlutterApiErrorType.revoked: 'Revoked',
   FlutterApiErrorType.preAuthorizedCodeExpired: 'PreAuthorizedCodeExpired',
 };

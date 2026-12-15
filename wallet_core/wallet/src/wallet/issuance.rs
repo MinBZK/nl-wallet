@@ -1448,17 +1448,22 @@ mod tests {
         assert_eq!(issuance_session.pid_purpose(), pid_purpose);
     }
 
+    #[rstest]
     #[tokio::test]
-    async fn test_continue_issuance_user_cancelled() {
+    async fn test_continue_issuance_user_cancelled(
+        #[values(None, Some(PidIssuancePurpose::Enrollment), Some(PidIssuancePurpose::Renewal))] pid_purpose: Option<
+            PidIssuancePurpose,
+        >,
+    ) {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
         let mut authorization_session = MockAuthorizationSession::new();
         authorization_session
             .expect_start_issuance_sync()
             .return_once(|| Err(WalletIssuanceError::OAuth(OAuthError::Denied)));
-        wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
-            purpose: PidIssuancePurpose::Enrollment,
-            session_state: SessionState::AuthorizationStarted { authorization_session },
-        }));
+        wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
+            pid_purpose,
+            SessionState::AuthorizationStarted { authorization_session },
+        )));
         wallet
             .mut_storage()
             .expect_delete_data::<PersistedIssuanceSessionData<MockAuthorizationSessionData>>()
@@ -1468,7 +1473,7 @@ mod tests {
         let error = wallet
             .continue_issuance(denied_redirect)
             .await
-            .expect_err("Continuing PID issuance should have resulted in error");
+            .expect_err("Continuing issuance should have resulted in error");
 
         assert_matches!(error, IssuanceError::AuthorizationDenied);
     }

@@ -200,18 +200,18 @@ void main() {
     });
   });
 
-  group('DeniedPidIssuanceError', () {
+  group('AuthorizationDeniedError', () {
     test('should match props', () {
       expect(
-        DeniedPidIssuanceError(sourceError: sourceError),
-        DeniedPidIssuanceError(sourceError: sourceError),
+        AuthorizationDeniedError(sourceError: sourceError),
+        AuthorizationDeniedError(sourceError: sourceError),
       );
     });
 
     test('should not match props', () {
       expect(
-        DeniedPidIssuanceError(sourceError: sourceError),
-        isNot(DeniedPidIssuanceError(sourceError: sourceError2)),
+        AuthorizationDeniedError(sourceError: sourceError),
+        isNot(AuthorizationDeniedError(sourceError: sourceError2)),
       );
     });
   });

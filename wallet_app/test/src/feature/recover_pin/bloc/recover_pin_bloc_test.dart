@@ -517,11 +517,11 @@ void main() {
   );
 
   blocTest<RecoverPinBloc, RecoverPinState>(
-    'should emit RecoverPinDigidLoginCancelled when a DeniedPidIssuanceError is received',
+    'should emit RecoverPinDigidLoginCancelled when an AuthorizationDeniedError is received',
     build: () {
       when(
         continuePinRecoveryUseCase.invoke(any),
-      ).thenAnswer((_) async => const Result.error(DeniedPidIssuanceError(sourceError: 'test')));
+      ).thenAnswer((_) async => const Result.error(AuthorizationDeniedError(sourceError: 'test')));
       when(cancelPinRecoveryUseCase.invoke()).thenAnswer((_) async => const Result<void>.success(null));
       return RecoverPinBloc(
         createPinRecoveryRedirectUriUseCase,

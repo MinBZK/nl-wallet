@@ -32,7 +32,7 @@ extension CoreErrorExtension on CoreError {
       CoreCloseProximityDisconnectedError() => CloseProximityDisconnectedError(sourceError: error),
       CoreRelyingPartyError() => _mapRelyingPartyError(error),
       CoreWrongIdentityError() => WrongIdentityError(sourceError: error),
-      CoreDeniedPidIssuanceError() => DeniedPidIssuanceError(sourceError: error),
+      CoreAuthorizationDeniedError() => AuthorizationDeniedError(sourceError: error),
       CoreStateError() => _handleStateError(error),
       CoreAccountRevokedError() => AccountRevokedError(
         sourceError: error,

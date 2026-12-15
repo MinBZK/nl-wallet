@@ -395,10 +395,10 @@ void main() {
   );
 
   blocTest(
-    'ltc1 should emit WalletPersonalizeDigidCancelled when a DeniedPidIssuanceError is received',
+    'ltc1 should emit WalletPersonalizeDigidCancelled when an AuthorizationDeniedError is received',
     setUp: () {
       when(mockContinuePidIssuanceUseCase.invoke('auth_url')).thenAnswer(
-        (_) async => const Result.error(DeniedPidIssuanceError(sourceError: 'test')),
+        (_) async => const Result.error(AuthorizationDeniedError(sourceError: 'test')),
       );
     },
     build: () => WalletPersonalizeBloc(

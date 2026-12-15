@@ -43,8 +43,8 @@ enum FlutterApiErrorType {
   verifier,
   @JsonValue('WrongIdentity')
   wrongIdentity,
-  @JsonValue('DeniedPidIssuance')
-  deniedPidIssuance,
+  @JsonValue('AuthorizationDenied')
+  authorizationDenied,
   @JsonValue('Revoked')
   revoked,
   @JsonValue('PreAuthorizedCodeExpired')

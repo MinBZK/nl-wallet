@@ -352,11 +352,11 @@ void main() {
   );
 
   blocTest<RenewPidBloc, RenewPidState>(
-    'ltc66 should emit RenewPidDigidLoginCancelled when a DeniedPidIssuanceError is received',
+    'ltc66 should emit RenewPidDigidLoginCancelled when an AuthorizationDeniedError is received',
     build: () {
       when(
         continuePidIssuanceUseCase.invoke(any),
-      ).thenAnswer((_) async => const Result.error(DeniedPidIssuanceError(sourceError: 'test')));
+      ).thenAnswer((_) async => const Result.error(AuthorizationDeniedError(sourceError: 'test')));
       when(cancelActiveSessionUseCase.invoke()).thenAnswer((_) async => const Result.success(null));
       return RenewPidBloc(
         getPidRenewalUrlUseCase,
