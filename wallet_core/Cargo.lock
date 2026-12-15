@@ -6095,6 +6095,7 @@ dependencies = [
  "openid4vc_server",
  "serde",
  "serde_qs",
+ "serde_with",
  "server_utils",
  "status_lists",
  "thiserror 2.0.17",
