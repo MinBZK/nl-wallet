@@ -15,6 +15,7 @@ use clap::Parser;
 use clap::Subcommand;
 use clap::ValueEnum;
 use clio::CachedInput;
+use cose::cbor_serialize;
 use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::KeyPair;
 use crypto::server_keys::generate;
@@ -645,11 +646,9 @@ async fn sign_registration_certificate(
             )
         }
         RegistrationCertificateFormat::Cwt => {
-            Ok(
-                SignedWrprcCwt::sign_with_iat(&payload, signing_key_pair, &TimeGenerator)
-                    .await?
-                    .to_vec()?,
-            )
+            let signed = SignedWrprcCwt::sign_with_iat(&payload, signing_key_pair, &TimeGenerator).await?;
+
+            Ok(cbor_serialize(&signed)?)
         }
     }
 }

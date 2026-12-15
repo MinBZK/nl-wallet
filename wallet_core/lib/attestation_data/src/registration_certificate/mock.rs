@@ -1,5 +1,6 @@
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
+use cose::cbor_serialize;
 use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;
@@ -275,12 +276,12 @@ impl MockRegistrationCertificateAuthority {
 
     pub fn sign_cwt(&self, payload: &RegistrationCertificateFixture) -> Vec<u8> {
         let signing_key_pair = self.ca.generate_issuer_mock().unwrap();
-        SignedWrprcCwt::sign_with_iat(payload, &signing_key_pair, &TimeGenerator)
+        let signed = SignedWrprcCwt::sign_with_iat(payload, &signing_key_pair, &TimeGenerator)
             .now_or_never()
             .unwrap()
-            .unwrap()
-            .to_vec()
-            .unwrap()
+            .unwrap();
+
+        cbor_serialize(&signed).unwrap()
     }
 
     pub fn sign_status_list(&self, status_list: StatusList) -> StatusListJwt {

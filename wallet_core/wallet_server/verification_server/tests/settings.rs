@@ -9,6 +9,7 @@ use attestation_data::registration_certificate::mock::STATUS_LIST_URI;
 use attestation_data::x509::RelyingParty;
 use chrono::Duration;
 use chrono::Utc;
+use cose::cbor_serialize;
 use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::KeyPair;
 use crypto::server_keys::generate::Ca;
@@ -81,10 +82,10 @@ fn registration_certificate(
         .to_string()
         .into_bytes(),
         RegistrationCertificateFormat::Cwt => {
-            futures::executor::block_on(SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator))
-                .unwrap()
-                .to_vec()
-                .unwrap()
+            let signed =
+                futures::executor::block_on(SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator)).unwrap();
+
+            cbor_serialize(&signed).unwrap()
         }
     }
 }

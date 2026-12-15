@@ -5,7 +5,9 @@ use base64::engine::general_purpose::URL_SAFE_PAD_INDIFFERENT;
 use base64::prelude::*;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CborError;
 use cose::CoseError;
+use cose::cbor_serialize;
 use cose::wrprc::UnverifiedWrprcCwt;
 use cose::wrprc::WrprcCwtError;
 use crypto::trust_anchor::TrustAnchors;
@@ -114,7 +116,7 @@ impl TryFrom<String> for RegistrationCertificateEnvelope {
 }
 
 impl TryFrom<&RegistrationCertificateEnvelope> for String {
-    type Error = WrprcCwtError;
+    type Error = CborError;
 
     fn try_from(envelope: &RegistrationCertificateEnvelope) -> Result<Self, Self::Error> {
         Ok(BASE64_URL_SAFE_NO_PAD.encode(envelope.to_vec()?))
@@ -126,10 +128,10 @@ impl RegistrationCertificateEnvelope {
         Ok(Self::Jwt(str::from_utf8(bytes)?.parse()?))
     }
 
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
+    pub fn to_vec(&self) -> Result<Vec<u8>, CborError> {
         match self {
             Self::Jwt(jwt) => Ok(jwt.serialization().as_bytes().to_vec()),
-            Self::Cwt(cwt) => cwt.to_vec(),
+            Self::Cwt(cwt) => cbor_serialize(cwt),
         }
     }
 }

@@ -8,7 +8,6 @@ use chrono::Utc;
 use ciborium::tag::Captured;
 use ciborium::value::Value;
 use coset::AsCborValue;
-use coset::CborSerializable;
 use coset::CoseSign1;
 use coset::Header;
 use coset::Label;
@@ -38,7 +37,6 @@ use crate::UnverifiedCose;
 use crate::header::NoHeader;
 use crate::header::remove_critical;
 use crate::serialization::cbor_deserialize;
-use crate::serialization::cbor_serialize;
 
 /// ETSI TS 119 475 type for a Wallet Relying Party Registration Certificate encoded as a CWT.
 pub const WRPRC_CWT_TYPE: &str = "rc-wrp+cwt";
@@ -155,7 +153,7 @@ pub enum WrprcCwtError {
     #[error("COSE error: {0}")]
     Cose(#[source] CoseError),
 
-    #[error("could not decode or encode the COSE_Sign1 object: {0}")]
+    #[error("could not decode the COSE_Sign1 object: {0}")]
     #[category(critical)]
     CoseSerialization(#[source] coset::CoseError),
 
@@ -193,18 +191,6 @@ impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
 
             UnverifiedWrprcCose::from_cose(cose)
         })
-    }
-}
-
-impl<T> UnverifiedWrprcCwt<T> {
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        cbor_serialize(self).map_err(WrprcCwtError::Cbor)
-    }
-}
-
-impl<T> SignedWrprcCwt<T> {
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
     }
 }
 
@@ -251,6 +237,7 @@ mod tests {
     use std::assert_matches;
 
     use chrono::TimeZone;
+    use coset::CborSerializable;
     use coset::CoseSign1Builder;
     use coset::HeaderBuilder;
     use coset::RegisteredLabelWithPrivate;
@@ -363,7 +350,7 @@ mod tests {
                 .await
                 .unwrap();
 
-        let encoded = signed.to_vec().unwrap();
+        let encoded = cbor_serialize(&signed).unwrap();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&encoded).unwrap();
         let tagged = Value::Tag(
             CborTag::CoseSign1 as u64,
@@ -399,11 +386,10 @@ mod tests {
             .unwrap()
             .generate_wrpac_verifier_mock()
             .unwrap();
-        let untagged = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
+        let signed = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
             .await
-            .unwrap()
-            .to_vec()
             .unwrap();
+        let untagged = cbor_serialize(&signed).unwrap();
         let received = tags
             .iter()
             .rev()
@@ -415,7 +401,7 @@ mod tests {
 
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&received).unwrap();
 
-        assert_eq!(parsed.to_vec().unwrap(), received);
+        assert_eq!(cbor_serialize(&parsed).unwrap(), received);
     }
 
     #[tokio::test]
@@ -424,11 +410,10 @@ mod tests {
             .unwrap()
             .generate_wrpac_verifier_mock()
             .unwrap();
-        let mut encoded = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
+        let signed = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
             .await
-            .unwrap()
-            .to_vec()
             .unwrap();
+        let mut encoded = cbor_serialize(&signed).unwrap();
         encoded.push(0);
 
         assert_matches!(
