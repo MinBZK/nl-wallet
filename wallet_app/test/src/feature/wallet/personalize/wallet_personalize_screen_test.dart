@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,10 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:mocktail/mocktail.dart' as mocktail;
 import 'package:rxdart/rxdart.dart';
+import 'package:wallet/src/data/repository/pid/pid_repository.dart';
 import 'package:wallet/src/data/service/announcement_service.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/domain/model/flow_progress.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
+import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart';
@@ -31,6 +35,7 @@ import '../../../../wallet_app_test_widget.dart';
 import '../../../mocks/wallet_mock_data.dart';
 import '../../../mocks/wallet_mocks.dart';
 import '../../../test_util/golden_utils.dart';
+import '../../../test_util/pin_validation_test_utils.dart';
 import '../../../test_util/test_utils.dart';
 import '../../pin/pin_page_test.dart';
 
@@ -972,6 +977,57 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
 
       expect(find.text(l10n.walletPersonalizeScreenAddingCardsSubtitle), findsOneWidget);
+    });
+  });
+
+  group('pin validation', () {
+    testWidgets('should prevent navigating back while the pid is being retrieved', (tester) async {
+      final useCase = MockIssuePidForReviewUseCase();
+      final completer = Completer<Result<List<Attribute>>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockWalletPersonalizeBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          bloc,
+          const WalletPersonalizeConfirmPinToRetrieve(),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+          RepositoryProvider<IssuePidForReviewUseCase>.value(value: useCase),
+        ],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: WalletPersonalizeBackPressed(),
+        completeValidation: () async => completer.complete(const Result.success([])),
+      );
+    });
+
+    testWidgets('should prevent navigating back while the pid is being added', (tester) async {
+      provideDummy<Result<TransferState>>(const Result.success(TransferState.unavailable));
+      final useCase = MockCommitIssuedPidUseCase();
+      final completer = Completer<Result<TransferState>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockWalletPersonalizeBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+          bloc,
+          WalletPersonalizeConfirmPin(sampleMaleAttributes),
+        ),
+        providers: [
+          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+          RepositoryProvider<CommitIssuedPidUseCase>.value(value: useCase),
+        ],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: WalletPersonalizeBackPressed(),
+        completeValidation: () async => completer.complete(const Result.success(TransferState.unavailable)),
+      );
     });
   });
 }

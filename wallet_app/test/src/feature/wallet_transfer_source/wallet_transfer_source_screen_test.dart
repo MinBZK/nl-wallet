@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -8,6 +9,7 @@ import 'package:wallet/src/data/repository/configuration/configuration_repositor
 import 'package:wallet/src/domain/model/configuration/flutter_app_configuration.dart';
 import 'package:wallet/src/domain/model/pid/pid_attestation.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
+import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/pin/check_pin_usecase.dart';
 import 'package:wallet/src/domain/usecase/transfer/confirm_wallet_transfer_usecase.dart';
 import 'package:wallet/src/domain/usecase/version/get_version_string_usecase.dart';
@@ -17,6 +19,7 @@ import 'package:wallet/src/feature/wallet_transfer_source/wallet_transfer_source
 import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 
 class MockWalletTransferSourceBloc extends MockBloc<WalletTransferSourceEvent, WalletTransferSourceState>
@@ -352,5 +355,29 @@ void main() {
     await tester.pumpAndSettle();
 
     await screenMatchesGolden('wallet_transfer_confirm_pin.forgot_pin_stop_sheet.light');
+  });
+
+  group('pin validation', () {
+    testWidgets('should prevent navigating back while the transfer is being confirmed', (tester) async {
+      provideDummy<Result<void>>(const Result.success(null));
+      final useCase = MockConfirmWalletTransferUseCase();
+      final completer = Completer<Result<void>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockWalletTransferSourceBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
+          bloc,
+          const WalletTransferConfirmPin(),
+        ),
+        providers: [RepositoryProvider<ConfirmWalletTransferUseCase>.value(value: useCase)],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const WalletTransferBackPressedEvent(),
+        completeValidation: () async => completer.complete(const Result.success(null)),
+      );
+    });
   });
 }

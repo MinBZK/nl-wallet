@@ -9,7 +9,6 @@ import '../domain/model/help/help_category.dart';
 import '../domain/model/help/help_subcategory.dart';
 import '../domain/model/result/application_error.dart';
 import '../domain/usecase/pin/unlock_wallet_with_pin_usecase.dart';
-import '../domain/usecase/transfer/confirm_wallet_transfer_usecase.dart';
 import '../feature/about/about_screen.dart';
 import '../feature/biometric_settings/biometric_settings_screen.dart';
 import '../feature/biometric_settings/bloc/biometric_settings_bloc.dart';
@@ -677,28 +676,23 @@ WidgetBuilder _createPinRecoveryScreenBuilder(RouteSettings settings) {
 WidgetBuilder _createWalletTransferSourceRoute(RouteSettings settings) {
   return (context) {
     final argument = Consumable(tryCast<String>(settings.arguments));
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<WalletTransferSourceBloc>(
-          create: (BuildContext context) {
-            final bloc = WalletTransferSourceBloc(
-              context.read(),
-              context.read(),
-              context.read(),
-              context.read(),
-              context.read(),
-            );
-            if (argument.peek() != null) {
-              bloc.add(WalletTransferAcknowledgeTransferEvent(argument.value!));
-            } else {
-              final state = WalletTransferError(GenericError('No valid uri', sourceError: argument));
-              bloc.add(WalletTransferUpdateStateEvent(state));
-            }
-            return bloc;
-          },
-        ),
-        BlocProvider<PinBloc>(create: (BuildContext context) => PinBloc(context.read<ConfirmWalletTransferUseCase>())),
-      ],
+    return BlocProvider<WalletTransferSourceBloc>(
+      create: (BuildContext context) {
+        final bloc = WalletTransferSourceBloc(
+          context.read(),
+          context.read(),
+          context.read(),
+          context.read(),
+          context.read(),
+        );
+        if (argument.peek() != null) {
+          bloc.add(WalletTransferAcknowledgeTransferEvent(argument.value!));
+        } else {
+          final state = WalletTransferError(GenericError('No valid uri', sourceError: argument));
+          bloc.add(WalletTransferUpdateStateEvent(state));
+        }
+        return bloc;
+      },
       child: const WalletTransferSourceScreen(),
     );
   };

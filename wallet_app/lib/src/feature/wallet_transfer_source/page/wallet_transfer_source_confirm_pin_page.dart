@@ -18,39 +18,33 @@ class WalletTransferSourceConfirmPinPage extends StatelessWidget {
   /// When provided, replaces the default behaviour of the 'Forgot PIN?' button (in-page & dialog)
   final VoidCallback? onForgotPinPressed;
 
+  @visibleForTesting
+  final PinBloc? bloc;
+
   const WalletTransferSourceConfirmPinPage({
     required this.onPinConfirmed,
     required this.onPinConfirmationFailed,
     this.onForgotPinPressed,
+    this.bloc,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (context.read<PinBloc?>() != null) {
-      // BLoC provided, simply build so PinPage so we do not manage lifecycle of the BLoC. (fixes PVW-5185)
-      return _buildPinPage();
-    } else {
-      // No BLoC provided, instantiate and manage internally.
-      return BlocProvider<PinBloc>(
-        create: (BuildContext context) => PinBloc(context.read<ConfirmWalletTransferUseCase>()),
-        child: _buildPinPage(),
-      );
-    }
-  }
-
-  Widget _buildPinPage() {
-    return PinPage(
-      headerBuilder: (context, attempts, isFinalRound) =>
-          PinHeader(title: context.l10n.walletTransferSourceConfirmPinPageTitle),
-      onPinValidated: onPinConfirmed,
-      onPinError: onPinConfirmationFailed,
-      onStateChanged: (context, state) {
-        if (state is PinValidateTimeout) context.read<CancelWalletTransferUseCase>().invoke();
-        if (state is PinValidateBlocked) context.read<CancelWalletTransferUseCase>().invoke();
-        return false;
-      },
-      onForgotPinPressed: onForgotPinPressed,
+    return BlocProvider<PinBloc>(
+      create: (BuildContext context) => bloc ?? PinBloc(context.read<ConfirmWalletTransferUseCase>()),
+      child: PinPage(
+        headerBuilder: (context, attempts, isFinalRound) =>
+            PinHeader(title: context.l10n.walletTransferSourceConfirmPinPageTitle),
+        onPinValidated: onPinConfirmed,
+        onPinError: onPinConfirmationFailed,
+        onStateChanged: (context, state) {
+          if (state is PinValidateTimeout) context.read<CancelWalletTransferUseCase>().invoke();
+          if (state is PinValidateBlocked) context.read<CancelWalletTransferUseCase>().invoke();
+          return false;
+        },
+        onForgotPinPressed: onForgotPinPressed,
+      ),
     );
   }
 }

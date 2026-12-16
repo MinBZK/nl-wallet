@@ -22,14 +22,12 @@ void main() {
   });
 
   Widget createTestWidget() {
-    return MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<CancelWalletTransferUseCase>.value(value: mockCancelWalletTransferUseCase),
-        BlocProvider<PinBloc>.value(value: pinBloc),
-      ],
+    return RepositoryProvider<CancelWalletTransferUseCase>.value(
+      value: mockCancelWalletTransferUseCase,
       child: WalletTransferSourceConfirmPinPage(
         onPinConfirmed: (_) {},
         onPinConfirmationFailed: (context, state) {},
+        bloc: pinBloc,
       ),
     );
   }

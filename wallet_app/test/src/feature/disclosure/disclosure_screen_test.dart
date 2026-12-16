@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +36,7 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 import '../pin/pin_page_test.dart';
 
@@ -917,5 +920,28 @@ void main() {
         expect(find.byType(DisclosureStopSheet), findsOneWidget);
       },
     );
+  });
+
+  group('pin validation', () {
+    testWidgets('should prevent navigating back while the disclosure is being accepted', (tester) async {
+      final repository = MockDisclosureRepository();
+      final completer = Completer<String?>();
+      when(repository.acceptDisclosure(any, any)).thenAnswer((_) => completer.future);
+      final bloc = MockDisclosureBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const DisclosureScreen().withState<DisclosureBloc, DisclosureState>(
+          bloc,
+          DisclosureConfirmPin(relyingParty: WalletMockData.organization, isCrossDevice: false, selectedIndices: [0]),
+        ),
+        providers: [RepositoryProvider<DisclosureRepository>.value(value: repository)],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const DisclosureBackPressed(),
+        completeValidation: () async => completer.complete(null),
+      );
+    });
   });
 }

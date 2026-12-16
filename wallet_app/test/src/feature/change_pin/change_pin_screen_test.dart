@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +16,7 @@ import 'package:wallet/src/feature/pin/bloc/pin_bloc.dart';
 import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mocks.mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 import '../pin/pin_page_test.dart';
 
@@ -391,4 +394,23 @@ void main() {
       );
     },
   );
+
+  group('pin validation', () {
+    testWidgets('should prevent closing the screen while the current pin is being checked', (tester) async {
+      provideDummy<Result<dynamic>>(const Result.success(null));
+      final useCase = MockCheckPinUseCase();
+      final completer = Completer<Result<dynamic>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      await pumpScreenOnTopOfRoute(
+        tester,
+        const ChangePinScreen().withState<ChangePinBloc, ChangePinState>(MockChangePinBloc(), const ChangePinInitial()),
+        providers: [RepositoryProvider<CheckPinUseCase>.value(value: useCase)],
+      );
+
+      await verifyCanNotLeaveScreenDuringPinValidation(
+        tester,
+        completeValidation: () async => completer.complete(const Result.success(null)),
+      );
+    });
+  });
 }
