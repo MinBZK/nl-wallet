@@ -95,6 +95,7 @@ use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
 use openid4vc::wallet_issuance::IssuerAlgorithms;
+use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
 use openid4vc::wallet_issuance::credential::IssuedCredentialCopies;
@@ -542,10 +543,12 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
         .unwrap();
 
     let IssuanceFlow::PreAuthorizedCode {
-        issuance_session: mut session,
+        flow: PreAuthorizedIssuanceFlow::Issuance {
+            issuance_session: mut session,
+        },
     } = flow
     else {
-        panic!("should have received Pre-Authorized Code flow");
+        panic!("should have received Pre-Authorized Code flow without a Transaction Code");
     };
 
     let copy_count = 4;

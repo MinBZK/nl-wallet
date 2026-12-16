@@ -27,6 +27,7 @@ use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
 use openid4vc::wallet_issuance::IssuerAlgorithms;
+use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -477,7 +478,9 @@ where
                 let authorization_url = IssuanceStartResult::AuthorizationUrl(auth_url);
                 Ok(authorization_url)
             }
-            IssuanceFlow::PreAuthorizedCode { issuance_session } => {
+            IssuanceFlow::PreAuthorizedCode {
+                flow: PreAuthorizedIssuanceFlow::Issuance { issuance_session },
+            } => {
                 let issuer = Box::new(issuance_session.issuer_registration().organization().clone());
 
                 self.session.replace(Session::Issuance(WalletIssuanceSession::new(
@@ -488,6 +491,12 @@ where
                 )));
 
                 Ok(IssuanceStartResult::Authorized { issuer })
+            }
+            IssuanceFlow::PreAuthorizedCode {
+                flow: PreAuthorizedIssuanceFlow::TransactionCode { .. },
+            } => {
+                // TODO (PVW-6576): Implement requesting the user for a Transaction Code.
+                todo!()
             }
         }
     }
@@ -1771,10 +1780,13 @@ mod tests {
             .expect_start_sync()
             .withf(|selection| matches!(selection, CredentialSelection::All))
             .return_once(move |_| {
-                let mut session = MockIssuanceSession::new();
-                session.expect_issuer().return_const(IssuerRegistration::new_mock());
+                let mut issuance_session = MockIssuanceSession::new();
+                issuance_session
+                    .expect_issuer()
+                    .return_const(IssuerRegistration::new_mock());
+
                 Ok(IssuanceFlow::PreAuthorizedCode {
-                    issuance_session: session,
+                    flow: PreAuthorizedIssuanceFlow::Issuance { issuance_session },
                 })
             });
 

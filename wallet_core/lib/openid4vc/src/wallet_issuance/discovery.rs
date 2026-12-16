@@ -39,9 +39,11 @@ use utils::vec_nonempty;
 use wscd::wia::WiaClient;
 
 use super::AuthorizationSession;
+use super::CredentialSelection;
 use super::IssuanceDiscovery;
 use super::IssuanceDiscoveryParameters;
 use super::IssuanceFlow;
+use super::PreAuthorizedIssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
@@ -50,6 +52,7 @@ use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
+use super::transaction_code::HttpTransactionCodeSession;
 use crate::client_auth::ClientAttestationChallengeMechanism;
 use crate::client_auth::check_client_attestation_metadata;
 use crate::credential_offer::CredentialOffer;
@@ -66,9 +69,40 @@ use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
 use crate::registration_certificate::RegistrationCertificateError;
 use crate::registration_certificate::validate_registration_certificate_and_issuance;
 use crate::token::VciTokenRequest;
-use crate::wallet_issuance::CredentialSelection;
 
 const BATCH_SIZE_MAX: NonZeroU8 = NonZeroU8::MAX;
+
+impl<A, T, I> IssuanceFlow<A, T, I> {
+    fn new_authorization_code(authorization_session: A) -> Self {
+        Self::AuthorizationCode { authorization_session }
+    }
+
+    #[expect(dead_code)]
+    fn new_pre_authorized_transaction_code(transaction_code_session: T) -> Self {
+        Self::PreAuthorizedCode {
+            flow: PreAuthorizedIssuanceFlow::new_transaction_code(transaction_code_session),
+        }
+    }
+
+    fn new_pre_authorized_issuance(issuance_session: I) -> Self {
+        Self::PreAuthorizedCode {
+            flow: PreAuthorizedIssuanceFlow::new_issuance(issuance_session),
+        }
+    }
+}
+
+impl<T, I> PreAuthorizedIssuanceFlow<T, I> {
+    #[expect(dead_code)]
+    fn new_transaction_code(transaction_code_session: T) -> Self {
+        Self::TransactionCode {
+            transaction_code_session,
+        }
+    }
+
+    fn new_issuance(issuance_session: I) -> Self {
+        Self::Issuance { issuance_session }
+    }
+}
 
 pub struct HttpIssuanceDiscovery<F = HttpCrlFetcher, C = HttpStatusListClient> {
     http_client: HttpClient,
@@ -98,6 +132,7 @@ where
     C: StatusListClient,
 {
     type Authorization = HttpAuthorizationSession;
+    type TransactionCode = HttpTransactionCodeSession;
     type Issuance = HttpIssuanceSession;
 
     async fn start<'a, W>(
@@ -106,7 +141,7 @@ where
         ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
-    ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
+    ) -> Result<IssuanceFlow<Self::Authorization, Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient,
     {
@@ -159,7 +194,7 @@ where
                 )
                 .await?;
 
-                IssuanceFlow::AuthorizationCode { authorization_session }
+                IssuanceFlow::new_authorization_code(authorization_session)
             }
             CredentialOfferFlow::PreAuthorizedCode {
                 pre_authorized_code,
@@ -183,7 +218,7 @@ where
                     )
                     .await?;
 
-                IssuanceFlow::PreAuthorizedCode { issuance_session }
+                IssuanceFlow::new_pre_authorized_issuance(issuance_session)
             }
         };
 
@@ -259,7 +294,7 @@ where
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
         ui_language: LanguageTag,
-    ) -> Result<Self::Issuance, WalletIssuanceError>
+    ) -> Result<PreAuthorizedIssuanceFlow<Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient,
     {
@@ -299,20 +334,23 @@ where
             return Err(WalletIssuanceError::CredentialOfferNoPreAuthorizedCode);
         };
 
-        self.create_issuance_session(
-            pre_authorized_code,
-            credential_configurations,
-            credential_identifier,
-            issuer_endpoints,
-            issuer_registration,
-            batch_size,
-            encryption_parameters,
-            token_endpoint,
-            challenge_endpoint,
-            wia_client,
-            &authorization_server,
-        )
-        .await
+        let issuance_session = self
+            .create_issuance_session(
+                pre_authorized_code,
+                credential_configurations,
+                credential_identifier,
+                issuer_endpoints,
+                issuer_registration,
+                batch_size,
+                encryption_parameters,
+                token_endpoint,
+                challenge_endpoint,
+                wia_client,
+                &authorization_server,
+            )
+            .await?;
+
+        Ok(PreAuthorizedIssuanceFlow::new_issuance(issuance_session))
     }
 
     fn restore_authorization_session(
@@ -962,6 +1000,15 @@ mod test {
     use wscd::payload::wia::WIA_CLIENT_AUTH_METHOD;
     use wscd::wia::mock::MockWiaClient;
 
+    use super::super::AuthorizationSession;
+    use super::super::IssuanceFlow;
+    use super::super::IssuanceSession;
+    use super::super::PreAuthorizedIssuanceFlow;
+    use super::super::WalletIssuanceError;
+    use super::super::authorization::HttpAuthorizationSession;
+    use super::super::discovery::BATCH_SIZE_MAX;
+    use super::super::issuance_session::HttpIssuanceSession;
+    use super::super::transaction_code::HttpTransactionCodeSession;
     use super::CredentialSelection;
     use super::HttpIssuanceDiscovery;
     use super::IssuanceDiscovery;
@@ -983,13 +1030,6 @@ mod test {
     use crate::mock::MOCK_WALLET_CLIENT_ID;
     use crate::registration_certificate::RegistrationCertificateError;
     use crate::token::VciTokenResponse;
-    use crate::wallet_issuance::AuthorizationSession;
-    use crate::wallet_issuance::IssuanceFlow;
-    use crate::wallet_issuance::IssuanceSession;
-    use crate::wallet_issuance::WalletIssuanceError;
-    use crate::wallet_issuance::authorization::HttpAuthorizationSession;
-    use crate::wallet_issuance::discovery::BATCH_SIZE_MAX;
-    use crate::wallet_issuance::issuance_session::HttpIssuanceSession;
 
     static CONFIG_ID_MDOC: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_mdoc".to_string().into());
     static CONFIG_ID_SD_JWT: LazyLock<CredentialConfigurationId> = LazyLock::new(|| "pid_sd_jwt".to_string().into());
@@ -1575,7 +1615,7 @@ mod test {
                         ui_language,
                     )
                     .await
-                    .expect_err("staring pre-authorized code issuance should fail");
+                    .expect_err("starting pre-authorized code issuance should fail");
 
                 assert_matches!(error, WalletIssuanceError::CredentialOfferNoPreAuthorizedCode);
 
@@ -1617,9 +1657,16 @@ mod test {
                 .await
                 .unwrap()
             }
-            (IssuanceDiscoveryScenario::PreAuthorizedCode, IssuanceFlow::PreAuthorizedCode { issuance_session }) => {
+            (
+                IssuanceDiscoveryScenario::PreAuthorizedCode,
+                IssuanceFlow::PreAuthorizedCode {
+                    flow: PreAuthorizedIssuanceFlow::Issuance { issuance_session },
+                },
+            ) => {
                 // Start issuance again, this time directly expecting the Pre-Authorized Code flow.
-                let second_issuance_session = discovery
+                let PreAuthorizedIssuanceFlow::Issuance {
+                    issuance_session: second_issuance_session,
+                } = discovery
                     .start_pre_authorized_code_flow(
                         IssuanceDiscoveryParameters::new(
                             &offer_url,
@@ -1631,7 +1678,10 @@ mod test {
                         ui_language,
                     )
                     .await
-                    .expect("staring pre-authorized code issuance should succeed");
+                    .expect("starting pre-authorized code issuance should succeed")
+                else {
+                    panic!("unexpected issuance flow type received");
+                };
 
                 // Staring issuance while expecting an Authorization Code flow results in an error.
                 let error = discovery
@@ -1647,7 +1697,7 @@ mod test {
                         REDIRECT_URI.clone(),
                     )
                     .await
-                    .expect_err("staring authorization code issuance should fail");
+                    .expect_err("starting authorization code issuance should fail");
 
                 assert_matches!(error, WalletIssuanceError::CredentialOfferNoAuthorizationCode);
 
@@ -2139,7 +2189,10 @@ mod test {
         with_crl: bool,
     ) -> (
         IssuerIdentifier,
-        Result<IssuanceFlow<HttpAuthorizationSession, HttpIssuanceSession>, WalletIssuanceError>,
+        Result<
+            IssuanceFlow<HttpAuthorizationSession, HttpTransactionCodeSession, HttpIssuanceSession>,
+            WalletIssuanceError,
+        >,
     ) {
         let server = MockServer::start_async().await;
 
@@ -2232,8 +2285,11 @@ mod test {
             )
             .await;
 
-        let IssuanceFlow::PreAuthorizedCode { issuance_session } = result.unwrap() else {
-            panic!("expected pre-authorized flow");
+        let IssuanceFlow::PreAuthorizedCode {
+            flow: PreAuthorizedIssuanceFlow::Issuance { issuance_session },
+        } = result.unwrap()
+        else {
+            panic!("expected pre-authorized flow without transaction code");
         };
         let context = issuance_session.issuer_registration();
         assert_eq!(context.organization().display_name, "Mock issuer");

@@ -15,6 +15,7 @@ use openid4vc::errors::PostAuthResponseErrorCode;
 use openid4vc::wallet_issuance::CredentialSelection;
 use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
+use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use platform_support::attested_key::AttestedKeyHolder;
 use tracing::info;
@@ -147,7 +148,7 @@ where
             Err(err) => Err(err)?,
         };
 
-        let issuance_session = self
+        let pre_authorized_flow = self
             .issuance_discovery
             .start_pre_authorized_code_flow(
                 IssuanceDiscoveryParameters {
@@ -161,6 +162,14 @@ where
             )
             .await
             .map_err(|e| convert_and_enrich_error(e, &organization))?;
+
+        let issuance_session = match pre_authorized_flow {
+            PreAuthorizedIssuanceFlow::Issuance { issuance_session } => issuance_session,
+            PreAuthorizedIssuanceFlow::TransactionCode { .. } => {
+                // TODO (PVW-6576): Return an error if the Credential Offer indicates the need for a Transaction Code.
+                todo!()
+            }
+        };
 
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
             None,
@@ -223,6 +232,7 @@ mod tests {
     use openid4vc::errors::PostAuthResponseErrorCode;
     use openid4vc::errors::RemoteDisclosureErrorResponse;
     use openid4vc::verifier::PostAuthResponseError;
+    use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
     use openid4vc::wallet_issuance::WalletIssuanceError;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
     use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
@@ -402,7 +412,7 @@ mod tests {
         wallet
             .issuance_discovery
             .expect_start_pre_authorized_code_flow_sync()
-            .return_once(|_selection| Ok(issuance_session));
+            .return_once(|_selection| Ok(PreAuthorizedIssuanceFlow::Issuance { issuance_session }));
 
         wallet
             .mut_storage()
