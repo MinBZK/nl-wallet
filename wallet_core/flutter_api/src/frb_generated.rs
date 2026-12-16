@@ -1820,6 +1820,16 @@ impl CstDecode<crate::models::revocation::RevocationStatus> for i32 {
         }
     }
 }
+impl CstDecode<crate::models::issuance::TransactionCodeInputMode> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::models::issuance::TransactionCodeInputMode {
+        match self {
+            0 => crate::models::issuance::TransactionCodeInputMode::Numeric,
+            1 => crate::models::issuance::TransactionCodeInputMode::Text,
+            _ => unreachable!("Invalid variant for TransactionCodeInputMode: {}", self),
+        }
+    }
+}
 impl CstDecode<crate::models::wallet_state::TransferRole> for i32 {
     // Codec=Cst (C-struct based), see doc to use other codecs
     fn cst_decode(self) -> crate::models::wallet_state::TransferRole {
@@ -2495,6 +2505,18 @@ impl SseDecode for crate::models::issuance::IssuanceStartResult {
             }
             1 => {
                 let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
+                let mut var_inputMode = <crate::models::issuance::TransactionCodeInputMode>::sse_decode(deserializer);
+                let mut var_length = <Option<u8>>::sse_decode(deserializer);
+                let mut var_description = <Option<String>>::sse_decode(deserializer);
+                return crate::models::issuance::IssuanceStartResult::TransactionCode {
+                    issuer: var_issuer,
+                    input_mode: var_inputMode,
+                    length: var_length,
+                    description: var_description,
+                };
+            }
+            2 => {
+                let mut var_issuer = <crate::models::organization::Organization>::sse_decode(deserializer);
                 return crate::models::issuance::IssuanceStartResult::Authorized { issuer: var_issuer };
             }
             _ => {
@@ -2870,6 +2892,17 @@ impl SseDecode for Option<crate::models::revocation::RevocationStatus> {
     }
 }
 
+impl SseDecode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u8>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<crate::models::attestation::AttestationPresentation>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3104,6 +3137,18 @@ impl SseDecode for crate::models::disclosure::StartDisclosureResult {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseDecode for crate::models::issuance::TransactionCodeInputMode {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::models::issuance::TransactionCodeInputMode::Numeric,
+            1 => crate::models::issuance::TransactionCodeInputMode::Text,
+            _ => unreachable!("Invalid variant for TransactionCodeInputMode: {}", inner),
+        };
     }
 }
 
@@ -3958,8 +4003,21 @@ impl flutter_rust_bridge::IntoDart for crate::models::issuance::IssuanceStartRes
             crate::models::issuance::IssuanceStartResult::AuthorizationUrl(field0) => {
                 [0.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
+            crate::models::issuance::IssuanceStartResult::TransactionCode {
+                issuer,
+                input_mode,
+                length,
+                description,
+            } => [
+                1.into_dart(),
+                issuer.into_into_dart().into_dart(),
+                input_mode.into_into_dart().into_dart(),
+                length.into_into_dart().into_dart(),
+                description.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::models::issuance::IssuanceStartResult::Authorized { issuer } => {
-                [1.into_dart(), issuer.into_into_dart().into_dart()].into_dart()
+                [2.into_dart(), issuer.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -4307,6 +4365,24 @@ impl flutter_rust_bridge::IntoIntoDart<crate::models::disclosure::StartDisclosur
     for crate::models::disclosure::StartDisclosureResult
 {
     fn into_into_dart(self) -> crate::models::disclosure::StartDisclosureResult {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::models::issuance::TransactionCodeInputMode {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Numeric => 0.into_dart(),
+            Self::Text => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::models::issuance::TransactionCodeInputMode {}
+impl flutter_rust_bridge::IntoIntoDart<crate::models::issuance::TransactionCodeInputMode>
+    for crate::models::issuance::TransactionCodeInputMode
+{
+    fn into_into_dart(self) -> crate::models::issuance::TransactionCodeInputMode {
         self
     }
 }
@@ -5103,8 +5179,20 @@ impl SseEncode for crate::models::issuance::IssuanceStartResult {
                 <i32>::sse_encode(0, serializer);
                 <String>::sse_encode(field0, serializer);
             }
-            crate::models::issuance::IssuanceStartResult::Authorized { issuer } => {
+            crate::models::issuance::IssuanceStartResult::TransactionCode {
+                issuer,
+                input_mode,
+                length,
+                description,
+            } => {
                 <i32>::sse_encode(1, serializer);
+                <crate::models::organization::Organization>::sse_encode(issuer, serializer);
+                <crate::models::issuance::TransactionCodeInputMode>::sse_encode(input_mode, serializer);
+                <Option<u8>>::sse_encode(length, serializer);
+                <Option<String>>::sse_encode(description, serializer);
+            }
+            crate::models::issuance::IssuanceStartResult::Authorized { issuer } => {
+                <i32>::sse_encode(2, serializer);
                 <crate::models::organization::Organization>::sse_encode(issuer, serializer);
             }
             _ => {
@@ -5412,6 +5500,16 @@ impl SseEncode for Option<crate::models::revocation::RevocationStatus> {
     }
 }
 
+impl SseEncode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u8>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<crate::models::attestation::AttestationPresentation>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5623,6 +5721,22 @@ impl SseEncode for crate::models::disclosure::StartDisclosureResult {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseEncode for crate::models::issuance::TransactionCodeInputMode {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::models::issuance::TransactionCodeInputMode::Numeric => 0,
+                crate::models::issuance::TransactionCodeInputMode::Text => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -6211,6 +6325,12 @@ mod io {
             CstDecode::<crate::models::revocation::RevocationStatus>::cst_decode(*wrap).into()
         }
     }
+    impl CstDecode<u8> for *mut u8 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u8 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
     impl CstDecode<crate::models::instruction::WalletInstructionError> for *mut wire_cst_wallet_instruction_error {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> crate::models::instruction::WalletInstructionError {
@@ -6418,6 +6538,15 @@ mod io {
                     crate::models::issuance::IssuanceStartResult::AuthorizationUrl(ans.field0.cst_decode())
                 }
                 1 => {
+                    let ans = unsafe { self.kind.TransactionCode };
+                    crate::models::issuance::IssuanceStartResult::TransactionCode {
+                        issuer: ans.issuer.cst_decode(),
+                        input_mode: ans.input_mode.cst_decode(),
+                        length: ans.length.cst_decode(),
+                        description: ans.description.cst_decode(),
+                    }
+                }
+                2 => {
                     let ans = unsafe { self.kind.Authorized };
                     crate::models::issuance::IssuanceStartResult::Authorized {
                         issuer: ans.issuer.cst_decode(),
@@ -7971,6 +8100,11 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_wallet_core_cst_new_box_autoadd_u_8(value: u8) -> *mut u8 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_wallet_core_cst_new_box_autoadd_wallet_instruction_error(
     ) -> *mut wire_cst_wallet_instruction_error {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(wire_cst_wallet_instruction_error::new_with_null_ptr())
@@ -8525,6 +8659,7 @@ mod io {
     #[derive(Clone, Copy)]
     pub union IssuanceStartResultKind {
         AuthorizationUrl: wire_cst_IssuanceStartResult_AuthorizationUrl,
+        TransactionCode: wire_cst_IssuanceStartResult_TransactionCode,
         Authorized: wire_cst_IssuanceStartResult_Authorized,
         nil__: (),
     }
@@ -8532,6 +8667,14 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_IssuanceStartResult_AuthorizationUrl {
         field0: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_IssuanceStartResult_TransactionCode {
+        issuer: *mut wire_cst_organization,
+        input_mode: i32,
+        length: *mut u8,
+        description: *mut wire_cst_list_prim_u_8_strict,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

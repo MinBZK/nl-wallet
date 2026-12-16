@@ -322,11 +322,12 @@ extension IssuanceStartResultPatterns on IssuanceStartResult {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( IssuanceStartResult_AuthorizationUrl value)?  authorizationUrl,TResult Function( IssuanceStartResult_Authorized value)?  authorized,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( IssuanceStartResult_AuthorizationUrl value)?  authorizationUrl,TResult Function( IssuanceStartResult_TransactionCode value)?  transactionCode,TResult Function( IssuanceStartResult_Authorized value)?  authorized,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl() when authorizationUrl != null:
-return authorizationUrl(_that);case IssuanceStartResult_Authorized() when authorized != null:
+return authorizationUrl(_that);case IssuanceStartResult_TransactionCode() when transactionCode != null:
+return transactionCode(_that);case IssuanceStartResult_Authorized() when authorized != null:
 return authorized(_that);case _:
   return orElse();
 
@@ -345,11 +346,12 @@ return authorized(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( IssuanceStartResult_AuthorizationUrl value)  authorizationUrl,required TResult Function( IssuanceStartResult_Authorized value)  authorized,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( IssuanceStartResult_AuthorizationUrl value)  authorizationUrl,required TResult Function( IssuanceStartResult_TransactionCode value)  transactionCode,required TResult Function( IssuanceStartResult_Authorized value)  authorized,}){
 final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl():
-return authorizationUrl(_that);case IssuanceStartResult_Authorized():
+return authorizationUrl(_that);case IssuanceStartResult_TransactionCode():
+return transactionCode(_that);case IssuanceStartResult_Authorized():
 return authorized(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -364,11 +366,12 @@ return authorized(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( IssuanceStartResult_AuthorizationUrl value)?  authorizationUrl,TResult? Function( IssuanceStartResult_Authorized value)?  authorized,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( IssuanceStartResult_AuthorizationUrl value)?  authorizationUrl,TResult? Function( IssuanceStartResult_TransactionCode value)?  transactionCode,TResult? Function( IssuanceStartResult_Authorized value)?  authorized,}){
 final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl() when authorizationUrl != null:
-return authorizationUrl(_that);case IssuanceStartResult_Authorized() when authorized != null:
+return authorizationUrl(_that);case IssuanceStartResult_TransactionCode() when transactionCode != null:
+return transactionCode(_that);case IssuanceStartResult_Authorized() when authorized != null:
 return authorized(_that);case _:
   return null;
 
@@ -386,10 +389,11 @@ return authorized(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String field0)?  authorizationUrl,TResult Function( Organization issuer)?  authorized,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String field0)?  authorizationUrl,TResult Function( Organization issuer,  TransactionCodeInputMode inputMode,  int? length,  String? description)?  transactionCode,TResult Function( Organization issuer)?  authorized,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl() when authorizationUrl != null:
-return authorizationUrl(_that.field0);case IssuanceStartResult_Authorized() when authorized != null:
+return authorizationUrl(_that.field0);case IssuanceStartResult_TransactionCode() when transactionCode != null:
+return transactionCode(_that.issuer,_that.inputMode,_that.length,_that.description);case IssuanceStartResult_Authorized() when authorized != null:
 return authorized(_that.issuer);case _:
   return orElse();
 
@@ -408,10 +412,11 @@ return authorized(_that.issuer);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String field0)  authorizationUrl,required TResult Function( Organization issuer)  authorized,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String field0)  authorizationUrl,required TResult Function( Organization issuer,  TransactionCodeInputMode inputMode,  int? length,  String? description)  transactionCode,required TResult Function( Organization issuer)  authorized,}) {final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl():
-return authorizationUrl(_that.field0);case IssuanceStartResult_Authorized():
+return authorizationUrl(_that.field0);case IssuanceStartResult_TransactionCode():
+return transactionCode(_that.issuer,_that.inputMode,_that.length,_that.description);case IssuanceStartResult_Authorized():
 return authorized(_that.issuer);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -426,10 +431,11 @@ return authorized(_that.issuer);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String field0)?  authorizationUrl,TResult? Function( Organization issuer)?  authorized,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String field0)?  authorizationUrl,TResult? Function( Organization issuer,  TransactionCodeInputMode inputMode,  int? length,  String? description)?  transactionCode,TResult? Function( Organization issuer)?  authorized,}) {final _that = this;
 switch (_that) {
 case IssuanceStartResult_AuthorizationUrl() when authorizationUrl != null:
-return authorizationUrl(_that.field0);case IssuanceStartResult_Authorized() when authorized != null:
+return authorizationUrl(_that.field0);case IssuanceStartResult_TransactionCode() when transactionCode != null:
+return transactionCode(_that.issuer,_that.inputMode,_that.length,_that.description);case IssuanceStartResult_Authorized() when authorized != null:
 return authorized(_that.issuer);case _:
   return null;
 
@@ -500,6 +506,82 @@ class _$IssuanceStartResult_AuthorizationUrlCopyWithImpl<$Res>
   return _then(IssuanceStartResult_AuthorizationUrl(
 null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class IssuanceStartResult_TransactionCode extends IssuanceStartResult {
+  const IssuanceStartResult_TransactionCode({required this.issuer, required this.inputMode, this.length, this.description}): super._();
+  
+
+ final  Organization issuer;
+ final  TransactionCodeInputMode inputMode;
+/// A length hint for the Transaction Code to be entered. The UI should interpret this length as the number
+/// of Unicode grapheme clusters, as this matches what the user visually interprets as a single character.
+ final  int? length;
+ final  String? description;
+
+/// Create a copy of IssuanceStartResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$IssuanceStartResult_TransactionCodeCopyWith<IssuanceStartResult_TransactionCode> get copyWith => _$IssuanceStartResult_TransactionCodeCopyWithImpl<IssuanceStartResult_TransactionCode>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is IssuanceStartResult_TransactionCode&&(identical(other.issuer, issuer) || other.issuer == issuer)&&(identical(other.inputMode, inputMode) || other.inputMode == inputMode)&&(identical(other.length, length) || other.length == length)&&(identical(other.description, description) || other.description == description));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,issuer,inputMode,length,description);
+}
+
+@override
+String toString() {
+    return 'IssuanceStartResult.transactionCode(issuer: $issuer, inputMode: $inputMode, length: $length, description: $description)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $IssuanceStartResult_TransactionCodeCopyWith<$Res> implements $IssuanceStartResultCopyWith<$Res> {
+  factory $IssuanceStartResult_TransactionCodeCopyWith(IssuanceStartResult_TransactionCode value, $Res Function(IssuanceStartResult_TransactionCode) _then) = _$IssuanceStartResult_TransactionCodeCopyWithImpl;
+@useResult
+$Res call({
+ Organization issuer, TransactionCodeInputMode inputMode, int? length, String? description
+});
+
+
+
+
+}
+/// @nodoc
+class _$IssuanceStartResult_TransactionCodeCopyWithImpl<$Res>
+    implements $IssuanceStartResult_TransactionCodeCopyWith<$Res> {
+  _$IssuanceStartResult_TransactionCodeCopyWithImpl(this._self, this._then);
+
+  final IssuanceStartResult_TransactionCode _self;
+  final $Res Function(IssuanceStartResult_TransactionCode) _then;
+
+/// Create a copy of IssuanceStartResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? issuer = null,Object? inputMode = null,Object? length = freezed,Object? description = freezed,}) {
+  return _then(IssuanceStartResult_TransactionCode(
+issuer: null == issuer ? _self.issuer : issuer // ignore: cast_nullable_to_non_nullable
+as Organization,inputMode: null == inputMode ? _self.inputMode : inputMode // ignore: cast_nullable_to_non_nullable
+as TransactionCodeInputMode,length: freezed == length ? _self.length : length // ignore: cast_nullable_to_non_nullable
+as int?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

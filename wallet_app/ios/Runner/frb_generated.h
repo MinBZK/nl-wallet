@@ -539,12 +539,20 @@ typedef struct wire_cst_IssuanceStartResult_AuthorizationUrl {
   struct wire_cst_list_prim_u_8_strict *field0;
 } wire_cst_IssuanceStartResult_AuthorizationUrl;
 
+typedef struct wire_cst_IssuanceStartResult_TransactionCode {
+  struct wire_cst_organization *issuer;
+  int32_t input_mode;
+  uint8_t *length;
+  struct wire_cst_list_prim_u_8_strict *description;
+} wire_cst_IssuanceStartResult_TransactionCode;
+
 typedef struct wire_cst_IssuanceStartResult_Authorized {
   struct wire_cst_organization *issuer;
 } wire_cst_IssuanceStartResult_Authorized;
 
 typedef union IssuanceStartResultKind {
   struct wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
+  struct wire_cst_IssuanceStartResult_TransactionCode TransactionCode;
   struct wire_cst_IssuanceStartResult_Authorized Authorized;
 } IssuanceStartResultKind;
 
@@ -846,6 +854,8 @@ struct wire_cst_rendering_metadata *frbgen_wallet_core_cst_new_box_autoadd_rende
 
 int32_t *frbgen_wallet_core_cst_new_box_autoadd_revocation_status(int32_t value);
 
+uint8_t *frbgen_wallet_core_cst_new_box_autoadd_u_8(uint8_t value);
+
 struct wire_cst_wallet_instruction_error *frbgen_wallet_core_cst_new_box_autoadd_wallet_instruction_error(void);
 
 struct wire_cst_wallet_state *frbgen_wallet_core_cst_new_box_wallet_state(void);
@@ -897,6 +907,7 @@ static int64_t dummy_method_to_enforce_bundling(void) {
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_autoadd_organization);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_autoadd_rendering_metadata);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_autoadd_revocation_status);
+    dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_autoadd_u_8);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_autoadd_wallet_instruction_error);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_box_wallet_state);
     dummy_var ^= ((int64_t) (void*) frbgen_wallet_core_cst_new_list_app_notification);

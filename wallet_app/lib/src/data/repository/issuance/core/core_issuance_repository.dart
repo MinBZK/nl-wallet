@@ -70,6 +70,8 @@ class CoreIssuanceRepository implements IssuanceRepository {
         return StartIssuanceAuthorizationRequired(authUrl);
       case core.IssuanceStartResult_Authorized(:final issuer):
         return StartIssuanceAuthorized(issuer: _relyingPartyMapper.map(issuer));
+      case core.IssuanceStartResult_TransactionCode():
+        throw UnimplementedError();
     }
   }
 
