@@ -398,6 +398,8 @@ impl Document {
                         trust_anchors,
                         StatusClaim::StatusList(status_list_claim.clone()),
                         StatusListFormat::Cwt,
+                        // ISO 18013-5 accepts the same algorithms for the revocation list as for the IssuerSigned
+                        accepted_issuer_algorithms,
                         time,
                     )
                     .await;
@@ -444,9 +446,8 @@ mod tests {
 
     use chrono::Duration;
     use chrono::Utc;
-    use cose::Cose;
-    use coset::CoseMac0;
-    use coset::CoseSign1;
+    use cose::SUPPORTED_MAC0_ALGORITHMS;
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::examples::Examples;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -674,14 +675,14 @@ mod tests {
 
     #[test]
     fn supported_algorithms_are_allowed_and_verifiable_by_cose() {
-        let cose_algorithms = <CoseSign1 as Cose>::ALGORITHMS
+        let cose_algorithms = SUPPORTED_SIGN1_ALGORITHMS
             .iter()
-            .chain(<CoseMac0 as Cose>::ALGORITHMS)
+            .chain(SUPPORTED_MAC0_ALGORITHMS)
             .collect_vec();
 
         for algorithm in SUPPORTED_ISSUER_ALGORITHMS.iter() {
             assert!(ALLOWED_ISSUER_ALGORITHMS.contains(algorithm), "{algorithm:?}");
-            assert!(<CoseSign1 as Cose>::ALGORITHMS.contains(algorithm), "{algorithm:?}");
+            assert!(SUPPORTED_SIGN1_ALGORITHMS.contains(algorithm), "{algorithm:?}");
         }
         for algorithm in SUPPORTED_DEVICE_ALGORITHMS.iter() {
             assert!(ALLOWED_DEVICE_ALGORITHMS.contains(algorithm), "{algorithm:?}");

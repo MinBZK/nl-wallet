@@ -41,7 +41,6 @@ test = [
 hardware_integration_test = [
     "test",
     "dep:anyhow",
-    "dep:cose",
     "dep:hex",
     "apple_app_attest/mock",
     "attestation_data/test",
@@ -102,7 +101,7 @@ mockall = { workspace = true, optional = true }
 
 attestation_data.path = "../lib/attestation_data"
 attestation_types.path = "../lib/attestation_types"
-cose = { path = "../lib/cose", optional = true }
+cose.path = "../lib/cose"
 crypto.path = "../lib/crypto"
 dcql.path = "../lib/dcql"
 entity.path = "entity"
@@ -146,7 +145,6 @@ tokio = { workspace = true, features = ["macros", "test-util"] }
 apple_app_attest = { path = "../lib/apple_app_attest", features = ["mock"] }
 attestation_types = { path = "../lib/attestation_types", features = ["test"] }
 attestation_data = { path = "../lib/attestation_data", features = ["test"] }
-cose.path = "../lib/cose"
 crypto = { path = "../lib/crypto", features = ["test"] }
 dcql = { path = "../lib/dcql", features = ["test"] }
 http_utils = { path = "../lib/http_utils", features = ["httpmock", "test"] }

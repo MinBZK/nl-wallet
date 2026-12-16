@@ -10,7 +10,6 @@ use attestation_types::credential_kind::CredentialKind;
 use attestation_types::credential_kind::CredentialKindRef;
 use chrono::DateTime;
 use chrono::Utc;
-use coset::iana;
 use crypto::x509::CertificateParseError;
 use derive_more::IsVariant;
 use error_category::ErrorCategory;
@@ -47,6 +46,7 @@ use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
+use wallet_account::ACCEPTED_MDOC_ISSUER_ALGORITHMS;
 use wallet_account::NL_WALLET_CLIENT_ID;
 use wallet_account::messages::instructions::DiscloseRecoveryCode;
 use wallet_configuration::wallet_config::PidAttributesConfiguration;
@@ -268,15 +268,6 @@ pub enum PidAttestationFormat {
     SdJwt,
     Either,
 }
-
-pub(super) const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
-    iana::Algorithm::ES256,
-    iana::Algorithm::ESP256,
-    iana::Algorithm::ES384,
-    iana::Algorithm::ESP384,
-    iana::Algorithm::ESB256,
-    iana::Algorithm::ESB384,
-];
 
 /// The credentials received by [`Wallet::receive_credentials`], containing everything needed to process and store them.
 struct ReceivedCredentials {

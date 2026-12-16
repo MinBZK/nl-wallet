@@ -17,6 +17,25 @@ use serde::de::DeserializeOwned;
 use crate::error::CoseError;
 use crate::serialization::cbor_deserialize;
 
+/// The algorithms with which this crate can verify a `COSE_Sign1` message.
+pub const SUPPORTED_SIGN1_ALGORITHMS: &[iana::Algorithm] = &[
+    iana::Algorithm::ES256,
+    iana::Algorithm::ESP256,
+    iana::Algorithm::ES384,
+    iana::Algorithm::ESP384,
+    iana::Algorithm::ESB256,
+    iana::Algorithm::ESB384,
+    iana::Algorithm::RS256,
+    iana::Algorithm::RS384,
+    iana::Algorithm::RS512,
+    iana::Algorithm::PS256,
+    iana::Algorithm::PS384,
+    iana::Algorithm::PS512,
+];
+
+/// The algorithms with which this crate can verify a `COSE_Mac0` message.
+pub const SUPPORTED_MAC0_ALGORITHMS: &[iana::Algorithm] = &[iana::Algorithm::HMAC_256_256];
+
 /// Trait implemented by the supported COSE message types.
 pub trait Cose {
     type Key;
@@ -38,20 +57,7 @@ pub trait Cose {
 
 impl Cose for CoseSign1 {
     type Key = PublicKey;
-    const ALGORITHMS: &[iana::Algorithm] = &[
-        iana::Algorithm::ES256,
-        iana::Algorithm::ESP256,
-        iana::Algorithm::ES384,
-        iana::Algorithm::ESP384,
-        iana::Algorithm::ESB256,
-        iana::Algorithm::ESB384,
-        iana::Algorithm::RS256,
-        iana::Algorithm::RS384,
-        iana::Algorithm::RS512,
-        iana::Algorithm::PS256,
-        iana::Algorithm::PS384,
-        iana::Algorithm::PS512,
-    ];
+    const ALGORITHMS: &[iana::Algorithm] = SUPPORTED_SIGN1_ALGORITHMS;
 
     fn payload(&self) -> Option<&[u8]> {
         self.payload.as_deref()
@@ -147,7 +153,7 @@ where
 
 impl Cose for CoseMac0 {
     type Key = hmac::Key;
-    const ALGORITHMS: &[iana::Algorithm] = &[iana::Algorithm::HMAC_256_256];
+    const ALGORITHMS: &[iana::Algorithm] = SUPPORTED_MAC0_ALGORITHMS;
 
     fn payload(&self) -> Option<&[u8]> {
         self.payload.as_deref()

@@ -10,6 +10,7 @@ use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::status_claim::StatusClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::SUPPORTED_SIGN1_ALGORITHMS;
 #[cfg(any(test, feature = "test"))]
 use crypto::keys::AsPublicKeyRef;
 use crypto::keys::CredentialEcdsaKey;
@@ -596,7 +597,13 @@ impl UnverifiedSdJwtPresentation {
         let revocation_status = match &issuer_signed.payload().status {
             Some(status_claim) => {
                 let revocation_status = revocation_verifier
-                    .verify(trust_anchors, status_claim.clone(), StatusListFormat::Jwt, time)
+                    .verify(
+                        trust_anchors,
+                        status_claim.clone(),
+                        StatusListFormat::Jwt,
+                        SUPPORTED_SIGN1_ALGORITHMS,
+                        time,
+                    )
                     .await;
                 Some(revocation_status)
             }

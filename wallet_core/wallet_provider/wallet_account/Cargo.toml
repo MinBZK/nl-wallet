@@ -24,6 +24,7 @@ utoipa = ["dep:utoipa"]
 
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }
+coset.workspace = true
 derive_more = { workspace = true, features = ["constructor", "display", "into"] }
 semver = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
