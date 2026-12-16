@@ -9,10 +9,11 @@ import '../../util/extension/build_context_extension.dart';
 import '../../util/extension/string_extension.dart';
 import '../common/screen/placeholder_screen.dart';
 import '../common/sheet/confirm_action_sheet.dart';
-import '../common/widget/button/icon/back_icon_button.dart';
-import '../common/widget/button/icon/close_icon_button.dart';
+import '../common/widget/button/animated_visibility_back_button.dart';
+import '../common/widget/button/animated_visibility_close_button.dart';
 import '../common/widget/centered_loading_indicator.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../error/error_page.dart';
 import '../organization/approve/organization_approve_page.dart';
@@ -41,29 +42,36 @@ class SignScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = context.watch<SignBloc>().state.stepperProgress;
-    return Scaffold(
-      appBar: WalletAppBar(
-        leading: _buildBackButton(context),
-        automaticallyImplyLeading: false,
-        title: Text.rich(context.l10n.signScreenTitle.toTextSpan(context)),
-        actions: [CloseIconButton(onPressed: () => _stopSigning(context))],
-        progress: progress,
-      ),
-      body: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) {
-            return;
-          }
-          final bloc = context.read<SignBloc>();
-          if (bloc.state.canGoBack) {
-            bloc.add(const SignBackPressed());
-          } else {
-            _stopSigning(context);
-          }
-        },
-        child: SafeArea(
-          child: _buildPage(),
+    return PinValidationStatusProvider(
+      builder: (context) => Scaffold(
+        appBar: WalletAppBar(
+          leading: _buildBackButton(context),
+          automaticallyImplyLeading: false,
+          title: Text.rich(context.l10n.signScreenTitle.toTextSpan(context)),
+          actions: [
+            AnimatedVisibilityCloseButton(
+              visible: !context.watch<PinValidationStatus>().isInProgress,
+              onPressed: () => _stopSigning(context),
+            ),
+          ],
+          progress: progress,
+        ),
+        body: PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) {
+              return;
+            }
+            final bloc = context.read<SignBloc>();
+            if (bloc.state.canGoBack) {
+              _onBackPressed(context);
+            } else {
+              _stopSigning(context);
+            }
+          },
+          child: SafeArea(
+            child: _buildPage(),
+          ),
         ),
       ),
     );
@@ -72,10 +80,17 @@ class SignScreen extends StatelessWidget {
   Widget? _buildBackButton(BuildContext context) {
     final state = context.watch<SignBloc>().state;
     if (!state.canGoBack) return null;
-    return BackIconButton(
+    return AnimatedVisibilityBackButton(
       key: ValueKey(state.runtimeType),
-      onPressed: () => context.read<SignBloc>().add(const SignBackPressed()),
+      visible: !context.watch<PinValidationStatus>().isInProgress,
+      onPressed: () => _onBackPressed(context),
     );
+  }
+
+  /// Navigate back within the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.read<SignBloc>().add(const SignBackPressed());
   }
 
   Widget _buildPage() {
@@ -168,6 +183,7 @@ class SignScreen extends StatelessWidget {
   }
 
   Future<void> _stopSigning(BuildContext context) async {
+    if (context.read<PinValidationStatus>().isInProgress) return;
     final bloc = context.read<SignBloc>();
     if (bloc.state.showStopConfirmation) {
       final stopped = await ConfirmActionSheet.show(

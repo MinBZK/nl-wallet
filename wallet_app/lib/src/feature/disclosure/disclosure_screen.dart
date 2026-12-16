@@ -20,12 +20,13 @@ import '../common/dialog/scan_with_wallet_dialog.dart';
 import '../common/dialog/stop_to_reset_pin_dialog.dart';
 import '../common/page/generic_loading_page.dart';
 import '../common/page/missing_attributes_page.dart';
-import '../common/widget/button/icon/back_icon_button.dart';
-import '../common/widget/button/icon/close_icon_button.dart';
+import '../common/widget/button/animated_visibility_back_button.dart';
+import '../common/widget/button/animated_visibility_close_button.dart';
 import '../common/widget/centered_loading_indicator.dart';
 import '../common/widget/fade_in_at_offset.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
 import '../common/widget/text/title_text.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/utility/scroll_offset_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../error/error_page.dart';
@@ -65,32 +66,35 @@ class DisclosureScreen extends StatelessWidget {
     final state = context.watch<DisclosureBloc>().state;
     return ScrollOffsetProvider(
       debugLabel: 'disclosure',
-      child: Scaffold(
-        restorationId: 'disclosure_scaffold',
-        appBar: WalletAppBar(
-          leading: _buildBackButton(context),
-          automaticallyImplyLeading: false,
-          actions: [
-            CloseIconButton(
-              onPressed: () => _stopDisclosure(context),
-            ),
-          ],
-          fadeInTitleOnScroll: false /* Handled by _buildTitle */,
-          title: _buildTitle(context),
-          progress: state.stepperProgress,
-        ),
-        body: PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            final bloc = context.bloc;
-            if (bloc.state.canGoBack) {
-              bloc.add(const DisclosureBackPressed());
-            } else {
-              _stopDisclosure(context);
-            }
-          },
-          child: _buildPage(),
+      child: PinValidationStatusProvider(
+        builder: (context) => Scaffold(
+          restorationId: 'disclosure_scaffold',
+          appBar: WalletAppBar(
+            leading: _buildBackButton(context),
+            automaticallyImplyLeading: false,
+            actions: [
+              AnimatedVisibilityCloseButton(
+                visible: !context.watch<PinValidationStatus>().isInProgress,
+                onPressed: () => _stopDisclosure(context),
+              ),
+            ],
+            fadeInTitleOnScroll: false /* Handled by _buildTitle */,
+            title: _buildTitle(context),
+            progress: state.stepperProgress,
+          ),
+          body: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) return;
+              final bloc = context.bloc;
+              if (bloc.state.canGoBack) {
+                _onBackPressed(context);
+              } else {
+                _stopDisclosure(context);
+              }
+            },
+            child: _buildPage(),
+          ),
         ),
       ),
     );
@@ -99,10 +103,17 @@ class DisclosureScreen extends StatelessWidget {
   Widget? _buildBackButton(BuildContext context) {
     final state = context.watch<DisclosureBloc>().state;
     if (!state.canGoBack) return null;
-    return BackIconButton(
+    return AnimatedVisibilityBackButton(
       key: ValueKey(state.runtimeType),
-      onPressed: () => context.bloc.add(const DisclosureBackPressed()),
+      visible: !context.watch<PinValidationStatus>().isInProgress,
+      onPressed: () => _onBackPressed(context),
     );
+  }
+
+  /// Navigate back within the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.bloc.add(const DisclosureBackPressed());
   }
 
   Widget _buildPage() {
@@ -384,6 +395,7 @@ class DisclosureScreen extends StatelessWidget {
   }
 
   Future<void> _stopDisclosure(BuildContext context) async {
+    if (context.read<PinValidationStatus>().isInProgress) return;
     final bloc = context.bloc;
     if (bloc.state.showStopConfirmation) {
       final availableReportOptions = _resolveReportingOptionsForState(context, bloc.state);

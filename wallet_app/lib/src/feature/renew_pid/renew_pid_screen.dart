@@ -18,10 +18,11 @@ import '../../wallet_constants.dart';
 import '../../wallet_core/error/core_error.dart';
 import '../common/dialog/stop_digid_login_dialog.dart';
 import '../common/page/generic_loading_page.dart';
-import '../common/widget/button/icon/back_icon_button.dart';
+import '../common/widget/button/animated_visibility_back_button.dart';
 import '../common/widget/button/icon/close_icon_button.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
 import '../common/widget/text/title_text.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/utility/scroll_offset_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../error/error_page.dart';
@@ -52,9 +53,11 @@ class RenewPidScreen extends StatelessWidget {
           StopDigidLoginDialog.closeOpenDialog(context); // Close StopDigiD dialog in case of state changes
           if (state is RenewPidAwaitingDigidAuthentication) _loginWithDigid(context, state.authUrl);
         },
-        child: Scaffold(
-          appBar: _buildAppBar(context),
-          body: _buildBody(context),
+        child: PinValidationStatusProvider(
+          builder: (context) => Scaffold(
+            appBar: _buildAppBar(context),
+            body: _buildBody(context),
+          ),
         ),
       ),
     );
@@ -64,9 +67,10 @@ class RenewPidScreen extends StatelessWidget {
     final state = context.watch<RenewPidBloc>().state;
     return WalletAppBar(
       leading: state.canGoBack
-          ? BackIconButton(
+          ? AnimatedVisibilityBackButton(
               key: ValueKey(state.runtimeType),
-              onPressed: () => context.bloc.add(const RenewPidBackPressed()),
+              visible: !context.watch<PinValidationStatus>().isInProgress,
+              onPressed: () => _onBackPressed(context),
             )
           : null,
       automaticallyImplyLeading: false,
@@ -254,10 +258,16 @@ class RenewPidScreen extends StatelessWidget {
 
   void _onPopInvoked(BuildContext context, RenewPidState state) {
     if (state.canGoBack) {
-      context.bloc.add(const RenewPidBackPressed());
+      _onBackPressed(context);
     } else {
       _stopRenewPid(context);
     }
+  }
+
+  /// Navigate back within the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.bloc.add(const RenewPidBackPressed());
   }
 
   /// Decide whether the user is allowed to pop the screen in the current state.
