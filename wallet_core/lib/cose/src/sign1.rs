@@ -45,13 +45,33 @@ pub const COSE_TYP_HEADER_LABEL: i64 = 16;
 // Match jsonwebtoken's default tolerance for clock skew.
 const VALIDITY_LEEWAY: TimeDelta = TimeDelta::seconds(60);
 
+/// An ID in the IANA "CoAP Content-Formats" registry (RFC 7252, section 12.3).
+///
+/// `coset::iana::CoapContentFormat` holds this registry as well, but as of coset 0.4.2 it cannot represent IDs that we
+/// need.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CoapContentFormat(u16);
+
+impl CoapContentFormat {
+    pub const fn new(id: u16) -> Self {
+        Self(id)
+    }
+}
+
 pub trait CoseTyp {
     const TYP: &'static str;
+
+    /// RFC 9596, section 2: instead of the media type, `typ` may hold its ID in the IANA "CoAP Content-Formats"
+    /// registry.
+    const COAP_CONTENT_FORMAT: Option<CoapContentFormat> = None;
 
     fn is_valid_typ(header_typ: Option<&Value>) -> Result<(), CoseError> {
         // The `typ` header contains a media type, which is case-insensitive and consists of ASCII characters only.
         match header_typ {
             Some(Value::Text(typ)) if typ.eq_ignore_ascii_case(Self::TYP) => Ok(()),
+            Some(Value::Integer(typ)) if Self::COAP_CONTENT_FORMAT.is_some_and(|format| *typ == format.0.into()) => {
+                Ok(())
+            }
             header_typ => Err(CoseError::UnexpectedTyp(Self::TYP, header_typ.cloned().map(Box::new))),
         }
     }
@@ -59,6 +79,7 @@ pub trait CoseTyp {
 
 impl<T: CoseTyp> CoseTyp for CborIntMap<T> {
     const TYP: &'static str = T::TYP;
+    const COAP_CONTENT_FORMAT: Option<CoapContentFormat> = T::COAP_CONTENT_FORMAT;
 }
 
 /// The validity period of a payload, as held by its `exp` and `nbf` claims.

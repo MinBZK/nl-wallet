@@ -7,6 +7,7 @@ use chrono::serde::ts_seconds_option;
 use ciborium::tag::Required;
 use cose::CborIndexedFields;
 use cose::CborIntMap;
+use cose::CoapContentFormat;
 use cose::CoseError;
 use cose::CoseTyp;
 use cose::HeaderWithTyp;
@@ -31,6 +32,12 @@ use crate::status_list_token::StatusListTokenClaims;
 ///
 /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
 pub static TOKEN_STATUS_LIST_CWT_TYP: &str = "application/statuslist+cwt";
+
+/// CoAP Content-Format ID of `application/statuslist+cwt`, which the COSE `typ` header parameter may hold instead.
+///
+/// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
+/// <https://www.iana.org/assignments/core-parameters/core-parameters.xhtml#content-formats>
+pub const TOKEN_STATUS_LIST_CWT_COAP_CONTENT_FORMAT: CoapContentFormat = CoapContentFormat::new(279);
 
 /// Status List Token encoded as CWT
 ///
@@ -111,6 +118,7 @@ pub struct StatusListCwtClaims {
 
 impl CoseTyp for StatusListCwtClaims {
     const TYP: &'static str = TOKEN_STATUS_LIST_CWT_TYP;
+    const COAP_CONTENT_FORMAT: Option<CoapContentFormat> = Some(TOKEN_STATUS_LIST_CWT_COAP_CONTENT_FORMAT);
 }
 
 impl Validity for StatusListCwtClaims {
@@ -253,13 +261,19 @@ mod verification_test {
     use chrono::Utc;
     use ciborium::Value;
     use ciborium::tag::Required;
+    use cose::COSE_TYP_HEADER_LABEL;
+    use cose::COSE_X5CHAIN_HEADER_LABEL;
     use cose::CborIntMap;
     use cose::CoseError;
     use cose::CoseTyp;
     use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use cose::SignedCose;
+    use cose::cbor_serialize;
+    use coset::CoseSign1Builder;
+    use coset::HeaderBuilder;
     use coset::TaggedCborSerializable;
     use coset::iana;
+    use crypto::keys::EcdsaKey;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use serde::Serialize;
@@ -445,6 +459,36 @@ mod verification_test {
             err,
             StatusListCwtVerificationError::AlgorithmNotAccepted(iana::Algorithm::ES256)
         );
+    }
+
+    /// The `typ` header parameter may also be the CoAP Content-Format ID registered for `application/statuslist+cwt`.
+    ///
+    /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-5.2>
+    /// <https://www.iana.org/assignments/core-parameters/core-parameters.xhtml#content-formats>
+    #[tokio::test]
+    async fn test_status_list_cwt_verification_accepts_content_format_as_typ() {
+        let (_, claims, ca) = mock_signed_status_list_cwt().await;
+        let keypair = ca.generate_issuer_status_list_mock().unwrap();
+        let header = HeaderBuilder::new()
+            .algorithm(iana::Algorithm::ES256)
+            .value(COSE_TYP_HEADER_LABEL, Value::from(279))
+            .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(keypair.certificate().to_vec()))
+            .build();
+        let payload = cbor_serialize(&CborIntMap(StatusListCwtClaims::try_from(claims.clone()).unwrap())).unwrap();
+        let mut cose = CoseSign1Builder::new().protected(header).payload(payload).build();
+        cose.signature = keypair.try_sign(&cose.tbs_data(&[])).await.unwrap().to_vec();
+
+        let verified = StatusListCwt::from_slice(&cose.to_tagged_vec().unwrap())
+            .unwrap()
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
+            .unwrap();
+
+        assert_eq!(verified.sub, claims.sub);
     }
 }
 
