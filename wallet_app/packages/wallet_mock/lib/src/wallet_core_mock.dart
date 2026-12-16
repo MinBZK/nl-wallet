@@ -165,6 +165,10 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode}) =>
+      throw UnimplementedError();
+
+  @override
   Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({
     required String offerUri,
     required String uiLanguage,

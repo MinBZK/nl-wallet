@@ -82,7 +82,7 @@ class WalletCore extends BaseEntrypoint<WalletCoreApi, WalletCoreApiImpl, Wallet
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -1230835875;
+  int get rustContentHash => -1152131802;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'wallet_core',
@@ -147,6 +147,8 @@ abstract class WalletCoreApi extends BaseApi {
   });
 
   Future<Organization> crateApiFullContinueIssuanceWithRedirectUri({required String uri});
+
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode});
 
   Future<void> crateApiFullContinuePinRecovery({required String uri});
 
@@ -830,6 +832,30 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   TaskConstMeta get kCrateApiFullContinueIssuanceWithRedirectUriConstMeta => const TaskConstMeta(
     debugName: "continue_issuance_with_redirect_uri",
     argNames: ["uri"],
+  );
+
+  @override
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_String(transactionCode);
+          return wire.wire__crate__api__full__continue_issuance_with_transaction_code(port_, arg0);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_organization,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiFullContinueIssuanceWithTransactionCodeConstMeta,
+        argValues: [transactionCode],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFullContinueIssuanceWithTransactionCodeConstMeta => const TaskConstMeta(
+    debugName: "continue_issuance_with_transaction_code",
+    argNames: ["transactionCode"],
   );
 
   @override

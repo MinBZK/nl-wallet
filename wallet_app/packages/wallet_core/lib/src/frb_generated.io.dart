@@ -2839,6 +2839,31 @@ class WalletCoreWire implements BaseWire {
       _wire__crate__api__full__continue_issuance_with_redirect_uriPtr
           .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
+  void wire__crate__api__full__continue_issuance_with_transaction_code(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> _transaction_code,
+  ) {
+    return _wire__crate__api__full__continue_issuance_with_transaction_code(
+      port_,
+      _transaction_code,
+    );
+  }
+
+  late final _wire__crate__api__full__continue_issuance_with_transaction_codePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >(
+        'frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_transaction_code',
+      );
+  late final _wire__crate__api__full__continue_issuance_with_transaction_code =
+      _wire__crate__api__full__continue_issuance_with_transaction_codePtr
+          .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+
   void wire__crate__api__full__continue_pin_recovery(
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,

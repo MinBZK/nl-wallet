@@ -3348,6 +3348,29 @@ class MockTypedWalletCore extends _i1.Mock implements _i72.TypedWalletCore {
   ) as _i11.Future<_i10.Organization>);
 
   @override
+  _i11.Future<_i10.Organization> continueIssuanceWithTransactionCode(
+    String? transactionCode,
+  ) => (super.noSuchMethod(
+    Invocation.method(#continueIssuanceWithTransactionCode, [transactionCode]),
+    returnValue: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithTransactionCode, [
+          transactionCode,
+        ]),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithTransactionCode, [
+          transactionCode,
+        ]),
+      ),
+    ),
+  ) as _i11.Future<_i10.Organization>);
+
+  @override
   _i11.Future<_i10.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(
     String? pin,
     List<int>? selectedIndices,
@@ -4187,6 +4210,35 @@ class MockWalletCoreApi extends _i1.Mock implements _i10.WalletCoreApi {
         Invocation.method(#crateApiFullContinueIssuanceWithRedirectUri, [], {
           #uri: uri,
         }),
+      ),
+    ),
+  ) as _i11.Future<_i10.Organization>);
+
+  @override
+  _i11.Future<_i10.Organization> crateApiFullContinueIssuanceWithTransactionCode({
+    required String? transactionCode,
+  }) => (super.noSuchMethod(
+    Invocation.method(#crateApiFullContinueIssuanceWithTransactionCode, [], {
+      #transactionCode: transactionCode,
+    }),
+    returnValue: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(
+          #crateApiFullContinueIssuanceWithTransactionCode,
+          [],
+          {#transactionCode: transactionCode},
+        ),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(
+          #crateApiFullContinueIssuanceWithTransactionCode,
+          [],
+          {#transactionCode: transactionCode},
+        ),
       ),
     ),
   ) as _i11.Future<_i10.Organization>);

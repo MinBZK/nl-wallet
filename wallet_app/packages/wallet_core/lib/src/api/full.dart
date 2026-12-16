@@ -118,6 +118,9 @@ Future<IssuanceStartResult> startIssuanceFromOffer({required String offerUri, re
 Future<Organization> continueIssuanceWithRedirectUri({required String uri}) =>
     WalletCore.instance.api.crateApiFullContinueIssuanceWithRedirectUri(uri: uri);
 
+Future<Organization> continueIssuanceWithTransactionCode({required String transactionCode}) =>
+    WalletCore.instance.api.crateApiFullContinueIssuanceWithTransactionCode(transactionCode: transactionCode);
+
 Future<IssueCredentialsResult> issueCredentialsForReview({required String pin}) =>
     WalletCore.instance.api.crateApiFullIssueCredentialsForReview(pin: pin);
 
