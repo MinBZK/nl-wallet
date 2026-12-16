@@ -5,13 +5,16 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use attestation_data::disclosure::AttestationRequest;
+use attestation_data::disclosure::RequestedClaimPaths;
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
 use attestation_types::claim_path::ClaimPath;
-use attestation_types::credential_format::Format;
+use attestation_types::claim_path::MdocDataElementPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use chrono::Utc;
 use dcql::CredentialQueryIdentifier;
 use dcql::normalized::NormalizedCredentialRequest;
+use dcql::normalized::SdJwtAttributeRequest;
 use entity::disclosure_event::EventStatus;
 use error_category::ErrorCategory;
 use error_category::sentry_capture_error;
@@ -388,22 +391,21 @@ pub(super) fn is_request_for_recovery_code(
     request: impl AttestationRequest,
     pid_attributes: &PidAttributesConfiguration,
 ) -> bool {
-    request
-        .credential_types()
-        .any(|attestation_type| match request.format() {
-            Format::MsoMdoc => pid_attributes.mso_mdoc.get(&attestation_type).is_some_and(|pid| {
-                request
-                    .claim_paths()
-                    .any(|path| ClaimPath::matches_key_path(&path, pid.recovery_code.key_path()))
-            }),
-            Format::SdJwt => pid_attributes.sd_jwt.get(&attestation_type).is_some_and(|pid| {
-                // The PID issuer puts the recovery code at the root. PVW-6635 will express it as a single claim name.
-                let recovery_code = pid.recovery_code_path.first().as_str();
-                request
-                    .claim_paths()
-                    .any(|path| path.first().try_key_path() == Some(recovery_code))
-            }),
-        })
+    let claim_paths = request.requested_claim_paths();
+
+    request.credential_types().any(|attestation_type| match &claim_paths {
+        RequestedClaimPaths::MsoMdoc(paths) => pid_attributes.mso_mdoc.get(&attestation_type).is_some_and(|pid| {
+            let [namespace, data_element] = pid.recovery_code.key_path();
+            paths
+                .iter()
+                .any(|path| path.namespace() == namespace && path.data_element() == data_element)
+        }),
+        RequestedClaimPaths::SdJwt(paths) => pid_attributes.sd_jwt.get(&attestation_type).is_some_and(|pid| {
+            // The PID issuer puts the recovery code at the root. PVW-6635 will express it as a single claim name.
+            let recovery_code = pid.recovery_code_path.first();
+            paths.iter().any(|path| path.claim() == recovery_code)
+        }),
+    })
 }
 
 impl DisclosureProposalPresentation {
@@ -449,11 +451,22 @@ pub(super) fn requested_attribute_paths<'a, T: AttestationRequest + 'a>(
     requests: impl Iterator<Item = &'a T>,
 ) -> impl Iterator<Item = String> {
     requests.flat_map(|request| {
-        request.credential_types().into_iter().flat_map(|attestation_type| {
-            request
-                .claim_paths()
-                .map(move |claim_path| format!("{}/{}", attestation_type, claim_path.iter().join("/")))
-        })
+        let claim_paths = match request.requested_claim_paths() {
+            RequestedClaimPaths::MsoMdoc(paths) => paths
+                .into_iter()
+                .map(MdocDataElementPath::into_vec_nonempty)
+                .collect_vec(),
+            RequestedClaimPaths::SdJwt(paths) => paths
+                .into_iter()
+                .map(SdJwtClaimsPathPointer::into_vec_nonempty)
+                .collect_vec(),
+        };
+
+        request
+            .credential_types()
+            .into_iter()
+            .cartesian_product(claim_paths)
+            .map(|(attestation_type, claim_path)| format!("{}/{}", attestation_type, claim_path.iter().join("/")))
     })
 }
 
@@ -509,7 +522,7 @@ where
             .await
             .map_err(DisclosureError::AttestationRetrieval)?;
 
-        let claim_paths = request.claim_paths().collect_vec();
+        let claim_paths = request.requested_claim_paths();
         let candidate_attestations = stored_attestations
             .into_iter()
             .filter(|copy| copy.matches_any_aki(request.aki()) && copy.matches_requested_attributes(&claim_paths))
@@ -684,9 +697,13 @@ where
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
         for (attestations, request) in candidate_attestations {
+            // Only SD-JWT presentations can contain plain claims that were not requested.
+            let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
+                continue;
+            };
             for attestation in attestations.map(VecAtLeastN::into_inner).unwrap_or(Vec::new()) {
                 if let PartialAttestation::SdJwt(sd_jwt) = attestation.into_partial_attestation().data {
-                    Self::verify_sd_jwt_non_selectively_disclosable_claims(&sd_jwt, request, organization)?;
+                    Self::verify_sd_jwt_non_selectively_disclosable_claims(&sd_jwt, vct_values, claims, organization)?;
                 }
             }
         }
@@ -695,19 +712,19 @@ where
 
     fn verify_sd_jwt_non_selectively_disclosable_claims(
         sd_jwt: &UnsignedSdJwtPresentation,
-        request: &NormalizedCredentialRequest,
+        vct_values: &VecNonEmpty<String>,
+        claims: &VecNonEmpty<SdJwtAttributeRequest>,
         organization: &Organization,
     ) -> Result<(), DisclosureError> {
-        let claim_paths = request.claim_paths().collect_vec();
         let non_requested_claims = sd_jwt
             .as_ref()
-            .unrequested_plain_claims(claim_paths.iter())
+            .unrequested_plain_claims(claims.iter().map(|claim| &claim.path))
             .map_err(|e| DisclosureError::NonSelectivelyDisclosableClaim(Box::new(organization.clone()), e))?;
         if !non_requested_claims.is_empty() {
             Err(DisclosureError::NonSelectivelyDisclosableClaimsNotRequested(
                 Box::new(organization.clone()),
                 non_requested_claims,
-                request.credential_types().map(ToString::to_string).collect(),
+                vct_values.iter().cloned().collect(),
             ))
         } else {
             Ok(())
@@ -982,10 +999,12 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
     use attestation_data::validity::ValidityWindow;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
@@ -1190,12 +1209,7 @@ mod tests {
         let (stored_attestation, _) = example_pid_stored_attestation_copy(requested_format);
         let disclosable_attestation = DisclosableAttestation::try_new(
             stored_attestation,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -1920,8 +1934,6 @@ mod tests {
 
     #[rstest]
     #[case(Format::MsoMdoc, &[PID_MDOC_DOCTYPE, "favourite_colour"])]
-    #[case(Format::MsoMdoc, &["family_name"])]
-    #[case(Format::MsoMdoc, &["long", "path", "family_name"])]
     #[case(Format::SdJwt, &["favourite_colour"])]
     #[case(Format::SdJwt, &[PID_ATTESTATION_TYPE, "family_name"])]
     #[case(Format::SdJwt, &["long", "path", "family_name"])]
@@ -3175,7 +3187,7 @@ mod tests {
             &[&[PID_ADDRESS_GROUP]],
         )]);
         let request = &requests.as_ref()[0];
-        let claim_paths = request.claim_paths().collect_vec();
+        let claim_paths = request.requested_claim_paths();
         assert!(copy.matches_requested_attributes(&claim_paths));
 
         let candidate = DisclosableAttestation::try_new(copy, &claim_paths, &EmptyPresentationConfig).unwrap();
@@ -3183,9 +3195,13 @@ mod tests {
         let PartialAttestation::SdJwt(presentation) = candidate.into_partial_attestation().data else {
             panic!("expected an SD-JWT presentation");
         };
+        let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
+            panic!("expected an SD-JWT credential request");
+        };
         <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
-            request,
+            vct_values,
+            claims,
             &Organization::new_mock(),
         )
         .unwrap();
@@ -3239,11 +3255,15 @@ mod tests {
         let requests =
             NormalizedCredentialRequests::new_mock_sd_jwt_from_slices(&[(&[PID_ATTESTATION_TYPE], requested)]);
         let request = &requests.as_ref()[0];
-        let presentation = disclose_claims(credential, &request.claim_paths().collect_vec());
+        let NormalizedCredentialRequest::SdJwt { vct_values, claims, .. } = request else {
+            panic!("expected an SD-JWT credential request");
+        };
+        let presentation = disclose_claims(credential, claims.iter().map(|claim| &claim.path));
 
         let result = <TestWalletMockStorage>::verify_sd_jwt_non_selectively_disclosable_claims(
             &presentation,
-            request,
+            vct_values,
+            claims,
             &Organization::new_mock(),
         );
         let missing: HashSet<VecNonEmpty<ClaimPath>> = serde_json::from_value(missing).unwrap();
@@ -3539,12 +3559,6 @@ mod tests {
         vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned()), ClaimPath::SelectByKey(PID_RECOVERY_CODE.to_owned())],
         true,
     )]
-    #[case::mdoc_namespace_only(
-        Format::MsoMdoc,
-        PID_MDOC_DOCTYPE,
-        vec_nonempty![ClaimPath::SelectByKey(PID_MDOC_DOCTYPE.to_owned())],
-        false,
-    )]
     #[case::mdoc_not_reco(
         Format::MsoMdoc,
         PID_MDOC_DOCTYPE,
@@ -3604,7 +3618,7 @@ mod tests {
                 doctype_value: credential_type.to_owned(),
                 aki: vec![],
                 claims: vec_nonempty![MdocAttributeRequest {
-                    path,
+                    path: MdocDataElementPath::try_from(path).unwrap(),
                     intent_to_retain: Some(false),
                 }],
             },

@@ -131,7 +131,7 @@ impl UncheckedTypeMetadata {
         let internal_claims = self
             .claims
             .iter()
-            .map(|claim| claim.path.claim())
+            .map(|claim| claim.path.claim().as_str())
             .filter(|claim| INTERNAL_ATTRIBUTES.contains(claim))
             .map(ToString::to_string)
             .collect::<Vec<String>>();
@@ -146,7 +146,7 @@ impl UncheckedTypeMetadata {
 
         for claim in &self.claims {
             // Flatten all claim paths by joining them with a '.'
-            let flattened_key = iter::once(claim.path.claim())
+            let flattened_key = iter::once(claim.path.claim().as_str())
                 .chain(claim.path.components().iter().filter_map(|component| match component {
                     SdJwtPathComponent::Key(key) => Some(key.as_str()),
                     SdJwtPathComponent::Index(_) | SdJwtPathComponent::All => None,
@@ -420,7 +420,10 @@ mod example_constructors {
                 claims: names
                     .iter()
                     .map(|name| ClaimMetadata {
-                        path: SdJwtClaimsPathPointer::new(String::from(*name), Vec::new()),
+                        path: SdJwtClaimsPathPointer::new(
+                            name.parse().expect("claim name should not be reserved"),
+                            Vec::new(),
+                        ),
                         display: vec![ClaimDisplayMetadata {
                             locale: String::from("en"),
                             label: name.to_uppercase(),

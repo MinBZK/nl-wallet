@@ -1022,6 +1022,7 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::organization::Organization;
     use attestation_data::registration_certificate::ParsedRegistrationCertificate;
@@ -1036,7 +1037,8 @@ mod tests {
     use attestation_data::registration_certificate::mock::RegistrationCertificateFixture;
     use attestation_data::registration_certificate::mock::STATUS_LIST_URI;
     use attestation_data::registration_certificate::mock::verifier_registration_certificate_payload;
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocClaimsPathPointer;
+    use attestation_types::claim_path::MdocPathComponent;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
@@ -1080,6 +1082,7 @@ mod tests {
     use openid4vc::disclosure_session::DisclosureTrustAnchors;
     use openid4vc::metadata::issuer_metadata::CredentialClaim;
     use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use p256::ecdsa::Signature;
     use p256::ecdsa::SigningKey;
     use p256::ecdsa::signature::Signer;
@@ -1101,6 +1104,9 @@ mod tests {
     use token_status_list::verification::client::mock::MockStatusListClient;
     use url::Url;
     use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_at_least::IntoNonEmptyIterator;
+    use utils::vec_at_least::NonEmptyIterator;
+    use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
     use wallet_account::messages::errors::AccountError;
     use wallet_account::messages::errors::IncorrectPinData;
@@ -1214,7 +1220,7 @@ mod tests {
         payload.0["credentials"] = json!([{
             "format": "mso_mdoc",
             "meta": { "doctype_value": items_request.doc_type },
-            "claim": items_request.claims().map(|path| json!({ "path": path })).collect::<Vec<_>>()
+            "claim": items_request.claims().into_iter().map(|path| json!({ "path": path })).collect::<Vec<_>>()
         }]);
         let certificate = REGISTRATION_CERTIFICATE_AUTHORITY.sign_cwt(&payload);
         items_request
@@ -1238,22 +1244,20 @@ mod tests {
     ) -> ItemsRequest {
         ItemsRequest {
             doc_type: doc_type.to_owned(),
-            name_spaces: name_spaces
-                .iter()
+            name_spaces: VecNonEmpty::try_from(name_spaces.to_vec())
+                .unwrap()
+                .into_nonempty_iter()
                 .map(|(name_space, attributes)| {
                     (
-                        (*name_space).to_owned(),
-                        attributes
-                            .iter()
-                            .map(|attribute| ((*attribute).to_owned(), true))
-                            .collect::<IndexMap<_, _>>()
-                            .try_into()
-                            .unwrap(),
+                        name_space.to_owned(),
+                        VecNonEmpty::try_from(attributes.to_vec())
+                            .unwrap()
+                            .into_nonempty_iter()
+                            .map(|attribute| (attribute.to_owned(), true))
+                            .collect(),
                     )
                 })
-                .collect::<IndexMap<_, _>>()
-                .try_into()
-                .unwrap(),
+                .collect(),
             request_info,
         }
     }
@@ -1718,7 +1722,11 @@ mod tests {
             .as_mut()
             .unwrap()
             .extend(place_of_birth.map(|(key, _)| CredentialClaim {
-                path: ClaimPath::select_by_keys(&leaf_path(key)),
+                path: MdocClaimsPathPointer::new(
+                    EUDI_PID_DOCTYPE.to_string(),
+                    "place_of_birth".to_string(),
+                    vec![MdocPathComponent::Key(key.to_string())],
+                ),
                 mandatory: false,
                 display: None,
             }));
@@ -1732,7 +1740,7 @@ mod tests {
                 holder_key.verifying_key(),
                 &MockTimeGenerator::default(),
             ),
-            StoredAttestationMetadata::CredentialMetadata(metadata),
+            StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(metadata)),
             &holder_key,
         );
 
@@ -2639,14 +2647,12 @@ mod tests {
         let items_request1 = pid_given_name_items_request();
         let items_request2 = ItemsRequest {
             doc_type: PID_MDOC_DOCTYPE.to_owned(),
-            name_spaces: IndexMap::from_iter(vec![(
+            name_spaces: [(
                 PID_MDOC_DOCTYPE.to_owned(),
-                IndexMap::from_iter(vec![(PID_FAMILY_NAME.to_owned(), true)])
-                    .try_into()
-                    .unwrap(),
-            )])
-            .try_into()
-            .unwrap(),
+                [(PID_FAMILY_NAME.to_owned(), true)].into_nonempty_iter().collect(),
+            )]
+            .into_nonempty_iter()
+            .collect(),
             request_info: None,
         };
 
@@ -2704,12 +2710,7 @@ mod tests {
         );
         let disclosable_attestation = DisclosableAttestation::try_new(
             pid,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap();
@@ -2789,12 +2790,7 @@ mod tests {
     ) -> VpDisclosableAttestation {
         DisclosableAttestation::try_new(
             stored_attestation_copy,
-            &credential_requests
-                .as_ref()
-                .first()
-                .unwrap()
-                .claim_paths()
-                .collect_vec(),
+            &credential_requests.as_ref().first().unwrap().requested_claim_paths(),
             &EmptyPresentationConfig,
         )
         .unwrap()

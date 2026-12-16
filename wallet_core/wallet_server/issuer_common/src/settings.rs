@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
+use attestation_types::claim_path::MdocClaimsPathPointer;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use chrono::Days;
 use crypto::p256_der::DerSecretKey;
 use crypto::trust_anchor::TrustAnchors;
@@ -237,7 +239,7 @@ enum CredentialFormatSettings {
 
         /// Path to the JSON file with the Credential Metadata published for this credential configuration.
         #[serde_as(as = "TryFromInto<PathBuf>")]
-        credential_metadata: JsonFile<CredentialMetadata>,
+        credential_metadata: JsonFile<CredentialMetadata<MdocClaimsPathPointer>>,
     },
     #[serde(rename = "dc+sd-jwt")]
     SdJwt {
@@ -246,7 +248,7 @@ enum CredentialFormatSettings {
         /// Path to the JSON file with the Credential Metadata published for this credential configuration. Not to
         /// be combined with SD-JWT VC Type Metadata for the same attestation type.
         #[serde_as(as = "Option<TryFromInto<PathBuf>>")]
-        credential_metadata: Option<JsonFile<CredentialMetadata>>,
+        credential_metadata: Option<JsonFile<CredentialMetadata<SdJwtClaimsPathPointer>>>,
     },
 }
 
@@ -767,6 +769,7 @@ mod tests {
 
     use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use base64::prelude::*;
@@ -1106,7 +1109,7 @@ mod tests {
         )
     }
 
-    fn credential_metadata() -> CredentialMetadata {
+    fn credential_metadata() -> CredentialMetadata<SdJwtClaimsPathPointer> {
         CredentialMetadata::new_example(&["family_name"])
     }
 
@@ -1114,8 +1117,7 @@ mod tests {
         CredentialConfigurationFormat::new_sd_jwt_credential_metadata(vct.to_string(), credential_metadata())
     }
 
-    fn credential_metadata_file() -> JsonFile<CredentialMetadata> {
-        let contents = credential_metadata();
+    fn credential_metadata_file<P: Serialize>(contents: CredentialMetadata<P>) -> JsonFile<CredentialMetadata<P>> {
         let json = serde_json::to_vec(&contents).unwrap();
 
         JsonFile { contents, json }
@@ -1124,7 +1126,7 @@ mod tests {
     fn sd_jwt_settings(vct: &str, with_credential_metadata: bool) -> CredentialFormatSettings {
         CredentialFormatSettings::SdJwt {
             attestation_type: vct.to_string(),
-            credential_metadata: with_credential_metadata.then(credential_metadata_file),
+            credential_metadata: with_credential_metadata.then(|| credential_metadata_file(credential_metadata())),
         }
     }
 
@@ -1135,7 +1137,10 @@ mod tests {
         )]);
         let format = CredentialFormatSettings::MsoMdoc {
             attestation_type: "com.example.a".to_string(),
-            credential_metadata: credential_metadata_file(),
+            credential_metadata: credential_metadata_file(CredentialMetadata::new_mdoc_example(
+                "com.example.a",
+                &["family_name"],
+            )),
         };
 
         let resolved = resolve_credential_configuration_format(format, Some(&metadata))

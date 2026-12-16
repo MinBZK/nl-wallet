@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use crypto::keys::PublicKeyRef;
 use crypto::mock_remote::DisclosureMockRemoteWscd;
 use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -166,7 +167,7 @@ async fn disclosure_rejects_nonmatching_claim_paths(#[case] path: Value, #[case]
     if type_mismatch {
         assert_matches!(error, ClaimError::UnexpectedElement(_, _));
     } else {
-        assert_eq!(error, ClaimError::NoMatchingClaim(path.into_inner()));
+        assert_eq!(error, ClaimError::NoMatchingClaim(path.to_vec()));
     }
 }
 
@@ -441,11 +442,8 @@ async fn test_presentation() -> Result<(), ClaimError> {
     // The holder can withhold from a verifier any concealable claim by calling `conceal`.
     let signed_presentation = verified_sd_jwt
         .into_presentation_builder()
-        .disclose(&vec_nonempty![ClaimPath::SelectByKey(String::from("email"))])?
-        .disclose(&vec_nonempty![
-            ClaimPath::SelectByKey(String::from("address")),
-            ClaimPath::SelectByKey(String::from("street_address")),
-        ])?
+        .disclose(&SdJwtClaimsPathPointer::from_keys(&["email"]))?
+        .disclose(&SdJwtClaimsPathPointer::from_keys(&["address", "street_address"]))?
         .finish()?
         .sign(
             KeyBindingJwtBuilder::new(
@@ -523,7 +521,8 @@ fn test_wscd_presentation() {
         .expect("signing SD-JWT should succeed");
 
     let verified_sd_jwt = signed_sd_jwt.into_verified();
-    let unsigned_presentation = disclose_claims(verified_sd_jwt, [&ClaimPath::select_by_keys(&["family_name"])]);
+    let unsigned_presentation =
+        disclose_claims(verified_sd_jwt, [&SdJwtClaimsPathPointer::from_keys(&["family_name"])]);
 
     let sd_jwt_presentations = UnsignedSdJwtPresentation::sign_multiple(
         vec_nonempty![(unsigned_presentation, "holder_key")],

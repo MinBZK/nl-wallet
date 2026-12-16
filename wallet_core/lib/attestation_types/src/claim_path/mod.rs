@@ -10,10 +10,15 @@ mod sd_jwt;
 
 pub use mdoc::MdocClaimsPathPointer;
 pub use mdoc::MdocClaimsPathPointerError;
+pub use mdoc::MdocDataElementPath;
+pub use mdoc::MdocDataElementPathError;
 pub use mdoc::MdocPathComponent;
+pub use sd_jwt::ClaimName;
+pub use sd_jwt::ClaimNameError;
 pub use sd_jwt::SdJwtClaimsPathPointer;
 pub use sd_jwt::SdJwtClaimsPathPointerError;
 pub use sd_jwt::SdJwtPathComponent;
+pub use sd_jwt::SdJwtPathComponentError;
 
 /// Element of a claims path pointer.
 ///
@@ -80,6 +85,15 @@ impl Display for ClaimPath {
             ClaimPath::SelectByInteger(index) => write!(f, "{index}"),
         }
     }
+}
+
+/// A claims path pointer of a specific credential format, for code that is generic over the format.
+pub trait TypedClaimsPathPointer {
+    /// Convert to a generic claim path.
+    fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath>;
+
+    /// Convert into a generic claim path.
+    fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath>;
 }
 
 /// Wire format of the per-format claims path pointers, so that converting them into a generic claim path is explicit.

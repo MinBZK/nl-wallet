@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use itertools::Itertools;
-use utils::vec_at_least::VecNonEmpty;
 
 mod device_response;
 mod device_retrieval;
@@ -28,7 +27,5 @@ pub use session::extract_e_reader_key;
 mod iso_tests;
 
 #[derive(Debug, thiserror::Error)]
-#[error("requested attributes are missing: {}", .0.iter().map(|path| {
-    format!("[{}]", path.iter().join(", "))
-}).join(", "))]
-pub struct MissingAttributesError(pub HashSet<VecNonEmpty<ClaimPath>>);
+#[error("requested attributes are missing: {}", .0.iter().join(", "))]
+pub struct MissingAttributesError(pub HashSet<MdocDataElementPath>);

@@ -1,4 +1,3 @@
-use attestation_types::claim_path::ClaimPath;
 use chrono::DateTime;
 use chrono::Utc;
 use crypto::trust_anchor::TrustAnchors;
@@ -7,8 +6,6 @@ use crypto::x509::CertificateExtendedKeyUsage;
 use crypto::x509::crl::CertificateCrlVerifier;
 use crypto::x509::crl::CrlFetcher;
 use utils::generator::Generator;
-use utils::vec_at_least::VecNonEmpty;
-use utils::vec_nonempty;
 
 use crate::device_retrieval::DeviceRequest;
 use crate::device_retrieval::DocRequest;
@@ -82,24 +79,6 @@ impl DocRequest {
         )
         .await?;
         Ok(cose.unprotected_x5chain()?.into_first())
-    }
-}
-
-impl From<ItemsRequest> for Vec<VecNonEmpty<ClaimPath>> {
-    fn from(value: ItemsRequest) -> Self {
-        value
-            .name_spaces
-            .into_iter()
-            .flat_map(|(name_space, attributes)| {
-                let attribute_count = attributes.as_ref().len();
-
-                std::iter::repeat_n(name_space, attribute_count).zip(attributes).map(
-                    |(name_space, (attribute, _intent_to_retain))| {
-                        vec_nonempty![ClaimPath::SelectByKey(name_space), ClaimPath::SelectByKey(attribute)]
-                    },
-                )
-            })
-            .collect()
     }
 }
 

@@ -1,6 +1,8 @@
 use std::fmt::Display;
 use std::fmt::Formatter;
 
+use derive_more::Constructor;
+use derive_more::Display;
 use serde::Deserialize;
 use serde::Serialize;
 use utils::vec_at_least::VecNonEmpty;
@@ -8,6 +10,7 @@ use utils::vec_nonempty;
 
 use super::ClaimPath;
 use super::ClaimsPathPointerWire;
+use super::TypedClaimsPathPointer;
 use super::display_path;
 
 /// Claims path pointer into an mdoc, following [OpenID4VCI App. C.2]: a namespace and a data element identifier,
@@ -137,6 +140,16 @@ impl From<ClaimPath> for MdocPathComponent {
     }
 }
 
+impl TypedClaimsPathPointer for MdocClaimsPathPointer {
+    fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        Self::to_vec_nonempty(self)
+    }
+
+    fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        Self::into_vec_nonempty(self)
+    }
+}
+
 impl TryFrom<ClaimsPathPointerWire> for MdocClaimsPathPointer {
     type Error = MdocClaimsPathPointerError;
 
@@ -147,6 +160,78 @@ impl TryFrom<ClaimsPathPointerWire> for MdocClaimsPathPointer {
 
 impl From<MdocClaimsPathPointer> for ClaimsPathPointerWire {
     fn from(value: MdocClaimsPathPointer) -> Self {
+        Self(value.into_vec_nonempty())
+    }
+}
+
+/// Claims path pointer into an mdoc in a presentation request, following [OpenID4VP §7.2]: exactly a namespace and a
+/// data element identifier.
+///
+/// [OpenID4VP §7.2]: https://openid.net/specs/openid-4-verifiable-presentations-1_0.html#section-7.2
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Constructor, Display)]
+#[display("[{namespace}, {data_element}]")]
+#[serde(try_from = "ClaimsPathPointerWire", into = "ClaimsPathPointerWire")]
+pub struct MdocDataElementPath {
+    namespace: String,
+    data_element: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "claims path pointer does not consist of a namespace and a data element identifier: {}",
+    display_path(.0.as_slice())
+)]
+pub struct MdocDataElementPathError(pub VecNonEmpty<ClaimPath>);
+
+impl MdocDataElementPath {
+    pub fn namespace(&self) -> &str {
+        &self.namespace
+    }
+
+    pub fn data_element(&self) -> &str {
+        &self.data_element
+    }
+
+    /// Convert to a generic claim path.
+    pub fn to_vec_nonempty(&self) -> VecNonEmpty<ClaimPath> {
+        vec_nonempty![
+            ClaimPath::SelectByKey(self.namespace.clone()),
+            ClaimPath::SelectByKey(self.data_element.clone())
+        ]
+    }
+
+    /// Convert into a generic claim path.
+    pub fn into_vec_nonempty(self) -> VecNonEmpty<ClaimPath> {
+        vec_nonempty![
+            ClaimPath::SelectByKey(self.namespace),
+            ClaimPath::SelectByKey(self.data_element)
+        ]
+    }
+}
+
+impl TryFrom<VecNonEmpty<ClaimPath>> for MdocDataElementPath {
+    type Error = MdocDataElementPathError;
+
+    fn try_from(value: VecNonEmpty<ClaimPath>) -> Result<Self, Self::Error> {
+        match value.as_slice() {
+            [ClaimPath::SelectByKey(namespace), ClaimPath::SelectByKey(data_element)] => {
+                Ok(Self::new(namespace.clone(), data_element.clone()))
+            }
+            _ => Err(MdocDataElementPathError(value)),
+        }
+    }
+}
+
+impl TryFrom<ClaimsPathPointerWire> for MdocDataElementPath {
+    type Error = MdocDataElementPathError;
+
+    fn try_from(ClaimsPathPointerWire(path): ClaimsPathPointerWire) -> Result<Self, Self::Error> {
+        Self::try_from(path)
+    }
+}
+
+impl From<MdocDataElementPath> for ClaimsPathPointerWire {
+    fn from(value: MdocDataElementPath) -> Self {
         Self(value.into_vec_nonempty())
     }
 }
@@ -170,6 +255,8 @@ mod test {
 
     use super::MdocClaimsPathPointer;
     use super::MdocClaimsPathPointerError;
+    use super::MdocDataElementPath;
+    use super::MdocDataElementPathError;
     use super::MdocPathComponent;
     use crate::claim_path::ClaimPath;
 
@@ -233,5 +320,45 @@ mod test {
     fn test_mdoc_claims_path_pointer_display(#[case] json: Value, #[case] expected: &str) {
         let path: MdocClaimsPathPointer = serde_json::from_value(json).unwrap();
         assert_eq!(path.to_string(), expected);
+    }
+
+    #[test]
+    fn test_mdoc_data_element_path_serde() {
+        let json = json!(["namespace", "data_element"]);
+
+        let path: MdocDataElementPath = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(
+            path,
+            MdocDataElementPath::new(String::from("namespace"), String::from("data_element"))
+        );
+        assert_eq!(path.to_string(), "[namespace, data_element]");
+        assert_eq!(serde_json::to_value(path).unwrap(), json);
+    }
+
+    #[rstest]
+    #[case::namespace_only(json!(["namespace"]))]
+    #[case::nested(json!(["namespace", "data_element", "key"]))]
+    #[case::integer_namespace(json!([0, "data_element"]))]
+    #[case::wildcard_namespace(json!([null, "data_element"]))]
+    #[case::integer_data_element(json!(["namespace", 0]))]
+    #[case::wildcard_data_element(json!(["namespace", null]))]
+    fn test_mdoc_data_element_path_try_from_error(#[case] json: Value) {
+        let path = serde_json::from_value::<VecNonEmpty<ClaimPath>>(json.clone()).unwrap();
+
+        let error = MdocDataElementPath::try_from(path.clone()).unwrap_err();
+        assert_eq!(error, MdocDataElementPathError(path));
+
+        serde_json::from_value::<MdocDataElementPath>(json).expect_err("should not deserialize");
+    }
+
+    #[test]
+    fn test_mdoc_data_element_path_error_display() {
+        let path = serde_json::from_value::<VecNonEmpty<ClaimPath>>(json!(["namespace", "data_element", 0])).unwrap();
+
+        assert_eq!(
+            MdocDataElementPath::try_from(path).unwrap_err().to_string(),
+            "claims path pointer does not consist of a namespace and a data element identifier: [namespace, \
+             data_element, 0]"
+        );
     }
 }

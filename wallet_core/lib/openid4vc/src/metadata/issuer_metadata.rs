@@ -9,6 +9,11 @@ use attestation_data::metadata::AttestationClaims;
 use attestation_data::metadata::ClaimConstraint;
 use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocClaimsPathPointer;
+use attestation_types::claim_path::MdocClaimsPathPointerError;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtClaimsPathPointerError;
+use attestation_types::claim_path::TypedClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKindRef;
 use cose::CoseAlgorithmIdentifier;
@@ -19,6 +24,7 @@ use derive_more::Display;
 use derive_more::From;
 use derive_more::Into;
 use http_utils::urls::BaseUrl;
+use itertools::Either;
 use itertools::Itertools;
 use jwe::algorithm::EcdhAlgorithm;
 use jwe::algorithm::EncryptionAlgorithm;
@@ -46,6 +52,7 @@ use serde_with::skip_serializing_none;
 use strum::VariantArray;
 use url::Url;
 use utils::date_time_seconds::DateTimeSeconds;
+use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
@@ -54,15 +61,6 @@ use wscd::payload::key_attestation::AttackPotentialResistance;
 use crate::jwe::JweCompressionAlgorithm;
 use crate::jwe::JweEncryptionAlgorithm;
 use crate::jwks::Jwks;
-
-#[derive(Debug, thiserror::Error)]
-pub enum CredentialConfigurationError {
-    #[error("negative array index in SD-JWT claim path: {}", .0.iter().map(ToString::to_string).join("/"))]
-    SdJwtNegativeArrayIndex(VecNonEmpty<ClaimPath>),
-
-    #[error("mdoc claim path does not start with a namespace and data element identifier: {}", .0.iter().map(ToString::to_string).join("/"))]
-    MdocInvalidPathPrefix(VecNonEmpty<ClaimPath>),
-}
 
 /// Represents a Credential Configuration Identifier as contained in the `credential_configurations_supported` section
 /// of the Issuer Metadata. This is a newtype around [`String`] that exists purely for semantic reasons.
@@ -453,59 +451,93 @@ impl From<LogoMetadata> for Logo {
     }
 }
 
-/// Unchecked wire format type describing the metadata of a Credential.
+#[derive(Debug, thiserror::Error)]
+pub enum CredentialConfigurationError {
+    #[error("invalid SD-JWT claims path pointer in Credential Metadata: {0}")]
+    SdJwtClaimPath(#[source] SdJwtClaimsPathPointerError),
+
+    #[error("invalid mdoc claims path pointer in Credential Metadata: {0}")]
+    MdocClaimPath(#[source] MdocClaimsPathPointerError),
+}
+
+/// Wire format of [`CredentialConfiguration`], of which the claims path pointers in the Credential Metadata are not yet
+/// parsed for the format. Parsing them while deserializing [`CredentialFormat`] would make an invalid pointer silently
+/// select its untagged `Other` variant.
 #[derive(Deserialize)]
 struct UncheckedCredentialConfiguration {
     #[serde(flatten)]
-    pub format: CredentialFormat,
+    format: UncheckedCredentialFormat,
 
-    pub scope: Option<Scope>,
+    scope: Option<Scope>,
 
     #[serde(flatten)]
-    pub cryptographic_binding: Option<CryptographicBinding>,
+    cryptographic_binding: Option<CryptographicBinding>,
 
-    pub credential_metadata: Option<CredentialMetadata>,
+    credential_metadata: Option<CredentialMetadata<VecNonEmpty<ClaimPath>>>,
+}
+
+/// Wire format of [`CredentialFormat`], without the Credential Metadata.
+#[derive(Deserialize)]
+#[serde(tag = "format", rename_all = "snake_case")]
+enum UncheckedCredentialFormat {
+    MsoMdoc {
+        doctype: String,
+        credential_signing_alg_values_supported: Option<VecNonEmpty<CoseAlgorithmIdentifier>>,
+    },
+    #[serde(rename = "dc+sd-jwt")]
+    SdJwt {
+        vct: String,
+        credential_signing_alg_values_supported: Option<VecNonEmpty<JwsAlgorithm>>,
+        type_metadata_uri: Option<IssuerUrl>,
+    },
+    #[serde(untagged)]
+    Other { format: String },
 }
 
 impl TryFrom<UncheckedCredentialConfiguration> for CredentialConfiguration {
     type Error = CredentialConfigurationError;
 
     fn try_from(value: UncheckedCredentialConfiguration) -> Result<Self, Self::Error> {
-        let mut claim_paths = value
-            .credential_metadata
-            .iter()
-            .flat_map(|metadata| metadata.claims.iter().flatten())
-            .map(|claim| &claim.path);
+        let UncheckedCredentialConfiguration {
+            format,
+            scope,
+            cryptographic_binding,
+            credential_metadata,
+        } = value;
 
-        match value.format {
-            // JSON claim paths should only select array elements by non-negative index.
-            CredentialFormat::SdJwt { .. } => {
-                if let Some(path) = claim_paths.find(|path| {
-                    path.iter()
-                        .any(|element| matches!(element, ClaimPath::SelectByInteger(index) if *index < 0))
-                }) {
-                    return Err(CredentialConfigurationError::SdJwtNegativeArrayIndex(path.clone()));
-                }
-            }
-            // mdoc claim paths should start with a namespace and a data element identifier.
-            CredentialFormat::MsoMdoc { .. } => {
-                if let Some(path) = claim_paths.find(|path| {
-                    !matches!(
-                        path.as_slice(),
-                        [ClaimPath::SelectByKey(_), ClaimPath::SelectByKey(_), ..]
-                    )
-                }) {
-                    return Err(CredentialConfigurationError::MdocInvalidPathPrefix(path.clone()));
-                }
-            }
-            CredentialFormat::Other { .. } => {}
-        }
+        let format = match format {
+            UncheckedCredentialFormat::MsoMdoc {
+                doctype,
+                credential_signing_alg_values_supported,
+            } => CredentialFormat::MsoMdoc {
+                doctype,
+                credential_signing_alg_values_supported,
+                credential_metadata: credential_metadata
+                    .map(|metadata| metadata.try_map_paths(MdocClaimsPathPointer::try_from))
+                    .transpose()
+                    .map_err(CredentialConfigurationError::MdocClaimPath)?,
+            },
+            UncheckedCredentialFormat::SdJwt {
+                vct,
+                credential_signing_alg_values_supported,
+                type_metadata_uri,
+            } => CredentialFormat::SdJwt {
+                vct,
+                credential_signing_alg_values_supported,
+                type_metadata_uri,
+                credential_metadata: credential_metadata
+                    .map(|metadata| metadata.try_map_paths(SdJwtClaimsPathPointer::try_from))
+                    .transpose()
+                    .map_err(CredentialConfigurationError::SdJwtClaimPath)?,
+            },
+            // The Credential Metadata of an unsupported format is not used.
+            UncheckedCredentialFormat::Other { format } => CredentialFormat::Other { format },
+        };
 
         Ok(Self {
-            format: value.format,
-            scope: value.scope,
-            cryptographic_binding: value.cryptographic_binding,
-            credential_metadata: value.credential_metadata,
+            format,
+            scope,
+            cryptographic_binding,
         })
     }
 }
@@ -535,35 +567,31 @@ pub struct CredentialConfiguration {
     /// fields.
     #[serde(flatten)]
     pub cryptographic_binding: Option<CryptographicBinding>,
-
-    /// Object containing information relevant to the usage and display of issued Credentials. Credential
-    /// Format-specific mechanisms can overwrite the information in this object to convey Credential metadata.
-    /// Format-specific mechanisms, such as SD-JWT VC display metadata are always preferred by the Wallet over the
-    /// information in this object, which serves as the default fallback.
-    pub credential_metadata: Option<CredentialMetadata>,
 }
 
 impl CredentialConfiguration {
-    pub fn new_mdoc_ecdsa_p256_sha256(doctype: String, scope: Scope, credential_metadata: CredentialMetadata) -> Self {
+    pub fn new_mdoc_ecdsa_p256_sha256(
+        doctype: String,
+        scope: Scope,
+        credential_metadata: CredentialMetadata<MdocClaimsPathPointer>,
+    ) -> Self {
         Self {
-            format: CredentialFormat::new_mdoc_ecdsa_p256_sha256(doctype),
+            format: CredentialFormat::new_mdoc_ecdsa_p256_sha256(doctype, credential_metadata),
             scope: Some(scope),
             cryptographic_binding: Some(CryptographicBinding::new_mdoc_ecdsa_p256_sha256()),
-            credential_metadata: Some(credential_metadata),
         }
     }
 
     pub fn new_sd_jwt_ecdsa_p256_sha256(
         vct: String,
         scope: Scope,
-        credential_metadata: CredentialMetadata,
+        credential_metadata: CredentialMetadata<SdJwtClaimsPathPointer>,
         type_metadata_uri: Option<IssuerUrl>,
     ) -> Self {
         Self {
-            format: CredentialFormat::new_sd_jwt_ecdsa_p256_sha256(vct, type_metadata_uri),
+            format: CredentialFormat::new_sd_jwt_ecdsa_p256_sha256(vct, credential_metadata, type_metadata_uri),
             scope: Some(scope),
             cryptographic_binding: Some(CryptographicBinding::new_sd_jwt_ecdsa_p256_sha256()),
-            credential_metadata: Some(credential_metadata),
         }
     }
 }
@@ -572,7 +600,7 @@ impl CredentialConfiguration {
 /// elements defining the type and (optionally) particular claims the Credential MAY contain and information about how
 /// to display the Credential.
 #[skip_serializing_none]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "format", rename_all = "snake_case")]
 pub enum CredentialFormat {
     /// Mobile Documents or mdocs (ISO/IEC 18013).
@@ -585,6 +613,13 @@ pub enum CredentialFormat {
         /// `credential_signing_alg_values_supported` parameter correspond to the numeric COSE algorithm
         /// identifiers used to secure the IssuerAuth COSE structure, as defined in [ISO.18013-5].
         credential_signing_alg_values_supported: Option<VecNonEmpty<CoseAlgorithmIdentifier>>,
+
+        /// Object containing information relevant to the usage and display of issued Credentials. Credential
+        /// Format-specific mechanisms can overwrite the information in this object to convey Credential metadata.
+        /// Format-specific mechanisms, such as SD-JWT VC display metadata are always preferred by the Wallet over the
+        /// information in this object, which serves as the default fallback. This is part of the format, as the claims
+        /// path pointers in it depend on the format.
+        credential_metadata: Option<CredentialMetadata<MdocClaimsPathPointer>>,
     },
 
     /// IETF SD-JWT VC.
@@ -602,6 +637,13 @@ pub enum CredentialFormat {
         /// URL to the SD-JWT VC Type Metadata document for this credential. The URI MUST start with the Credential
         /// Issuer's identifier.
         type_metadata_uri: Option<IssuerUrl>,
+
+        /// Object containing information relevant to the usage and display of issued Credentials. Credential
+        /// Format-specific mechanisms can overwrite the information in this object to convey Credential metadata.
+        /// Format-specific mechanisms, such as SD-JWT VC display metadata are always preferred by the Wallet over the
+        /// information in this object, which serves as the default fallback. This is part of the format, as the claims
+        /// path pointers in it depend on the format.
+        credential_metadata: Option<CredentialMetadata<SdJwtClaimsPathPointer>>,
     },
 
     // Allow the issuer to announce formats that the wallet doesn't support.
@@ -639,18 +681,27 @@ impl CredentialFormat {
         }
     }
 
-    fn new_mdoc_ecdsa_p256_sha256(doctype: String) -> Self {
+    fn new_mdoc_ecdsa_p256_sha256(
+        doctype: String,
+        credential_metadata: CredentialMetadata<MdocClaimsPathPointer>,
+    ) -> Self {
         Self::MsoMdoc {
             doctype,
             credential_signing_alg_values_supported: Some(vec_nonempty![iana::Algorithm::ESP256.into()]),
+            credential_metadata: Some(credential_metadata),
         }
     }
 
-    fn new_sd_jwt_ecdsa_p256_sha256(vct: String, type_metadata_uri: Option<IssuerUrl>) -> Self {
+    fn new_sd_jwt_ecdsa_p256_sha256(
+        vct: String,
+        credential_metadata: CredentialMetadata<SdJwtClaimsPathPointer>,
+        type_metadata_uri: Option<IssuerUrl>,
+    ) -> Self {
         Self::SdJwt {
             vct,
             credential_signing_alg_values_supported: Some(vec_nonempty![JwsAlgorithm::ES256]),
             type_metadata_uri,
+            credential_metadata: Some(credential_metadata),
         }
     }
 }
@@ -773,22 +824,22 @@ pub struct KeyAttestationsRequired {
 /// as the default fallback.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CredentialMetadata {
+pub struct CredentialMetadata<P> {
     /// A non-empty array of objects, where each object contains the display properties of the supported Credential
     /// for a certain language.
     pub display: Option<VecNonEmpty<CredentialDisplay>>,
 
     /// A non-empty array of claims description objects as defined in Appendix B.2.
-    pub claims: Option<VecNonEmpty<CredentialClaim>>,
+    pub claims: Option<VecNonEmpty<CredentialClaim<P>>>,
 }
 
 #[cfg(any(test, feature = "test"))]
 mod example_constructors {
     use attestation_data::metadata::AttestationClaims;
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocClaimsPathPointer;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use itertools::Itertools;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
-    use utils::vec_at_least::VecNonEmpty;
     use utils::vec_nonempty;
 
     use super::BackgroundImage;
@@ -803,9 +854,9 @@ mod example_constructors {
         "data:image/png;base64,\
          iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
-    fn example_claim(keys: &[&str], mandatory: bool) -> CredentialClaim {
+    fn example_claim(keys: &[&str], mandatory: bool) -> CredentialClaim<SdJwtClaimsPathPointer> {
         CredentialClaim {
-            path: ClaimPath::select_by_keys(keys),
+            path: SdJwtClaimsPathPointer::from_keys(keys),
             mandatory,
             display: Some(vec_nonempty![NameLocale {
                 name: Some(format!("label for {}", keys.join("."))),
@@ -814,7 +865,7 @@ mod example_constructors {
         }
     }
 
-    impl CredentialMetadata {
+    impl CredentialMetadata<SdJwtClaimsPathPointer> {
         /// Example Credential Metadata that populates every display property, including images, so that it covers the
         /// full conversion to presentation components.
         pub fn new_full_example() -> Self {
@@ -842,6 +893,16 @@ mod example_constructors {
             }
         }
 
+        pub fn new_example(claim_names: &[&str]) -> Self {
+            Self::new_example_with_paths(
+                claim_names
+                    .iter()
+                    .map(|name| SdJwtClaimsPathPointer::from_keys(&[name])),
+            )
+        }
+    }
+
+    impl CredentialMetadata<MdocClaimsPathPointer> {
         /// Example mdoc Credential Metadata describing the same claims as `type_metadata`. This lets a test that
         /// covers both formats derive the mdoc metadata from the Type Metadata it already has, instead of maintaining a
         /// second list of claim names by hand. Since mdoc fields cannot be nested, this takes only the last element of
@@ -856,23 +917,16 @@ mod example_constructors {
         }
 
         pub fn new_mdoc_example(name_space: &str, claim_names: &[&str]) -> Self {
-            Self::new_example_with_paths(claim_names.iter().map(|name| {
-                vec_nonempty![
-                    ClaimPath::SelectByKey(String::from(name_space)),
-                    ClaimPath::SelectByKey(String::from(*name)),
-                ]
-            }))
-        }
-
-        pub fn new_example(claim_names: &[&str]) -> Self {
             Self::new_example_with_paths(
                 claim_names
                     .iter()
-                    .map(|name| vec_nonempty![ClaimPath::SelectByKey(String::from(*name))]),
+                    .map(|name| MdocClaimsPathPointer::new(String::from(name_space), String::from(*name), Vec::new())),
             )
         }
+    }
 
-        fn new_example_with_paths(paths: impl Iterator<Item = VecNonEmpty<ClaimPath>>) -> Self {
+    impl<P> CredentialMetadata<P> {
+        fn new_example_with_paths(paths: impl Iterator<Item = P>) -> Self {
             Self {
                 display: Some(vec_nonempty![CredentialDisplay {
                     name_locale: NameLocale {
@@ -974,10 +1028,10 @@ const fn bool_value<const B: bool>() -> bool {
 /// claim in the Credential is displayed to the End-User.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CredentialClaim {
+pub struct CredentialClaim<P> {
     /// The value MUST be a non-empty array representing a claims path pointer that specifies the path to a claim
     /// within the credential, as defined in Appendix C.
-    pub path: VecNonEmpty<ClaimPath>,
+    pub path: P,
 
     /// Boolean which, when set to `true`, indicates that the Credential Issuer will always include this claim in the
     /// issued Credential. If set to `false`, the claim is not included in the issued Credential if the wallet did not
@@ -991,7 +1045,7 @@ pub struct CredentialClaim {
     pub display: Option<VecNonEmpty<NameLocale>>,
 }
 
-impl From<ClaimMetadata> for CredentialClaim {
+impl From<ClaimMetadata> for CredentialClaim<SdJwtClaimsPathPointer> {
     fn from(value: ClaimMetadata) -> Self {
         let display = value
             .display
@@ -1005,7 +1059,7 @@ impl From<ClaimMetadata> for CredentialClaim {
             .ok();
 
         Self {
-            path: value.path.into_vec_nonempty(),
+            path: value.path,
             mandatory: value.mandatory,
             display,
         }
@@ -1016,7 +1070,7 @@ impl From<ClaimMetadata> for CredentialClaim {
 /// wallets that only support the former. Note that some properties of the Type Metadata have no equivalent in
 /// Credential Metadata and are therefore omitted: the summary, rendering by SVG template, claim descriptions, selective
 /// disclosure and `svg_id`.
-impl From<&NormalizedTypeMetadata> for CredentialMetadata {
+impl From<&NormalizedTypeMetadata> for CredentialMetadata<SdJwtClaimsPathPointer> {
     fn from(value: &NormalizedTypeMetadata) -> Self {
         let display = value
             .display()
@@ -1040,18 +1094,57 @@ impl From<&NormalizedTypeMetadata> for CredentialMetadata {
     }
 }
 
-impl CredentialMetadata {
-    fn claim_descriptions(&self) -> impl Iterator<Item = &CredentialClaim> {
+impl<P> CredentialMetadata<P> {
+    fn claim_descriptions(&self) -> impl Iterator<Item = &CredentialClaim<P>> {
         self.claims.iter().flat_map(|claims| claims.iter())
+    }
+
+    /// Convert the claims path pointers of all claims, failing on the first one that cannot be converted.
+    fn try_map_paths<Q, E>(self, mut f: impl FnMut(P) -> Result<Q, E>) -> Result<CredentialMetadata<Q>, E> {
+        let Self { display, claims } = self;
+
+        let claims = claims
+            .map(|claims| {
+                claims
+                    .into_nonempty_iter()
+                    .map(|claim| {
+                        Ok(CredentialClaim {
+                            path: f(claim.path)?,
+                            mandatory: claim.mandatory,
+                            display: claim.display,
+                        })
+                    })
+                    .collect::<Result<VecNonEmpty<_>, _>>()
+            })
+            .transpose()?;
+
+        Ok(CredentialMetadata { display, claims })
     }
 }
 
-impl AttestationClaims for CredentialMetadata {
+impl<P: TypedClaimsPathPointer> AttestationClaims for CredentialMetadata<P> {
     fn claim_constraints(&self) -> impl Iterator<Item = ClaimConstraint<'_>> {
         self.claim_descriptions().map(|claim| ClaimConstraint {
-            path: Cow::Borrowed(&claim.path),
+            path: Cow::Owned(claim.path.to_vec_nonempty()),
             mandatory: claim.mandatory,
         })
+    }
+}
+
+/// [`CredentialMetadata`] of a Credential in a supported format, which determines the type of its claims path pointers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormatCredentialMetadata {
+    MsoMdoc(CredentialMetadata<MdocClaimsPathPointer>),
+    SdJwt(CredentialMetadata<SdJwtClaimsPathPointer>),
+}
+
+impl AttestationClaims for FormatCredentialMetadata {
+    fn claim_constraints(&self) -> impl Iterator<Item = ClaimConstraint<'_>> {
+        match self {
+            Self::MsoMdoc(metadata) => Either::Left(metadata.claim_constraints()),
+            Self::SdJwt(metadata) => Either::Right(metadata.claim_constraints()),
+        }
     }
 }
 
@@ -1068,6 +1161,7 @@ mod tests {
     use attestation_data::metadata::AttestationClaims;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificateAuthority;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use base64::prelude::*;
     use chrono::DateTime;
     use coset::iana;
@@ -1519,10 +1613,13 @@ mod tests {
                 .eq(&[CryptographicBindingMethod::Jwk])
         );
 
-        let credential_metadata = config
-            .credential_metadata
-            .as_ref()
-            .expect("CredentialConfiguration should contain CredentialMetadata");
+        let CredentialFormat::SdJwt {
+            credential_metadata: Some(credential_metadata),
+            ..
+        } = &config.format
+        else {
+            panic!("CredentialConfiguration should contain CredentialMetadata");
+        };
         assert!(
             credential_metadata
                 .display
@@ -1707,7 +1804,8 @@ mod tests {
             &config.format,
             CredentialFormat::MsoMdoc {
                 doctype,
-                credential_signing_alg_values_supported
+                credential_signing_alg_values_supported,
+                ..
             } if doctype == "org.iso.18013.5.1.mDL" &&
                 credential_signing_alg_values_supported
                 .as_ref()
@@ -1719,10 +1817,13 @@ mod tests {
                     ])
         );
 
-        let credential_metadata = config
-            .credential_metadata
-            .as_ref()
-            .expect("CredentialConfiguration should contain CredentialMetadata");
+        let CredentialFormat::MsoMdoc {
+            credential_metadata: Some(credential_metadata),
+            ..
+        } = &config.format
+        else {
+            panic!("CredentialConfiguration should contain CredentialMetadata");
+        };
         assert!(
             credential_metadata
                 .display
@@ -1901,17 +2002,13 @@ mod tests {
     }
 
     #[rstest]
-    #[case::trailing(json!(["nationalities", -1]))]
-    #[case::nested(json!(["degrees", -2, "type"]))]
-    fn test_sd_jwt_credential_configuration_rejects_negative_array_index(#[case] path: Value) {
-        let error =
-            try_credential_configuration(sd_jwt_format(), &path).expect_err("negative array index should be rejected");
+    #[case::trailing_negative_index(json!(["nationalities", -1]))]
+    #[case::nested_negative_index(json!(["degrees", -2, "type"]))]
+    #[case::leading_index(json!([0, "type"]))]
+    fn test_sd_jwt_credential_configuration_rejects_claim_path(#[case] path: Value) {
+        let error = try_credential_configuration(sd_jwt_format(), &path).expect_err("claim path should be rejected");
 
-        assert_matches!(
-            error,
-            CredentialConfigurationError::SdJwtNegativeArrayIndex(error_path)
-                if serde_json::to_value(&error_path).unwrap() == path
-        );
+        assert_matches!(error, CredentialConfigurationError::SdJwtClaimPath(_));
     }
 
     #[rstest]
@@ -1921,17 +2018,14 @@ mod tests {
     #[case::integer_data_element(json!(["com.example", 0]))]
     #[case::negative_data_element(json!(["com.example", -1]))]
     #[case::null_data_element(json!(["com.example", null, "street"]))]
-    fn test_mdoc_credential_configuration_rejects_invalid_path_prefix(#[case] path: Value) {
-        let error =
-            try_credential_configuration(mdoc_format(), &path).expect_err("invalid path prefix should be rejected");
+    fn test_mdoc_credential_configuration_rejects_claim_path(#[case] path: Value) {
+        let error = try_credential_configuration(mdoc_format(), &path).expect_err("claim path should be rejected");
 
-        assert_matches!(
-            error,
-            CredentialConfigurationError::MdocInvalidPathPrefix(error_path)
-                if serde_json::to_value(&error_path).unwrap() == path
-        );
+        assert_matches!(error, CredentialConfigurationError::MdocClaimPath(_));
     }
 
+    /// An invalid claims path pointer fails deserialization, rather than turning the configuration into an
+    /// unsupported format.
     #[rstest]
     #[case::sd_jwt(sd_jwt_format(), json!(["nationalities", -1]))]
     #[case::mdoc(mdoc_format(), json!(["com.example"]))]
@@ -1955,7 +2049,7 @@ mod tests {
     /// Metadata that describes no claims cannot validate any attributes, regardless of its display properties.
     #[test]
     fn test_credential_metadata_without_claims() {
-        let metadata = CredentialMetadata {
+        let metadata = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: Some(vec_nonempty![CredentialDisplay {
                 name_locale: NameLocale {
                     name: Some(String::from("Example credential")),
@@ -2056,7 +2150,7 @@ mod tests {
             ]),
             claims: Some(vec_nonempty![
                 CredentialClaim {
-                    path: ClaimPath::select_by_keys(&["family_name"]),
+                    path: SdJwtClaimsPathPointer::from_keys(&["family_name"]),
                     mandatory: true,
                     display: Some(vec_nonempty![NameLocale {
                         name: Some(String::from("Family name")),
@@ -2064,7 +2158,7 @@ mod tests {
                     }]),
                 },
                 CredentialClaim {
-                    path: ClaimPath::select_by_keys(&["address", "street"]),
+                    path: SdJwtClaimsPathPointer::from_keys(&["address", "street"]),
                     mandatory: false,
                     display: None,
                 },

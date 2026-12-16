@@ -9,6 +9,7 @@ use dcql::CredentialQueryFormat;
 use dcql::CredentialQueryIdentifier;
 use dcql::Query;
 use mdoc::ItemsRequest;
+use utils::vec_at_least::NonEmptyIterator;
 
 use super::BoundRegistrationCertificate;
 use super::Credential;
@@ -112,9 +113,10 @@ fn items_request_is_authorized(items_request: &ItemsRequest, authorized: &Creden
         CredentialQueryFormat::MsoMdoc { doctype_value } if *doctype_value == items_request.doc_type
     ) && authorized.claim.as_deref().is_some_and(|authorized_claims| {
         items_request.claims().all(|path| {
-            authorized_claims
-                .iter()
-                .any(|claim| claim.path == path && claim.values.is_empty())
+            authorized_claims.iter().any(|claim| {
+                ClaimPath::matches_key_path(&claim.path, [path.namespace(), path.data_element()])
+                    && claim.values.is_empty()
+            })
         })
     })
 }

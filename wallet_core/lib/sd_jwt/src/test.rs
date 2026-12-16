@@ -1,4 +1,5 @@
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use crypto::server_keys::KeyPair;
 use futures::FutureExt;
 use utils::vec_at_least::VecNonEmpty;
@@ -56,7 +57,7 @@ pub fn conceal_and_sign(
 
 pub fn disclose_claims<'a>(
     verified_sd_jwt: VerifiedSdJwt,
-    claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
+    claim_paths: impl IntoIterator<Item = &'a SdJwtClaimsPathPointer>,
 ) -> UnsignedSdJwtPresentation {
     claim_paths
         .into_iter()

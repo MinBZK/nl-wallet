@@ -77,7 +77,8 @@
 //! # use p256::elliptic_curve::Generate;
 //! # use crypto::trust_anchor::BorrowingTrustAnchor;
 //! # use sd_jwt::builder::SdJwtBuilder;
-//! # use sd_jwt::claims::ClaimName;
+//! # use attestation_types::claim_path::ClaimName;
+//! # use attestation_types::claim_path::SdJwtClaimsPathPointer;
 //! # use sd_jwt::claims::ClaimValue;
 //! # use sd_jwt::disclosure::Disclosure;
 //! # use sd_jwt::key_binding_jwt::KbVerificationOptions;
@@ -135,7 +136,7 @@
 //! // 5) Holder creates a presentation with (a subset of) disclosures and signs a KB-JWT.
 //! let presentation = verified
 //!     .into_presentation_builder()
-//!     .disclose(&vec_nonempty![ClaimPath::SelectByKey("name".into())])?
+//!     .disclose(&SdJwtClaimsPathPointer::new(ClaimName::try_from("name")?, vec![]))?
 //!     .finish()?;
 //! let kb = KeyBindingJwtBuilder::new("https://verifier.example.com".into(), Nonce::from("nonce-123".to_string()));
 //! let signed_presentation = presentation.sign(kb, &holder_privkey, &TimeGenerator::default()).await?;
@@ -180,8 +181,10 @@ mod tests {
     use std::collections::HashMap;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use crypto::server_keys::generate::Ca;
     use indexmap::IndexSet;
+    use itertools::Itertools;
     use rstest::rstest;
     use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
     use serde_json::json;
@@ -245,7 +248,11 @@ mod tests {
         let signed_sd_jwt = conceal_and_sign(&issuer_keypair, test_object(), all_claims());
 
         // disclose all claims
-        let unsigned_sd_jwt = disclose_claims(signed_sd_jwt.into_verified(), &all_claims());
+        let disclose_paths = all_claims()
+            .into_iter()
+            .map(|path| SdJwtClaimsPathPointer::try_from(path).unwrap())
+            .collect_vec();
+        let unsigned_sd_jwt = disclose_claims(signed_sd_jwt.into_verified(), &disclose_paths);
 
         // decode the disclosed SD-JWT
         let claims = unsigned_sd_jwt.as_ref().decoded_claims().unwrap();
