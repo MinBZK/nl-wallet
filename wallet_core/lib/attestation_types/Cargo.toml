@@ -18,6 +18,7 @@ test = []
 base64.workspace = true
 data-url.workspace = true
 derive_more = { workspace = true, features = ["constructor", "debug", "display"] }
+nutype = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_with = { workspace = true, features = ["base64", "macros"] }
 strum = { workspace = true, features = ["derive"] }

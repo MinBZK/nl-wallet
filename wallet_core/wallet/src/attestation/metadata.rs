@@ -1,9 +1,11 @@
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::TypedClaimsPathPointer;
 use attestation_types::image::Image;
 use openid4vc::metadata::issuer_metadata::BackgroundImage as CredentialBackgroundImage;
 use openid4vc::metadata::issuer_metadata::CredentialClaim;
 use openid4vc::metadata::issuer_metadata::CredentialDisplay;
 use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::metadata::issuer_metadata::Logo as CredentialLogo;
 use openid4vc::metadata::issuer_metadata::NameLocale;
 use openid4vc::wallet_issuance::OfferedCredentialMetadata;
@@ -37,7 +39,7 @@ pub trait AttestationDisplay {
     fn into_presentation_components(self) -> PresentationComponents;
 }
 
-impl AttestationDisplay for CredentialMetadata {
+impl<P: TypedClaimsPathPointer> AttestationDisplay for CredentialMetadata<P> {
     fn into_presentation_components(self) -> PresentationComponents {
         // Note that metadata without any display properties or claims is deliberately not an error here, but rather a
         // UI concern.
@@ -60,6 +62,15 @@ impl AttestationDisplay for CredentialMetadata {
         PresentationComponents {
             display_metadata,
             claims,
+        }
+    }
+}
+
+impl AttestationDisplay for FormatCredentialMetadata {
+    fn into_presentation_components(self) -> PresentationComponents {
+        match self {
+            Self::MsoMdoc(metadata) => metadata.into_presentation_components(),
+            Self::SdJwt(metadata) => metadata.into_presentation_components(),
         }
     }
 }
@@ -316,8 +327,8 @@ impl BackgroundImage {
     }
 }
 
-impl From<CredentialClaim> for ClaimDescription {
-    fn from(value: CredentialClaim) -> Self {
+impl<P: TypedClaimsPathPointer> From<CredentialClaim<P>> for ClaimDescription {
+    fn from(value: CredentialClaim<P>) -> Self {
         let display = value
             .display
             .map(|display| {
@@ -337,7 +348,7 @@ impl From<CredentialClaim> for ClaimDescription {
             .unwrap_or_default();
 
         Self {
-            path: value.path,
+            path: value.path.into_vec_nonempty(),
             display,
             // Only SD-JWT VC Type Metadata provides SVG template identifiers.
             svg_id: None,
@@ -370,6 +381,7 @@ mod tests {
     use std::assert_matches;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::image::Image;
     use itertools::Itertools;
     use openid4vc::metadata::issuer_metadata::CredentialClaim;
@@ -446,10 +458,10 @@ mod tests {
     /// Metadata that describes no display properties is not an error, as it is up to the UI to decide what to render.
     #[test]
     fn test_credential_metadata_without_display() {
-        let metadata = CredentialMetadata {
+        let metadata = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: None,
             claims: Some(vec_nonempty![CredentialClaim {
-                path: ClaimPath::select_by_keys(&["birth_date"]),
+                path: SdJwtClaimsPathPointer::from_keys(&["birth_date"]),
                 mandatory: false,
                 display: None,
             }]),
@@ -466,7 +478,7 @@ mod tests {
 
     #[test]
     fn test_credential_metadata_presentation_components_ignores_external_logo() {
-        let metadata = CredentialMetadata {
+        let metadata = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: Some(vec_nonempty![CredentialDisplay {
                 name_locale: NameLocale {
                     name: Some(String::from("Example credential")),
@@ -512,7 +524,7 @@ mod tests {
         let PresentationComponents {
             display_metadata: display,
             ..
-        } = CredentialMetadata {
+        } = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: Some(vec_nonempty![
                 display(Some("Missing a locale"), None),
                 display(None, Some("nl")),
@@ -537,7 +549,7 @@ mod tests {
         let PresentationComponents {
             display_metadata: display,
             ..
-        } = CredentialMetadata {
+        } = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: Some(vec_nonempty![CredentialDisplay {
                 name_locale: NameLocale {
                     name: None,
@@ -558,7 +570,7 @@ mod tests {
 
     #[test]
     fn test_credential_metadata_without_claims() {
-        let metadata = CredentialMetadata {
+        let metadata = CredentialMetadata::<SdJwtClaimsPathPointer> {
             display: Some(vec_nonempty![CredentialDisplay {
                 name_locale: NameLocale {
                     name: Some(String::from("Example credential")),

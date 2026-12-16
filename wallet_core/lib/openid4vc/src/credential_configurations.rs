@@ -3,6 +3,8 @@ use std::collections::HashSet;
 
 use attestation_data::metadata::AttestationClaims;
 use attestation_data::metadata::ClaimConstraint;
+use attestation_types::claim_path::MdocClaimsPathPointer;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
 use chrono::Days;
@@ -55,7 +57,7 @@ pub enum CredentialConfigurationFormat {
     MsoMdoc {
         doc_type: String,
         #[debug(skip)]
-        credential_metadata: CredentialMetadata,
+        credential_metadata: CredentialMetadata<MdocClaimsPathPointer>,
     },
     SdJwt(SdJwtMetadata),
 }
@@ -68,7 +70,7 @@ pub enum SdJwtMetadata {
     CredentialMetadata {
         vct: String,
         #[debug(skip)]
-        credential_metadata: CredentialMetadata,
+        credential_metadata: CredentialMetadata<SdJwtClaimsPathPointer>,
     },
 }
 
@@ -96,7 +98,7 @@ impl AttestationClaims for CredentialConfigurationFormat {
 
 impl CredentialConfigurationFormat {
     /// An mdoc, described by Credential Metadata.
-    pub fn new_mdoc(doc_type: String, credential_metadata: CredentialMetadata) -> Self {
+    pub fn new_mdoc(doc_type: String, credential_metadata: CredentialMetadata<MdocClaimsPathPointer>) -> Self {
         Self::MsoMdoc {
             doc_type,
             credential_metadata,
@@ -109,7 +111,10 @@ impl CredentialConfigurationFormat {
     }
 
     /// An SD-JWT, described by Credential Metadata.
-    pub fn new_sd_jwt_credential_metadata(vct: String, credential_metadata: CredentialMetadata) -> Self {
+    pub fn new_sd_jwt_credential_metadata(
+        vct: String,
+        credential_metadata: CredentialMetadata<SdJwtClaimsPathPointer>,
+    ) -> Self {
         Self::SdJwt(SdJwtMetadata::CredentialMetadata {
             vct,
             credential_metadata,
@@ -489,25 +494,34 @@ mod tests {
             .get("degree_mso_mdoc")
             .expect("metadata configuration should exist");
 
-        assert!(mdoc_config.credential_metadata.is_some());
-        assert_matches!(mdoc_config.format, CredentialFormat::MsoMdoc { .. });
+        assert_matches!(
+            mdoc_config.format,
+            CredentialFormat::MsoMdoc {
+                credential_metadata: Some(_),
+                ..
+            }
+        );
 
         let sd_jwt_config = metadata_configs
             .get("degree_dc+sd-jwt")
             .expect("metadata configuration should exist");
 
-        assert_eq!(
-            sd_jwt_config.credential_metadata,
-            Some(CredentialMetadata::from(degree_type_metadata().normalized())),
-            "an SD-JWT described by Type Metadata should also contain Credential Metadata derived from it"
-        );
-        assert_matches!(
-            &sd_jwt_config.format,
-            CredentialFormat::SdJwt {
-                type_metadata_uri: Some(_),
-                ..
-            },
+        let CredentialFormat::SdJwt {
+            type_metadata_uri,
+            credential_metadata,
+            ..
+        } = &sd_jwt_config.format
+        else {
+            panic!("metadata configuration should be an SD-JWT");
+        };
+        assert!(
+            type_metadata_uri.is_some(),
             "an SD-JWT described by Type Metadata should contain type_metadata_uri"
+        );
+        assert_eq!(
+            credential_metadata.as_ref(),
+            Some(&CredentialMetadata::from(degree_type_metadata().normalized())),
+            "an SD-JWT described by Type Metadata should also contain Credential Metadata derived from it"
         );
     }
 
@@ -533,11 +547,11 @@ mod tests {
             &sd_jwt_config.format,
             CredentialFormat::SdJwt {
                 vct,
-                type_metadata_uri,
+                type_metadata_uri: None,
+                credential_metadata: Some(_),
                 ..
-            } if vct == "com.example.degree" && type_metadata_uri.is_none()
+            } if vct == "com.example.degree"
         );
-        assert!(sd_jwt_config.credential_metadata.is_some());
     }
 
     #[test]

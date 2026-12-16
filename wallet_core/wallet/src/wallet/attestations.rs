@@ -81,6 +81,7 @@ mod tests {
     use std::sync::Arc;
 
     use attestation_data::validity::ValidityWindow;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
@@ -157,7 +158,7 @@ mod tests {
                         key_identifier: "mdoc_key_id".to_string(),
                         data: StoredAttestation::MsoMdoc(mdoc),
                     },
-                    StoredAttestationMetadata::CredentialMetadata(mdoc_metadata),
+                    StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(mdoc_metadata)),
                     None,
                     IssuerRegistration::new_mock(),
                 ),

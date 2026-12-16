@@ -81,8 +81,8 @@ class CoreWrongIdentityError extends CoreError {
   const CoreWrongIdentityError(super.description, {super.data});
 }
 
-class CoreDeniedPidIssuanceError extends CoreError {
-  const CoreDeniedPidIssuanceError(super.description, {super.data});
+class CoreAuthorizationDeniedError extends CoreError {
+  const CoreAuthorizationDeniedError(super.description, {super.data});
 }
 
 class CoreRelyingPartyError extends CoreError {

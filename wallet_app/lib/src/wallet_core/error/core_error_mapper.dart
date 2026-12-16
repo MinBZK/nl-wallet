@@ -17,7 +17,8 @@ class CoreErrorMapper extends Mapper<String, CoreError> {
   CoreError _mapErrorType(FlutterApiError error) {
     return switch (error.type) {
       FlutterApiErrorType.generic ||
-      FlutterApiErrorType.server => CoreGenericError(error.description, data: error.data),
+      FlutterApiErrorType.server ||
+      FlutterApiErrorType.invalidTransactionCode => CoreGenericError(error.description, data: error.data),
       FlutterApiErrorType.networking => CoreNetworkError(error.description, data: error.data),
       FlutterApiErrorType.walletState => CoreStateError(error.description, data: error.data),
       FlutterApiErrorType.redirectUri => _mapRedirectUriError(error),
@@ -35,7 +36,7 @@ class CoreErrorMapper extends Mapper<String, CoreError> {
       ),
       FlutterApiErrorType.issuer || FlutterApiErrorType.verifier => _mapRelyingPartyError(error),
       FlutterApiErrorType.wrongIdentity => CoreWrongIdentityError(error.description),
-      FlutterApiErrorType.deniedPidIssuance => CoreDeniedPidIssuanceError(error.description),
+      FlutterApiErrorType.authorizationDenied => CoreAuthorizationDeniedError(error.description),
       FlutterApiErrorType.revoked => _mapAccountRevokedError(error),
       FlutterApiErrorType.preAuthorizedCodeExpired => CorePreAuthorizedCodeExpired(error.description, data: error.data),
     };

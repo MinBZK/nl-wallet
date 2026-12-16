@@ -13,6 +13,7 @@ use attestation_data::credential_payload::CredentialContents;
 use attestation_data::credential_payload::CredentialPayload;
 #[cfg(test)]
 use attestation_data::validity::ValidityWindow;
+use attestation_types::claim_path::MdocClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
 use attestation_types::pid_constants::PID_AGE_OVER_18;
@@ -48,6 +49,7 @@ use mdoc::holder::Mdoc;
 use mockall::predicate::eq;
 use openid4vc::disclosure_session::mock::MockDisclosureClient;
 use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::wallet_issuance::OfferedCredentialMetadata;
 #[cfg(test)]
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -244,7 +246,7 @@ pub fn create_example_credential_payload(
 
             (
                 Attributes::example(attribute_values.map(|(name, value)| ([attestation_type, name], value))),
-                OfferedCredentialMetadata::CredentialMetadata(credential_metadata),
+                OfferedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(credential_metadata)),
             )
         }
         Format::SdJwt => (
@@ -298,7 +300,7 @@ pub fn decoded_sd_jwt_from_credential_payload(
 }
 
 /// Generates a valid [`Mdoc`] that contains a full mdoc PID, along with the Credential Metadata that describes it.
-pub fn create_example_pid_mdoc(holder_key: &SigningKey) -> (Mdoc, CredentialMetadata) {
+pub fn create_example_pid_mdoc(holder_key: &SigningKey) -> (Mdoc, CredentialMetadata<MdocClaimsPathPointer>) {
     let preview_payload = CredentialContents::nl_pid_mdoc_example(&MockTimeGenerator::default());
     let metadata = nl_pid_mdoc_credential_metadata_example();
 
@@ -308,7 +310,7 @@ pub fn create_example_pid_mdoc(holder_key: &SigningKey) -> (Mdoc, CredentialMeta
 
 /// The Credential Metadata describing [`Attributes::nl_pid_mdoc_example()`] /
 /// [`CredentialContents::nl_pid_mdoc_example()`].
-pub fn nl_pid_mdoc_credential_metadata_example() -> CredentialMetadata {
+pub fn nl_pid_mdoc_credential_metadata_example() -> CredentialMetadata<MdocClaimsPathPointer> {
     CredentialMetadata::new_mdoc_example(
         PID_MDOC_DOCTYPE,
         &[
@@ -879,7 +881,9 @@ pub fn example_pid_payload_and_metadata(format: Format) -> (CredentialPayload, S
 
             (
                 credential_payload,
-                StoredAttestationMetadata::CredentialMetadata(nl_pid_mdoc_credential_metadata_example()),
+                StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                    nl_pid_mdoc_credential_metadata_example(),
+                )),
                 holder_key,
             )
         }
@@ -903,7 +907,9 @@ pub fn example_pid_address_payload_and_metadata(format: Format) -> (CredentialPa
     match format {
         Format::MsoMdoc => (
             CredentialPayload::nl_pid_address_mdoc_example(&time_generator),
-            StoredAttestationMetadata::CredentialMetadata(nl_pid_address_mdoc_credential_metadata_example()),
+            StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                nl_pid_address_mdoc_credential_metadata_example(),
+            )),
         ),
         Format::SdJwt => (
             CredentialPayload::nl_pid_address_example(&time_generator),
@@ -914,7 +920,7 @@ pub fn example_pid_address_payload_and_metadata(format: Format) -> (CredentialPa
 
 /// The Credential Metadata describing [`Attributes::nl_pid_address_mdoc_example()`] /
 /// [`CredentialContents::nl_pid_address_mdoc_example()`].
-pub fn nl_pid_address_mdoc_credential_metadata_example() -> CredentialMetadata {
+pub fn nl_pid_address_mdoc_credential_metadata_example() -> CredentialMetadata<MdocClaimsPathPointer> {
     CredentialMetadata::new_mdoc_example(
         ADDRESS_ATTESTATION_TYPE,
         &[

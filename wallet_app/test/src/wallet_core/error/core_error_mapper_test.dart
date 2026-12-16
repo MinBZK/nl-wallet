@@ -310,16 +310,16 @@ void main() {
     expect(result, const CoreWrongIdentityError(defaultDescription));
   });
 
-  test('should map FlutterApiErrorType.deniedPidIssuance to CoreDeniedPidIssuanceError', () {
+  test('should map FlutterApiErrorType.authorizationDenied to CoreAuthorizationDeniedError', () {
     final error = const FlutterApiError(
-      type: FlutterApiErrorType.deniedPidIssuance,
+      type: FlutterApiErrorType.authorizationDenied,
       description: defaultDescription,
       data: null,
     );
     final errorJson = jsonEncode(error);
     final result = errorMapper.map(errorJson);
 
-    expect(result, const CoreDeniedPidIssuanceError(defaultDescription));
+    expect(result, const CoreAuthorizationDeniedError(defaultDescription));
   });
 
   test('should map FlutterApiErrorType.revoked to CoreAccountRevokedError', () {

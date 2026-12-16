@@ -1525,6 +1525,7 @@ pub(crate) mod tests {
     use mdoc::IdentifierListInfo;
     use mdoc::holder::Mdoc;
     use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+    use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::metadata::issuer_metadata::Logo;
     use openid4vc::wallet_issuance::credential::IssuedCredentialCopies;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
@@ -1904,7 +1905,9 @@ pub(crate) mod tests {
                         issued_mdoc_copies,
                         CredentialContents::from_mdoc(mdoc.clone()).unwrap(),
                         Vec::<String>::new(),
-                        IssuedCredentialMetadata::CredentialMetadata(credential_metadata.clone()),
+                        IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                            credential_metadata.clone(),
+                        )),
                         issuer_registration.clone(),
                     ),
                     AttestationPresentation::new_mock(),
@@ -1940,7 +1943,9 @@ pub(crate) mod tests {
         );
         assert_eq!(
             attestation_copy1.metadata,
-            StoredAttestationMetadata::CredentialMetadata(credential_metadata.clone())
+            StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                credential_metadata.clone()
+            ))
         );
 
         // Only one unique `AttestationCopy` should be returned when querying
@@ -2041,7 +2046,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             attestation_copy2.metadata,
-            StoredAttestationMetadata::CredentialMetadata(credential_metadata)
+            StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(credential_metadata))
         );
         assert_ne!(
             attestation_copy1.attestation_copy_id,
@@ -2134,7 +2139,9 @@ pub(crate) mod tests {
                             ..CredentialContents::from_mdoc(mdoc).unwrap()
                         },
                         Vec::<String>::new(),
-                        IssuedCredentialMetadata::CredentialMetadata(credential_metadata),
+                        IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                            credential_metadata,
+                        )),
                         IssuerRegistration::new_mock(),
                     ),
                     AttestationPresentation::new_mock(),
@@ -2191,7 +2198,9 @@ pub(crate) mod tests {
                         }]),
                         CredentialContents::from_mdoc(mdoc).unwrap(),
                         std::iter::empty::<String>(),
-                        IssuedCredentialMetadata::CredentialMetadata(nl_pid_mdoc_credential_metadata_example()),
+                        IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                            nl_pid_mdoc_credential_metadata_example(),
+                        )),
                         IssuerRegistration::new_mock(),
                     ),
                     AttestationPresentation::new_mock(),
@@ -2240,7 +2249,9 @@ pub(crate) mod tests {
                         }]),
                         contents,
                         Vec::<String>::new(),
-                        IssuedCredentialMetadata::CredentialMetadata(nl_pid_mdoc_credential_metadata_example()),
+                        IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                            nl_pid_mdoc_credential_metadata_example(),
+                        )),
                         IssuerRegistration::new_mock(),
                     ),
                     AttestationPresentation::new_mock(),
@@ -2301,7 +2312,9 @@ pub(crate) mod tests {
                             }]),
                             mdoc_contents,
                             Vec::<String>::new(),
-                            IssuedCredentialMetadata::CredentialMetadata(nl_pid_mdoc_credential_metadata_example()),
+                            IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                                nl_pid_mdoc_credential_metadata_example(),
+                            )),
                             IssuerRegistration::new_mock(),
                         ),
                         AttestationPresentation::new_mock(),
@@ -2955,8 +2968,8 @@ pub(crate) mod tests {
         } else {
             let metadata = CredentialMetadata::from(&initial_metadata);
             (
-                IssuedCredentialMetadata::CredentialMetadata(metadata.clone()),
-                StoredAttestationMetadata::CredentialMetadata(metadata),
+                IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::SdJwt(metadata.clone())),
+                StoredAttestationMetadata::CredentialMetadata(FormatCredentialMetadata::SdJwt(metadata)),
                 Vec::new(),
             )
         };

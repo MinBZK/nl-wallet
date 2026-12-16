@@ -157,12 +157,17 @@ class WalletCoreMock implements WalletCoreApi {
   }
 
   @override
-  Future<Organization> crateApiFullContinueIssuance({required String uri}) async {
+  Future<Organization> crateApiFullContinueIssuanceWithRedirectUri({required String uri}) async {
     if (uri.contains('mock') && _issuanceManager.hasActiveIssuanceSession) {
       return _issuanceManager.sessionAttestations!.first.issuer;
     }
     return kPidAttestations.first.issuer;
   }
+
+  @override
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode}) =>
+      // TODO(PVW-6650): Implement continuing issuance after the user has entered the Transaction Code.
+      throw UnimplementedError();
 
   @override
   Future<IssuanceStartResult> crateApiFullStartIssuanceFromOffer({

@@ -178,12 +178,12 @@ void main() {
     expect(applicationError.sourceError, coreError);
   });
 
-  test('should map CoreDeniedPidIssuanceError to DeniedPidIssuanceError', () async {
-    const coreError = CoreDeniedPidIssuanceError('description');
+  test('should map CoreAuthorizationDeniedError to AuthorizationDeniedError', () async {
+    const coreError = CoreAuthorizationDeniedError('description');
 
     final applicationError = await coreError.asApplicationError();
 
-    expect(applicationError, isA<DeniedPidIssuanceError>());
+    expect(applicationError, isA<AuthorizationDeniedError>());
     expect(applicationError.sourceError, coreError);
   });
 

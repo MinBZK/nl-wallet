@@ -31,7 +31,21 @@ sealed class IssuanceStartResult with _$IssuanceStartResult {
   const factory IssuanceStartResult.authorizationUrl(
     String field0,
   ) = IssuanceStartResult_AuthorizationUrl;
+  const factory IssuanceStartResult.transactionCode({
+    required Organization issuer,
+    required TransactionCodeInputMode inputMode,
+
+    /// A length hint for the Transaction Code to be entered. The UI should interpret this length as the number
+    /// of Unicode grapheme clusters, as this matches what the user visually interprets as a single character.
+    int? length,
+    String? description,
+  }) = IssuanceStartResult_TransactionCode;
   const factory IssuanceStartResult.authorized({
     required Organization issuer,
   }) = IssuanceStartResult_Authorized;
+}
+
+enum TransactionCodeInputMode {
+  Numeric,
+  Text,
 }

@@ -1918,6 +1918,7 @@ pub mod mock {
 
     use android_attest::mock_chain::MockCaChain;
     use apple_app_attest::MockAttestationCa;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_RECOVERY_CODE;
     use crypto::keys::PublicKey;
@@ -2199,7 +2200,7 @@ pub mod mock {
         let sd_jwt =
             SignedSdJwt::pid_example(&issuer_key, &PublicKeyRef::from(holder_key.verifying_key())).into_verified();
 
-        let sd_jwt = disclose_claims(sd_jwt, [&ClaimPath::select_by_keys(&[PID_RECOVERY_CODE])]).into();
+        let sd_jwt = disclose_claims(sd_jwt, [&SdJwtClaimsPathPointer::from_keys(&[PID_RECOVERY_CODE])]).into();
         (holder_key, sd_jwt)
     }
 }

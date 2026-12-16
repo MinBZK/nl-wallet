@@ -24,6 +24,7 @@ use dcql::Query;
 use mdoc::holder::Mdoc;
 use mockall::predicate::always;
 use mockall::predicate::eq;
+use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
 use openid4vc::wallet_issuance::credential::IssuedCredentialCopies;
 use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
@@ -161,7 +162,7 @@ impl<C> Fixture<C> {
             }]),
             contents,
             Vec::<String>::new(),
-            IssuedCredentialMetadata::CredentialMetadata(metadata),
+            IssuedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(metadata)),
             issuer_registration,
         );
         let mut wallet = TestWallet::new_registered_and_unlocked_with_deps(

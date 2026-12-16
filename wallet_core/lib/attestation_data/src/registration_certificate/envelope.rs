@@ -179,6 +179,8 @@ mod tests {
     use mdoc::utils::serialization::cbor_serialize;
     use rstest::rstest;
     use utils::generator::TimeGenerator;
+    use utils::vec_at_least::IntoNonEmptyIterator;
+    use utils::vec_at_least::NonEmptyIterator;
 
     use super::REQUEST_INFO_WRPRC_KEY;
     use super::RegistrationCertificateEnvelope;
@@ -191,12 +193,12 @@ mod tests {
     fn items_request(request_info: Option<IndexMap<String, Value>>) -> ItemsRequest {
         ItemsRequest {
             doc_type: "org.example.document".to_string(),
-            name_spaces: IndexMap::from_iter([(
+            name_spaces: [(
                 "org.example.namespace".to_string(),
-                IndexMap::from_iter([("name".to_string(), true)]).try_into().unwrap(),
-            )])
-            .try_into()
-            .unwrap(),
+                [("name".to_string(), true)].into_nonempty_iter().collect(),
+            )]
+            .into_nonempty_iter()
+            .collect(),
             request_info,
         }
     }

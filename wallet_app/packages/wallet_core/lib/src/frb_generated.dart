@@ -82,7 +82,7 @@ class WalletCore extends BaseEntrypoint<WalletCoreApi, WalletCoreApiImpl, Wallet
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -765685813;
+  int get rustContentHash => -1152131802;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'wallet_core',
@@ -146,7 +146,9 @@ abstract class WalletCoreApi extends BaseApi {
     required String uiLanguage,
   });
 
-  Future<Organization> crateApiFullContinueIssuance({required String uri});
+  Future<Organization> crateApiFullContinueIssuanceWithRedirectUri({required String uri});
+
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode});
 
   Future<void> crateApiFullContinuePinRecovery({required String uri});
 
@@ -809,27 +811,51 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   );
 
   @override
-  Future<Organization> crateApiFullContinueIssuance({required String uri}) {
+  Future<Organization> crateApiFullContinueIssuanceWithRedirectUri({required String uri}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           var arg0 = cst_encode_String(uri);
-          return wire.wire__crate__api__full__continue_issuance(port_, arg0);
+          return wire.wire__crate__api__full__continue_issuance_with_redirect_uri(port_, arg0);
         },
         codec: DcoCodec(
           decodeSuccessData: dco_decode_organization,
           decodeErrorData: dco_decode_AnyhowException,
         ),
-        constMeta: kCrateApiFullContinueIssuanceConstMeta,
+        constMeta: kCrateApiFullContinueIssuanceWithRedirectUriConstMeta,
         argValues: [uri],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiFullContinueIssuanceConstMeta => const TaskConstMeta(
-    debugName: "continue_issuance",
+  TaskConstMeta get kCrateApiFullContinueIssuanceWithRedirectUriConstMeta => const TaskConstMeta(
+    debugName: "continue_issuance_with_redirect_uri",
     argNames: ["uri"],
+  );
+
+  @override
+  Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          var arg0 = cst_encode_String(transactionCode);
+          return wire.wire__crate__api__full__continue_issuance_with_transaction_code(port_, arg0);
+        },
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_organization,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiFullContinueIssuanceWithTransactionCodeConstMeta,
+        argValues: [transactionCode],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiFullContinueIssuanceWithTransactionCodeConstMeta => const TaskConstMeta(
+    debugName: "continue_issuance_with_transaction_code",
+    argNames: ["transactionCode"],
   );
 
   @override
@@ -2284,6 +2310,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   WalletInstructionError dco_decode_box_autoadd_wallet_instruction_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_wallet_instruction_error(raw);
@@ -2543,6 +2575,13 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
           dco_decode_String(raw[1]),
         );
       case 1:
+        return IssuanceStartResult_TransactionCode(
+          issuer: dco_decode_box_autoadd_organization(raw[1]),
+          inputMode: dco_decode_transaction_code_input_mode(raw[2]),
+          length: dco_decode_opt_box_autoadd_u_8(raw[3]),
+          description: dco_decode_opt_String(raw[4]),
+        );
+      case 2:
         return IssuanceStartResult_Authorized(
           issuer: dco_decode_box_autoadd_organization(raw[1]),
         );
@@ -2762,6 +2801,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_8(raw);
+  }
+
+  @protected
   List<AttestationPresentation>? dco_decode_opt_list_attestation_presentation(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_attestation_presentation(raw);
@@ -2927,6 +2972,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  TransactionCodeInputMode dco_decode_transaction_code_input_mode(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TransactionCodeInputMode.values[raw as int];
   }
 
   @protected
@@ -3376,6 +3427,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_8(deserializer));
+  }
+
+  @protected
   WalletInstructionError sse_decode_box_autoadd_wallet_instruction_error(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_wallet_instruction_error(deserializer));
@@ -3645,6 +3702,17 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
         var var_field0 = sse_decode_String(deserializer);
         return IssuanceStartResult_AuthorizationUrl(var_field0);
       case 1:
+        var var_issuer = sse_decode_box_autoadd_organization(deserializer);
+        var var_inputMode = sse_decode_transaction_code_input_mode(deserializer);
+        var var_length = sse_decode_opt_box_autoadd_u_8(deserializer);
+        var var_description = sse_decode_opt_String(deserializer);
+        return IssuanceStartResult_TransactionCode(
+          issuer: var_issuer,
+          inputMode: var_inputMode,
+          length: var_length,
+          description: var_description,
+        );
+      case 2:
         var var_issuer = sse_decode_box_autoadd_organization(deserializer);
         return IssuanceStartResult_Authorized(issuer: var_issuer);
       default:
@@ -3984,6 +4052,17 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_8(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   List<AttestationPresentation>? sse_decode_opt_list_attestation_presentation(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4168,6 +4247,13 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  TransactionCodeInputMode sse_decode_transaction_code_input_mode(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TransactionCodeInputMode.values[inner];
   }
 
   @protected
@@ -4479,6 +4565,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
 
   @protected
   int cst_encode_revocation_status(RevocationStatus raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_i_32(raw.index);
+  }
+
+  @protected
+  int cst_encode_transaction_code_input_mode(TransactionCodeInputMode raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return cst_encode_i_32(raw.index);
   }
@@ -4862,6 +4954,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_wallet_instruction_error(WalletInstructionError self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_wallet_instruction_error(self, serializer);
@@ -5081,8 +5179,19 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
       case IssuanceStartResult_AuthorizationUrl(field0: final field0):
         sse_encode_i_32(0, serializer);
         sse_encode_String(field0, serializer);
-      case IssuanceStartResult_Authorized(issuer: final issuer):
+      case IssuanceStartResult_TransactionCode(
+        issuer: final issuer,
+        inputMode: final inputMode,
+        length: final length,
+        description: final description,
+      ):
         sse_encode_i_32(1, serializer);
+        sse_encode_box_autoadd_organization(issuer, serializer);
+        sse_encode_transaction_code_input_mode(inputMode, serializer);
+        sse_encode_opt_box_autoadd_u_8(length, serializer);
+        sse_encode_opt_String(description, serializer);
+      case IssuanceStartResult_Authorized(issuer: final issuer):
+        sse_encode_i_32(2, serializer);
         sse_encode_box_autoadd_organization(issuer, serializer);
     }
   }
@@ -5360,6 +5469,16 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_8(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_attestation_presentation(List<AttestationPresentation>? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -5508,6 +5627,12 @@ class WalletCoreApiImpl extends WalletCoreApiImplPlatform implements WalletCoreA
         sse_encode_disclosure_session_type(sessionType, serializer);
         sse_encode_list_localized_string(requestPurpose, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_transaction_code_input_mode(TransactionCodeInputMode self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

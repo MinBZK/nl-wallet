@@ -779,6 +779,7 @@ dependencies = [
  "data-url 0.3.2",
  "derive_more",
  "hex",
+ "nutype",
  "rstest",
  "serde",
  "serde_json",
@@ -5104,6 +5105,7 @@ dependencies = [
  "itertools 0.14.0",
  "jsonwebtoken",
  "mdoc_derive",
+ "nonempty-collections",
  "nutype",
  "p256",
  "parking_lot",
@@ -5420,6 +5422,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13a571cdad743dddbe802d9d50e3154b922dbc2fe1ca9a6f77e2a29ed0ecbb42"
 dependencies = [
  "either",
+ "indexmap 2.12.1",
  "serde",
 ]
 
@@ -7886,7 +7889,6 @@ dependencies = [
  "itertools 0.14.0",
  "jsonwebtoken",
  "jwt",
- "nutype",
  "p256",
  "rand 0.10.3",
  "rand_core 0.10.1",

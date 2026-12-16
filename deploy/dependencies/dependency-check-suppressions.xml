@@ -44,13 +44,14 @@
     <cve>CVE-2026-126080</cve>
   </suppress>
 
-  <suppress until="2027-01-01Z">
+  <suppress until="2027-02-01Z">
     <notes><![CDATA[
     `jackson-databind` is shaded into `allure-java-commons`, which only writes our own test results in uiautomation and
-    never reads untrusted input. The fix (2.21.10, 2.23.1) has not been released yet, so no Allure release contains it.
+    never reads untrusted input. Jackson 2.23.1 fixes both CVEs, but the latest Allure (2.35.6) still shades 2.23.0.
     ]]></notes>
     <filePath regex="true">.*/allure-java-commons-[^/]+\.jar/META-INF/maven/com\.fasterxml\.jackson\.core/jackson-databind/pom\.xml$</filePath>
     <cve>CVE-2026-142546</cve>
+    <cve>CVE-2026-150521</cve>
   </suppress>
 
   <suppress until="2027-01-01Z">

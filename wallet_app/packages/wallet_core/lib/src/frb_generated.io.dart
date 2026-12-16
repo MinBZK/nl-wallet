@@ -143,6 +143,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   RevocationStatus dco_decode_box_autoadd_revocation_status(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
+
+  @protected
   WalletInstructionError dco_decode_box_autoadd_wallet_instruction_error(dynamic raw);
 
   @protected
@@ -299,6 +302,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   RevocationStatus? dco_decode_opt_box_autoadd_revocation_status(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
+
+  @protected
   List<AttestationPresentation>? dco_decode_opt_list_attestation_presentation(dynamic raw);
 
   @protected
@@ -336,6 +342,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   StartDisclosureResult dco_decode_start_disclosure_result(dynamic raw);
+
+  @protected
+  TransactionCodeInputMode dco_decode_transaction_code_input_mode(dynamic raw);
 
   @protected
   TransferRole dco_decode_transfer_role(dynamic raw);
@@ -473,6 +482,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   RevocationStatus sse_decode_box_autoadd_revocation_status(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   WalletInstructionError sse_decode_box_autoadd_wallet_instruction_error(SseDeserializer deserializer);
@@ -635,6 +647,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   RevocationStatus? sse_decode_opt_box_autoadd_revocation_status(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
   List<AttestationPresentation>? sse_decode_opt_list_attestation_presentation(SseDeserializer deserializer);
 
   @protected
@@ -672,6 +687,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   StartDisclosureResult sse_decode_start_disclosure_result(SseDeserializer deserializer);
+
+  @protected
+  TransactionCodeInputMode sse_decode_transaction_code_input_mode(SseDeserializer deserializer);
 
   @protected
   TransferRole sse_decode_transfer_role(SseDeserializer deserializer);
@@ -892,6 +910,12 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   ffi.Pointer<ffi.Int32> cst_encode_box_autoadd_revocation_status(RevocationStatus raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return wire.cst_new_box_autoadd_revocation_status(cst_encode_revocation_status(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint8> cst_encode_box_autoadd_u_8(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_u_8(cst_encode_u_8(raw));
   }
 
   @protected
@@ -1150,6 +1174,12 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   ffi.Pointer<ffi.Int32> cst_encode_opt_box_autoadd_revocation_status(RevocationStatus? raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return raw == null ? ffi.nullptr : cst_encode_box_autoadd_revocation_status(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint8> cst_encode_opt_box_autoadd_u_8(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_u_8(raw);
   }
 
   @protected
@@ -1555,9 +1585,21 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
       wireObj.kind.AuthorizationUrl.field0 = pre_field0;
       return;
     }
+    if (apiObj is IssuanceStartResult_TransactionCode) {
+      var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
+      var pre_input_mode = cst_encode_transaction_code_input_mode(apiObj.inputMode);
+      var pre_length = cst_encode_opt_box_autoadd_u_8(apiObj.length);
+      var pre_description = cst_encode_opt_String(apiObj.description);
+      wireObj.tag = 1;
+      wireObj.kind.TransactionCode.issuer = pre_issuer;
+      wireObj.kind.TransactionCode.input_mode = pre_input_mode;
+      wireObj.kind.TransactionCode.length = pre_length;
+      wireObj.kind.TransactionCode.description = pre_description;
+      return;
+    }
     if (apiObj is IssuanceStartResult_Authorized) {
       var pre_issuer = cst_encode_box_autoadd_organization(apiObj.issuer);
-      wireObj.tag = 1;
+      wireObj.tag = 2;
       wireObj.kind.Authorized.issuer = pre_issuer;
       return;
     }
@@ -1984,6 +2026,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   int cst_encode_revocation_status(RevocationStatus raw);
 
   @protected
+  int cst_encode_transaction_code_input_mode(TransactionCodeInputMode raw);
+
+  @protected
   int cst_encode_transfer_role(TransferRole raw);
 
   @protected
@@ -2132,6 +2177,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   void sse_encode_box_autoadd_revocation_status(RevocationStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_wallet_instruction_error(WalletInstructionError self, SseSerializer serializer);
@@ -2296,6 +2344,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
   void sse_encode_opt_box_autoadd_revocation_status(RevocationStatus? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_list_attestation_presentation(List<AttestationPresentation>? self, SseSerializer serializer);
 
   @protected
@@ -2333,6 +2384,9 @@ abstract class WalletCoreApiImplPlatform extends BaseApiImpl<WalletCoreWire> {
 
   @protected
   void sse_encode_start_disclosure_result(StartDisclosureResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_transaction_code_input_mode(TransactionCodeInputMode self, SseSerializer serializer);
 
   @protected
   void sse_encode_transfer_role(TransferRole self, SseSerializer serializer);
@@ -2760,14 +2814,17 @@ class WalletCoreWire implements BaseWire {
             )
           >();
 
-  void wire__crate__api__full__continue_issuance(
+  void wire__crate__api__full__continue_issuance_with_redirect_uri(
     int port_,
     ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,
   ) {
-    return _wire__crate__api__full__continue_issuance(port_, uri);
+    return _wire__crate__api__full__continue_issuance_with_redirect_uri(
+      port_,
+      uri,
+    );
   }
 
-  late final _wire__crate__api__full__continue_issuancePtr =
+  late final _wire__crate__api__full__continue_issuance_with_redirect_uriPtr =
       _lookup<
         ffi.NativeFunction<
           ffi.Void Function(
@@ -2775,9 +2832,37 @@ class WalletCoreWire implements BaseWire {
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )
         >
-      >('frbgen_wallet_core_wire__crate__api__full__continue_issuance');
-  late final _wire__crate__api__full__continue_issuance = _wire__crate__api__full__continue_issuancePtr
-      .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+      >(
+        'frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_uri',
+      );
+  late final _wire__crate__api__full__continue_issuance_with_redirect_uri =
+      _wire__crate__api__full__continue_issuance_with_redirect_uriPtr
+          .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
+
+  void wire__crate__api__full__continue_issuance_with_transaction_code(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> _transaction_code,
+  ) {
+    return _wire__crate__api__full__continue_issuance_with_transaction_code(
+      port_,
+      _transaction_code,
+    );
+  }
+
+  late final _wire__crate__api__full__continue_issuance_with_transaction_codePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >(
+        'frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_transaction_code',
+      );
+  late final _wire__crate__api__full__continue_issuance_with_transaction_code =
+      _wire__crate__api__full__continue_issuance_with_transaction_codePtr
+          .asFunction<void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
   void wire__crate__api__full__continue_pin_recovery(
     int port_,
@@ -3593,6 +3678,15 @@ class WalletCoreWire implements BaseWire {
       );
   late final _cst_new_box_autoadd_revocation_status = _cst_new_box_autoadd_revocation_statusPtr
       .asFunction<ffi.Pointer<ffi.Int32> Function(int)>();
+
+  ffi.Pointer<ffi.Uint8> cst_new_box_autoadd_u_8(int value) {
+    return _cst_new_box_autoadd_u_8(value);
+  }
+
+  late final _cst_new_box_autoadd_u_8Ptr = _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Uint8> Function(ffi.Uint8)>>(
+    'frbgen_wallet_core_cst_new_box_autoadd_u_8',
+  );
+  late final _cst_new_box_autoadd_u_8 = _cst_new_box_autoadd_u_8Ptr.asFunction<ffi.Pointer<ffi.Uint8> Function(int)>();
 
   ffi.Pointer<wire_cst_wallet_instruction_error> cst_new_box_autoadd_wallet_instruction_error() {
     return _cst_new_box_autoadd_wallet_instruction_error();
@@ -4567,12 +4661,25 @@ final class wire_cst_IssuanceStartResult_AuthorizationUrl extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> field0;
 }
 
+final class wire_cst_IssuanceStartResult_TransactionCode extends ffi.Struct {
+  external ffi.Pointer<wire_cst_organization> issuer;
+
+  @ffi.Int32()
+  external int input_mode;
+
+  external ffi.Pointer<ffi.Uint8> length;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> description;
+}
+
 final class wire_cst_IssuanceStartResult_Authorized extends ffi.Struct {
   external ffi.Pointer<wire_cst_organization> issuer;
 }
 
 final class IssuanceStartResultKind extends ffi.Union {
   external wire_cst_IssuanceStartResult_AuthorizationUrl AuthorizationUrl;
+
+  external wire_cst_IssuanceStartResult_TransactionCode TransactionCode;
 
   external wire_cst_IssuanceStartResult_Authorized Authorized;
 }

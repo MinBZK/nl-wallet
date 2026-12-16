@@ -11,7 +11,7 @@ use sd_jwt_vc_metadata::VerifiedTypeMetadataDocuments;
 use utils::vec_at_least::VecNonEmpty;
 
 use super::issuer_registration::IssuerRegistration;
-use crate::metadata::issuer_metadata::CredentialMetadata;
+use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 
 /// The metadata that describes an issued credential.
 #[derive(Clone, Debug)]
@@ -20,7 +20,7 @@ pub enum IssuedCredentialMetadata {
         normalized: NormalizedTypeMetadata,
         verified: VerifiedTypeMetadataDocuments,
     },
-    CredentialMetadata(CredentialMetadata),
+    CredentialMetadata(FormatCredentialMetadata),
 }
 
 #[cfg(any(test, feature = "test"))]

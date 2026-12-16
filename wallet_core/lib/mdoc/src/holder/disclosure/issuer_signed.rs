@@ -1,10 +1,8 @@
-use std::borrow::Borrow;
-use std::collections::HashMap;
 use std::collections::HashSet;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use indexmap::IndexMap;
-use itertools::Either;
 use itertools::Itertools;
 use utils::vec_at_least::VecNonEmpty;
 
@@ -25,37 +23,30 @@ pub fn claim_path_to_mdoc_path(path: &VecNonEmpty<ClaimPath>) -> Option<(&str, &
 }
 
 impl IssuerSigned {
-    /// Test if the [`IssuerSigned`] contains all of the attributes addressed by the claim paths. The resulting error,
-    /// if any, will contain a list of missing attributes. Note that any claim path that is not a full key path or has
-    /// anything else than two elements will lead to a mismatch.
-    pub fn matches_requested_attributes<'a, 'b>(
-        &'a self,
-        claim_paths: impl IntoIterator<Item = &'b VecNonEmpty<ClaimPath>>,
+    /// Test if the [`IssuerSigned`] contains all of the attributes addressed by the paths. The resulting error, if
+    /// any, will contain a list of missing attributes.
+    pub fn matches_requested_attributes<'a>(
+        &self,
+        paths: impl IntoIterator<Item = &'a MdocDataElementPath>,
     ) -> Result<(), MissingAttributesError> {
-        let missing_attributes = claim_paths
+        let missing_attributes = paths
             .into_iter()
-            .flat_map(|path| {
-                if let Some((name_space, element_id)) = claim_path_to_mdoc_path(path) {
-                    let attribute_present = self
-                        .name_spaces
+            .filter(|path| {
+                let attribute_present =
+                    self.name_spaces
                         .as_ref()
                         .and_then(|name_spaces| {
-                            name_spaces.as_ref().get(name_space).map(|attributes| {
-                                attributes
-                                    .as_ref()
-                                    .iter()
-                                    .any(|TaggedBytes(signed_item)| signed_item.element_identifier == *element_id)
+                            name_spaces.as_ref().get(path.namespace()).map(|attributes| {
+                                attributes.as_ref().iter().any(|TaggedBytes(signed_item)| {
+                                    signed_item.element_identifier == path.data_element()
+                                })
                             })
                         })
                         .unwrap_or(false);
 
-                    if attribute_present {
-                        return None;
-                    }
-                }
-
-                Some(path.clone())
+                !attribute_present
             })
+            .cloned()
             .collect::<HashSet<_>>();
 
         if !missing_attributes.is_empty() {
@@ -65,72 +56,43 @@ impl IssuerSigned {
         Ok(())
     }
 
-    /// Prune the [`IssuerSigned`] of any attributes that are not covered by the claim paths. This may result in its
-    /// `name_spaces` field to be set to `None`. Note that claim paths that are not full key paths or do not consist of
-    /// two elements are unsupported and will result in an error.
+    /// Prune the [`IssuerSigned`] of any attributes that are not addressed by the paths. This may result in its
+    /// `name_spaces` field to be set to `None`.
     pub fn into_attribute_subset<'a>(
         self,
-        claim_paths: impl IntoIterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        paths: impl IntoIterator<Item = &'a MdocDataElementPath>,
     ) -> Result<Self, MissingAttributesError> {
-        // Define a newtype to wrap the the keys for the mdoc_paths `HashMap` down below. Unfortunately, the requirement
-        // that mutable references be invariant over their type parameters means that the lifetime of any reference used
-        // when calling `HashMap::remove()` needs to live as long as the lifetime of the key typeembedded in the type.
-        // In our case that means that any key passed to `remove()` requires a lifetime that is at least as long as the
-        // `'a` lifetime of the claim_path iterator argument of this method. Implementing `Borrow` on the newtype which
-        // allows for the key to be borrowed with a shorter lifetime skirts around that requirement.
-        #[derive(PartialEq, Eq, Hash)]
-        struct MdocPathKey<'a>((&'a str, &'a str));
+        let paths = paths.into_iter().collect_vec();
+        self.matches_requested_attributes(paths.iter().copied())?;
 
-        impl<'a: 'b, 'b> Borrow<(&'b str, &'b str)> for MdocPathKey<'a> {
-            fn borrow(&self) -> &(&'b str, &'b str) {
-                let Self(inner) = self;
+        let requested = paths
+            .iter()
+            .map(|path| (path.namespace(), path.data_element()))
+            .collect::<HashSet<_>>();
 
-                inner
-            }
-        }
-
-        let Some(name_spaces) = self.name_spaces else {
-            return Err(MissingAttributesError(claim_paths.into_iter().cloned().collect()));
-        };
-
-        let (mut mdoc_paths, mut missing_paths): (HashMap<_, _>, HashSet<_>) =
-            claim_paths.into_iter().partition_map(|claim_path| {
-                if let Some(mdoc_path) = claim_path_to_mdoc_path(claim_path) {
-                    Either::Left((MdocPathKey(mdoc_path), claim_path))
-                } else {
-                    Either::Right(claim_path.clone())
-                }
-            });
-
-        // Remove all of the attributes that are not listed in mdoc_paths,
+        // Remove all of the attributes that are not addressed by a path,
         // which may cause name_spaces to be returned as None.
-        let name_spaces = name_spaces
-            .into_iter()
-            .flat_map(|(name_space, attributes)| {
-                let attributes = attributes
-                    .into_inner()
-                    .into_iter()
-                    .filter(|TaggedBytes(signed_item)| {
-                        mdoc_paths
-                            .remove(&(name_space.as_str(), signed_item.element_identifier.as_str()))
-                            .is_some()
-                    })
-                    .collect_vec();
+        let name_spaces = self.name_spaces.and_then(|name_spaces| {
+            name_spaces
+                .into_iter()
+                .flat_map(|(name_space, attributes)| {
+                    let attributes = attributes
+                        .into_inner()
+                        .into_iter()
+                        .filter(|TaggedBytes(signed_item)| {
+                            requested.contains(&(name_space.as_str(), signed_item.element_identifier.as_str()))
+                        })
+                        .collect_vec();
 
-                // This will return None if the attributes are empty and will subsequently be filtered out.
-                Attributes::try_from(attributes)
-                    .ok()
-                    .map(|attributes| (name_space, attributes))
-            })
-            .collect::<IndexMap<_, _>>()
-            .try_into()
-            .ok();
-
-        missing_paths.extend(mdoc_paths.into_values().cloned());
-
-        if !missing_paths.is_empty() {
-            return Err(MissingAttributesError(missing_paths));
-        }
+                    // This will return None if the attributes are empty and will subsequently be filtered out.
+                    Attributes::try_from(attributes)
+                        .ok()
+                        .map(|attributes| (name_space, attributes))
+                })
+                .collect::<IndexMap<_, _>>()
+                .try_into()
+                .ok()
+        });
 
         Ok(Self { name_spaces, ..self })
     }
@@ -141,14 +103,11 @@ mod tests {
     use std::assert_matches;
     use std::collections::HashSet;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use itertools::Itertools;
     use rstest::rstest;
-    use utils::vec_at_least::VecNonEmpty;
-    use utils::vec_nonempty;
 
     use super::super::MissingAttributesError;
-    use super::claim_path_to_mdoc_path;
     use crate::IssuerNameSpaces;
     use crate::examples::Example;
     use crate::iso::disclosure::DeviceResponse;
@@ -165,66 +124,45 @@ mod tests {
             .issuer_signed
     }
 
-    fn claim_path(elements: &[&str]) -> VecNonEmpty<ClaimPath> {
-        elements
-            .iter()
-            .map(|key| ClaimPath::SelectByKey(key.to_string()))
-            .collect_vec()
-            .try_into()
-            .expect("`claim_path` should be called with a non-empty slice")
+    fn path(namespace: &str, data_element: &str) -> MdocDataElementPath {
+        MdocDataElementPath::new(namespace.to_string(), data_element.to_string())
     }
 
     #[rstest]
     #[case(vec![], None)]
-    #[case(vec![claim_path(&["org.iso.18013.5.1", "family_name"])], None)]
+    #[case(vec![path("org.iso.18013.5.1", "family_name")], None)]
     #[case(
         vec![
-            claim_path(&["org.iso.18013.5.1", "family_name"]),
-            claim_path(&["org.iso.18013.5.1", "issue_date"]),
-            claim_path(&["org.iso.18013.5.1", "expiry_date"]),
-            claim_path(&["org.iso.18013.5.1", "document_number"]),
-            claim_path(&["org.iso.18013.5.1", "portrait"]),
-            claim_path(&["org.iso.18013.5.1", "driving_privileges"]),
+            path("org.iso.18013.5.1", "family_name"),
+            path("org.iso.18013.5.1", "issue_date"),
+            path("org.iso.18013.5.1", "expiry_date"),
+            path("org.iso.18013.5.1", "document_number"),
+            path("org.iso.18013.5.1", "portrait"),
+            path("org.iso.18013.5.1", "driving_privileges"),
         ],
         None,
     )]
     #[case(
-        vec![claim_path(&["org.iso.18013.5.1", "is_rich"])],
-        Some(vec![claim_path(&["org.iso.18013.5.1", "is_rich"])].into_iter().collect()),
+        vec![path("org.iso.18013.5.1", "is_rich")],
+        Some(vec![path("org.iso.18013.5.1", "is_rich")].into_iter().collect()),
     )]
     #[case(
         vec![
-            claim_path(&["org.iso.18013.5.1", "family_name"]),
-            claim_path(&["org.iso.18013.5.1", "is_rich"]),
+            path("org.iso.18013.5.1", "family_name"),
+            path("org.iso.18013.5.1", "is_rich"),
         ],
-        Some(vec![claim_path(&["org.iso.18013.5.1", "is_rich"])].into_iter().collect()),
+        Some(vec![path("org.iso.18013.5.1", "is_rich")].into_iter().collect()),
     )]
     #[case(
         vec![
-            claim_path(&["org.iso.18013.5.1", "family_name"]),
-            claim_path(&["vroom", "driving_privileges"]),
+            path("org.iso.18013.5.1", "family_name"),
+            path("vroom", "driving_privileges"),
         ],
-        Some(vec![claim_path(&["vroom", "driving_privileges"])].into_iter().collect()),
-    )]
-    #[case(
-        vec![
-            claim_path(&["org.iso.18013.5.1", "portrait"]),
-            claim_path(&["foobar"]),
-            claim_path(&["org.iso.18013.5.1", "driving_privileges"]),
-            claim_path(&["foobar", "bleh", "blah"]),
-        ],
-        Some(vec![
-            claim_path(&["foobar", "bleh", "blah"]),
-            claim_path(&["foobar"]),
-        ].into_iter().collect()),
-    )]
-    #[case(
-        vec![vec_nonempty![ClaimPath::SelectAll]],
-        Some(HashSet::from([vec_nonempty![ClaimPath::SelectAll]]))
+        Some(vec![path("vroom", "driving_privileges")].into_iter().collect()),
     )]
     fn test_issuer_signed_matches_requested_attributes(
-        #[case] claim_paths: Vec<VecNonEmpty<ClaimPath>>,
-        #[case] expected_missing_attributes: Option<HashSet<VecNonEmpty<ClaimPath>>>,
+        #[case] claim_paths: Vec<MdocDataElementPath>,
+        #[case] expected_missing_attributes: Option<HashSet<MdocDataElementPath>>,
     ) {
         let matches = issuer_signed_example().matches_requested_attributes(&claim_paths);
 
@@ -243,44 +181,27 @@ mod tests {
     #[derive(Debug)]
     enum IntoAttributeSubsetResult<'a> {
         Success(HashSet<(&'a str, &'a str)>),
-        Failure(HashSet<VecNonEmpty<ClaimPath>>),
+        Failure(HashSet<MdocDataElementPath>),
     }
 
     #[rstest]
     #[case(vec![], IntoAttributeSubsetResult::Success(HashSet::new()))]
     #[case(
-        vec![claim_path(&["foo", "bar"]), claim_path(&["bleh", "blah"])],
-        IntoAttributeSubsetResult::Failure(HashSet::from([claim_path(&["foo", "bar"]), claim_path(&["bleh", "blah"])])),
+        vec![path("foo", "bar"), path("bleh", "blah")],
+        IntoAttributeSubsetResult::Failure(HashSet::from([path("foo", "bar"), path("bleh", "blah")])),
     )]
     #[case(
-        vec![claim_path(&["foo"]), claim_path(&["bar"]), claim_path(&["bleh"]), claim_path(&["blah"])],
-        IntoAttributeSubsetResult::Failure(HashSet::from([
-            claim_path(&["foo"]),
-            claim_path(&["bar"]),
-            claim_path(&["bleh"]),
-            claim_path(&["blah"])
-        ])),
-    )]
-    #[case(
-        vec![claim_path(&["foo", "bar", "bleh"])],
-        IntoAttributeSubsetResult::Failure(HashSet::from([claim_path(&["foo", "bar", "bleh"])])),
-    )]
-    #[case(
-        vec![claim_path(&["foo", "bar", "bleh", "blah"])],
-        IntoAttributeSubsetResult::Failure(HashSet::from([claim_path(&["foo", "bar", "bleh", "blah"])])),
-    )]
-    #[case(
-        vec![claim_path(&["org.iso.18013.5.1", "family_name"])],
+        vec![path("org.iso.18013.5.1", "family_name")],
         IntoAttributeSubsetResult::Success(HashSet::from([("org.iso.18013.5.1", "family_name")])),
     )]
     #[case(
         vec![
-            claim_path(&["org.iso.18013.5.1", "family_name"]),
-            claim_path(&["org.iso.18013.5.1", "issue_date"]),
-            claim_path(&["org.iso.18013.5.1", "expiry_date"]),
-            claim_path(&["org.iso.18013.5.1", "document_number"]),
-            claim_path(&["org.iso.18013.5.1", "portrait"]),
-            claim_path(&["org.iso.18013.5.1", "driving_privileges"]),
+            path("org.iso.18013.5.1", "family_name"),
+            path("org.iso.18013.5.1", "issue_date"),
+            path("org.iso.18013.5.1", "expiry_date"),
+            path("org.iso.18013.5.1", "document_number"),
+            path("org.iso.18013.5.1", "portrait"),
+            path("org.iso.18013.5.1", "driving_privileges"),
         ],
         IntoAttributeSubsetResult::Success(HashSet::from([
             ("org.iso.18013.5.1", "family_name"),
@@ -292,23 +213,11 @@ mod tests {
         ])),
     )]
     #[case(
-        vec![claim_path(&["org.iso.18013.5.1", "family_name"]), claim_path(&["foo", "bar"])],
-        IntoAttributeSubsetResult::Failure(HashSet::from([claim_path(&["foo", "bar"])])),
-    )]
-    #[case(
-        vec![
-            claim_path(&["org.iso.18013.5.1", "portrait"]),
-            claim_path(&["foo"]),
-            claim_path(&["foo", "bar", "bleh"]),
-            claim_path(&["org.iso.18013.5.1", "driving_privileges"]),
-        ],
-        IntoAttributeSubsetResult::Failure(HashSet::from([
-            claim_path(&["foo"]),
-            claim_path(&["foo", "bar", "bleh"]),
-        ])),
+        vec![path("org.iso.18013.5.1", "family_name"), path("foo", "bar")],
+        IntoAttributeSubsetResult::Failure(HashSet::from([path("foo", "bar")])),
     )]
     fn test_issuer_signed_into_attribute_subset(
-        #[case] claim_paths: Vec<VecNonEmpty<ClaimPath>>,
+        #[case] claim_paths: Vec<MdocDataElementPath>,
         #[case] expected_result: IntoAttributeSubsetResult,
     ) {
         let source_issuer_signed = issuer_signed_example();
@@ -365,7 +274,7 @@ mod tests {
 
         let mdoc_paths = claim_paths
             .iter()
-            .flat_map(claim_path_to_mdoc_path)
+            .map(|path| (path.namespace(), path.data_element()))
             .collect::<HashSet<_>>();
 
         // Check that all paths present in the destination were actually

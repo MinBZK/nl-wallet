@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::status_claim::StatusClaim;
 use chrono::DateTime;
 use chrono::Utc;
@@ -391,7 +392,7 @@ impl VerifiedSdJwt {
     /// List the visible plain claim paths outside the requested values and their enclosing containers.
     pub fn unrequested_plain_claims<'a>(
         &self,
-        requests: impl Iterator<Item = &'a VecNonEmpty<ClaimPath>>,
+        requests: impl Iterator<Item = &'a SdJwtClaimsPathPointer>,
     ) -> Result<Vec<VecNonEmpty<ClaimPath>>, NonSelectivelyDisclosableClaimsError> {
         ClaimDisclosability::unrequested_plain_claims(&self.claims().claims, &self.disclosures, requests)
     }
@@ -687,12 +688,12 @@ impl SdJwtPresentationBuilder {
     }
 
     /// Select a path to disclose in the presentation. Should be called for each path to disclose.
-    pub fn disclose(mut self, path: &VecNonEmpty<ClaimPath>) -> Result<Self, ClaimError> {
+    pub fn disclose(mut self, path: &SdJwtClaimsPathPointer) -> Result<Self, ClaimError> {
         let selection = self
             .full_payload
-            .claims
-            .select_disclosures(path.as_slice(), &self.nondisclosed)?
-            .ok_or_else(|| ClaimError::NoMatchingClaim(path.as_slice().to_vec()))?;
+            .claims()
+            .select_disclosures(path, &self.nondisclosed)?
+            .ok_or_else(|| ClaimError::NoMatchingClaim(path.to_vec()))?;
         self.selection.extend(selection);
 
         Ok(self)
@@ -1109,13 +1110,13 @@ mod test {
         disclose_paths
             .iter()
             .try_fold(verified_sd_jwt.into_presentation_builder(), |builder, path| {
-                let path = path
+                let path: VecNonEmpty<ClaimPath> = path
                     .iter()
                     .map(|key| key.parse().unwrap())
                     .collect_vec()
                     .try_into()
                     .unwrap();
-                builder.disclose(&path)
+                builder.disclose(&path.try_into().unwrap())
             })
     }
 

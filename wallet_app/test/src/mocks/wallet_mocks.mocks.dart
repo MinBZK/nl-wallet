@@ -3331,15 +3331,42 @@ class MockTypedWalletCore extends _i1.Mock implements _i72.TypedWalletCore {
   ) as _i11.Future<_i10.IdentifyUriResult>);
 
   @override
-  _i11.Future<_i10.Organization> continueIssuance(
-    String? uri,
-  ) => (super.noSuchMethod(
-    Invocation.method(#continueIssuance, [uri]),
+  _i11.Future<_i10.Organization> continueIssuanceWithRedirectUri(String? uri) => (super.noSuchMethod(
+    Invocation.method(#continueIssuanceWithRedirectUri, [uri]),
     returnValue: _i11.Future<_i10.Organization>.value(
-      _FakeOrganization_14(this, Invocation.method(#continueIssuance, [uri])),
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithRedirectUri, [uri]),
+      ),
     ),
     returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
-      _FakeOrganization_14(this, Invocation.method(#continueIssuance, [uri])),
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithRedirectUri, [uri]),
+      ),
+    ),
+  ) as _i11.Future<_i10.Organization>);
+
+  @override
+  _i11.Future<_i10.Organization> continueIssuanceWithTransactionCode(
+    String? transactionCode,
+  ) => (super.noSuchMethod(
+    Invocation.method(#continueIssuanceWithTransactionCode, [transactionCode]),
+    returnValue: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithTransactionCode, [
+          transactionCode,
+        ]),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(#continueIssuanceWithTransactionCode, [
+          transactionCode,
+        ]),
+      ),
     ),
   ) as _i11.Future<_i10.Organization>);
 
@@ -4163,20 +4190,55 @@ class MockWalletCoreApi extends _i1.Mock implements _i10.WalletCoreApi {
   ) as _i11.Future<_i10.DisclosureBasedIssuanceInstructionResult>);
 
   @override
-  _i11.Future<_i10.Organization> crateApiFullContinueIssuance({
+  _i11.Future<_i10.Organization> crateApiFullContinueIssuanceWithRedirectUri({
     required String? uri,
   }) => (super.noSuchMethod(
-    Invocation.method(#crateApiFullContinueIssuance, [], {#uri: uri}),
+    Invocation.method(#crateApiFullContinueIssuanceWithRedirectUri, [], {
+      #uri: uri,
+    }),
     returnValue: _i11.Future<_i10.Organization>.value(
       _FakeOrganization_14(
         this,
-        Invocation.method(#crateApiFullContinueIssuance, [], {#uri: uri}),
+        Invocation.method(#crateApiFullContinueIssuanceWithRedirectUri, [], {
+          #uri: uri,
+        }),
       ),
     ),
     returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
       _FakeOrganization_14(
         this,
-        Invocation.method(#crateApiFullContinueIssuance, [], {#uri: uri}),
+        Invocation.method(#crateApiFullContinueIssuanceWithRedirectUri, [], {
+          #uri: uri,
+        }),
+      ),
+    ),
+  ) as _i11.Future<_i10.Organization>);
+
+  @override
+  _i11.Future<_i10.Organization> crateApiFullContinueIssuanceWithTransactionCode({
+    required String? transactionCode,
+  }) => (super.noSuchMethod(
+    Invocation.method(#crateApiFullContinueIssuanceWithTransactionCode, [], {
+      #transactionCode: transactionCode,
+    }),
+    returnValue: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(
+          #crateApiFullContinueIssuanceWithTransactionCode,
+          [],
+          {#transactionCode: transactionCode},
+        ),
+      ),
+    ),
+    returnValueForMissingStub: _i11.Future<_i10.Organization>.value(
+      _FakeOrganization_14(
+        this,
+        Invocation.method(
+          #crateApiFullContinueIssuanceWithTransactionCode,
+          [],
+          {#transactionCode: transactionCode},
+        ),
       ),
     ),
   ) as _i11.Future<_i10.Organization>);

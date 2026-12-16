@@ -130,13 +130,13 @@ mod test {
     use std::num::NonZeroUsize;
     use std::vec;
 
+    use attestation_types::claim_path::ClaimName;
     use attestation_types::claim_path::ClaimPath;
     use serde_json::Value;
     use serde_json::json;
     use utils::vec_nonempty;
 
     use super::SdObjectEncoder;
-    use crate::claims::ClaimName;
     use crate::claims::ObjectClaims;
     use crate::error::ClaimError;
     use crate::error::EncoderError;

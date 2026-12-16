@@ -7,6 +7,8 @@ use attestation_data::attributes::AttributesTraversalBehaviour;
 use attestation_data::credential_payload::CredentialPayload;
 use attestation_data::metadata::AttestationClaims;
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocClaimsPathPointer;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use chrono::DateTime;
 use chrono::Utc;
@@ -107,6 +109,7 @@ use crate::metadata::issuer_metadata::CredentialConfiguration;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::CredentialFormat;
 use crate::metadata::issuer_metadata::CredentialMetadata;
+use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::nonce::response::NonceResponse;
 use crate::token::TokenRequestGrantType;
@@ -317,11 +320,11 @@ impl VcMessageClient for HttpVcMessageClient {
 #[derive(Debug)]
 enum SupportedConfiguration {
     MsoMdoc {
-        credential_metadata: Option<CredentialMetadata>,
+        credential_metadata: Option<CredentialMetadata<MdocClaimsPathPointer>>,
     },
     SdJwt {
         vct: String,
-        credential_metadata: Option<CredentialMetadata>,
+        credential_metadata: Option<CredentialMetadata<SdJwtClaimsPathPointer>>,
         type_metadata_uri: Option<IssuerUrl>,
     },
 }
@@ -329,16 +332,15 @@ enum SupportedConfiguration {
 impl SupportedConfiguration {
     /// Returns `None` if the format of the [`CredentialConfiguration`] is not supported.
     fn try_new(config: CredentialConfiguration) -> Option<Self> {
-        let CredentialConfiguration {
-            format,
-            credential_metadata,
-            ..
-        } = config;
-
-        match format {
-            CredentialFormat::MsoMdoc { .. } => Some(Self::MsoMdoc { credential_metadata }),
+        match config.format {
+            CredentialFormat::MsoMdoc {
+                credential_metadata, ..
+            } => Some(Self::MsoMdoc { credential_metadata }),
             CredentialFormat::SdJwt {
-                vct, type_metadata_uri, ..
+                vct,
+                type_metadata_uri,
+                credential_metadata,
+                ..
             } => Some(Self::SdJwt {
                 vct,
                 credential_metadata,
@@ -797,26 +799,31 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         let mut missing_metadata_config_ids = Vec::new();
 
         for (config_id, config) in credential_configurations {
-            match config {
+            let credential_metadata = match config {
                 SupportedConfiguration::SdJwt {
                     vct,
                     type_metadata_uri: Some(uri),
                     ..
                 } => {
                     type_metadata_configs.push((uri, (vct.as_str(), config_id)));
+                    continue;
                 }
-                SupportedConfiguration::MsoMdoc { credential_metadata }
-                | SupportedConfiguration::SdJwt {
+                SupportedConfiguration::MsoMdoc { credential_metadata } => {
+                    credential_metadata.clone().map(FormatCredentialMetadata::MsoMdoc)
+                }
+                SupportedConfiguration::SdJwt {
                     credential_metadata, ..
-                } => match credential_metadata {
-                    Some(metadata) => {
-                        credential_metadata_by_config_id.insert(
-                            config_id.clone(),
-                            OfferedCredentialMetadata::CredentialMetadata(metadata.clone()),
-                        );
-                    }
-                    None => missing_metadata_config_ids.push(config_id.clone()),
-                },
+                } => credential_metadata.clone().map(FormatCredentialMetadata::SdJwt),
+            };
+
+            match credential_metadata {
+                Some(metadata) => {
+                    credential_metadata_by_config_id.insert(
+                        config_id.clone(),
+                        OfferedCredentialMetadata::CredentialMetadata(metadata),
+                    );
+                }
+                None => missing_metadata_config_ids.push(config_id.clone()),
             }
         }
 
@@ -1476,6 +1483,7 @@ mod tests {
     use attestation_data::attributes::Attribute;
     use attestation_data::attributes::Attributes;
     use attestation_data::credential_payload::CredentialContents;
+    use attestation_types::claim_path::ClaimName;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
     use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
@@ -1517,7 +1525,6 @@ mod tests {
     use reqwest::Method;
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
-    use sd_jwt::claims::ClaimName;
     use sd_jwt::error::ClaimError;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::test::conceal_and_sign;
@@ -2033,7 +2040,7 @@ mod tests {
             .values_mut()
             .for_each(|config| {
                 set_type_metadata_uri(config, None);
-                config.credential_metadata = None;
+                set_credential_metadata(config, None);
             });
 
         let error = test_start_issuance(
@@ -2140,7 +2147,7 @@ mod tests {
             .values_mut()
             .for_each(|config| {
                 set_type_metadata_uri(config, None);
-                config.credential_metadata = Some(CredentialMetadata::new_example(&["family_name"]));
+                set_credential_metadata(config, Some(CredentialMetadata::new_example(&["family_name"])));
             });
 
         let session = test_start_issuance(
@@ -2172,7 +2179,7 @@ mod tests {
             .credential_configurations_supported
             .values_mut()
             .for_each(|config| {
-                config.credential_metadata = Some(CredentialMetadata::new_example(&["family_name"]));
+                set_credential_metadata(config, Some(CredentialMetadata::new_example(&["family_name"])));
             });
 
         let session = test_start_issuance(
@@ -2349,6 +2356,20 @@ mod tests {
         };
 
         *type_metadata_uri = uri;
+    }
+
+    fn set_credential_metadata(
+        config: &mut CredentialConfiguration,
+        metadata: Option<CredentialMetadata<SdJwtClaimsPathPointer>>,
+    ) {
+        let CredentialFormat::SdJwt {
+            credential_metadata, ..
+        } = &mut config.format
+        else {
+            panic!("credential configuration should be an SD-JWT")
+        };
+
+        *credential_metadata = metadata;
     }
 
     #[rstest]
@@ -2616,13 +2637,15 @@ mod tests {
                 .unique()
                 .map(|format| {
                     let metadata = match (format, sd_jwt_metadata_usage) {
-                        (Format::MsoMdoc, _) => OfferedCredentialMetadata::CredentialMetadata(
-                            CredentialMetadata::new_mdoc_example(&attestation_type, &["family_name"]),
-                        ),
+                        (Format::MsoMdoc, _) => {
+                            OfferedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::MsoMdoc(
+                                CredentialMetadata::new_mdoc_example(&attestation_type, &["family_name"]),
+                            ))
+                        }
                         (Format::SdJwt, SdJwtMetadataUsage::CredentialMetadata) => {
-                            OfferedCredentialMetadata::CredentialMetadata(CredentialMetadata::new_example(&[
-                                "family_name",
-                            ]))
+                            OfferedCredentialMetadata::CredentialMetadata(FormatCredentialMetadata::SdJwt(
+                                CredentialMetadata::new_example(&["family_name"]),
+                            ))
                         }
                         (Format::SdJwt, SdJwtMetadataUsage::TypeMetadata) => OfferedCredentialMetadata::TypeMetadata {
                             normalized: normalized_metadata.clone(),

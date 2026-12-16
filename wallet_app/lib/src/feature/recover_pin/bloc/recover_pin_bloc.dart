@@ -208,7 +208,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     switch (error) {
       case WrongIdentityError():
         emit(const RecoverPinDigidMismatch());
-      case DeniedPidIssuanceError():
+      case AuthorizationDeniedError():
         emit(const RecoverPinDigidLoginCancelled());
       case RedirectUriError():
         if ([RedirectError.accessDenied, RedirectError.loginRequired].contains(error.redirectError)) {

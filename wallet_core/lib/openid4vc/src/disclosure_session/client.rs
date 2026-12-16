@@ -291,7 +291,7 @@ mod tests {
     use attestation_data::registration_certificate::RegistrationCertificateAuthorizationError;
     use attestation_data::registration_certificate::RegistrationCertificateValidationError;
     use attestation_data::registration_certificate::mock::verifier_registration_certificate_payload;
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
@@ -571,7 +571,7 @@ mod tests {
                         .into_verified();
                 let unsigned_presentation = disclose_claims(
                     verified_sd_jwt,
-                    &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+                    &["bsn", "given_name", "family_name"].map(|key| SdJwtClaimsPathPointer::from_keys(&[key])),
                 );
 
                 HashMap::from([(
@@ -1276,7 +1276,7 @@ mod tests {
 
         let unsigned_presentation = disclose_claims(
             sd_jwt,
-            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+            &["bsn", "given_name", "family_name"].map(|key| SdJwtClaimsPathPointer::from_keys(&[key])),
         );
 
         let attestations = HashMap::from([

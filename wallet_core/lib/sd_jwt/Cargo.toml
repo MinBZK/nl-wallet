@@ -28,7 +28,6 @@ chrono.workspace = true
 derive_more = { workspace = true, features = ["as_ref", "display", "from_str"] }
 indexmap.workspace = true
 itertools.workspace = true
-nutype = { workspace = true, features = ["serde"] }
 p256.workspace = true
 rand.workspace = true
 rustls-pki-types.workspace = true

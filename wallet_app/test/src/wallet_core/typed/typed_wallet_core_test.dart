@@ -389,8 +389,8 @@ void main() {
     });
 
     test('should pass continuePidIssuance on to core', () async {
-      await typedWalletCore.continueIssuance('uri');
-      verify(core.crateApiFullContinueIssuance(uri: 'uri')).called(1);
+      await typedWalletCore.continueIssuanceWithRedirectUri('uri');
+      verify(core.crateApiFullContinueIssuanceWithRedirectUri(uri: 'uri')).called(1);
     });
 
     test('should pass continueDisclosureBasedIssuance on to core', () async {
@@ -606,8 +606,8 @@ void main() {
     });
 
     test('should convert an FfiException into a CoreError on continuePidIssuance', () async {
-      when(core.crateApiFullContinueIssuance(uri: 'https://example.org')).thenThrow(ffiException);
-      expect(() => typedWalletCore.continueIssuance('https://example.org'), throwsA(isA<CoreError>()));
+      when(core.crateApiFullContinueIssuanceWithRedirectUri(uri: 'https://example.org')).thenThrow(ffiException);
+      expect(() => typedWalletCore.continueIssuanceWithRedirectUri('https://example.org'), throwsA(isA<CoreError>()));
     });
 
     test('should convert an FfiException into a CoreError on continueDisclosureBasedIssuance', () async {

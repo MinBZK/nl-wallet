@@ -220,7 +220,7 @@ impl NormalizedCredentialRequests {
         let missing_attribute_credentials = requests_and_credentials
             .iter()
             .filter_map(|(id, (request, credential))| {
-                let missing_attributes = credential.missing_claim_paths(request.claim_paths());
+                let missing_attributes = credential.missing_claim_paths(&request.claim_paths().collect_vec());
 
                 (!missing_attributes.is_empty()).then(|| ((*id).clone(), missing_attributes))
             })

@@ -197,6 +197,7 @@ pub mod test {
     use attestation_data::attributes::Attributes;
     use attestation_data::organization::Organization;
     use attestation_data::validity::ValidityWindow;
+    use attestation_types::claim_path::MdocClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::pid_constants::PID_BSN;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
@@ -221,7 +222,7 @@ pub mod test {
 
     /// Credential Metadata for an mdoc: claim paths are namespaced, with the namespace matching the attestation
     /// type (mdoc has no nesting of its own, so all attributes live in a single namespace).
-    fn example_metadata() -> CredentialMetadata {
+    fn example_metadata() -> CredentialMetadata<MdocClaimsPathPointer> {
         CredentialMetadata::new_mdoc_example("example_attestation_type", &["entry1", "entry2"])
     }
 

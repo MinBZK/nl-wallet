@@ -1060,7 +1060,9 @@ impl VpAuthorizationResponse {
                 let (id, mut attestations) = disclosed_attestations.remove_entry(credential_request.id()).unwrap();
 
                 for attestation in &mut attestations {
-                    attestation.attributes.prune(credential_request.claim_paths());
+                    attestation
+                        .attributes
+                        .prune(&credential_request.claim_paths().collect_vec());
                 }
 
                 DisclosedAttestations { id, attestations }
@@ -1156,13 +1158,16 @@ mod tests {
     use std::sync::Arc;
 
     use attestation_data::attributes::AttributesTraversalBehaviour;
+    use attestation_data::disclosure::AttestationRequest;
     use attestation_data::disclosure::DisclosedAttributes;
+    use attestation_data::disclosure::RequestedClaimPaths;
     use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificate;
     use attestation_data::registration_certificate::mock::MockRegistrationCertificateAuthority;
     use attestation_data::test_credential::nl_pid_address_minimal_address;
     use attestation_data::test_credential::nl_pid_credentials_full_name;
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use attestation_types::credential_format::Format;
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
@@ -2632,9 +2637,18 @@ mod tests {
         let ca = Ca::generate_issuer_mock_ca().unwrap();
 
         let holder_key = MockRemoteEcdsaKey::new_random("mdoc_key".to_string());
+        let RequestedClaimPaths::MsoMdoc(paths) = auth_request
+            .credential_requests
+            .as_ref()
+            .first()
+            .unwrap()
+            .requested_claim_paths()
+        else {
+            panic!("credential request should be for an mdoc");
+        };
         let partial_mdoc = PartialMdoc::try_new(
             Mdoc::new_mock_with_ca_and_key(&ca, &holder_key).now_or_never().unwrap(),
-            auth_request.credential_requests.as_ref().first().unwrap().claim_paths(),
+            &paths,
         )
         .unwrap();
 
@@ -2703,7 +2717,7 @@ mod tests {
         let verified_sd_jwt1 = SignedSdJwt::pid_example(&issuer_key_pair, &holder_public_key1).into_verified();
         let unsigned_presentation1 = disclose_claims(
             verified_sd_jwt1,
-            &["bsn", "birthdate"].map(|key| ClaimPath::select_by_keys(&[key])),
+            &["bsn", "birthdate"].map(|key| SdJwtClaimsPathPointer::from_keys(&[key])),
         );
 
         let address = json!({"city": "Utrecht", "street": "Dorpstraat"});
@@ -2722,7 +2736,8 @@ mod tests {
             .unwrap()
             .unwrap()
             .into_verified();
-        let unsigned_presentation2 = disclose_claims(verified_sd_jwt2, [&ClaimPath::select_by_keys(&["address"])]);
+        let unsigned_presentation2 =
+            disclose_claims(verified_sd_jwt2, [&SdJwtClaimsPathPointer::from_keys(&["address"])]);
 
         // Sign these into two `SdJwtPresentation`s.
         let wscd = DisclosureMockRemoteWscd::new(vec![holder_key1, holder_key2]);
@@ -2834,11 +2849,20 @@ mod tests {
 
         // Create an mdoc holder key and device response using the WSCD.
         let mdoc_holder_key = MockRemoteEcdsaKey::new_random("mdoc".to_string());
+        let RequestedClaimPaths::MsoMdoc(paths) = auth_request
+            .credential_requests
+            .as_ref()
+            .first()
+            .unwrap()
+            .requested_claim_paths()
+        else {
+            panic!("credential request should be for an mdoc");
+        };
         let partial_mdoc = PartialMdoc::try_new(
             Mdoc::new_mock_with_ca_and_key(&ca, &mdoc_holder_key)
                 .now_or_never()
                 .unwrap(),
-            auth_request.credential_requests.as_ref().first().unwrap().claim_paths(),
+            &paths,
         )
         .unwrap();
 
@@ -2864,7 +2888,7 @@ mod tests {
         .into_verified();
         let unsigned_presentation = disclose_claims(
             verified_sd_jwt,
-            &["bsn", "given_name", "family_name"].map(|key| ClaimPath::select_by_keys(&[key])),
+            &["bsn", "given_name", "family_name"].map(|key| SdJwtClaimsPathPointer::from_keys(&[key])),
         );
 
         let kb_jwt_builder = KeyBindingJwtBuilder::new(auth_request.client_id.to_string(), auth_request.nonce.clone());

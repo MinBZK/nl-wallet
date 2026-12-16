@@ -104,11 +104,17 @@ enum FlutterApiErrorType {
     /// The wrong identity was used for PID renewal or PIN recovery.
     WrongIdentity,
 
-    /// PID issuance was cancelled.
-    DeniedPidIssuance,
+    /// Authorization was denied by the user.
+    AuthorizationDenied,
 
     /// A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
     PreAuthorizedCodeExpired,
+
+    /// The Transaction Code the user provided for a Pre-Authorized issuance flow is not correct. The user may be able
+    /// to retry entering the code.
+    // TODO (PVW-6576): Return this error during issuance when the Issuer responds with `invalid_tx_code`.
+    #[expect(dead_code)]
+    InvalidTransactionCode,
 
     /// Wallet has been revoked.
     Revoked,
@@ -324,8 +330,7 @@ impl FlutterApiErrorFields for IssuanceError {
 
             IssuanceError::Attestation { .. } | IssuanceError::IssuerServer { .. } => FlutterApiErrorType::Issuer,
 
-            // TODO PVW-6518: Properly split this error into PID error or generic issuance error
-            IssuanceError::AuthorizationDenied => FlutterApiErrorType::DeniedPidIssuance,
+            IssuanceError::AuthorizationDenied => FlutterApiErrorType::AuthorizationDenied,
             IssuanceError::RecoveryCode(RecoveryCodeError::IncorrectRecoveryCode { .. }) => {
                 FlutterApiErrorType::WrongIdentity
             }
@@ -739,7 +744,7 @@ impl FlutterApiErrorFields for PinRecoveryError {
             PinRecoveryError::CheckPreconditions(error) => error.typ(),
             PinRecoveryError::NotRegistered | PinRecoveryError::SessionState => FlutterApiErrorType::WalletState,
             PinRecoveryError::Issuance(issuance_error) => issuance_error.typ(),
-            PinRecoveryError::AuthorizationDenied => FlutterApiErrorType::DeniedPidIssuance,
+            PinRecoveryError::AuthorizationDenied => FlutterApiErrorType::AuthorizationDenied,
             PinRecoveryError::RecoveryCode(RecoveryCodeError::IncorrectRecoveryCode { .. }) => {
                 FlutterApiErrorType::WrongIdentity
             }
@@ -929,6 +934,11 @@ mod tests {
         FlutterApiErrorType::Server,
         serde_json::Value::Null
     )]
+    #[case::issuance_authorization_denied(
+        IssuanceError::AuthorizationDenied,
+        FlutterApiErrorType::AuthorizationDenied,
+        serde_json::Value::Null
+    )]
     #[case::issuance_missingsignature(
         IssuanceError::MissingSignature,
         FlutterApiErrorType::Generic,
@@ -1054,6 +1064,11 @@ mod tests {
                 "can_register_new_account": true
             }
         })
+    )]
+    #[case::pinrecovery_authorization_denied(
+        PinRecoveryError::AuthorizationDenied,
+        FlutterApiErrorType::AuthorizationDenied,
+        serde_json::Value::Null
     )]
     #[case::pinrecovery_discloserecoverycode(
         PinRecoveryError::DiscloseRecoveryCode(InstructionError::AccountRevoked(AccountRevokedData {
