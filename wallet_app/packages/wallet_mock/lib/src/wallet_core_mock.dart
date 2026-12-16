@@ -166,6 +166,7 @@ class WalletCoreMock implements WalletCoreApi {
 
   @override
   Future<Organization> crateApiFullContinueIssuanceWithTransactionCode({required String transactionCode}) =>
+      // TODO(PVW-6650): Implement continuing issuance after the user has entered the Transaction Code.
       throw UnimplementedError();
 
   @override

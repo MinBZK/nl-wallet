@@ -71,6 +71,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
       case core.IssuanceStartResult_Authorized(:final issuer):
         return StartIssuanceAuthorized(issuer: _relyingPartyMapper.map(issuer));
       case core.IssuanceStartResult_TransactionCode():
+        // TODO(PVW-6650): Imlement showing the Transaction Code entry screen.
         throw UnimplementedError();
     }
   }
