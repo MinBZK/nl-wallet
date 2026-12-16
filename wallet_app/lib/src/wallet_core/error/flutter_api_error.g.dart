@@ -36,5 +36,5 @@ const _$FlutterApiErrorTypeEnumMap = {
   FlutterApiErrorType.authorizationDenied: 'AuthorizationDenied',
   FlutterApiErrorType.revoked: 'Revoked',
   FlutterApiErrorType.preAuthorizedCodeExpired: 'PreAuthorizedCodeExpired',
-  FlutterApiErrorType.invalidTxCode: 'InvalidTxCode',
+  FlutterApiErrorType.invalidTransactionCode: 'InvalidTransactionCode',
 };
