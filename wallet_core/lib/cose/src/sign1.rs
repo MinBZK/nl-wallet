@@ -308,8 +308,9 @@ impl<T, H> UnverifiedCose<CoseSign1, T, HeaderWithX5chain<H>, NoHeader> {
         T: DeserializeOwned + Validity,
     {
         let header = self.dangerous_protected_header();
-        let claims = self.verify_with_x5chain(header.x5chain(), trust_anchors, time, certificate_usage)?;
-        verify_validity(&claims, time.generate())?;
+        let time = VerificationTime(time.generate());
+        let claims = self.verify_with_x5chain(header.x5chain(), trust_anchors, &time, certificate_usage)?;
+        verify_validity(&claims, time.0)?;
 
         Ok((header, claims))
     }
@@ -356,6 +357,15 @@ impl<T, P, U> UnverifiedCose<CoseSign1, T, P, U> {
                 error => CoseError::CertificateCrl(error),
             })?;
         self.verify_and_parse(x5chain.first().public_key())
+    }
+}
+
+/// The time of a single verification, so that each of its checks uses the same time.
+struct VerificationTime(DateTime<Utc>);
+
+impl Generator<DateTime<Utc>> for VerificationTime {
+    fn generate(&self) -> DateTime<Utc> {
+        self.0
     }
 }
 
