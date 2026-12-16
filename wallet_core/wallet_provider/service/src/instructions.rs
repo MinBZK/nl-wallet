@@ -23,6 +23,7 @@ use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
+use wallet_account::ACCEPTED_SD_JWT_ISSUER_ALGORITHMS;
 use wallet_account::NL_WALLET_CLIENT_ID;
 use wallet_account::messages::errors::AccountRevokedData;
 use wallet_account::messages::errors::RevocationReason;
@@ -745,9 +746,11 @@ impl HandleInstruction for DiscloseRecoveryCode {
         H: Encrypter<VerifyingKey, Error = HsmError> + Hsm<Error = HsmError>,
         G: Generator<Uuid> + Generator<DateTime<Utc>>,
     {
-        let verified_sd_jwt = self
-            .recovery_code_disclosure
-            .into_verified_against_trust_anchors(&user_state.pid_issuer_trust_anchors, generators)?;
+        let verified_sd_jwt = self.recovery_code_disclosure.into_verified_against_trust_anchors(
+            &user_state.pid_issuer_trust_anchors,
+            ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
+            generators,
+        )?;
 
         let pubkey = verified_sd_jwt
             .holder_pubkey()
@@ -847,9 +850,11 @@ impl HandleInstruction for DiscloseRecoveryCodePinRecovery {
         H: Encrypter<VerifyingKey, Error = HsmError> + Hsm<Error = HsmError>,
         G: Generator<Uuid> + Generator<DateTime<Utc>>,
     {
-        let verified_sd_jwt = self
-            .recovery_code_disclosure
-            .into_verified_against_trust_anchors(&user_state.pid_issuer_trust_anchors, generators)?;
+        let verified_sd_jwt = self.recovery_code_disclosure.into_verified_against_trust_anchors(
+            &user_state.pid_issuer_trust_anchors,
+            ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
+            generators,
+        )?;
 
         let pubkey = verified_sd_jwt
             .holder_pubkey()

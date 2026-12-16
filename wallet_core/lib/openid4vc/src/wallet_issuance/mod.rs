@@ -573,6 +573,25 @@ pub struct AcceptIssuanceTrustAnchors<'a> {
     pub wptl_trust_anchors: &'a TrustAnchors,
 }
 
+/// The issuer signature algorithms that the wallet accepts, per credential format.
+#[derive(Debug, Clone, Copy, Constructor)]
+pub struct AcceptedIssuerAlgorithms<'a> {
+    pub mso_mdoc: &'a [iana::Algorithm],
+    pub sd_jwt: &'a [jwt::Algorithm],
+}
+
+#[cfg(any(test, feature = "test"))]
+impl AcceptedIssuerAlgorithms<'static> {
+    /// Accept every issuer algorithm that the `mdoc` crate supports, and the SD-JWT issuer algorithms that tests
+    /// accept.
+    pub fn all_supported() -> Self {
+        Self {
+            mso_mdoc: mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+            sd_jwt: sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS,
+        }
+    }
+}
+
 /// Represents an active credential issuance session.
 pub trait IssuanceSession {
     /// Accept all of the credentials the issuer offered. Cap the amount of copies of each credential the issuer offers
@@ -581,7 +600,7 @@ pub trait IssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        accepted_issuer_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: AcceptedIssuerAlgorithms<'a>,
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>

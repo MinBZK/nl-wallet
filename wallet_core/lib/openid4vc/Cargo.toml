@@ -29,6 +29,7 @@ test = [
     "dep:parking_lot",
     "jwt/test",
     "oauth/test",
+    "sd_jwt/test",
     "sd_jwt_vc_metadata/test",
     "token_status_list/test",
     "tokio/macros",

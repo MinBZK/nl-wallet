@@ -3,7 +3,6 @@ use http::HeaderMap;
 use http::header::ACCEPT;
 use http_utils::reqwest::HttpClient;
 use indexmap::IndexSet;
-use itertools::Itertools;
 use jwt::nonce::Nonce;
 use oauth::jose::JwsAlgorithm;
 use oauth::metadata::oauth_metadata::AuthorizationServerMetadata;
@@ -21,17 +20,11 @@ pub enum ClientAttestationMetadataError {
     #[category(expected)]
     NoAttestationBasedClientAuthSupport,
 
-    #[error(
-        "the Authorization Server does not support ES256 for client attestation signing: {}",
-        .0.as_ref().map(|algs| algs.iter().join(", ")).unwrap_or_else(|| "<none>".to_string())
-    )]
+    #[error("the Authorization Server does not support ES256 for client attestation signing: {0:?}")]
     #[category(expected)]
     ClientAttestationSigningAlgNotSupported(Option<IndexSet<JwsAlgorithm>>),
 
-    #[error(
-        "the Authorization Server does not support ES256 for client attestation PoP signing: {}",
-        .0.as_ref().map(|algs| algs.iter().join(", ")).unwrap_or_else(|| "<none>".to_string())
-    )]
+    #[error("the Authorization Server does not support ES256 for client attestation PoP signing: {0:?}")]
     #[category(expected)]
     ClientAttestationPopSigningAlgNotSupported(Option<IndexSet<JwsAlgorithm>>),
 }
@@ -52,7 +45,7 @@ pub fn check_client_attestation_metadata(
     if !client_attestation_metadata_extension
         .client_attestation_signing_alg_values_supported
         .as_ref()
-        .is_some_and(|algs| algs.contains(&JwsAlgorithm::ES256))
+        .is_some_and(|algs| algs.contains(&JwsAlgorithm::Known(jwt::Algorithm::ES256)))
     {
         return Err(ClientAttestationMetadataError::ClientAttestationSigningAlgNotSupported(
             client_attestation_metadata_extension
@@ -64,7 +57,7 @@ pub fn check_client_attestation_metadata(
     if !client_attestation_metadata_extension
         .client_attestation_pop_signing_alg_values_supported
         .as_ref()
-        .is_some_and(|algs| algs.contains(&JwsAlgorithm::ES256))
+        .is_some_and(|algs| algs.contains(&JwsAlgorithm::Known(jwt::Algorithm::ES256)))
     {
         return Err(
             ClientAttestationMetadataError::ClientAttestationPopSigningAlgNotSupported(
@@ -314,8 +307,10 @@ mod tests {
         oauth_metadata.token_endpoint_auth_methods_supported = Some([WIA_CLIENT_AUTH_METHOD.to_string()].into());
 
         let client_attestation_metadata_extension = ClientAttestationMetadataExtension {
-            client_attestation_signing_alg_values_supported: Some([JwsAlgorithm::ES256].into()),
-            client_attestation_pop_signing_alg_values_supported: Some([JwsAlgorithm::ES256].into()),
+            client_attestation_signing_alg_values_supported: Some([JwsAlgorithm::Known(jwt::Algorithm::ES256)].into()),
+            client_attestation_pop_signing_alg_values_supported: Some(
+                [JwsAlgorithm::Known(jwt::Algorithm::ES256)].into(),
+            ),
             ..Default::default()
         };
 
@@ -373,12 +368,12 @@ mod tests {
         let (oauth_metadata, mut client_attestation_metadata_extension) =
             oauth_metadata_with_client_attestation_support();
         client_attestation_metadata_extension.client_attestation_signing_alg_values_supported =
-            Some([JwsAlgorithm::Other("RS256".to_string())].into());
+            Some([JwsAlgorithm::Known(jwt::Algorithm::RS256)].into());
 
         assert_matches!(
             check_client_attestation_metadata(&oauth_metadata, &client_attestation_metadata_extension),
             Err(ClientAttestationMetadataError::ClientAttestationSigningAlgNotSupported(Some(algs)))
-                if algs.iter().eq([&JwsAlgorithm::Other("RS256".to_string())])
+                if algs.iter().eq([&JwsAlgorithm::Known(jwt::Algorithm::RS256)])
         );
     }
 
@@ -399,12 +394,12 @@ mod tests {
         let (oauth_metadata, mut client_attestation_metadata_extension) =
             oauth_metadata_with_client_attestation_support();
         client_attestation_metadata_extension.client_attestation_pop_signing_alg_values_supported =
-            Some([JwsAlgorithm::Other("RS256".to_string())].into());
+            Some([JwsAlgorithm::Known(jwt::Algorithm::RS256)].into());
 
         assert_matches!(
             check_client_attestation_metadata(&oauth_metadata, &client_attestation_metadata_extension),
             Err(ClientAttestationMetadataError::ClientAttestationPopSigningAlgNotSupported(Some(algs)))
-                if algs.iter().eq([&JwsAlgorithm::Other("RS256".to_string())])
+                if algs.iter().eq([&JwsAlgorithm::Known(jwt::Algorithm::RS256)])
         );
     }
 }

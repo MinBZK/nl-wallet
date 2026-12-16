@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::num::NonZeroU8;
 
-use coset::iana;
 use jwt::nonce::Nonce;
 use language_tags::LanguageTag;
 use serde::Deserialize;
@@ -13,6 +12,7 @@ use wscd::wia::WiaClient;
 use wscd::wia::mock::MockWiaClient;
 
 use super::AcceptIssuanceTrustAnchors;
+use super::AcceptedIssuerAlgorithms;
 use super::AuthorizationSession;
 use super::CredentialSelection;
 use super::IssuanceDiscovery;
@@ -163,7 +163,7 @@ impl IssuanceSession for MockIssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         _trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        _accepted_issuer_algorithms: &[iana::Algorithm],
+        _accepted_issuer_algorithms: AcceptedIssuerAlgorithms<'a>,
         _wscd: &W,
         _time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError> {

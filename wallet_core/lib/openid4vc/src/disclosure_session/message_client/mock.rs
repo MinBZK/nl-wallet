@@ -215,8 +215,8 @@ impl MockVerifierSession {
                     deviceauth_alg_values: vec_nonempty![iana::Algorithm::ESP256.into()].into(),
                 }),
                 sd_jwt: Some(SdJwtAlgValues {
-                    sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
-                    kb_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
+                    sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)].into(),
+                    kb_jwt_alg_values: vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)].into(),
                 }),
             },
         }

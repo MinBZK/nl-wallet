@@ -1,4 +1,5 @@
 use coset::iana;
+use jwt::Algorithm;
 use readable_identifier::ReadableIdentifier;
 
 pub mod error;
@@ -21,3 +22,7 @@ pub const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
     iana::Algorithm::ESB256,
     iana::Algorithm::ESB384,
 ];
+
+/// The SD-JWT issuer signature algorithms that the wallet accepts. The wallet discloses its PID, which contains the
+/// recovery code, to the wallet provider, so the wallet provider accepts the same algorithms for that PID.
+pub const ACCEPTED_SD_JWT_ISSUER_ALGORITHMS: &[Algorithm] = &[Algorithm::ES256, Algorithm::ES384];

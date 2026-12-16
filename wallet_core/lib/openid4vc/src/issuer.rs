@@ -868,8 +868,12 @@ impl<K, L, S, N> Issuer<K, L, S, N> {
             },
             client_attestation_metadata_extension: ClientAttestationMetadataExtension {
                 challenge_endpoint: Some(issuer_url.join("/issuance/client_auth_challenge")),
-                client_attestation_signing_alg_values_supported: Some(IndexSet::from([JwsAlgorithm::ES256])),
-                client_attestation_pop_signing_alg_values_supported: Some(IndexSet::from([JwsAlgorithm::ES256])),
+                client_attestation_signing_alg_values_supported: Some(IndexSet::from([JwsAlgorithm::Known(
+                    jwt::Algorithm::ES256,
+                )])),
+                client_attestation_pop_signing_alg_values_supported: Some(IndexSet::from([JwsAlgorithm::Known(
+                    jwt::Algorithm::ES256,
+                )])),
             },
         }
     }
@@ -1782,7 +1786,7 @@ mod tests {
     use jwk_simple::KeyUse;
     use mdoc::MdocStatus;
     use mdoc::verifier::IssuerSignedVerificationResult;
-    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
     use mdoc::verifier::ValidityRequirement;
     use oauth::dpop::Dpop;
     use oauth::errors::ErrorResponse;
@@ -1795,6 +1799,7 @@ mod tests {
     use p256::ecdsa::VerifyingKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
+    use sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS as SD_JWT_ACCEPTED_ISSUER_ALGORITHMS;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
     use serde_json::json;
     use thiserror::Error;
@@ -1837,6 +1842,7 @@ mod tests {
     use crate::token::VciTokenRequest;
     use crate::token::VciTokenResponse;
     use crate::wallet_issuance::AcceptIssuanceTrustAnchors;
+    use crate::wallet_issuance::AcceptedIssuerAlgorithms;
     use crate::wallet_issuance::Attempt;
     use crate::wallet_issuance::IssuanceSession;
     use crate::wallet_issuance::WalletIssuanceError;
@@ -2303,7 +2309,7 @@ mod tests {
             .accept_issuance(
                 NonZeroU8::MIN,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                AcceptedIssuerAlgorithms::all_supported(),
                 &IssuanceMockRemoteWscd::new(&wptl_ca),
                 &MockTimeGenerator::default(),
             )
@@ -2914,7 +2920,7 @@ mod tests {
                 .map(|sd_jwt| {
                     let sd_jwt_claims = sd_jwt
                         .credential
-                        .into_verified_against_trust_anchors(&trust_anchors, &time)
+                        .into_verified_against_trust_anchors(&trust_anchors, SD_JWT_ACCEPTED_ISSUER_ALGORITHMS, &time)
                         .expect("issued SD-JWT should verify correctly")
                         .into_claims();
 
@@ -2939,7 +2945,7 @@ mod tests {
                             ValidityRequirement::AllowNotYetValid,
                             &time,
                             &trust_anchors,
-                            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                            MDOC_SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                         )
                         .expect("issued mdoc should verify correctly");
 
