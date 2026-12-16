@@ -88,7 +88,7 @@ fn mock_claims(required_attr: &str) -> Vec<ClaimMetadata> {
     MOCK_ATTRS
         .iter()
         .map(|(key, _)| ClaimMetadata {
-            path: SdJwtClaimsPathPointer::new(key.to_string(), Vec::new()),
+            path: SdJwtClaimsPathPointer::new(key.parse().unwrap(), Vec::new()),
             display: vec![ClaimDisplayMetadata {
                 locale: "en".to_string(),
                 label: key.to_string(),

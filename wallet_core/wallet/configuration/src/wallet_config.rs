@@ -3,7 +3,9 @@ use std::ops::Range;
 use std::time::Duration;
 
 use attestation_data::disclosure_type::DisclosureTypeConfig;
-use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::ClaimName;
+use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtPathComponent;
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKindRef;
 use chrono::DateTime;
@@ -19,14 +21,12 @@ use http_utils::urls::BaseUrl;
 use itertools::Either;
 use jwt::JwtTyp;
 use openid4vc::wallet_issuance::AcceptIssuanceTrustAnchors;
-use sd_jwt::claims::ClaimName;
 use serde::Deserialize;
 use serde_with::base64::Base64;
 use serde_with::serde_as;
 use url::Url;
 use utils::date_time_seconds::DateTimeSeconds;
 use utils::duration::DurationDays;
-use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 
 use crate::EnvironmentSpecific;
@@ -187,12 +187,14 @@ pub struct SdJwtPidClaims {
 }
 
 impl SdJwtPidClaims {
-    /// The path to the recovery code as a claim path, which can be used to look up or disclose the recovery code.
-    pub fn recovery_code_claim_path(&self) -> VecNonEmpty<ClaimPath> {
-        self.recovery_code_path
-            .nonempty_iter()
-            .map(|name| ClaimPath::SelectByKey(name.as_str().to_owned()))
-            .collect()
+    /// The path to the recovery code as a claims path pointer, which can be used to disclose the recovery code.
+    pub fn recovery_code_claims_path_pointer(&self) -> SdJwtClaimsPathPointer {
+        let (claim, keys) = self.recovery_code_path.split_first();
+
+        SdJwtClaimsPathPointer::new(
+            claim.clone(),
+            keys.iter().cloned().map(SdJwtPathComponent::Key).collect(),
+        )
     }
 }
 

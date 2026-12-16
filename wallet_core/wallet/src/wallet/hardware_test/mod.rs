@@ -40,6 +40,8 @@ use token_status_list::verification::verifier::RevocationVerifier;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 use utils::generator::TimeGenerator;
+use utils::vec_at_least::IntoNonEmptyIterator;
+use utils::vec_at_least::NonEmptyIterator;
 
 use self::fixture::Fixture;
 pub use self::registration_certificate::RegistrationCertificateCase;
@@ -162,18 +164,19 @@ async fn disclose<C: CloseProximityDisclosureClient>(
     let session_transcript = SessionTranscript::try_from_bytes(&session_transcript_bytes)?;
     let items_request = ItemsRequest {
         doc_type: PID_MDOC_DOCTYPE.to_owned(),
-        name_spaces: IndexMap::from([(
+        name_spaces: [(
             PID_MDOC_DOCTYPE.to_owned(),
-            IndexMap::from([(PID_GIVEN_NAME.to_owned(), false)]).try_into()?,
-        )])
-        .try_into()?,
+            [(PID_GIVEN_NAME.to_owned(), false)].into_nonempty_iter().collect(),
+        )]
+        .into_nonempty_iter()
+        .collect(),
         request_info: fixture
             .registration_certificate
             .clone()
             .map(|certificate| IndexMap::from([(REQUEST_INFO_WRPRC_KEY.to_owned(), certificate)])),
     };
     let items_requests = match rejection {
-        Some(case) => case.items_requests(items_request)?,
+        Some(case) => case.items_requests(items_request),
         None => vec![items_request],
     };
     let mut doc_requests = Vec::with_capacity(items_requests.len());

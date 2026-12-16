@@ -1,3 +1,4 @@
+use attestation_types::claim_path::ClaimName;
 use attestation_types::credential_kind::CredentialKindRef;
 use error_category::ErrorCategory;
 use openid4vc::disclosure_session::DisclosureClient;
@@ -5,7 +6,6 @@ use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
 use openid4vc::wallet_issuance::credential::IssuedCredentialCopies;
 use platform_support::attested_key::AttestedKeyHolder;
-use sd_jwt::claims::ClaimName;
 use sd_jwt::claims::ClaimValue;
 use sd_jwt::claims::ObjectClaims;
 use sd_jwt::error::ClaimError;
@@ -90,7 +90,7 @@ where
             .clone()
             .into_sd_jwt()
             .into_presentation_builder()
-            .disclose(&pid_claims.recovery_code_claim_path())
+            .disclose(&pid_claims.recovery_code_claims_path_pointer())
             .and_then(|builder| builder.finish())
             .map_err(RecoveryCodeError::RecoveryCodeDisclosure)?
             .into();

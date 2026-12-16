@@ -2,7 +2,7 @@ use attestation_types::credential_format::Format;
 use chrono::DateTime;
 use chrono::Utc;
 use derive_more::Constructor;
-use openid4vc::metadata::issuer_metadata::CredentialMetadata;
+use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
 use sd_jwt_vc_metadata::VerifiedTypeMetadataDocuments;
 use sea_orm::FromJsonQueryResult;
@@ -68,7 +68,7 @@ pub struct ExtendedTypesModel {
 #[serde(rename_all = "snake_case")]
 pub enum AttestationMetadataModel {
     TypeMetadata(VerifiedTypeMetadataDocuments),
-    CredentialMetadata(CredentialMetadata),
+    CredentialMetadata(FormatCredentialMetadata),
 }
 
 impl From<IssuedCredentialMetadata> for AttestationMetadataModel {

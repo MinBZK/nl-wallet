@@ -497,9 +497,9 @@ mod tests {
         );
     }
 
-    fn claim_with_single_key_path(path: String) -> ClaimMetadata {
+    fn claim_with_single_key_path(path: &str) -> ClaimMetadata {
         ClaimMetadata {
-            path: SdJwtClaimsPathPointer::new(path, Vec::new()),
+            path: SdJwtClaimsPathPointer::new(path.parse().unwrap(), Vec::new()),
             display: vec![],
             sd: ClaimSelectiveDisclosureMetadata::default(),
             mandatory: false,
@@ -511,15 +511,12 @@ mod tests {
     fn test_claim_metadata_extend_claims_error_extension_missing_claims() {
         let error = ClaimMetadata::extend_claims(
             vec![
-                claim_with_single_key_path("path1".to_string()),
-                claim_with_single_key_path("path2".to_string()),
-                claim_with_single_key_path("path3".to_string()),
+                claim_with_single_key_path("path1"),
+                claim_with_single_key_path("path2"),
+                claim_with_single_key_path("path3"),
             ],
             "missing_claims",
-            vec![
-                claim_with_single_key_path("path4".to_string()),
-                claim_with_single_key_path("path2".to_string()),
-            ],
+            vec![claim_with_single_key_path("path4"), claim_with_single_key_path("path2")],
         )
         .expect_err("extending claims should not succeed");
 

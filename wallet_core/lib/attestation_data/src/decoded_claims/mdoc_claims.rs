@@ -140,7 +140,7 @@ mod test {
     use std::assert_matches;
     use std::collections::HashMap;
 
-    use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::MdocDataElementPath;
     use ciborium::Value;
     use crypto::mock_remote::MockRemoteEcdsaKey;
     use crypto::server_keys::generate::Ca;
@@ -152,8 +152,6 @@ mod test {
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_at_least::VecNonEmpty;
-    use utils::vec_nonempty;
 
     use super::MapKeyError;
     use super::MdocClaims;
@@ -211,11 +209,8 @@ mod test {
         ])
     }
 
-    fn claim_path(name_space: &str, element_identifier: &str) -> VecNonEmpty<ClaimPath> {
-        vec_nonempty![
-            ClaimPath::SelectByKey(name_space.to_string()),
-            ClaimPath::SelectByKey(element_identifier.to_string()),
-        ]
+    fn claim_path(name_space: &str, element_identifier: &str) -> MdocDataElementPath {
+        MdocDataElementPath::new(name_space.to_string(), element_identifier.to_string())
     }
 
     #[tokio::test]

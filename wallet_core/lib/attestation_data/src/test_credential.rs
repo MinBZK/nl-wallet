@@ -3,7 +3,9 @@ use std::collections::HashSet;
 use std::ops::Add;
 
 use attestation_types::claim_path::ClaimPath;
+use attestation_types::claim_path::MdocDataElementPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
+use attestation_types::claim_path::SdJwtPathComponent;
 use attestation_types::credential_format::Format;
 use attestation_types::pid_constants::ADDRESS_ATTESTATION_TYPE;
 use attestation_types::pid_constants::PID_ADDRESS_GROUP;
@@ -81,7 +83,7 @@ pub struct TestCredential {
     #[debug(skip)]
     type_metadata_documents: Option<TypeMetadataDocuments>,
     query_id: CredentialQueryIdentifier,
-    sd_jwt_claim_paths: Vec<VecNonEmpty<ClaimPath>>,
+    sd_jwt_claim_paths: Vec<SdJwtClaimsPathPointer>,
     sd_jwt_disclosure_attributes: Attributes,
     mdoc_disclosure_attributes: Attributes,
     status: StatusClaim,
@@ -227,8 +229,16 @@ impl TestCredential {
         }
 
         let mut sd_jwt_disclosure_attributes = sd_jwt_payload_preview.attributes.clone();
-        let sd_jwt_claim_paths = to_claim_paths(query_claim_paths);
-        sd_jwt_disclosure_attributes.prune(&sd_jwt_claim_paths);
+        let sd_jwt_claim_paths = query_claim_paths
+            .into_iter()
+            .map(|path| SdJwtClaimsPathPointer::from_keys(&path.into_iter().collect_vec()))
+            .collect_vec();
+        sd_jwt_disclosure_attributes.prune(
+            &sd_jwt_claim_paths
+                .iter()
+                .map(SdJwtClaimsPathPointer::to_vec_nonempty)
+                .collect_vec(),
+        );
 
         let mut mdoc_disclosure_attributes = mdoc_attributes.clone();
         mdoc_disclosure_attributes.prune(&to_claim_paths(mdoc_query_claim_paths));
@@ -260,16 +270,11 @@ impl TestCredential {
             .expect("mdoc attributes of a TestCredential should be laid out in namespaces")
     }
 
-    fn to_mdoc_claim_paths(&self) -> impl Iterator<Item = VecNonEmpty<ClaimPath>> {
+    fn to_mdoc_claim_paths(&self) -> impl Iterator<Item = MdocDataElementPath> {
         self.to_mdoc_attributes().into_iter().flat_map(|(name_space, entries)| {
             std::iter::repeat_n(name_space, entries.len())
                 .zip(entries)
-                .map(|(name_space, entry)| {
-                    vec_nonempty![
-                        ClaimPath::SelectByKey(name_space.clone()),
-                        ClaimPath::SelectByKey(entry.name),
-                    ]
-                })
+                .map(|(name_space, entry)| MdocDataElementPath::new(name_space, entry.name))
         })
     }
 
@@ -298,9 +303,7 @@ impl TestCredential {
         let claims = self
             .sd_jwt_claim_paths
             .iter()
-            .map(|path| SdJwtAttributeRequest {
-                path: SdJwtClaimsPathPointer::try_from(path.clone()).expect("SD-JWT claim path should be valid"),
-            })
+            .map(|path| SdJwtAttributeRequest { path: path.clone() })
             .collect_vec()
             .try_into()
             .expect("TestCredential payload preview should have at least one attribute");
@@ -499,7 +502,7 @@ impl TestCredential {
 
     pub fn new_nl_pid_nationalities() -> Self {
         let mut credential = Self::new_nl_pid_given_name();
-        let mut path = ClaimPath::select_by_keys(&["nationalities"]);
+        let path = ClaimPath::select_by_keys(&["nationalities"]);
         let nationalities = Attribute::Array(vec![
             Attribute::Text("NL".to_string()),
             Attribute::Text("BE".to_string()),
@@ -510,8 +513,10 @@ impl TestCredential {
             .insert(&path, nationalities.clone())
             .unwrap();
         credential.sd_jwt_disclosure_attributes = Attributes::example([(["nationalities"], nationalities)]);
-        path.push(ClaimPath::SelectAll);
-        credential.sd_jwt_claim_paths = vec![path];
+        credential.sd_jwt_claim_paths = vec![SdJwtClaimsPathPointer::new(
+            "nationalities".parse().unwrap(),
+            vec![SdJwtPathComponent::All],
+        )];
         credential
     }
 

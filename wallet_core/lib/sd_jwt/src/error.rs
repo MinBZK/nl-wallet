@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use attestation_types::claim_path::ClaimName;
+use attestation_types::claim_path::ClaimNameError;
 use attestation_types::claim_path::ClaimPath;
 use chrono::DateTime;
 use chrono::Utc;
@@ -14,8 +16,6 @@ use jwt::nonce::Nonce;
 use sd_jwt_vc_metadata::ClaimSelectiveDisclosureMetadata;
 
 use crate::claims::ArrayClaim;
-use crate::claims::ClaimName;
-use crate::claims::ClaimNameError;
 use crate::claims::ClaimType;
 use crate::claims::ClaimValue;
 use crate::claims::ObjectClaims;

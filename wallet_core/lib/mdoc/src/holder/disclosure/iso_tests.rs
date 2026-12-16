@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
-use attestation_types::claim_path::ClaimPath;
 use crypto::examples::EXAMPLE_KEY_IDENTIFIER;
 use crypto::examples::Examples;
 use crypto::mock_remote::DisclosureMockRemoteWscd;
 use crypto::server_keys::generate::Ca;
 use futures::FutureExt;
-use indexmap::IndexMap;
 use token_status_list::verification::client::mock::StatusListClientStub;
 use token_status_list::verification::verifier::RevocationVerifier;
+use utils::vec_at_least::IntoNonEmptyIterator;
+use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 
@@ -46,7 +46,7 @@ fn create_example_device_response(
         .expect("device request should not be empty");
     assert_eq!(first_request.doc_type, mdoc.doc_type());
 
-    let claim_paths = Vec::<VecNonEmpty<ClaimPath>>::from(first_request);
+    let claim_paths: VecNonEmpty<_> = first_request.claims().collect();
     let partial_mdoc = PartialMdoc::try_new(mdoc, &claim_paths).unwrap();
 
     let device_responses = DeviceResponse::sign_multiple_from_partial_mdocs(
@@ -70,8 +70,8 @@ async fn do_and_verify_iso_example_disclosure() {
     // Examine some fields in the device request
     let items_request = device_request.doc_requests.first().items_request.0.clone();
     assert_eq!(items_request.doc_type, EXAMPLE_DOC_TYPE);
-    let requested_attrs = items_request.name_spaces.as_ref().get(EXAMPLE_NAMESPACE).unwrap();
-    let intent_to_retain = requested_attrs.as_ref().get(EXAMPLE_ATTR_NAME).unwrap();
+    let requested_attrs = items_request.name_spaces.get(EXAMPLE_NAMESPACE).unwrap();
+    let intent_to_retain = requested_attrs.get(EXAMPLE_ATTR_NAME).unwrap();
     assert!(intent_to_retain);
     println!("DeviceRequest: {:#?}", DebugCollapseBts::from(&device_request));
 
@@ -129,14 +129,12 @@ async fn do_and_verify_iso_example_disclosure() {
 async fn iso_examples_custom_disclosure() {
     let request = DeviceRequest::from_items_requests(vec_nonempty![ItemsRequest {
         doc_type: EXAMPLE_DOC_TYPE.to_string(),
-        name_spaces: IndexMap::from([(
+        name_spaces: [(
             EXAMPLE_NAMESPACE.to_string(),
-            IndexMap::from([(EXAMPLE_ATTR_NAME.to_string(), false)])
-                .try_into()
-                .unwrap(),
-        )])
-        .try_into()
-        .unwrap(),
+            [(EXAMPLE_ATTR_NAME.to_string(), false)].into_nonempty_iter().collect(),
+        )]
+        .into_nonempty_iter()
+        .collect(),
         request_info: None,
     }]);
     println!("My Request: {:#?}", DebugCollapseBts::from(&request));
