@@ -14,26 +14,25 @@ void main() {
 
   tearDown(SharedPreferences.resetStatic);
 
-  group('RevocationCodeStore', () {
-    test('getRevocationCodeSavedFlag returns value from preferences', () async {
-      await sharedPreferences.setBool(kRevocationCodeSavedKey, true);
+  test('should return the value from preferences on getRevocationCodeSavedFlag', () async {
+    await sharedPreferences.setBool(kRevocationCodeSavedKey, true);
 
-      final result = await store.getRevocationCodeSavedFlag();
+    final result = await store.getRevocationCodeSavedFlag();
 
-      expect(result, true);
-    });
+    expect(result, true);
+  });
 
-    test('getRevocationCodeSavedFlag returns false if not present', () async {
-      final result = await store.getRevocationCodeSavedFlag();
+  test('should return false if not present on getRevocationCodeSavedFlag', () async {
+    final result = await store.getRevocationCodeSavedFlag();
 
-      expect(result, false);
-    });
+    expect(result, false);
+  });
 
-    test('setRevocationCodeSavedFlag sets value in preferences', () async {
-      await store.setRevocationCodeSavedFlag(saved: true);
+  test('should set the value in preferences on setRevocationCodeSavedFlag', () async {
+    await store.setRevocationCodeSavedFlag(saved: true);
 
-      final result = sharedPreferences.getBool(kRevocationCodeSavedKey);
-      expect(result, true);
-    });
+    final result = sharedPreferences.getBool(kRevocationCodeSavedKey);
+
+    expect(result, true);
   });
 }

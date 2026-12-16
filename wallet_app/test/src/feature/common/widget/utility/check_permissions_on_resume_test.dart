@@ -15,7 +15,7 @@ void main() {
   });
 
   testWidgets(
-    'onPermissionGranted is called when the permission is granted and the lifecycle moves to resumed',
+    'should call onPermissionGranted when the permission is granted and the lifecycle moves to resumed',
     (tester) async {
       bool? granted;
       when(mockCheckPermissionUseCase.invoke(any)).thenAnswer(
@@ -34,12 +34,13 @@ void main() {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle(); // Make sure lifecycle state is handled
+
       expect(granted, isTrue);
     },
   );
 
   testWidgets(
-    'onPermissionGranted is not called when the permission is not granted and the lifecycle moves to resumed',
+    'should not call onPermissionGranted when the permission is not granted and the lifecycle moves to resumed',
     (tester) async {
       bool? granted;
       when(mockCheckPermissionUseCase.invoke(any)).thenAnswer(
@@ -58,6 +59,7 @@ void main() {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle(); // Make sure lifecycle state is handled
+
       expect(granted, isFalse);
     },
   );

@@ -10,7 +10,7 @@ import '../../../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('primary and secondary buttons are visible', (tester) async {
+    testWidgets('should show the primary and secondary buttons', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ConfirmButtons(
           primaryButton: PrimaryButton(
@@ -25,11 +25,12 @@ void main() {
       // Validate that both buttons exists
       final acceptButtonFinder = find.text('A');
       final declineButtonFinder = find.text('D');
+
       expect(acceptButtonFinder, findsOneWidget);
       expect(declineButtonFinder, findsOneWidget);
     });
 
-    testWidgets('buttons are rendered in horizontal layout when both buttons fit on a single line', (tester) async {
+    testWidgets('should render buttons in horizontal layout when both buttons fit on a single line', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ConfirmButtons(
           primaryButton: PrimaryButton(
@@ -42,10 +43,11 @@ void main() {
       );
 
       final layoutFinder = find.byType(HorizontalConfirmButtons);
+
       expect(layoutFinder, findsOneWidget);
     });
 
-    testWidgets('buttons are rendered in vertical layout when both buttons do not fit on a single line', (
+    testWidgets('should render buttons in vertical layout when both buttons do not fit on a single line', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -61,10 +63,11 @@ void main() {
       );
 
       final layoutFinder = find.byType(VerticalConfirmButtons);
+
       expect(layoutFinder, findsOneWidget);
     });
 
-    testWidgets('build method should not fail when screenWidth is super narrow', (tester) async {
+    testWidgets('should not fail to build when screenWidth is super narrow', (tester) async {
       // This test is introduced to verify a fix, as rendering the ConfirmButtons
       // on a very narrow screen led to negative numbers, causing the app to crash.
       await tester.pumpWidgetWithAppWrapper(

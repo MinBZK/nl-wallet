@@ -15,21 +15,19 @@ void main() {
     usecase = ObservePushNotificationsSettingUseCaseImpl(mockNotificationRepository);
   });
 
-  group('invoke', () {
-    test('should return the stream from notification repository', () async {
-      when(mockNotificationRepository.observePushNotificationsEnabled()).thenAnswer(
-        (_) => (() async* {
-          yield true;
-          await Future.delayed(const Duration(milliseconds: 10));
-          yield false;
-          await Future.delayed(const Duration(milliseconds: 10));
-          yield true;
-        })(),
-      );
+  test('should return the stream from notification repository', () async {
+    when(mockNotificationRepository.observePushNotificationsEnabled()).thenAnswer(
+      (_) => (() async* {
+        yield true;
+        await pumpEventQueue();
+        yield false;
+        await pumpEventQueue();
+        yield true;
+      })(),
+    );
 
-      await expectLater(usecase.invoke(), emitsInOrder([true, false, true]));
-      verify(mockNotificationRepository.observePushNotificationsEnabled()).called(1);
-      verifyNoMoreInteractions(mockNotificationRepository);
-    });
+    await expectLater(usecase.invoke(), emitsInOrder([true, false, true]));
+    verify(mockNotificationRepository.observePushNotificationsEnabled()).called(1);
+    verifyNoMoreInteractions(mockNotificationRepository);
   });
 }

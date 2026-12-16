@@ -16,9 +16,10 @@ class MockDeveloperSettingsBloc extends MockBloc<DeveloperSettingsEvent, Develop
     implements DeveloperSettingsBloc {}
 
 void main() {
-  testWidgets('developer setting follows the build flag and saves changes', (tester) async {
+  testWidgets('should follow the build flag and save changes for the developer setting', (tester) async {
     final repository = MockCloseProximityRepository();
     when(repository.getWrprcStrictMode()).thenAnswer((_) async => true);
+
     expect(
       WalletRoutes.allRoutes.contains(WalletRoutes.developerSettingsRoute),
       Environment.enableWrprcStrictModeToggle,
@@ -52,7 +53,7 @@ void main() {
     };
 
     for (final entry in disabledStates.entries) {
-      testWidgets('the switch is disabled when ${entry.key}', (tester) async {
+      testWidgets('should disable the switch when ${entry.key}', (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DeveloperSettingsScreen().withState<DeveloperSettingsBloc, DeveloperSettingsState>(
             MockDeveloperSettingsBloc(),
@@ -61,13 +62,14 @@ void main() {
         );
 
         final toggle = tester.widget<Switch>(find.byType(Switch));
+
         expect(toggle.value, entry.value.wrprcStrictMode ?? true);
         expect(toggle.onChanged, isNull);
       });
     }
 
     for (final confirmedValue in <bool?>[null, true, false]) {
-      testWidgets('an error preserves the confirmed value $confirmedValue', (tester) async {
+      testWidgets('should preserve the confirmed value $confirmedValue on an error', (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const DeveloperSettingsScreen().withState<DeveloperSettingsBloc, DeveloperSettingsState>(
             MockDeveloperSettingsBloc(),
@@ -76,6 +78,7 @@ void main() {
         );
 
         final toggle = tester.widget<Switch>(find.byType(Switch));
+
         expect(toggle.value, confirmedValue ?? true);
         expect(toggle.onChanged, confirmedValue == null ? isNull : isNotNull);
         final l10n = await TestUtils.englishLocalizations;

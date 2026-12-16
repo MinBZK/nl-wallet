@@ -62,6 +62,7 @@ void _setupMockitoDummies() {
   const stringValue = StringValue('');
   provideDummy<DataAttribute>(DataAttribute.untranslated(key: '', label: '', value: stringValue));
   provideDummy<AttributeValue>(stringValue);
+  provideDummy<LocalizedText>(const {});
 
   // Configuration
   provideDummy<FlutterAppConfiguration>(WalletMockData.flutterAppConfiguration);
@@ -70,6 +71,9 @@ void _setupMockitoDummies() {
 
   // Organization dummies
   provideDummy<Organization>(WalletMockData.organization);
+
+  // Card dummies
+  provideDummy<WalletCard>(WalletMockData.card);
 
   // Card status dummies
   provideDummy<CardStatus>(const CardStatusValid(validUntil: null));
@@ -225,6 +229,7 @@ void _setupMockitoDummies() {
   );
   provideDummy<NotificationType>(.cardExpired(card: WalletMockData.card));
   provideDummy<core.NotificationType>(const core.NotificationType.cardExpired(card: CoreMockData.attestation));
+  provideDummy<NotificationDisplayTarget>(const NotificationDisplayTarget.dashboard());
   provideDummy<BleConnectionEvent>(const BleConnected());
 }
 

@@ -7,15 +7,15 @@ import '../../../test_util/golden_utils.dart';
 void main() {
   group('goldens', () {
     testGoldens(
-      'Update Notification Dialog',
+      'Update Notification Dialog light',
       (tester) async {
         await DialogUtils.pumpDialog(tester, UpdateNotificationDialog.show);
-        await screenMatchesGolden('update_notification_dialog');
+        await screenMatchesGolden('update_notification_dialog.light');
       },
     );
 
     testGoldens(
-      'Update Notification Dialog - 3 hours left',
+      'Update Notification Dialog - 3 hours left light',
       (tester) async {
         await DialogUtils.pumpDialog(
           tester,
@@ -26,7 +26,7 @@ void main() {
             );
           },
         );
-        await screenMatchesGolden('update_notification_dialog.3_hours');
+        await screenMatchesGolden('update_notification_dialog.3_hours.light');
       },
     );
   });

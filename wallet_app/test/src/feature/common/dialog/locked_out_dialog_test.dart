@@ -7,10 +7,10 @@ import '../../../test_util/golden_utils.dart';
 void main() {
   group('goldens', () {
     testGoldens(
-      'Locked Out Dialog',
+      'Locked Out Dialog light',
       (tester) async {
         await DialogUtils.pumpDialog(tester, LockedOutDialog.show);
-        await screenMatchesGolden('locked_out_dialog');
+        await screenMatchesGolden('locked_out_dialog.light');
       },
     );
   });

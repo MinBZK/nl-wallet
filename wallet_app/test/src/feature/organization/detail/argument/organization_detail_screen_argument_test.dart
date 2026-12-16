@@ -5,7 +5,7 @@ import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
   test(
-    'serialize to and from Map<> yields identical object',
+    'should yield an identical object when serializing to and from Map<>',
     () {
       final expected = OrganizationDetailScreenArgument(
         organization: WalletMockData.organization,
@@ -13,6 +13,7 @@ void main() {
       );
       final serialized = expected.toMap();
       final result = OrganizationDetailScreenArgument.fromMap(serialized);
+
       expect(result, expected);
     },
   );

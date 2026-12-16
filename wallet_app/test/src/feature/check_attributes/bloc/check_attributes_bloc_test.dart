@@ -6,13 +6,13 @@ import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => CheckAttributesBloc(cards: [WalletMockData.card, WalletMockData.altCard]),
     verify: (bloc) => expect(bloc.state, CheckAttributesInitial()),
   );
 
   blocTest(
-    'verify initial state when providing a single card',
+    'should have the initial state when providing a single card',
     build: () => CheckAttributesBloc.forCard(WalletMockData.card),
     verify: (bloc) => expect(
       bloc.state,
@@ -21,7 +21,7 @@ void main() {
   );
 
   blocTest(
-    'verify state when providing multiple cards and triggering load for the first card',
+    'should emit the expected state when providing multiple cards and triggering load for the first card',
     build: () => CheckAttributesBloc(cards: [WalletMockData.card, WalletMockData.altCard]),
     act: (bloc) => bloc.add(CheckAttributesCardSelected(card: WalletMockData.altCard)),
     expect: () => [

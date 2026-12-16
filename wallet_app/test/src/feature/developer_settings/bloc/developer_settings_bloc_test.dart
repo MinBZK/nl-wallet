@@ -18,7 +18,7 @@ void main() {
   group('load', () {
     for (final enabled in [true, false]) {
       blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-        'loads the persisted strict mode value $enabled',
+        'should load the persisted strict mode value $enabled',
         setUp: () => when(repository.getWrprcStrictMode()).thenAnswer((_) async => enabled),
         build: () => DeveloperSettingsBloc(repository),
         act: (bloc) => bloc.add(const DeveloperSettingsLoadTriggered()),
@@ -30,7 +30,7 @@ void main() {
     }
 
     blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-      'keeps the setting unknown when loading fails',
+      'should keep the setting unknown when loading fails',
       setUp: () => when(repository.getWrprcStrictMode()).thenThrow(StateError('load failed')),
       build: () => DeveloperSettingsBloc(repository),
       act: (bloc) => bloc.add(const DeveloperSettingsLoadTriggered()),
@@ -42,7 +42,7 @@ void main() {
     );
 
     blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-      'clears a load error when retrying successfully',
+      'should clear a load error when retrying successfully',
       setUp: () => when(repository.getWrprcStrictMode()).thenAnswer((_) async => false),
       build: () => DeveloperSettingsBloc(repository),
       seed: () => const DeveloperSettingsState(hasError: true),
@@ -57,7 +57,7 @@ void main() {
   group('toggle', () {
     for (final enabled in [true, false]) {
       blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-        'confirms strict mode $enabled after saving and clears any previous error',
+        'should confirm strict mode $enabled after saving and clear any previous error',
         build: () => DeveloperSettingsBloc(repository),
         seed: () => DeveloperSettingsState(wrprcStrictMode: !enabled, hasError: true),
         act: (bloc) => bloc.add(DeveloperSettingsWrprcStrictModeToggled(enabled: enabled)),
@@ -69,7 +69,7 @@ void main() {
       );
 
       blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-        'preserves the confirmed value when saving strict mode $enabled fails',
+        'should preserve the confirmed value when saving strict mode $enabled fails',
         setUp: () => when(repository.setWrprcStrictMode(enabled: enabled)).thenAnswer(
           (_) async => throw StateError('save failed'),
         ),
@@ -84,7 +84,7 @@ void main() {
     }
 
     blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-      'does not save before a value has been loaded',
+      'should not save before a value has been loaded',
       build: () => DeveloperSettingsBloc(repository),
       act: (bloc) => bloc.add(const DeveloperSettingsWrprcStrictModeToggled(enabled: false)),
       expect: () => [],
@@ -102,7 +102,7 @@ void main() {
     });
 
     blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-      'ignores additional load and toggle requests while loading',
+      'should ignore additional load and toggle requests while loading',
       setUp: () => when(repository.getWrprcStrictMode()).thenAnswer((_) => load.future),
       build: () => DeveloperSettingsBloc(repository),
       act: (bloc) async {
@@ -126,7 +126,7 @@ void main() {
     );
 
     blocTest<DeveloperSettingsBloc, DeveloperSettingsState>(
-      'retains the confirmed value and ignores additional requests until saving completes',
+      'should retain the confirmed value and ignore additional requests until saving completes',
       setUp: () => when(repository.setWrprcStrictMode(enabled: false)).thenAnswer((_) => save.future),
       build: () => DeveloperSettingsBloc(repository),
       seed: () => const DeveloperSettingsState(wrprcStrictMode: true),

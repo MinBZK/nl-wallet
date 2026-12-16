@@ -10,23 +10,21 @@ void main() {
     mapper = NotificationDisplayTargetMapper();
   });
 
-  group('NotificationDisplayTargetMapper', () {
-    test('maps DisplayTarget_Os correctly', () {
-      final now = DateTime(2024, 1, 1, 12, 0);
-      final input = core.DisplayTarget_Os(notifyAt: now.toIso8601String());
+  test('should map DisplayTarget_Os correctly', () {
+    final now = DateTime(2024, 1, 1, 12, 0);
+    final input = core.DisplayTarget_Os(notifyAt: now.toIso8601String());
 
-      final result = mapper.map(input);
+    final result = mapper.map(input);
 
-      expect(result, isA<Os>());
-      expect((result as Os).notifyAt, now.toLocal());
-    });
+    expect(result, isA<Os>());
+    expect((result as Os).notifyAt, now.toLocal());
+  });
 
-    test('maps DisplayTarget_Dashboard correctly', () {
-      const input = core.DisplayTarget_Dashboard();
+  test('should map DisplayTarget_Dashboard correctly', () {
+    const input = core.DisplayTarget_Dashboard();
 
-      final result = mapper.map(input);
+    final result = mapper.map(input);
 
-      expect(result, const NotificationDisplayTarget.dashboard());
-    });
+    expect(result, const NotificationDisplayTarget.dashboard());
   });
 }

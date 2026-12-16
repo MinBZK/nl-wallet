@@ -19,7 +19,7 @@ void main() {
           onAcceptPidFailed: (context, state) {},
         ),
       );
-      await screenMatchesGolden('wallet_personalize_confirm_pin/light');
+      await screenMatchesGolden('wallet_personalize_confirm_pin/default.light');
     });
 
     testGoldens('WalletPersonalizeConfirmPinPage dark', (tester) async {
@@ -31,12 +31,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('wallet_personalize_confirm_pin/dark');
+      await screenMatchesGolden('wallet_personalize_confirm_pin/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('WalletPersonalizeConfirmPinPage renders the correct title', (tester) async {
+    testWidgets('should render the correct title in WalletPersonalizeConfirmPinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         WalletPersonalizeConfirmPinPage(

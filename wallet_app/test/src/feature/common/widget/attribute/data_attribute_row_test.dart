@@ -11,7 +11,7 @@ void main() {
   group('goldens', () {
     const kGoldenSize = Size(220, 42);
 
-    testGoldens('String', (tester) async {
+    testGoldens('String light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -22,10 +22,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/string_value');
+      await screenMatchesGolden('data_attribute_row/string_value.light');
     });
 
-    testGoldens('String (empty)', (tester) async {
+    testGoldens('String (empty) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -36,10 +36,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/string_empty_value');
+      await screenMatchesGolden('data_attribute_row/string_empty_value.light');
     });
 
-    testGoldens('Boolean true', (tester) async {
+    testGoldens('Boolean true light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -50,10 +50,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/boolean_value_true');
+      await screenMatchesGolden('data_attribute_row/boolean_value_true.light');
     });
 
-    testGoldens('Boolean false', (tester) async {
+    testGoldens('Boolean false light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -64,10 +64,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/boolean_value_false');
+      await screenMatchesGolden('data_attribute_row/boolean_value_false.light');
     });
 
-    testGoldens('Number', (tester) async {
+    testGoldens('Number light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -78,10 +78,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/number_value');
+      await screenMatchesGolden('data_attribute_row/number_value.light');
     });
 
-    testGoldens('Date', (tester) async {
+    testGoldens('Date light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -92,10 +92,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/date_value');
+      await screenMatchesGolden('data_attribute_row/date_value.light');
     });
 
-    testGoldens('Image', (tester) async {
+    testGoldens('Image light', (tester) async {
       // Portrait aspect ratio, so that the width derived from the bounded height is visible.
       const portraitSvg = '''
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
@@ -114,10 +114,11 @@ void main() {
         ),
         surfaceSize: const Size(220, 212),
       );
-      await screenMatchesGolden('data_attribute_row/image_value');
+
+      await screenMatchesGolden('data_attribute_row/image_value.light');
     });
 
-    testGoldens('Image (ultra wide)', (tester) async {
+    testGoldens('Image (ultra wide) light', (tester) async {
       const ultraWideSvg = '''
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 100" width="1200" height="100">
           <rect width="1200" height="100" fill="#E4EBFB"/>
@@ -134,10 +135,11 @@ void main() {
         ),
         surfaceSize: const Size(220, 60),
       );
-      await screenMatchesGolden('data_attribute_row/image_value_ultra_wide');
+
+      await screenMatchesGolden('data_attribute_row/image_value_ultra_wide.light');
     });
 
-    testGoldens('Map', (tester) async {
+    testGoldens('Map light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -151,10 +153,10 @@ void main() {
         ),
         surfaceSize: const Size(220, 72),
       );
-      await screenMatchesGolden('data_attribute_row/map_value');
+      await screenMatchesGolden('data_attribute_row/map_value.light');
     });
 
-    testGoldens('Map (200% text)', (tester) async {
+    testGoldens('Map (200% text) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -169,10 +171,10 @@ void main() {
         surfaceSize: const Size(220, 260),
         textScaleSize: 2,
       );
-      await screenMatchesGolden('data_attribute_row/map_value_2x');
+      await screenMatchesGolden('data_attribute_row/map_value.light.2x');
     });
 
-    testGoldens('Array of maps with a grouping key (mVRC owners)', (tester) async {
+    testGoldens('Array of maps with a grouping key (mVRC owners) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -194,10 +196,10 @@ void main() {
         ),
         surfaceSize: const Size(260, 160),
       );
-      await screenMatchesGolden('data_attribute_row/array_of_maps_with_grouping_key');
+      await screenMatchesGolden('data_attribute_row/array_of_maps_with_grouping_key.light');
     });
 
-    testGoldens('Array of maps (driving_privileges)', (tester) async {
+    testGoldens('Array of maps (driving_privileges) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -219,10 +221,10 @@ void main() {
         ),
         surfaceSize: const Size(260, 180),
       );
-      await screenMatchesGolden('data_attribute_row/array_of_maps');
+      await screenMatchesGolden('data_attribute_row/array_of_maps.light');
     });
 
-    testGoldens('Null', (tester) async {
+    testGoldens('Null light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -233,10 +235,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/null_value');
+      await screenMatchesGolden('data_attribute_row/null_value.light');
     });
 
-    testGoldens('Empty Array', (tester) async {
+    testGoldens('Empty Array light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -247,10 +249,10 @@ void main() {
         ),
         surfaceSize: kGoldenSize,
       );
-      await screenMatchesGolden('data_attribute_row/array_empty');
+      await screenMatchesGolden('data_attribute_row/array_empty.light');
     });
 
-    testGoldens('Array (multi value)', (tester) async {
+    testGoldens('Array (multi value) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -267,10 +269,10 @@ void main() {
         ),
         surfaceSize: const Size(220, 140),
       );
-      await screenMatchesGolden('data_attribute_row/array_multi_value');
+      await screenMatchesGolden('data_attribute_row/array_multi_value.light');
     });
 
-    testGoldens('Array (single value)', (tester) async {
+    testGoldens('Array (single value) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DataAttributeRow(
           attribute: DataAttribute.untranslated(
@@ -281,7 +283,7 @@ void main() {
         ),
         surfaceSize: const Size(220, 44),
       );
-      await screenMatchesGolden('data_attribute_row/array_single_value');
+      await screenMatchesGolden('data_attribute_row/array_single_value.light');
     });
   });
 }

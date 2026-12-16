@@ -5,49 +5,54 @@ import 'package:wallet/src/domain/usecase/wallet/impl/is_wallet_registered_and_u
 import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
-  test('When wallet is not registered and locked, usecase returns false', () async {
+  test('should return false when the wallet is not registered and locked', () async {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => false);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
     final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
     final result = await usecase.invoke();
+
     expect(result, isFalse);
   });
 
-  test('When wallet is registered and locked, usecase returns false', () async {
+  test('should return false when the wallet is registered and locked', () async {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
     final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
     final result = await usecase.invoke();
+
     expect(result, isFalse);
   });
 
-  test('When wallet is registered and unlocked, usecase returns true', () async {
+  test('should return true when the wallet is registered and unlocked', () async {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
     final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
     final result = await usecase.invoke();
+
     expect(result, isTrue);
   });
 
   test(
-    'When wallet is not registered and unlocked, usecase returns false (this state should not occur in practice)',
+    'should return false when the wallet is not registered and unlocked (this state should not occur in practice)',
     () async {
       final mockWalletRepository = MockWalletRepository();
       when(mockWalletRepository.isRegistered()).thenAnswer((_) async => false);
       when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
       final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
       final result = await usecase.invoke();
+
       expect(result, isFalse);
     },
   );
 
-  test('StateError is thrown when check fails', () async {
+  test('should throw a StateError when the check fails', () async {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => throw Exception());
     final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+
     await expectLater(usecase.invoke, throwsA(isA<StateError>()));
   });
 }

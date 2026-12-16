@@ -33,7 +33,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('creates widget successfully', (tester) async {
+    testWidgets('should create widget successfully', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourVideoScreen(
           videoTitle: 'Video Title',
@@ -47,7 +47,7 @@ void main() {
       expect(find.byType(Scaffold), findsAtLeastNWidgets(1));
     });
 
-    testWidgets('sets system UI mode to immersive on init', (tester) async {
+    testWidgets('should set system UI mode to immersive on init', (tester) async {
       // Track system chrome calls
       final methodCalls = <MethodCall>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -77,7 +77,7 @@ void main() {
       );
     });
 
-    testWidgets('handles initialization failure gracefully', (tester) async {
+    testWidgets('should handle initialization failure gracefully', (tester) async {
       when(mockInternetChecker.hasConnection).thenAnswer((_) async => true);
       await tester.pumpWidgetWithAppWrapper(
         TourVideoScreen(
@@ -92,12 +92,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       // Should not crash and should show generic error UI
       expect(find.byType(ErrorScreen), findsOneWidget);
       expect(find.text(l10n.errorScreenGenericHeadline), findsOneWidget);
     });
 
-    testWidgets('handles initialization failure gracefully - no internet', (tester) async {
+    testWidgets('should handle initialization failure gracefully - no internet', (tester) async {
       when(mockInternetChecker.hasConnection).thenAnswer((_) async => false);
       await tester.pumpWidgetWithAppWrapper(
         TourVideoScreen(
@@ -112,6 +113,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       // Should not crash and should show no internet error UI
       expect(find.byType(ErrorScreen), findsOneWidget);
       expect(find.text(l10n.errorScreenNoInternetHeadline), findsOneWidget);
@@ -119,7 +121,7 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('ltc14 no internet error', (tester) async {
+    testGoldens('ltc14 no internet error light', (tester) async {
       when(mockInternetChecker.hasConnection).thenAnswer((_) async => false);
       await tester.pumpWidgetWithAppWrapper(
         TourVideoScreen(
@@ -131,12 +133,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await screenMatchesGolden('error.no_internet');
+      await screenMatchesGolden('error.no_internet.light');
     });
   });
 
   group('TourVideoScreenArgument', () {
-    test('ltc14 getArgument parses valid arguments correctly', () {
+    test('ltc14 should parse valid arguments correctly on getArgument', () {
       final routeSettings = const RouteSettings(
         arguments: {
           'videoTitle': 'video_title',
@@ -153,7 +155,7 @@ void main() {
       expect(argument.subtitleUrl, equals('https://example.com/subtitles.srt'));
     });
 
-    test('ltc14 getArgument throws UnsupportedError for invalid arguments', () {
+    test('ltc14 should throw UnsupportedError on getArgument for invalid arguments', () {
       final routeSettings = const RouteSettings(arguments: 'invalid arguments');
 
       expect(
@@ -162,7 +164,7 @@ void main() {
       );
     });
 
-    test('ltc14 getArgument throws UnsupportedError for null arguments', () {
+    test('ltc14 should throw UnsupportedError on getArgument for null arguments', () {
       final routeSettings = const RouteSettings(arguments: null);
 
       expect(
@@ -173,7 +175,7 @@ void main() {
   });
 
   group('VideoPlayerInitState', () {
-    test('ltc14 equals behaves as expected', () {
+    test('ltc14 should equal behaves as expected', () {
       expect(const VideoPlayerInitializing(), equals(const VideoPlayerInitializing()));
       expect(const VideoPlayerOk(), equals(const VideoPlayerOk()));
       expect(

@@ -23,30 +23,30 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light version text',
+      'version text light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const AppVersionText(),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('version_text/light');
+        await screenMatchesGolden('version_text/default.light');
       },
     );
     testGoldens(
-      'dark version text',
+      'version text dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const AppVersionText(),
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('version_text/dark');
+        await screenMatchesGolden('version_text/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('version and buildNr are visible', (tester) async {
+    testWidgets('should show the version and buildNr', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const AppVersionText(),
       );
@@ -55,6 +55,7 @@ void main() {
       // Validate that the widget exists
       final versionFinder = find.textContaining(appVersion);
       final buildNrFinder = find.textContaining(buildNumber);
+
       expect(versionFinder, findsOneWidget);
       expect(buildNrFinder, findsOneWidget);
     });

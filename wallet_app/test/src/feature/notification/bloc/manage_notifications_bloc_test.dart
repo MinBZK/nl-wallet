@@ -42,7 +42,10 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
+    setUp: () {
+      when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(true));
+    },
     build: () => ManageNotificationsBloc(
       checkPermissionUseCase,
       requestPermissionUseCase,
@@ -50,34 +53,18 @@ void main() {
       setPushNotificationsSettingUseCase,
       lifecycleService,
     ),
-    setUp: () {
-      when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(true));
-    },
     verify: (bloc) => expect(bloc.state, const ManageNotificationsInitial()),
   );
 
   group('on load', () {
     blocTest(
-      'verify loaded state when enabled and permission granted',
-      build: () => ManageNotificationsBloc(
-        checkPermissionUseCase,
-        requestPermissionUseCase,
-        observePushNotificationsSettingUseCase,
-        setPushNotificationsSettingUseCase,
-        lifecycleService,
-      ),
-      act: (bloc) => bloc.add(const ManageNotificationsLoadTriggered()),
+      'should emit the loaded state when enabled and permission granted',
       setUp: () {
         when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(true));
         when(
           checkPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
       },
-      expect: () => [const ManageNotificationsLoaded(pushEnabled: true)],
-    );
-
-    blocTest(
-      'verify loaded state when enabled and permission denied',
       build: () => ManageNotificationsBloc(
         checkPermissionUseCase,
         requestPermissionUseCase,
@@ -86,17 +73,17 @@ void main() {
         lifecycleService,
       ),
       act: (bloc) => bloc.add(const ManageNotificationsLoadTriggered()),
+      expect: () => [const ManageNotificationsLoaded(pushEnabled: true)],
+    );
+
+    blocTest(
+      'should emit the loaded state when enabled and permission denied',
       setUp: () {
         when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(true));
         when(
           checkPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
       },
-      expect: () => [const ManageNotificationsLoaded(pushEnabled: false)],
-    );
-
-    blocTest(
-      'verify loaded state when disabled and permission granted',
       build: () => ManageNotificationsBloc(
         checkPermissionUseCase,
         requestPermissionUseCase,
@@ -105,19 +92,32 @@ void main() {
         lifecycleService,
       ),
       act: (bloc) => bloc.add(const ManageNotificationsLoadTriggered()),
+      expect: () => [const ManageNotificationsLoaded(pushEnabled: false)],
+    );
+
+    blocTest(
+      'should emit the loaded state when disabled and permission granted',
       setUp: () {
         when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(false));
         when(
           checkPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
       },
+      build: () => ManageNotificationsBloc(
+        checkPermissionUseCase,
+        requestPermissionUseCase,
+        observePushNotificationsSettingUseCase,
+        setPushNotificationsSettingUseCase,
+        lifecycleService,
+      ),
+      act: (bloc) => bloc.add(const ManageNotificationsLoadTriggered()),
       expect: () => [const ManageNotificationsLoaded(pushEnabled: false)],
     );
   });
 
   group('on toggle', () {
     blocTest(
-      'verify toggle off',
+      'should handle toggling off',
       build: () => ManageNotificationsBloc(
         checkPermissionUseCase,
         requestPermissionUseCase,
@@ -134,7 +134,12 @@ void main() {
     );
 
     blocTest(
-      'verify toggle on (permission already granted)',
+      'should handle toggling on (permission already granted)',
+      setUp: () {
+        when(
+          checkPermissionUseCase.invoke([Permission.notification]),
+        ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
+      },
       build: () => ManageNotificationsBloc(
         checkPermissionUseCase,
         requestPermissionUseCase,
@@ -143,11 +148,6 @@ void main() {
         lifecycleService,
       ),
       seed: () => const ManageNotificationsLoaded(pushEnabled: false),
-      setUp: () {
-        when(
-          checkPermissionUseCase.invoke([Permission.notification]),
-        ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
-      },
       act: (bloc) => bloc.add(const ManageNotificationsPushNotificationsToggled()),
       expect: () => [const ManageNotificationsLoaded(pushEnabled: true)],
       verify: (_) {
@@ -156,7 +156,12 @@ void main() {
     );
 
     blocTest(
-      'verify toggle on (permission permanently denied) -> trigger os level settings',
+      'should trigger os level settings when toggling on (permission permanently denied)',
+      setUp: () {
+        when(
+          checkPermissionUseCase.invoke([Permission.notification]),
+        ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true));
+      },
       build: () => ManageNotificationsBloc(
         checkPermissionUseCase,
         requestPermissionUseCase,
@@ -165,11 +170,6 @@ void main() {
         lifecycleService,
       ),
       seed: () => const ManageNotificationsLoaded(pushEnabled: false),
-      setUp: () {
-        when(
-          checkPermissionUseCase.invoke([Permission.notification]),
-        ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true));
-      },
       act: (bloc) => bloc.add(const ManageNotificationsPushNotificationsToggled()),
       expect: () => [],
       verify: (_) {
@@ -178,15 +178,7 @@ void main() {
     );
 
     blocTest(
-      'verify toggle on (request and grant permission)',
-      build: () => ManageNotificationsBloc(
-        checkPermissionUseCase,
-        requestPermissionUseCase,
-        observePushNotificationsSettingUseCase,
-        setPushNotificationsSettingUseCase,
-        lifecycleService,
-      ),
-      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
+      'should handle toggling on (request and grant permission)',
       setUp: () {
         when(
           checkPermissionUseCase.invoke([Permission.notification]),
@@ -195,6 +187,14 @@ void main() {
           requestPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
       },
+      build: () => ManageNotificationsBloc(
+        checkPermissionUseCase,
+        requestPermissionUseCase,
+        observePushNotificationsSettingUseCase,
+        setPushNotificationsSettingUseCase,
+        lifecycleService,
+      ),
+      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
       act: (bloc) => bloc.add(const ManageNotificationsPushNotificationsToggled()),
       expect: () => [const ManageNotificationsLoaded(pushEnabled: true)],
       verify: (_) {
@@ -204,15 +204,7 @@ void main() {
     );
 
     blocTest(
-      'verify toggle on (request and deny permission)',
-      build: () => ManageNotificationsBloc(
-        checkPermissionUseCase,
-        requestPermissionUseCase,
-        observePushNotificationsSettingUseCase,
-        setPushNotificationsSettingUseCase,
-        lifecycleService,
-      ),
-      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
+      'should handle toggling on (request and deny permission)',
       setUp: () {
         when(
           checkPermissionUseCase.invoke([Permission.notification]),
@@ -221,6 +213,14 @@ void main() {
           requestPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
       },
+      build: () => ManageNotificationsBloc(
+        checkPermissionUseCase,
+        requestPermissionUseCase,
+        observePushNotificationsSettingUseCase,
+        setPushNotificationsSettingUseCase,
+        lifecycleService,
+      ),
+      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
       act: (bloc) => bloc.add(const ManageNotificationsPushNotificationsToggled()),
       expect: () => [/* no state changer */],
       verify: (_) {
@@ -230,15 +230,7 @@ void main() {
     );
 
     blocTest(
-      'verify onResume triggers permission and settings check and emits result',
-      build: () => ManageNotificationsBloc(
-        checkPermissionUseCase,
-        requestPermissionUseCase,
-        observePushNotificationsSettingUseCase,
-        setPushNotificationsSettingUseCase,
-        lifecycleService,
-      ),
-      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
+      'should emit result when onResume triggers permission and settings check and',
       setUp: () {
         when(observePushNotificationsSettingUseCase.invoke()).thenAnswer((_) => Stream.value(true));
         when(
@@ -248,6 +240,14 @@ void main() {
           requestPermissionUseCase.invoke([Permission.notification]),
         ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
       },
+      build: () => ManageNotificationsBloc(
+        checkPermissionUseCase,
+        requestPermissionUseCase,
+        observePushNotificationsSettingUseCase,
+        setPushNotificationsSettingUseCase,
+        lifecycleService,
+      ),
+      seed: () => const ManageNotificationsLoaded(pushEnabled: false),
       act: (bloc) => lifecycleService.notifyStateChanged(.resumed),
       expect: () => [const ManageNotificationsLoaded(pushEnabled: true)],
       verify: (_) {

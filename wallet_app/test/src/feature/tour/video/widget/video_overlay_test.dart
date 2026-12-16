@@ -85,413 +85,429 @@ void main() {
     await tester.pump(); // Rebuild with new value
   }
 
-  group('VideoOverlay Tests', () {
-    testWidgets('initial UI elements are displayed correctly', (WidgetTester tester) async {
+  testWidgets('should display the initial UI elements correctly', (WidgetTester tester) async {
+    await pumpVideoOverlay(tester, controller: mockController, autoPlay: false);
+
+    // Top Controls
+    expect(find.byIcon(Icons.volume_off), findsOneWidget); // Assuming initial state is volume on
+    expect(find.byIcon(Icons.subtitles), findsOneWidget); // Assuming initial state is captions off
+    expect(find.byIcon(Icons.close), findsOneWidget);
+
+    // Center Controls
+    expect(find.byIcon(Icons.replay_10), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget); // No autoplay, so initial state is paused
+    expect(find.byIcon(Icons.forward_10), findsOneWidget);
+
+    // Bottom Controls
+    expect(find.byType(VideoTimeSeekBar), findsOneWidget);
+
+    // No caption initially
+    expect(find.byType(VideoCaption), findsNothing);
+
+    // No loading indicator initially
+    expect(find.byType(CenteredLoadingIndicator), findsNothing);
+  });
+
+  testWidgets('should show loading indicator when buffering', (WidgetTester tester) async {
+    await pumpVideoOverlay(tester, controller: mockController);
+    await updateVideoValue(tester, initialVideoValue.copyWith(isBuffering: true));
+    await tester.pump(const Duration(milliseconds: 30));
+
+    expect(find.byType(CenteredLoadingIndicator), findsOneWidget);
+  });
+
+  testWidgets('should close button calls onClosePressed callback', (WidgetTester tester) async {
+    bool onCloseCalled = false;
+    await pumpVideoOverlay(
+      tester,
+      controller: mockController,
+      onClosePressed: () => onCloseCalled = true,
+    );
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+
+    expect(onCloseCalled, isTrue);
+  });
+
+  group('Play/Pause Button', () {
+    testWidgets('should call controller.play() and update the icon to pause when tapping the play button', (
+      WidgetTester tester,
+    ) async {
       await pumpVideoOverlay(tester, controller: mockController, autoPlay: false);
 
-      // Top Controls
-      expect(find.byIcon(Icons.volume_off), findsOneWidget); // Assuming initial state is volume on
-      expect(find.byIcon(Icons.subtitles), findsOneWidget); // Assuming initial state is captions off
-      expect(find.byIcon(Icons.close), findsOneWidget);
+      // Initial state is paused (play_arrow icon)
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      expect(find.byIcon(Icons.pause), findsNothing);
 
-      // Center Controls
-      expect(find.byIcon(Icons.replay_10), findsOneWidget);
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget); // No autoplay, so initial state is paused
-      expect(find.byIcon(Icons.forward_10), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pump(); // Process tap
 
-      // Bottom Controls
-      expect(find.byType(VideoTimeSeekBar), findsOneWidget);
+      verify(mockController.play()).called(1);
 
-      // No caption initially
-      expect(find.byType(VideoCaption), findsNothing);
+      // Simulate controller updating its state to playing
+      await updateVideoValue(tester, initialVideoValue.copyWith(isPlaying: true));
+      await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
 
-      // No loading indicator initially
-      expect(find.byType(CenteredLoadingIndicator), findsNothing);
+      // Icon should change to pause, and controls are hidden
+      expect(find.byIcon(Icons.pause), findsNothing);
+
+      // Let's tap the screen to ensure controls are visible for the check
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
     });
 
-    testWidgets('shows loading indicator when buffering', (WidgetTester tester) async {
-      await pumpVideoOverlay(tester, controller: mockController);
-      await updateVideoValue(tester, initialVideoValue.copyWith(isBuffering: true));
-      await tester.pump(const Duration(milliseconds: 30));
-      expect(find.byType(CenteredLoadingIndicator), findsOneWidget);
+    testWidgets('should call controller.pause() and update the icon to play when tapping the pause button', (
+      WidgetTester tester,
+    ) async {
+      // Start in playing state
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
+      await tester.pumpAndSettle(); // Initial build
+
+      // Initial state is playing (pause icon)
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.pause));
+      await tester.pump(); // Process tap
+
+      verify(mockController.pause()).called(1);
+
+      // Simulate controller updating its state to paused
+      await updateVideoValue(tester, initialVideoValue.copyWith(isPlaying: false));
+
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      expect(find.byIcon(Icons.pause), findsNothing);
     });
 
-    testWidgets('close button calls onClosePressed callback', (WidgetTester tester) async {
-      bool onCloseCalled = false;
-      await pumpVideoOverlay(
-        tester,
-        controller: mockController,
-        onClosePressed: () => onCloseCalled = true,
+    testWidgets('should call controller.play() when tapping the replay button after the video completed', (
+      WidgetTester tester,
+    ) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          isPlaying: false,
+          position: initialVideoValue.duration,
+          isCompleted: true,
+        ),
       );
+      await pumpVideoOverlay(tester, controller: mockController);
+      await tester.pumpAndSettle(); // for controls to show up as video is completed
 
-      await tester.tap(find.byIcon(Icons.close));
+      expect(find.byIcon(Icons.replay), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.replay));
       await tester.pump();
 
-      expect(onCloseCalled, isTrue);
+      verify(mockController.play()).called(1);
+    });
+  });
+
+  group('Seek Buttons', () {
+    testWidgets('should call controller.seekTo() with correct duration when tapping forward_10', (
+      WidgetTester tester,
+    ) async {
+      final currentPosition = const Duration(seconds: 20);
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(position: currentPosition));
+      await pumpVideoOverlay(tester, controller: mockController);
+
+      await tester.tap(find.byIcon(Icons.forward_10));
+      await tester.pump();
+
+      final expectedSeekPosition = currentPosition + kVideoSeekByDuration;
+
+      verify(mockController.seekTo(expectedSeekPosition)).called(1);
     });
 
-    group('Play/Pause Button', () {
-      testWidgets('tapping play button calls controller.play() and updates icon to pause', (WidgetTester tester) async {
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: false);
+    testWidgets('should call controller.seekTo() with correct duration when tapping replay_10', (
+      WidgetTester tester,
+    ) async {
+      final currentPosition = const Duration(seconds: 20);
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(position: currentPosition));
+      await pumpVideoOverlay(tester, controller: mockController);
 
-        // Initial state is paused (play_arrow icon)
-        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-        expect(find.byIcon(Icons.pause), findsNothing);
+      await tester.tap(find.byIcon(Icons.replay_10));
+      await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.play_arrow));
-        await tester.pump(); // Process tap
+      final expectedSeekPosition = currentPosition - kVideoSeekByDuration;
 
-        verify(mockController.play()).called(1);
+      verify(mockController.seekTo(expectedSeekPosition)).called(1);
+    });
+  });
 
-        // Simulate controller updating its state to playing
-        await updateVideoValue(tester, initialVideoValue.copyWith(isPlaying: true));
-        await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
+  group('Volume Button', () {
+    testWidgets('should call controller.setVolume(0) and update the icon to volume_up when tapping volume_off', (
+      WidgetTester tester,
+    ) async {
+      // Initial state: volume is on (1.0), icon is volume_off
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(volume: 1));
+      await pumpVideoOverlay(tester, controller: mockController);
 
-        // Icon should change to pause, and controls are hidden
-        expect(find.byIcon(Icons.pause), findsNothing);
+      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+      expect(find.byIcon(Icons.volume_up), findsNothing);
 
-        // Let's tap the screen to ensure controls are visible for the check
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.pump();
 
-        expect(find.byIcon(Icons.pause), findsOneWidget);
-        expect(find.byIcon(Icons.play_arrow), findsNothing);
-      });
+      verify(mockController.setVolume(0)).called(1);
 
-      testWidgets('tapping pause button calls controller.pause() and updates icon to play', (
-        WidgetTester tester,
-      ) async {
-        // Start in playing state
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
-        await tester.pumpAndSettle(); // Initial build
+      // Simulate controller updating its volume
+      await updateVideoValue(tester, initialVideoValue.copyWith(volume: 0));
 
-        // Initial state is playing (pause icon)
-        expect(find.byIcon(Icons.pause), findsOneWidget);
-        expect(find.byIcon(Icons.play_arrow), findsNothing);
-
-        await tester.tap(find.byIcon(Icons.pause));
-        await tester.pump(); // Process tap
-
-        verify(mockController.pause()).called(1);
-
-        // Simulate controller updating its state to paused
-        await updateVideoValue(tester, initialVideoValue.copyWith(isPlaying: false));
-
-        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-        expect(find.byIcon(Icons.pause), findsNothing);
-      });
-
-      testWidgets('tapping replay button calls controller.play() when video completed', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            isPlaying: false,
-            position: initialVideoValue.duration,
-            isCompleted: true,
-          ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController);
-        await tester.pumpAndSettle(); // for controls to show up as video is completed
-
-        expect(find.byIcon(Icons.replay), findsOneWidget);
-
-        await tester.tap(find.byIcon(Icons.replay));
-        await tester.pump();
-
-        verify(mockController.play()).called(1);
-      });
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+      expect(find.byIcon(Icons.volume_off), findsNothing);
     });
 
-    group('Seek Buttons', () {
-      testWidgets('tapping forward_10 calls controller.seekTo() with correct duration', (WidgetTester tester) async {
-        final currentPosition = const Duration(seconds: 20);
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(position: currentPosition));
-        await pumpVideoOverlay(tester, controller: mockController);
+    testWidgets('should call controller.setVolume(1) and update the icon to volume_off when tapping volume_up', (
+      WidgetTester tester,
+    ) async {
+      // Initial state: volume is off (0), icon is volume_up
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(volume: 0));
+      await pumpVideoOverlay(tester, controller: mockController);
 
-        await tester.tap(find.byIcon(Icons.forward_10));
-        await tester.pump();
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+      expect(find.byIcon(Icons.volume_off), findsNothing);
 
-        final expectedSeekPosition = currentPosition + kVideoSeekByDuration;
-        verify(mockController.seekTo(expectedSeekPosition)).called(1);
-      });
+      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.pump();
 
-      testWidgets('tapping replay_10 calls controller.seekTo() with correct duration', (WidgetTester tester) async {
-        final currentPosition = const Duration(seconds: 20);
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(position: currentPosition));
-        await pumpVideoOverlay(tester, controller: mockController);
+      verify(mockController.setVolume(1)).called(1);
 
-        await tester.tap(find.byIcon(Icons.replay_10));
-        await tester.pump();
+      // Simulate controller updating its volume
+      await updateVideoValue(tester, initialVideoValue.copyWith(volume: 1));
 
-        final expectedSeekPosition = currentPosition - kVideoSeekByDuration;
-        verify(mockController.seekTo(expectedSeekPosition)).called(1);
-      });
+      expect(find.byIcon(Icons.volume_off), findsOneWidget);
+      expect(find.byIcon(Icons.volume_up), findsNothing);
+    });
+  });
+
+  group('Caption Button', () {
+    testWidgets('should enable captions and update the icon to subtitles_off when tapping subtitles', (
+      WidgetTester tester,
+    ) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          caption: const Caption(number: 0, start: Duration.zero, end: Duration.zero, text: 'Test Caption'),
+        ),
+      );
+      await pumpVideoOverlay(tester, controller: mockController);
+
+      // Initial state: captions off
+      expect(find.byIcon(Icons.subtitles), findsOneWidget);
+      expect(find.byIcon(Icons.subtitles_off), findsNothing);
+      expect(find.byType(VideoCaption), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.subtitles));
+      await tester.pumpAndSettle(); // pumpAndSettle for animation and state update
+
+      expect(find.byIcon(Icons.subtitles_off), findsOneWidget);
+      expect(find.byIcon(Icons.subtitles), findsNothing);
+      expect(find.byType(VideoCaption), findsOneWidget);
+      expect(find.text('Test Caption'), findsOneWidget);
     });
 
-    group('Volume Button', () {
-      testWidgets('tapping volume_off calls controller.setVolume(0) and updates icon to volume_up', (
-        WidgetTester tester,
-      ) async {
-        // Initial state: volume is on (1.0), icon is volume_off
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(volume: 1));
-        await pumpVideoOverlay(tester, controller: mockController);
+    testWidgets('should disable captions and update the icon to subtitles when tapping subtitles_off', (
+      WidgetTester tester,
+    ) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          caption: const Caption(number: 0, start: Duration.zero, end: Duration.zero, text: 'Test Caption'),
+        ),
+      );
+      await pumpVideoOverlay(tester, controller: mockController);
 
-        expect(find.byIcon(Icons.volume_off), findsOneWidget);
-        expect(find.byIcon(Icons.volume_up), findsNothing);
+      // Enable captions first
+      await tester.tap(find.byIcon(Icons.subtitles));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.volume_off));
-        await tester.pump();
+      expect(find.byIcon(Icons.subtitles_off), findsOneWidget);
+      expect(find.byType(VideoCaption), findsOneWidget);
 
-        verify(mockController.setVolume(0)).called(1);
+      // Now tap to disable
+      await tester.tap(find.byIcon(Icons.subtitles_off));
+      await tester.pumpAndSettle();
 
-        // Simulate controller updating its volume
-        await updateVideoValue(tester, initialVideoValue.copyWith(volume: 0));
+      expect(find.byIcon(Icons.subtitles), findsOneWidget);
+      expect(find.byIcon(Icons.subtitles_off), findsNothing);
+      expect(find.byType(VideoCaption), findsNothing);
+    });
+  });
 
-        expect(find.byIcon(Icons.volume_up), findsOneWidget);
-        expect(find.byIcon(Icons.volume_off), findsNothing);
-      });
+  group('Controls Visibility (Fullscreen Controls)', () {
+    testWidgets('should toggle fullscreen controls visibility when tapping the overlay', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
+      await tester.pumpAndSettle(); // Ensure initial state
 
-      testWidgets('tapping volume_up calls controller.setVolume(1) and updates icon to volume_off', (
-        WidgetTester tester,
-      ) async {
-        // Initial state: volume is off (0), icon is volume_up
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(volume: 0));
-        await pumpVideoOverlay(tester, controller: mockController);
+      // Controls should be visible initially
+      expect(find.byIcon(Icons.pause), findsOneWidget); // Center control
+      expect(find.byType(VideoTimeSeekBar), findsOneWidget); // Bottom control
 
-        expect(find.byIcon(Icons.volume_up), findsOneWidget);
-        expect(find.byIcon(Icons.volume_off), findsNothing);
+      // Tap to hide
+      await tester.tapAt(const Offset(10, 10)); // Tap top left corner of gesture area
+      await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50)); // Wait for animation
 
-        await tester.tap(find.byIcon(Icons.volume_up));
-        await tester.pump();
+      expect(find.byIcon(Icons.pause), findsNothing);
+      expect(find.byType(VideoTimeSeekBar), findsNothing);
+      expect(
+        find.byIcon(Icons.video_settings),
+        findsOneWidget,
+      ); // Settings icon should appear when controls are hidden
 
-        verify(mockController.setVolume(1)).called(1);
+      // Tap to show again
+      await tester.tapAt(const Offset(10, 10)); // Tap top left corner of gesture area
+      await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50));
 
-        // Simulate controller updating its volume
-        await updateVideoValue(tester, initialVideoValue.copyWith(volume: 1));
-
-        expect(find.byIcon(Icons.volume_off), findsOneWidget);
-        expect(find.byIcon(Icons.volume_up), findsNothing);
-      });
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      expect(find.byType(VideoTimeSeekBar), findsOneWidget);
+      expect(find.byIcon(Icons.video_settings), findsNothing);
     });
 
-    group('Caption Button', () {
-      testWidgets('tapping subtitles enables captions and updates icon to subtitles_off', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            caption: const Caption(number: 0, start: Duration.zero, end: Duration.zero, text: 'Test Caption'),
-          ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController);
+    testWidgets('should auto-hide the controls when the video is playing', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
+      await tester.pumpAndSettle(); // Initial build, controls visible
 
-        // Initial state: captions off
-        expect(find.byIcon(Icons.subtitles), findsOneWidget);
-        expect(find.byIcon(Icons.subtitles_off), findsNothing);
-        expect(find.byType(VideoCaption), findsNothing);
+      // Controls are visible
+      expect(find.byIcon(Icons.pause), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.subtitles));
-        await tester.pumpAndSettle(); // pumpAndSettle for animation and state update
+      // Wait for auto-hide delay
+      await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
 
-        expect(find.byIcon(Icons.subtitles_off), findsOneWidget);
-        expect(find.byIcon(Icons.subtitles), findsNothing);
-        expect(find.byType(VideoCaption), findsOneWidget);
-        expect(find.text('Test Caption'), findsOneWidget);
-      });
-
-      testWidgets('tapping subtitles_off disables captions and updates icon to subtitles', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            caption: const Caption(number: 0, start: Duration.zero, end: Duration.zero, text: 'Test Caption'),
-          ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController);
-
-        // Enable captions first
-        await tester.tap(find.byIcon(Icons.subtitles));
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.subtitles_off), findsOneWidget);
-        expect(find.byType(VideoCaption), findsOneWidget);
-
-        // Now tap to disable
-        await tester.tap(find.byIcon(Icons.subtitles_off));
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.subtitles), findsOneWidget);
-        expect(find.byIcon(Icons.subtitles_off), findsNothing);
-        expect(find.byType(VideoCaption), findsNothing);
-      });
+      // Controls should be hidden
+      expect(find.byIcon(Icons.pause), findsNothing);
+      expect(find.byIcon(Icons.video_settings), findsOneWidget);
     });
 
-    group('Controls Visibility (Fullscreen Controls)', () {
-      testWidgets('tapping overlay toggles fullscreen controls visibility', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
-        await tester.pumpAndSettle(); // Ensure initial state
+    testWidgets('should not auto-hide the controls when the video is paused', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: false));
+      await pumpVideoOverlay(tester, controller: mockController);
+      await tester.pumpAndSettle();
 
-        // Controls should be visible initially
-        expect(find.byIcon(Icons.pause), findsOneWidget); // Center control
-        expect(find.byType(VideoTimeSeekBar), findsOneWidget); // Bottom control
+      // Controls are visible
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
 
-        // Tap to hide
-        await tester.tapAt(const Offset(10, 10)); // Tap top left corner of gesture area
-        await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50)); // Wait for animation
+      // Wait for auto-hide delay
+      await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
 
-        expect(find.byIcon(Icons.pause), findsNothing);
-        expect(find.byType(VideoTimeSeekBar), findsNothing);
-        expect(
-          find.byIcon(Icons.video_settings),
-          findsOneWidget,
-        ); // Settings icon should appear when controls are hidden
-
-        // Tap to show again
-        await tester.tapAt(const Offset(10, 10)); // Tap top left corner of gesture area
-        await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50));
-
-        expect(find.byIcon(Icons.pause), findsOneWidget);
-        expect(find.byType(VideoTimeSeekBar), findsOneWidget);
-        expect(find.byIcon(Icons.video_settings), findsNothing);
-      });
-
-      testWidgets('controls auto-hide when video is playing', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
-        await tester.pumpAndSettle(); // Initial build, controls visible
-
-        // Controls are visible
-        expect(find.byIcon(Icons.pause), findsOneWidget);
-
-        // Wait for auto-hide delay
-        await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
-
-        // Controls should be hidden
-        expect(find.byIcon(Icons.pause), findsNothing);
-        expect(find.byIcon(Icons.video_settings), findsOneWidget);
-      });
-
-      testWidgets('controls do not auto-hide when video is paused', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: false));
-        await pumpVideoOverlay(tester, controller: mockController);
-        await tester.pumpAndSettle();
-
-        // Controls are visible
-        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-
-        // Wait for auto-hide delay
-        await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 100));
-
-        // Controls should still be visible
-        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-        expect(find.byIcon(Icons.video_settings), findsNothing);
-      });
-
-      testWidgets('controls show up when video completes and were hidden', (WidgetTester tester) async {
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
-        await tester.pumpAndSettle();
-
-        // Tap to hide controls initially
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50));
-        expect(find.byIcon(Icons.play_arrow), findsNothing); // Verify controls are hidden
-
-        // Simulate video completing
-        await updateVideoValue(
-          tester,
-          initialVideoValue.copyWith(position: initialVideoValue.duration, isPlaying: false, isCompleted: true),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byIcon(Icons.replay), findsOneWidget);
-      });
+      // Controls should still be visible
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      expect(find.byIcon(Icons.video_settings), findsNothing);
     });
 
-    // Golden Test Group
-    group('goldens', () {
-      testGoldens('initial paused state', (WidgetTester tester) async {
-        // Ensure the mock controller is set to the initial paused state
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: false));
+    testWidgets('should show the controls when the video completes and they were hidden', (
+      WidgetTester tester,
+    ) async {
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
+      await tester.pumpAndSettle();
 
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: false);
+      // Tap to hide controls initially
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle(kControlAnimationDuration + const Duration(milliseconds: 50));
 
-        // Let animations and UI settle.
-        await tester.pumpAndSettle(const Duration(milliseconds: 500)); // Adjust delay if needed
+      expect(find.byIcon(Icons.play_arrow), findsNothing); // Verify controls are hidden
 
-        // The name here will be used for the golden file, e.g., video_overlay_initial_paused_state.png
-        await screenMatchesGolden('initial.paused.controls');
-      });
+      // Simulate video completing
+      await updateVideoValue(
+        tester,
+        initialVideoValue.copyWith(position: initialVideoValue.duration, isPlaying: false, isCompleted: true),
+      );
+      await tester.pumpAndSettle();
 
-      testGoldens('playing state with controls hidden', (WidgetTester tester) async {
-        // Set the controller to a playing state
-        when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true, screenSize: const Size(420, 250));
-        await tester.pumpAndSettle(); // Initial pump, controls visible
+      expect(find.byIcon(Icons.replay), findsOneWidget);
+    });
+  });
 
-        // Wait for controls to auto-hide
-        await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 200));
+  // Golden Test Group
+  group('goldens', () {
+    testGoldens('initial paused state light', (WidgetTester tester) async {
+      // Ensure the mock controller is set to the initial paused state
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: false));
 
-        await screenMatchesGolden('playing.no_controls');
-      });
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: false);
 
-      testGoldens('video completed state', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            isPlaying: false,
-            position: initialVideoValue.duration,
-            isCompleted: true,
+      // Let animations and UI settle.
+      await tester.pumpAndSettle(const Duration(milliseconds: 500)); // Adjust delay if needed
+
+      // The name here will be used for the golden file, e.g., video_overlay_initial_paused_state.png
+      await screenMatchesGolden('initial.paused.controls.light');
+    });
+
+    testGoldens('playing state with controls hidden light', (WidgetTester tester) async {
+      // Set the controller to a playing state
+      when(mockController.value).thenReturn(initialVideoValue.copyWith(isPlaying: true));
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true, screenSize: const Size(420, 250));
+      await tester.pumpAndSettle(); // Initial pump, controls visible
+
+      // Wait for controls to auto-hide
+      await tester.pumpAndSettle(kAutoHideFullScreenControlsDelay + const Duration(milliseconds: 200));
+
+      await screenMatchesGolden('playing.no_controls.light');
+    });
+
+    testGoldens('video completed state light', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          isPlaying: false,
+          position: initialVideoValue.duration,
+          isCompleted: true,
+        ),
+      );
+      await pumpVideoOverlay(tester, controller: mockController);
+      await tester.pumpAndSettle(); // Controls should show up
+
+      await screenMatchesGolden('completed.light');
+    });
+
+    testGoldens('controls and captions visible light', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          isPlaying: true, // Let's make it playing for this test
+          caption: const Caption(
+            number: 0,
+            start: Duration.zero,
+            end: Duration(seconds: 5),
+            text: 'Hello Golden Test! This is a caption.',
           ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController);
-        await tester.pumpAndSettle(); // Controls should show up
+        ),
+      );
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
 
-        await screenMatchesGolden('completed');
-      });
+      // Tap to enable captions
+      await tester.tap(find.byIcon(Icons.subtitles));
+      await tester.pumpAndSettle(); // Settle after tap and state update
 
-      testGoldens('controls and captions visible', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            isPlaying: true, // Let's make it playing for this test
-            caption: const Caption(
-              number: 0,
-              start: Duration.zero,
-              end: Duration(seconds: 5),
-              text: 'Hello Golden Test! This is a caption.',
-            ),
+      await tester.pumpAndSettle();
+
+      await screenMatchesGolden('playing.controls.captions.light');
+    });
+
+    testGoldens('no controls and captions visible light', (WidgetTester tester) async {
+      when(mockController.value).thenReturn(
+        initialVideoValue.copyWith(
+          isPlaying: true, // Let's make it playing for this test
+          caption: const Caption(
+            number: 0,
+            start: Duration.zero,
+            end: Duration(seconds: 5),
+            text: 'Hello Golden Test! This is a caption.',
           ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
+        ),
+      );
+      await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
 
-        // Tap to enable captions
-        await tester.tap(find.byIcon(Icons.subtitles));
-        await tester.pumpAndSettle(); // Settle after tap and state update
+      // Tap to enable captions
+      await tester.tap(find.byIcon(Icons.subtitles));
+      await tester.pumpAndSettle(); // Settle after tap and state update
 
-        await tester.pumpAndSettle();
+      // Tap to instantly hide controls
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
-        await screenMatchesGolden('playing.controls.captions');
-      });
-
-      testGoldens('no controls and captions visible', (WidgetTester tester) async {
-        when(mockController.value).thenReturn(
-          initialVideoValue.copyWith(
-            isPlaying: true, // Let's make it playing for this test
-            caption: const Caption(
-              number: 0,
-              start: Duration.zero,
-              end: Duration(seconds: 5),
-              text: 'Hello Golden Test! This is a caption.',
-            ),
-          ),
-        );
-        await pumpVideoOverlay(tester, controller: mockController, autoPlay: true);
-
-        // Tap to enable captions
-        await tester.tap(find.byIcon(Icons.subtitles));
-        await tester.pumpAndSettle(); // Settle after tap and state update
-
-        // Tap to instantly hide controls
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-
-        await screenMatchesGolden('playing.no_controls.captions');
-      });
+      await screenMatchesGolden('playing.no_controls.captions.light');
     });
   });
 }

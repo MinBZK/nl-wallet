@@ -43,7 +43,7 @@ void main() {
           TourLoaded(tourVideos: await generateSampleVideoList()),
         ),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc14 dark', (tester) async {
@@ -54,10 +54,10 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
 
-    testGoldens('ltc14 light scaled', (tester) async {
+    testGoldens('ltc14 2x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourOverviewScreen().withState<TourOverviewBloc, TourOverviewState>(
           MockTourBloc(),
@@ -65,10 +65,10 @@ void main() {
         ),
         textScaleSize: 2,
       );
-      await screenMatchesGolden('scaled.light');
+      await screenMatchesGolden('default.light.2x');
     });
 
-    testGoldens('ltc14 light landscape', (tester) async {
+    testGoldens('ltc14 TourOverviewScreen light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourOverviewScreen().withState<TourOverviewBloc, TourOverviewState>(
           MockTourBloc(),
@@ -76,32 +76,32 @@ void main() {
         ),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('landscape.light');
+      await screenMatchesGolden('default.light.landscape');
     });
 
-    testGoldens('ltc14 light - loading', (tester) async {
+    testGoldens('ltc14 loading light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourOverviewScreen().withState<TourOverviewBloc, TourOverviewState>(
           MockTourBloc(),
           TourLoading(),
         ),
       );
-      await screenMatchesGolden('light.loading');
+      await screenMatchesGolden('loading.light');
     });
 
-    testGoldens('ltc14 light - error', (tester) async {
+    testGoldens('ltc14 error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourOverviewScreen().withState<TourOverviewBloc, TourOverviewState>(
           MockTourBloc(),
           const TourLoadFailed(error: GenericError('test', sourceError: 'test')),
         ),
       );
-      await screenMatchesGolden('light.error');
+      await screenMatchesGolden('error.light');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc14 expected tour videos are visible', (tester) async {
+    testWidgets('ltc14 should show the expected tour videos', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TourOverviewScreen().withState<TourOverviewBloc, TourOverviewState>(
           MockTourBloc(),

@@ -14,85 +14,83 @@ import '../../../test_util/golden_utils.dart';
 class MockDeleteCardBloc extends MockBloc<DeleteCardEvent, DeleteCardState> implements DeleteCardBloc {}
 
 void main() {
-  group('DeleteCardScreen', () {
-    late MockDeleteCardBloc mockBloc;
+  late MockDeleteCardBloc mockBloc;
 
-    setUp(() {
-      mockBloc = MockDeleteCardBloc();
+  setUp(() {
+    mockBloc = MockDeleteCardBloc();
+  });
+
+  group('widgets', () {
+    testWidgets('should show the back button while providing the pin', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardProvidePin(attestationId: 'card-123', cardTitle: 'Driving License'),
+        ),
+        providers: [
+          RepositoryProvider<WalletCardRepository>(create: (c) => MockWalletCardRepository()),
+        ],
+      );
+
+      expect(find.byType(BackIconButton), findsOneWidget);
     });
 
-    group('widgets', () {
-      testWidgets('back button is shown while providing the pin', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardProvidePin(attestationId: 'card-123', cardTitle: 'Driving License'),
-          ),
-          providers: [
-            RepositoryProvider<WalletCardRepository>(create: (c) => MockWalletCardRepository()),
-          ],
-        );
+    testWidgets('should hide the back button after the card is deleted', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardSuccess(cardTitle: 'Driving License'),
+        ),
+      );
 
-        expect(find.byType(BackIconButton), findsOneWidget);
-      });
+      expect(find.byType(BackIconButton), findsNothing);
+    });
+  });
 
-      testWidgets('back button is hidden after the card is deleted', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardSuccess(cardTitle: 'Driving License'),
-          ),
-        );
-
-        expect(find.byType(BackIconButton), findsNothing);
-      });
+  group('goldens', () {
+    testGoldens('DeleteCardProvidePin light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardProvidePin(attestationId: 'card-123', cardTitle: 'Driving License'),
+        ),
+        providers: [
+          RepositoryProvider<WalletCardRepository>(create: (c) => MockWalletCardRepository()),
+        ],
+      );
+      await screenMatchesGolden('delete_card_provide_pin.light');
     });
 
-    group('goldens', () {
-      testGoldens('DeleteCardProvidePin', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardProvidePin(attestationId: 'card-123', cardTitle: 'Driving License'),
-          ),
-          providers: [
-            RepositoryProvider<WalletCardRepository>(create: (c) => MockWalletCardRepository()),
-          ],
-        );
-        await screenMatchesGolden('delete_card_provide_pin');
-      });
+    testGoldens('DeleteCardSuccess light', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardSuccess(cardTitle: 'Driving License'),
+        ),
+      );
+      await screenMatchesGolden('delete_card_success.light');
+    });
 
-      testGoldens('DeleteCardSuccess', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardSuccess(cardTitle: 'Driving License'),
-          ),
-        );
-        await screenMatchesGolden('delete_card_success');
-      });
+    testGoldens('DeleteCardSuccess - dark', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardSuccess(cardTitle: 'Driving License'),
+        ),
+        brightness: Brightness.dark,
+      );
+      await screenMatchesGolden('delete_card_success.dark');
+    });
 
-      testGoldens('DeleteCardSuccess - dark', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardSuccess(cardTitle: 'Driving License'),
-          ),
-          brightness: Brightness.dark,
-        );
-        await screenMatchesGolden('delete_card_success.dark');
-      });
-
-      testGoldens('DeleteCardSuccess - landscape', (tester) async {
-        await tester.pumpWidgetWithAppWrapper(
-          const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
-            mockBloc,
-            const DeleteCardSuccess(cardTitle: 'Driving License'),
-          ),
-          surfaceSize: iphoneXSizeLandscape,
-        );
-        await screenMatchesGolden('delete_card_success.landscape');
-      });
+    testGoldens('DeleteCardSuccess light - landscape', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        const DeleteCardScreen().withState<DeleteCardBloc, DeleteCardState>(
+          mockBloc,
+          const DeleteCardSuccess(cardTitle: 'Driving License'),
+        ),
+        surfaceSize: iphoneXSizeLandscape,
+      );
+      await screenMatchesGolden('delete_card_success.light.landscape');
     });
   });
 }

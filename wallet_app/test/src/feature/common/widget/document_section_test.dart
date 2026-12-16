@@ -11,7 +11,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light document section',
+      'document section light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           DocumentSection(
@@ -20,11 +20,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('document_section/light');
+        await screenMatchesGolden('document_section/default.light');
       },
     );
     testGoldens(
-      'dark document section',
+      'document section dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           DocumentSection(
@@ -34,13 +34,13 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('document_section/dark');
+        await screenMatchesGolden('document_section/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widgets are visible', (tester) async {
+    testWidgets('should show the widgets', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         DocumentSection(
           document: WalletMockData.document,
@@ -52,6 +52,7 @@ void main() {
       final titleFinder = find.text('Title');
       final orgNameFinder = find.text(WalletMockData.organization.displayName);
       final fileFinder = find.text(WalletMockData.document.fileName);
+
       expect(titleFinder, findsOneWidget);
       expect(orgNameFinder, findsOneWidget);
       expect(fileFinder, findsOneWidget);

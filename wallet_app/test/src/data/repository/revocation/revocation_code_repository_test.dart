@@ -16,54 +16,52 @@ void main() {
     repository = RevocationRepositoryImpl(core, store);
   });
 
-  group('RevocationRepository', () {
-    test('getRevocationCodeSaved calls store', () async {
-      when(store.getRevocationCodeSavedFlag()).thenAnswer((_) async => true);
+  test('should call the store on getRevocationCodeSaved', () async {
+    when(store.getRevocationCodeSavedFlag()).thenAnswer((_) async => true);
 
-      final result = await repository.getRevocationCodeSaved();
+    final result = await repository.getRevocationCodeSaved();
 
-      expect(result, true);
-      verify(store.getRevocationCodeSavedFlag()).called(1);
-    });
+    expect(result, true);
+    verify(store.getRevocationCodeSavedFlag()).called(1);
+  });
 
-    test('setRevocationCodeSaved calls store', () async {
-      when(store.setRevocationCodeSavedFlag(saved: true)).thenAnswer((_) async {});
+  test('should call the store on setRevocationCodeSaved', () async {
+    when(store.setRevocationCodeSavedFlag(saved: true)).thenAnswer((_) async {});
 
-      await repository.setRevocationCodeSaved(saved: true);
+    await repository.setRevocationCodeSaved(saved: true);
 
-      verify(store.setRevocationCodeSavedFlag(saved: true)).called(1);
-    });
+    verify(store.setRevocationCodeSavedFlag(saved: true)).called(1);
+  });
 
-    test('getRegistrationRevocationCode calls core', () async {
-      const code = '123456';
-      when(core.getRegistrationRevocationCode()).thenAnswer((_) async => code);
+  test('should call core on getRegistrationRevocationCode', () async {
+    const code = '123456';
+    when(core.getRegistrationRevocationCode()).thenAnswer((_) async => code);
 
-      final result = await repository.getRegistrationRevocationCode();
+    final result = await repository.getRegistrationRevocationCode();
 
-      expect(result, code);
-      verify(core.getRegistrationRevocationCode()).called(1);
-    });
+    expect(result, code);
+    verify(core.getRegistrationRevocationCode()).called(1);
+  });
 
-    test('getRevocationCode calls core and returns code on success', () async {
-      const pin = '1234';
-      const code = '654321';
-      when(core.getRevocationCode(pin)).thenAnswer((_) async => const RevocationCodeResult.ok(revocationCode: code));
+  test('should call core and return the code on success on getRevocationCode', () async {
+    const pin = '1234';
+    const code = '654321';
+    when(core.getRevocationCode(pin)).thenAnswer((_) async => const RevocationCodeResult.ok(revocationCode: code));
 
-      final result = await repository.getRevocationCode(pin);
+    final result = await repository.getRevocationCode(pin);
 
-      expect(result, code);
-      verify(core.getRevocationCode(pin)).called(1);
-    });
+    expect(result, code);
+    verify(core.getRevocationCode(pin)).called(1);
+  });
 
-    test('getRevocationCode calls core and throws on error', () async {
-      const pin = '1234';
-      const error = WalletInstructionError.incorrectPin(attemptsLeftInRound: 2, isFinalRound: false);
-      when(
-        core.getRevocationCode(pin),
-      ).thenAnswer((_) async => const RevocationCodeResult.instructionError(error: error));
+  test('should call core and throw on error on getRevocationCode', () async {
+    const pin = '1234';
+    const error = WalletInstructionError.incorrectPin(attemptsLeftInRound: 2, isFinalRound: false);
+    when(
+      core.getRevocationCode(pin),
+    ).thenAnswer((_) async => const RevocationCodeResult.instructionError(error: error));
 
-      expect(() => repository.getRevocationCode(pin), throwsA(error));
-      verify(core.getRevocationCode(pin)).called(1);
-    });
+    expect(() => repository.getRevocationCode(pin), throwsA(error));
+    verify(core.getRevocationCode(pin)).called(1);
   });
 }

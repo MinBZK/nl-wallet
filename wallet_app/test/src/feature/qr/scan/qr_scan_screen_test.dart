@@ -32,17 +32,17 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('ltc7 ltc16 ltc19 QrScanInitial', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
           QrScanInitial(),
         ),
       );
-      await screenMatchesGolden('qr_scan_initial');
+      await screenMatchesGolden('qr_scan_initial.light');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanFailure', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanFailure light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -50,20 +50,21 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('qr_scan_failure');
+
+      await screenMatchesGolden('qr_scan_failure.light');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
           const QrScanNoPermission(permanentlyDenied: true),
         ),
       );
-      await screenMatchesGolden('qr_scan_no_permission');
+      await screenMatchesGolden('qr_scan_no_permission.light');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission Dark', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -74,7 +75,7 @@ void main() {
       await screenMatchesGolden('qr_scan_no_permission.dark');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission Landscape', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanNoPermission light - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -82,20 +83,20 @@ void main() {
         ),
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('qr_scan_no_permission.landscape');
+      await screenMatchesGolden('qr_scan_no_permission.light.landscape');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanScanning', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanScanning light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
           QrScanScanning(),
         ),
       );
-      await screenMatchesGolden('qr_scan_scanning');
+      await screenMatchesGolden('qr_scan_scanning.light');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanSuccess', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -103,10 +104,10 @@ void main() {
         ),
         providers: [RepositoryProvider<NavigationService>(create: (c) => MockNavigationService())],
       );
-      await screenMatchesGolden('qr_scan_success');
+      await screenMatchesGolden('qr_scan_success.light');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanScanning Dark', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanScanning dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -118,19 +119,19 @@ void main() {
       await screenMatchesGolden('qr_scan_success.dark');
     });
 
-    testGoldens('ltc7 ltc16 ltc19 QrScanLoading', (tester) async {
+    testGoldens('ltc7 ltc16 ltc19 QrScanLoading light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
           const QrScanLoading(),
         ),
       );
-      await screenMatchesGolden('qr_scan_loading');
+      await screenMatchesGolden('qr_scan_loading.light');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc7 ltc16 ltc19 back button is visible', (tester) async {
+    testWidgets('ltc7 ltc16 ltc19 should show the back button', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen().withState<QrScanBloc, QrScanState>(
           MockQrScanBloc(),
@@ -139,10 +140,11 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc7 ltc16 ltc19 no permission state shows a single back button', (
+    testWidgets('ltc7 ltc16 ltc19 should show a single back button in the no permission state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -153,11 +155,12 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(BottomBackButton), findsNothing);
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc7 ltc16 ltc19 navigation is delegated to navigation service', (tester) async {
+    testWidgets('ltc7 ltc16 ltc19 should delegate navigation to the navigation service', (tester) async {
       final NavigationService mockNavigationService = MockNavigationService();
       await tester.pumpWidgetWithAppWrapper(
         const QrScanScreen()

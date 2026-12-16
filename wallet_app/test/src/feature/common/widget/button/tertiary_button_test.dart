@@ -6,7 +6,7 @@ import '../../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('button text is visible', (tester) async {
+    testWidgets('should show the button text', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TertiaryButton(
           text: Text('Button'),
@@ -14,10 +14,11 @@ void main() {
       );
 
       final textFinder = find.text('Button');
+
       expect(textFinder, findsOneWidget);
     });
 
-    testWidgets('default icon is visible', (tester) async {
+    testWidgets('should show the default icon', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TertiaryButton(
           text: Text('Button'),
@@ -25,10 +26,11 @@ void main() {
       );
 
       final iconFinder = find.byIcon(Icons.arrow_forward_outlined);
+
       expect(iconFinder, findsOneWidget);
     });
 
-    testWidgets('default icon is invisible when icon is set to null', (tester) async {
+    testWidgets('should hide the default icon when icon is set to null', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TertiaryButton(
           text: Text('Button'),
@@ -37,10 +39,11 @@ void main() {
       );
 
       final iconFinder = find.byIcon(Icons.arrow_forward_outlined);
+
       expect(iconFinder, findsNothing);
     });
 
-    testWidgets('custom icon is visible', (tester) async {
+    testWidgets('should show the custom icon', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TertiaryButton(
           text: Text('Button'),
@@ -49,10 +52,11 @@ void main() {
       );
 
       final iconFinder = find.byType(FlutterLogo);
+
       expect(iconFinder, findsOneWidget);
     });
 
-    testWidgets('onPressed callback is triggered when clicked', (tester) async {
+    testWidgets('should trigger the onPressed callback when clicked', (tester) async {
       bool isPressed = false;
       await tester.pumpWidgetWithAppWrapper(
         TertiaryButton(
@@ -63,6 +67,7 @@ void main() {
 
       final textFinder = find.text('Button');
       await tester.tap(textFinder);
+
       expect(isPressed, isTrue, reason: 'button callback not triggered');
     });
   });

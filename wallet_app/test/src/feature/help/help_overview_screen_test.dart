@@ -33,7 +33,7 @@ Future<void> _pumpOverview(
 
 void main() {
   group('widgets', () {
-    testWidgets('renders a MenuItem for every loaded category with title and subtitle', (tester) async {
+    testWidgets('should render a MenuItem for every loaded category with title and subtitle', (tester) async {
       await _pumpOverview(tester, _loadedState);
 
       for (final category in WalletMockData.helpCategories) {
@@ -42,7 +42,7 @@ void main() {
       }
     });
 
-    testWidgets('always renders the tour and contact entries alongside categories', (tester) async {
+    testWidgets('should always render the tour and contact entries alongside categories', (tester) async {
       await _pumpOverview(tester, _loadedState);
       final l10n = await TestUtils.englishLocalizations;
 
@@ -50,7 +50,7 @@ void main() {
       expect(find.text(l10n.contactScreenTitle), findsOneWidget);
     });
 
-    testWidgets('shows only the centered loading indicator while the bloc is loading', (tester) async {
+    testWidgets('should show only the centered loading indicator while the bloc is loading', (tester) async {
       await _pumpOverview(tester, const HelpOverviewLoadInProgress());
 
       expect(find.byType(CenteredLoadingIndicator), findsOneWidget);
@@ -60,7 +60,7 @@ void main() {
       expect(find.text(l10n.contactScreenTitle), findsNothing);
     });
 
-    testWidgets('renders an ErrorPage on load failure', (tester) async {
+    testWidgets('should render an ErrorPage on load failure', (tester) async {
       await _pumpOverview(
         tester,
         const HelpOverviewLoadFailure(GenericError('yaml missing', sourceError: 'yaml missing')),
@@ -73,7 +73,7 @@ void main() {
       }
     });
 
-    testWidgets('tapping a category pushes helpCategoryRoute', (tester) async {
+    testWidgets('should push helpCategoryRoute when tapping a category', (tester) async {
       await _pumpOverview(tester, _loadedState);
 
       await tester.tap(find.text(WalletMockData.helpCategories.first.title));
@@ -82,7 +82,7 @@ void main() {
       expect(find.text(WalletRoutes.helpCategoryRoute), findsOneWidget);
     });
 
-    testWidgets('tapping the contact row pushes contactRoute', (tester) async {
+    testWidgets('should push contactRoute when tapping the contact row', (tester) async {
       await _pumpOverview(tester, _loadedState);
       final l10n = await TestUtils.englishLocalizations;
 
@@ -92,7 +92,7 @@ void main() {
       expect(find.text(WalletRoutes.contactRoute), findsOneWidget);
     });
 
-    testWidgets('tapping the tour row pushes tourOverviewRoute', (tester) async {
+    testWidgets('should push tourOverviewRoute when tapping the tour row', (tester) async {
       await _pumpOverview(tester, _loadedState);
       final l10n = await TestUtils.englishLocalizations;
 
@@ -102,7 +102,7 @@ void main() {
       expect(find.text(WalletRoutes.tourOverviewRoute), findsOneWidget);
     });
 
-    testWidgets('renders one MenuItem per category plus tour and contact', (tester) async {
+    testWidgets('should render one MenuItem per category plus tour and contact', (tester) async {
       await _pumpOverview(tester, _loadedState);
 
       expect(find.byType(MenuItem), findsNWidgets(WalletMockData.helpCategories.length + 2));

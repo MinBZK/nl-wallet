@@ -31,7 +31,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'Card with simple rendering is rendered as expected',
+      'Card with simple rendering is rendered as expected light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           surfaceSize: const Size(328, 198),
@@ -41,12 +41,12 @@ void main() {
             },
           ),
         );
-        await screenMatchesGolden('wallet_card_item/simple_rendering');
+        await screenMatchesGolden('wallet_card_item/simple_rendering.light');
       },
     );
 
     testGoldens(
-      'Cards adapt based on provided brightness',
+      'Cards adapt based on provided brightness light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const Column(
@@ -72,7 +72,7 @@ void main() {
           ),
           surfaceSize: const Size(330, 406),
         );
-        await screenMatchesGolden('wallet_card_item/brightness');
+        await screenMatchesGolden('wallet_card_item/brightness.light');
       },
     );
 
@@ -80,7 +80,7 @@ void main() {
     /// the maximum length we are currently using to verify the UI
     /// and is thus the max length we currently guarantee to support.
     testGoldens(
-      'Card scales vertically with content',
+      'Card scales vertically with content light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const Column(
@@ -109,12 +109,12 @@ void main() {
           ),
           surfaceSize: const Size(330, 1584),
         );
-        await screenMatchesGolden('wallet_card_item/scaling');
+        await screenMatchesGolden('wallet_card_item/scaling.light');
       },
     );
 
     testGoldens(
-      'Subtitles are rendered when provided',
+      'Subtitles are rendered when provided light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const Column(
@@ -153,7 +153,7 @@ void main() {
           surfaceSize: const Size(330, 824),
         );
 
-        await screenMatchesGolden('wallet_card_item/content');
+        await screenMatchesGolden('wallet_card_item/content.light');
       },
     );
 
@@ -217,7 +217,7 @@ void main() {
     );
 
     testGoldens(
-      'Status scaling is rendered',
+      'Status scaling is rendered light',
       (tester) async {
         await withClock(Clock.fixed(DateTime(2025, 1, 1)), () async {
           await tester.pumpWidgetWithAppWrapper(
@@ -243,13 +243,13 @@ void main() {
             surfaceSize: const Size(330, 2200),
           );
 
-          await screenMatchesGolden('wallet_card_item/status.scaling');
+          await screenMatchesGolden('wallet_card_item/status.scaling.light');
         });
       },
     );
 
     testGoldens(
-      'Verify holograph is rendered as expected',
+      'Verify holograph is rendered as expected light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const WalletCardItem(
@@ -262,13 +262,13 @@ void main() {
           surfaceSize: const Size(328, 198),
         );
 
-        await screenMatchesGolden('wallet_card_item/holograph');
+        await screenMatchesGolden('wallet_card_item/holograph.light');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('verify title & subtitle are shown', (tester) async {
+    testWidgets('should show the title & subtitle', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         WalletCardItem(
           title: 'title',
@@ -283,7 +283,7 @@ void main() {
       expect(find.text('subtitle1'), findsOneWidget);
     });
 
-    testWidgets('verify footer is a separate, tappable button', (tester) async {
+    testWidgets('should expose the footer as a separate, tappable button', (tester) async {
       var cardPressed = false;
       var footerPressed = false;
       await tester.pumpWidgetWithAppWrapper(
@@ -296,13 +296,14 @@ void main() {
 
       // Skips the invisible copy that reserves the footer's height.
       final footer = find.text('footer').hitTestable();
+
       expect(tester.getSemantics(footer), isSemantics(label: 'footer', isButton: true));
       await tester.tap(footer);
       expect(footerPressed, isTrue);
       expect(cardPressed, isFalse);
     });
 
-    testWidgets('verify footer leaves the subtitle and status uncovered at large text sizes', (tester) async {
+    testWidgets('should leave the subtitle and status uncovered by the footer at large text sizes', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => WalletCardItem.fromWalletCard(
@@ -315,12 +316,13 @@ void main() {
       );
 
       final footerTop = tester.getRect(find.byType(TertiaryButton).hitTestable()).top;
+
       expect(tester.getRect(find.text('Subtitle')).bottom, lessThanOrEqualTo(footerTop));
       // .last skips the Opacity copy in the card content that reserves the label's height.
       expect(tester.getRect(find.byType(CardStatusInfoLabel).last).bottom, lessThanOrEqualTo(footerTop));
     });
 
-    testWidgets('verify title, subtitle are shown in shuttle card', (tester) async {
+    testWidgets('should show the title and subtitle in the shuttle card', (tester) async {
       final testCard = WalletMockData.simpleRenderingCard;
       await tester.pumpWidgetWithAppWrapper(
         WalletCardItem.buildShuttleCard(
@@ -328,6 +330,7 @@ void main() {
           testCard,
         ),
       );
+
       expect(find.text(testCard.metadata.first.name), findsOneWidget);
       expect(find.text(testCard.metadata.first.rawSummary ?? ''), findsOneWidget);
     });

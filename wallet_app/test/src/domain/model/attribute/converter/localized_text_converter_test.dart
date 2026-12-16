@@ -5,7 +5,7 @@ import 'package:wallet/src/domain/model/localized_text.dart';
 void main() {
   const LocalizedTextConverter converter = LocalizedTextConverter();
 
-  test('LocalizedText to- and fromJson', () {
+  test('should survive a json roundtrip for a LocalizedText', () {
     final LocalizedText input = {
       const Locale('en'): 'English',
       const Locale('en', 'US'): 'American',
@@ -14,6 +14,7 @@ void main() {
     };
     final json = converter.toJson(input);
     final result = converter.fromJson(json);
+
     expect(result, equals(input));
   });
 }

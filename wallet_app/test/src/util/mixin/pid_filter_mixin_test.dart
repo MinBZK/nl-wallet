@@ -31,7 +31,7 @@ void main() {
   });
 
   group('filterDuplicatePidCards', () {
-    test('returns all cards when no PID cards are present', () async {
+    test('should return all cards when no PID cards are present', () async {
       final cards = [
         WalletMockData.card.copyWith(attestationType: nonPidType),
         WalletMockData.altCard.copyWith(attestationType: nonPidType),
@@ -42,7 +42,7 @@ void main() {
       expect(result, cards);
     });
 
-    test('returns highest priority PID card and all non-PID cards', () async {
+    test('should return highest priority PID card and all non-PID cards', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.mdoc);
       final pidCard2 = WalletMockData.card.copyWith(
         attestationId: 'id2',
@@ -60,7 +60,7 @@ void main() {
       expect(result, isNot(contains(pidCard2)));
     });
 
-    test('returns only the first PID card if multiple of the same priority exist', () async {
+    test('should return only the first PID card if multiple of the same priority exist', () async {
       // This is a bit of an edge case, but firstWhereOrNull will pick the first one.
       final pidCard1a = WalletMockData.card.copyWith(
         attestationId: 'id1a',
@@ -81,7 +81,7 @@ void main() {
       expect(result, [pidCard1b]);
     });
 
-    test('does not filter if no cards match the config priority list', () async {
+    test('should not filter if no cards match the config priority list', () async {
       final unknownPidCard = WalletMockData.card.copyWith(
         attestationType: 'unknown-pid',
         format: AttestationFormat.sdJwt,
@@ -97,7 +97,7 @@ void main() {
   group('filterDuplicatePidEvents', () {
     final dateTime = DateTime(2026, 1, 1);
 
-    test('ltc23 returns all events when no PID events are present', () async {
+    test('ltc23 should return all events when no PID events are present', () async {
       final nonPidCard = WalletMockData.card.copyWith(attestationType: nonPidType);
       final events = [
         WalletEvent.issuance(
@@ -118,7 +118,7 @@ void main() {
       expect(result, events);
     });
 
-    test('ltc23 filters duplicate PID events, keeping the one with higher priority attestation', () async {
+    test('ltc23 should filter duplicate PID events, keeping the one with higher priority attestation', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.mdoc);
       final pidCard2 = WalletMockData.card.copyWith(
         attestationId: 'id2',
@@ -147,7 +147,7 @@ void main() {
       expect(result, [event1]);
     });
 
-    test('ltc23 does not filter PID events that are not matches (different actions)', () async {
+    test('ltc23 should not filter PID events that are not matches (different actions)', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.sdJwt);
       final pidCard2 = WalletMockData.card.copyWith(
         attestationId: 'id2',
@@ -175,7 +175,7 @@ void main() {
       expect(result, containsAllInOrder([event1, event2]));
     });
 
-    test('ltc23 handles mixed PID and non-PID events correctly', () async {
+    test('ltc23 should handle mixed PID and non-PID events correctly', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.mdoc);
       final pidCard2 = WalletMockData.card.copyWith(
         attestationId: 'id2',
@@ -212,7 +212,7 @@ void main() {
       expect(result, isNot(contains(pidEvent2)));
     });
 
-    test('ltc23 filters duplicate PID deletion events', () async {
+    test('ltc23 should filter duplicate PID deletion events', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.mdoc);
       final pidCard2 = WalletMockData.card.copyWith(
         attestationId: 'id2',
@@ -238,7 +238,7 @@ void main() {
       expect(result, [event1]);
     });
 
-    test('ltc23 includes non-card events like disclosure events', () async {
+    test('ltc23 should include non-card events like disclosure events', () async {
       final pidCard1 = WalletMockData.card.copyWith(attestationType: pidType1, format: AttestationFormat.sdJwt);
       final disclosureEvent = WalletMockData.disclosureEvent;
 

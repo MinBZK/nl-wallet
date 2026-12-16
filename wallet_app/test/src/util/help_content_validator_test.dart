@@ -69,16 +69,17 @@ void main() {
   setUp(() => corpus = _TempCorpus.create());
   tearDown(() => corpus.dispose());
 
-  test('baseline corpus produces zero issues', () {
+  test('should produce zero issues for the baseline corpus', () {
     final result = validateHelpContent(helpDir: corpus.path);
     expect(result.issues, isEmpty);
     expect(result.hasIssues, isFalse);
   });
 
   group('errors — missing markdown', () {
-    test('missing EN markdown produces error against help.yaml', () {
+    test('should produce an error against help.yaml when EN markdown is missing', () {
       corpus.deleteFile('en/topic_a.md');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, hasLength(1));
       final error = result.issues.single;
       expect(error.file, 'help.yaml');
@@ -86,87 +87,97 @@ void main() {
       expect(error.message, contains('en/topic_a.md'));
     });
 
-    test('missing NL markdown produces error', () {
+    test('should produce an error when NL markdown is missing', () {
       corpus.deleteFile('nl/topic_b.md');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues.single.message, contains('nl/topic_b.md'));
     });
 
-    test('missing in both locales produces two errors', () {
+    test('should produce two errors when markdown is missing in both locales', () {
       corpus
         ..deleteFile('en/topic_a.md')
         ..deleteFile('nl/topic_a.md');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, hasLength(2));
     });
   });
 
   group('errors — orphan markdown', () {
-    test('markdown file without YAML entry is flagged', () {
+    test('should flag a markdown file without YAML entry', () {
       corpus.writeFile('en/stranger.md', 'i do not belong');
       final result = validateHelpContent(helpDir: corpus.path);
       final orphan = result.issues.where((e) => e.file == 'en/stranger.md').single;
+
       expect(orphan.message, contains('orphan'));
       expect(orphan.message, contains("'stranger'"));
     });
 
-    test('orphan in NL is flagged independently of EN', () {
+    test('should flag an orphan in NL independently of EN', () {
       corpus.writeFile('nl/lost.md', 'x');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues.where((e) => e.file == 'nl/lost.md'), hasLength(1));
     });
 
-    test('non-markdown files in a locale directory are ignored', () {
+    test('should ignore non-markdown files in a locale directory', () {
       corpus.writeFile('en/notes.txt', 'not markdown');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, isEmpty);
     });
   });
 
   group('errors — broken help:// links', () {
-    test('link to unknown topicId produces error', () {
+    test('should produce an error for a link to an unknown topicId', () {
       corpus.writeFile('en/topic_a.md', '[dangling](help://does_not_exist)');
       final result = validateHelpContent(helpDir: corpus.path);
       final error = result.issues.single;
+
       expect(error.file, 'en/topic_a.md');
       expect(error.message, contains('help://does_not_exist'));
       expect(error.message, contains('unknown topicId'));
     });
 
-    test('link to a known topicId produces no error', () {
+    test('should produce no error for a link to a known topicId', () {
       corpus.writeFile('en/topic_a.md', '[topic b](help://topic_b)');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, isEmpty);
     });
 
-    test('broken link in NL is flagged independently of EN', () {
+    test('should flag a broken link in NL independently of EN', () {
       corpus.writeFile('nl/topic_b.md', '[kapot](help://unknown)');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues.single.file, 'nl/topic_b.md');
     });
 
-    test('multiple broken links in one file produce multiple errors', () {
+    test('should produce multiple errors for multiple broken links in one file', () {
       corpus.writeFile(
         'en/topic_a.md',
         '[a](help://missing_one) | [b](help://missing_two)',
       );
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, hasLength(2));
     });
 
-    test('help:// links inside a paragraph (non-reference shape) are not scanned', () {
+    test('should not scan help:// links inside a paragraph (non-reference shape)', () {
       // Inline links live inside a paragraph chunk; the mapper produces a
       // TopicParagraphBlock for it, so the validator does not walk them. This
       // documents the current behaviour — see IMPORT_STATUS notes on inline
       // links being absent from the corpus.
       corpus.writeFile('en/topic_a.md', 'prose with inline [link](help://unknown) inside');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.issues, isEmpty);
     });
   });
 
   group('errors — translations', () {
-    test('missing translations block is a single error', () {
+    test('should report a single error when the translations block is missing', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -188,7 +199,7 @@ structure:
       }
     });
 
-    test('missing locale block is flagged', () {
+    test('should flag a missing locale block', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -218,7 +229,7 @@ translations:
       }
     });
 
-    test('missing category translation is flagged per locale', () {
+    test('should flag a missing category translation per locale', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -251,7 +262,7 @@ translations:
       }
     });
 
-    test('category missing title is flagged even when entry exists', () {
+    test('should flag a category missing its title even when the entry exists', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -291,7 +302,7 @@ translations:
       }
     });
 
-    test('missing subcategory translation is flagged', () {
+    test('should flag a missing subcategory translation', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -324,7 +335,7 @@ translations:
       }
     });
 
-    test('blank topic translation is flagged as missing/blank', () {
+    test('should flag a blank topic translation as missing/blank', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -360,7 +371,7 @@ translations:
       }
     });
 
-    test('blank category title and subcategory are flagged as missing/blank', () {
+    test('should flag a blank category title and subcategory as missing/blank', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -400,7 +411,7 @@ translations:
       }
     });
 
-    test('missing topic translation is flagged', () {
+    test('should flag a missing topic translation', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -435,7 +446,7 @@ translations:
   });
 
   group('errors — category icons', () {
-    test('unknown icon name is flagged per category', () {
+    test('should flag an unknown icon name per category', () {
       const yaml = '''
 structure:
   - categoryId: cat1
@@ -471,7 +482,7 @@ translations:
       }
     });
 
-    test('missing icon field is flagged', () {
+    test('should flag a missing icon field', () {
       // Manually crafted YAML where the icon key is absent (not just empty).
       const yaml = '''
 structure:
@@ -506,7 +517,7 @@ translations:
       }
     });
 
-    test('each of the 8 supported icons is accepted', () {
+    test('should accept each of the 8 supported icons', () {
       // Baseline uses qr_code; swap in every supported name and assert no error.
       for (final name in const [
         'credit_card',
@@ -559,14 +570,15 @@ translations:
   });
 
   group('ValidationResult', () {
-    test('hasIssues is false on a clean corpus', () {
+    test('should have hasIssues false on a clean corpus', () {
       final result = validateHelpContent(helpDir: corpus.path);
       expect(result.hasIssues, isFalse);
     });
 
-    test('hasIssues is true when any issue present', () {
+    test('should have hasIssues true when any issue is present', () {
       corpus.writeFile('en/topic_a.md', '[x](help://unknown)');
       final result = validateHelpContent(helpDir: corpus.path);
+
       expect(result.hasIssues, isTrue);
     });
   });

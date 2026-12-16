@@ -12,7 +12,7 @@ const flashlightButtonSize = Size(250, 48);
 void main() {
   group('goldens', () {
     testGoldens(
-      'ltc7 ltc16 ltc19 light - on',
+      'ltc7 ltc16 ltc19 on light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           FlashlightButton(
@@ -21,12 +21,12 @@ void main() {
           ),
           surfaceSize: flashlightButtonSize,
         );
-        await screenMatchesGolden('flashlight_button/light.on');
+        await screenMatchesGolden('flashlight_button/on.light');
       },
     );
 
     testGoldens(
-      'ltc7 ltc16 ltc19 light - off',
+      'ltc7 ltc16 ltc19 off light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           FlashlightButton(
@@ -35,12 +35,12 @@ void main() {
           ),
           surfaceSize: flashlightButtonSize,
         );
-        await screenMatchesGolden('flashlight_button/light.off');
+        await screenMatchesGolden('flashlight_button/off.light');
       },
     );
 
     testGoldens(
-      'ltc7 ltc16 ltc19 light focused',
+      'ltc7 ltc16 ltc19 focused light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           FlashlightButton(
@@ -51,12 +51,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('flashlight_button/focused.light');
+
+        await screenMatchesGolden('flashlight_button/default.light.focused');
       },
     );
 
     testGoldens(
-      'ltc7 ltc16 ltc19 light scaled',
+      'ltc7 ltc16 ltc19 2x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           FlashlightButton(
@@ -66,12 +67,12 @@ void main() {
           surfaceSize: const Size(300, 128),
           textScaleSize: 2,
         );
-        await screenMatchesGolden('flashlight_button/scaled.light');
+        await screenMatchesGolden('flashlight_button/default.light.2x');
       },
     );
 
     testGoldens(
-      'light - visible background',
+      'visible background light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           ColoredBox(
@@ -83,7 +84,7 @@ void main() {
           ),
           surfaceSize: flashlightButtonSize,
         );
-        await screenMatchesGolden('flashlight_button/light.visible_bg');
+        await screenMatchesGolden('flashlight_button/visible_bg.light');
       },
     );
 
@@ -98,12 +99,12 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: flashlightButtonSize,
         );
-        await screenMatchesGolden('flashlight_button/dark');
+        await screenMatchesGolden('flashlight_button/default.dark');
       },
     );
 
     testGoldens(
-      'ltc7 ltc16 ltc19 dark focused',
+      'ltc7 ltc16 ltc19 focused dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           FlashlightButton(
@@ -115,13 +116,14 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('flashlight_button/focused.dark');
+
+        await screenMatchesGolden('flashlight_button/default.dark.focused');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('ltc7 ltc16 ltc19 button onPressed works', (tester) async {
+    testWidgets('ltc7 ltc16 ltc19 should handle the button onPressed', (tester) async {
       bool isPressed = false;
       await tester.pumpWidgetWithAppWrapper(
         FlashlightButton(

@@ -43,8 +43,7 @@ use oauth::errors::AuthorizationErrorCode;
 use oauth::errors::ErrorResponse;
 use oauth::errors::RemoteErrorCode;
 use oauth::issuer_identifier::IssuerIdentifier;
-use oauth::pkce::PkcePair;
-use oauth::pkce::S256PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::token::AuthorizationCode;
 use oauth::token::TokenType;
 use openid4vc::authorization_details::EntryContainer;
@@ -1017,9 +1016,11 @@ fn dpop_header_for_token_request(url: Url) -> (SigningKey, String) {
 
 /// Plant an `AuthCodeIssued` session against the given authorizing_issuer, returning the
 /// issuer-generated code and PKCE code verifier the caller can use to drive `/token`.
-async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) -> (AuthorizationCode, String) {
+async fn plant_authorized_session(
+    authorizing_issuer: &MockAuthorizingIssuer,
+) -> (AuthorizationCode, PkceS256CodeVerifier) {
     let documents = mock_issuable_documents(NonZeroUsize::MIN);
-    let pkce_pair = S256PkcePair::generate();
+    let pkce_code_verifier = PkceS256CodeVerifier::new("verifier".to_string());
 
     let code = authorizing_issuer
         .complete_authorization(
@@ -1027,7 +1028,7 @@ async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) ->
             AuthRequestValues::new(
                 MOCK_WALLET_CLIENT_ID.to_string(),
                 REDIRECT_URI.parse().unwrap(),
-                pkce_pair.code_challenge().to_string(),
+                pkce_code_verifier.to_challenge(),
                 HashSet::from([
                     "com.example.pid_dc+sd-jwt".parse().unwrap(),
                     "other_scope".parse().unwrap(),
@@ -1037,7 +1038,7 @@ async fn plant_authorized_session(authorizing_issuer: &MockAuthorizingIssuer) ->
         .await
         .unwrap();
 
-    (code, pkce_pair.into_code_verifier())
+    (code, pkce_code_verifier)
 }
 
 #[tokio::test]
@@ -1202,7 +1203,9 @@ async fn token_rejects_unknown_code_verifier() {
             client_id: Some(MOCK_WALLET_CLIENT_ID.to_string()),
             redirect_uri: Some(REDIRECT_URI.parse().unwrap()),
             scope: None,
-            code_verifier: Some("a-verifier-the-issuer-does-not-have".to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new(
+                "a-verifier-the-issuer-does-not-have".to_string(),
+            )),
         },
         authorization_details: None,
     };

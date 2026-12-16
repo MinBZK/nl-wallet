@@ -12,7 +12,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light stacked wallet cards',
+      'stacked wallet cards light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           StackedWalletCards(
@@ -23,12 +23,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('stacked_wallet_cards/light');
+        await screenMatchesGolden('stacked_wallet_cards/default.light');
       },
     );
 
     testGoldens(
-      'light stacked wallet cards with large (3x) font',
+      'stacked wallet cards 3x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           StackedWalletCards(
@@ -40,13 +40,13 @@ void main() {
           textScaleSize: 3,
           surfaceSize: const Size(300, 590),
         );
-        await screenMatchesGolden('stacked_wallet_cards/light.3x_font');
+        await screenMatchesGolden('stacked_wallet_cards/default.light.3x');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('card titles are visible', (tester) async {
+    testWidgets('should show the card titles', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         StackedWalletCards(
           cards: [
@@ -58,6 +58,7 @@ void main() {
 
       // Validate that the widget exists
       final widgetFinder = find.text(WalletMockData.card.title.testValue);
+
       expect(widgetFinder, findsNWidgets(2));
     });
   });

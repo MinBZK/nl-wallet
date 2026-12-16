@@ -6,7 +6,7 @@ import 'package:wallet/src/util/extension/string_extension.dart';
 import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  test('Verify relyingParty getter works as expected for all variants', () {
+  test('should return the relyingParty for all variants', () {
     const authRequired = StartIssuanceResult.authorizationRequired('https://example.com');
     expect(authRequired.relyingParty, isNull);
 
@@ -29,7 +29,7 @@ void main() {
     expect(missingAttributes.relyingParty, WalletMockData.organization);
   });
 
-  test('verify sessionType getter works as expected for all variants', () {
+  test('should return the sessionType for all variants', () {
     const authRequired = StartIssuanceResult.authorizationRequired('https://example.com');
     expect(authRequired.sessionType, isNull);
 

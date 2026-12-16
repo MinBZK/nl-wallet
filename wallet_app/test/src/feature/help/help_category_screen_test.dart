@@ -10,7 +10,7 @@ import '../../test_util/golden_utils.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('renders a MenuItem for every subcategory', (tester) async {
+    testWidgets('should render a MenuItem for every subcategory', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         HelpCategoryScreen(category: WalletMockData.helpGettingStartedCategory),
       );
@@ -18,10 +18,11 @@ void main() {
       for (final sub in WalletMockData.helpGettingStartedCategory.subcategories) {
         expect(find.text(sub.title), findsOneWidget);
       }
+
       expect(find.byType(MenuItem), findsNWidgets(WalletMockData.helpGettingStartedCategory.subcategories.length));
     });
 
-    testWidgets('renders the category title in app bar and hero', (tester) async {
+    testWidgets('should render the category title in app bar and hero', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         HelpCategoryScreen(category: WalletMockData.helpGettingStartedCategory),
       );
@@ -30,7 +31,7 @@ void main() {
       expect(find.text(WalletMockData.helpGettingStartedCategory.title), findsWidgets);
     });
 
-    testWidgets('tapping a subcategory pushes helpSubcategoryRoute', (tester) async {
+    testWidgets('should push helpSubcategoryRoute when tapping a subcategory', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         HelpCategoryScreen(category: WalletMockData.helpGettingStartedCategory),
       );

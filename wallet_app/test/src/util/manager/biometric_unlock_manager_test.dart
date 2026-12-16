@@ -54,23 +54,23 @@ void main() {
     );
   });
 
-  test('shouldTriggerUnlock defaults to true so that it triggers on cold app start', () async {
+  test('should default shouldTriggerUnlock to true so that it triggers on cold app start', () async {
     expect(manager.shouldTriggerUnlock, isTrue);
   });
 
-  test('when unlocking the wallet, shouldTrigger unlock should be false', () async {
+  test('should set shouldTriggerUnlock to false when unlocking the wallet', () async {
     await unlockMockWallet();
     expect(manager.shouldTriggerUnlock, isFalse);
   });
 
-  test('locking the wallet should not change shouldTriggerUnlock', () async {
+  test('should not change shouldTriggerUnlock when locking the wallet', () async {
     await unlockMockWallet();
     expect(manager.shouldTriggerUnlock, isFalse);
     await lockMockWallet();
     expect(manager.shouldTriggerUnlock, isFalse);
   });
 
-  test('backgrounding the app should result in shouldTriggerUnlock=true', () async {
+  test('should set shouldTriggerUnlock to true when backgrounding the app', () async {
     await unlockMockWallet();
     expect(manager.shouldTriggerUnlock, isFalse);
     await lockMockWallet();
@@ -79,26 +79,31 @@ void main() {
     expect(manager.shouldTriggerUnlock, isTrue);
   });
 
-  test('backgrounding the app should not result in shouldTriggerUnlock=true when biometrics are disabled', () async {
+  test('should not set shouldTriggerUnlock to true when backgrounding the app with biometrics disabled', () async {
     when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
     await unlockMockWallet();
+
     expect(manager.shouldTriggerUnlock, isFalse);
     await lockMockWallet();
     await updateMockLifecycle(AppLifecycleState.hidden);
     expect(manager.shouldTriggerUnlock, isFalse);
   });
 
-  test('backgrounding -> foregrounding the app while it is unlocked should not change shouldTriggerUnlock', () async {
-    await unlockMockWallet();
-    expect(manager.shouldTriggerUnlock, isFalse);
-    await updateMockLifecycle(AppLifecycleState.hidden);
-    await updateMockLifecycle(AppLifecycleState.resumed);
-    expect(manager.shouldTriggerUnlock, isFalse);
-  });
+  test(
+    'should not change shouldTriggerUnlock when backgrounding -> foregrounding the app while it is unlocked',
+    () async {
+      await unlockMockWallet();
+      expect(manager.shouldTriggerUnlock, isFalse);
+      await updateMockLifecycle(AppLifecycleState.hidden);
+      await updateMockLifecycle(AppLifecycleState.resumed);
+      expect(manager.shouldTriggerUnlock, isFalse);
+    },
+  );
 
-  test('backgrounding -> foregrounding the app when it is locked should change shouldTriggerUnlock', () async {
+  test('should change shouldTriggerUnlock when backgrounding -> foregrounding the app while it is locked', () async {
     await unlockMockWallet(); // Make sure shouldTriggerUnlock is set to false
     await lockMockWallet();
+
     expect(manager.shouldTriggerUnlock, isFalse);
     // Hide and resume the app while it's locked
     await updateMockLifecycle(AppLifecycleState.hidden);
@@ -106,7 +111,7 @@ void main() {
     expect(manager.shouldTriggerUnlock, isTrue);
   });
 
-  test('getAndSet behaves as expected', () async {
+  test('should behave as expected for getAndSet', () async {
     // `Update to false while it's true
     expect(manager.getAndSetShouldTriggerUnlock(updatedValue: false), isTrue);
     // Update to true, while it's false
@@ -118,7 +123,7 @@ void main() {
   });
 
   test(
-    'verify shouldTriggerUnlock is set correctly when the app is locked in resumed callback (e.g. by AutoLockObserver)',
+    'should set shouldTriggerUnlock correctly when the app is locked in resumed callback (e.g. by AutoLockObserver)',
     () async {
       await unlockMockWallet(); // Make sure shouldTriggerUnlock is set to false
       expect(manager.shouldTriggerUnlock, isFalse);

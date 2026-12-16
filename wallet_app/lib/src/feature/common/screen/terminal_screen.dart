@@ -24,6 +24,9 @@ class TerminalScreen extends StatelessWidget {
   /// The text is split into paragraphs and displayed using [ParagraphedList].
   final String description;
 
+  /// Optional bullet points, displayed directly below the [description].
+  final List<String> bulletPoints;
+
   /// The primary action button.
   ///
   /// Usually a [PrimaryButton].
@@ -47,6 +50,7 @@ class TerminalScreen extends StatelessWidget {
   const TerminalScreen({
     required this.title,
     required this.description,
+    this.bulletPoints = const [],
     required this.primaryButton,
     this.secondaryButton,
     required this.illustration,
@@ -64,6 +68,7 @@ class TerminalScreen extends StatelessWidget {
       body: TerminalPage(
         title: title,
         description: description,
+        bulletPoints: bulletPoints,
         primaryButton: primaryButton,
         secondaryButton: secondaryButton,
         illustration: PageIllustration(asset: illustration),

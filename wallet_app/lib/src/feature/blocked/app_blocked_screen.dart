@@ -99,6 +99,7 @@ class AppBlockedScreen extends StatelessWidget {
     return TerminalScreen(
       title: title,
       description: description,
+      bulletPoints: canRegisterNewAccount ? const [] : context.l10n.appBlockedScreenPermanentSteps.split('\n'),
       primaryButton: canRegisterNewAccount ? _buildCreateWalletButton(context) : _buildHelpdeskButton(context),
       secondaryButton: canRegisterNewAccount ? _buildHelpdeskButton(context) : null,
       illustration: WalletAssets.svg_blocked_final,

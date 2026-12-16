@@ -13,7 +13,7 @@ void main() {
     useCase = GetRevocationCodeSavedUseCaseImpl(revocationRepository);
   });
 
-  test('invoke returns success with saved flag', () async {
+  test('should return success with saved flag', () async {
     const saved = true;
     when(revocationRepository.getRevocationCodeSaved()).thenAnswer((_) async => saved);
 
@@ -23,7 +23,7 @@ void main() {
     verify(revocationRepository.getRevocationCodeSaved()).called(1);
   });
 
-  test('invoke returns error when repository fails', () async {
+  test('should return error when repository fails', () async {
     when(revocationRepository.getRevocationCodeSaved()).thenThrow(Exception());
 
     final result = await useCase.invoke();

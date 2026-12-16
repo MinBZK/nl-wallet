@@ -10,45 +10,43 @@ void main() {
     mapper = WalletEventStatusColorMapper();
   });
 
-  group('useErrorColor', () {
-    test('ltc22 ltc23 DeletionEvent does not use error color', () {
-      expect(mapper.useErrorColor(WalletMockData.deletionEvent), isFalse);
-    });
+  test('ltc22 ltc23 should not use error color for DeletionEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.deletionEvent), isFalse);
+  });
 
-    test('ltc22 ltc23 Successful DisclosureEvent does not use error color', () {
-      expect(mapper.useErrorColor(WalletMockData.disclosureEvent), isFalse);
-    });
+  test('ltc22 ltc23 should not use error color for a successful DisclosureEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.disclosureEvent), isFalse);
+  });
 
-    test('ltc22 ltc23 Cancelled DisclosureEvent uses error color', () {
-      expect(mapper.useErrorColor(WalletMockData.cancelledDisclosureEvent), isTrue);
-    });
+  test('ltc22 ltc23 should use error color for a cancelled DisclosureEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.cancelledDisclosureEvent), isTrue);
+  });
 
-    test('ltc22 ltc23 Failed DisclosureEvent uses error color', () {
-      expect(mapper.useErrorColor(WalletMockData.failedDisclosureEvent), isTrue);
-    });
+  test('ltc22 ltc23 should use error color for a failed DisclosureEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.failedDisclosureEvent), isTrue);
+  });
 
-    test('ltc22 ltc23 Successful IssuanceEvent does not use error color', () {
-      expect(mapper.useErrorColor(WalletMockData.issuanceEvent), isFalse);
-    });
+  test('ltc22 ltc23 should not use error color for a successful IssuanceEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.issuanceEvent), isFalse);
+  });
 
-    test('ltc22 ltc23 Renewed IssuanceEvent does not use error color', () {
-      expect(mapper.useErrorColor(WalletMockData.issuanceEventCardRenewed), isFalse);
-    });
+  test('ltc22 ltc23 should not use error color for a renewed IssuanceEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.issuanceEventCardRenewed), isFalse);
+  });
 
-    test('ltc22 ltc23 Expired IssuanceEvent uses error color', () {
-      expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusExpired), isTrue);
-    });
+  test('ltc22 ltc23 should use error color for an expired IssuanceEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusExpired), isTrue);
+  });
 
-    test('ltc22 ltc23 Revoked IssuanceEvent uses error color', () {
-      expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusRevoked), isTrue);
-    });
+  test('ltc22 ltc23 should use error color for a revoked IssuanceEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusRevoked), isTrue);
+  });
 
-    test('ltc22 ltc23 Corrupted IssuanceEvent uses error color', () {
-      expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusCorrupted), isTrue);
-    });
+  test('ltc22 ltc23 should use error color for a corrupted IssuanceEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.issuanceEventCardStatusCorrupted), isTrue);
+  });
 
-    test('ltc22 ltc23 SignEvent does not use error color', () {
-      expect(mapper.useErrorColor(WalletMockData.signEvent), isFalse);
-    });
+  test('ltc22 ltc23 should not use error color for SignEvent', () {
+    expect(mapper.useErrorColor(WalletMockData.signEvent), isFalse);
   });
 }

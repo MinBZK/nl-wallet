@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../util/extension/build_context_extension.dart';
+import '../widget/bullet_list.dart';
 import '../widget/button/confirm/confirm_buttons.dart';
 import '../widget/paragraphed_list.dart';
 import '../widget/text/title_text.dart';
@@ -20,6 +21,9 @@ class TerminalPage extends StatelessWidget {
   /// If provided, the text will be split into paragraphs and displayed
   /// below the title using [ParagraphedList].
   final String? description;
+
+  /// Optional bullet points, displayed as a [BulletList] directly below the [description].
+  final List<String> bulletPoints;
 
   /// The primary action button.
   ///
@@ -44,6 +48,7 @@ class TerminalPage extends StatelessWidget {
   const TerminalPage({
     required this.title,
     this.description,
+    this.bulletPoints = const [],
     this.primaryButton,
     this.secondaryButton,
     this.illustration,
@@ -94,6 +99,7 @@ class TerminalPage extends StatelessWidget {
                     TitleText(title),
                     const SizedBox(height: 8),
                     ParagraphedList.splitContent(description!),
+                    BulletList(items: bulletPoints),
                   ],
           ),
         ),

@@ -11,14 +11,12 @@ import 'package:wallet/src/wallet_core/error/core_error.dart';
 import '../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late PinBloc bloc;
   late CheckPinUseCase checkPinUseCase;
   late NetworkRepository networkRepository;
 
   setUp(() {
     checkPinUseCase = MockCheckPinUseCase();
     networkRepository = Mocks.create();
-    bloc = PinBloc(checkPinUseCase);
   });
 
   void triggerValidateFromCleanBloc(PinBloc bloc, Result<String?> Function() respondWith) {
@@ -33,9 +31,9 @@ void main() {
 
   group('Pin entry', () {
     blocTest<PinBloc, PinState>(
-      'PinEntryInProgress counter should increase with every pressed digit until and start validating at 6 characters',
-      build: () => bloc,
+      'should increase the PinEntryInProgress counter with every pressed digit and start validating at 6 characters',
       setUp: () => when(checkPinUseCase.invoke('333333')).thenAnswer((_) async => const Result.success(null)),
+      build: () => PinBloc(checkPinUseCase),
       act: (bloc) {
         bloc.add(const PinDigitPressed(3));
         bloc.add(const PinDigitPressed(3));
@@ -56,8 +54,8 @@ void main() {
     );
 
     blocTest<PinBloc, PinState>(
-      'PinEntryInProgress counter should decrease when backspace is pressed',
-      build: () => bloc,
+      'should decrease the PinEntryInProgress counter when backspace is pressed',
+      build: () => PinBloc(checkPinUseCase),
       act: (bloc) {
         bloc.add(const PinDigitPressed(3));
         bloc.add(const PinDigitPressed(3));
@@ -73,94 +71,92 @@ void main() {
     );
   });
 
-  group('Pin validation', () {
-    blocTest<PinBloc, PinState>(
-      'Verify that WalletInstructionResult.IncorrectPin results in PinValidateFailure with 3 leftover attempts',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => Result.error(CheckPinError(CheckPinResultIncorrect(attemptsLeftInRound: 3), sourceError: 'test')),
-      ),
-      skip: 6,
-      expect: () => [const PinValidateFailure(attemptsLeftInRound: 3, isFinalRound: false)],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that WalletInstructionResult.IncorrectPin results in PinValidateFailure with final round',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => Result.error(
-          CheckPinError(
-            CheckPinResultIncorrect(attemptsLeftInRound: 1, isFinalRound: true),
-            sourceError: 'test',
-          ),
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateFailure with 3 leftover attempts for WalletInstructionResult.IncorrectPin',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => Result.error(CheckPinError(CheckPinResultIncorrect(attemptsLeftInRound: 3), sourceError: 'test')),
+    ),
+    expect: () => [const PinValidateFailure(attemptsLeftInRound: 3, isFinalRound: false)],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateFailure with final round for WalletInstructionResult.IncorrectPin',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => Result.error(
+        CheckPinError(
+          CheckPinResultIncorrect(attemptsLeftInRound: 1, isFinalRound: true),
+          sourceError: 'test',
         ),
       ),
-      skip: 6,
-      expect: () => [const PinValidateFailure(attemptsLeftInRound: 1, isFinalRound: true)],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that WalletInstructionResult.Blocked results in PinValidateBlocked',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => Result.error(CheckPinError(CheckPinResultBlocked(), sourceError: 'test')),
+    ),
+    expect: () => [const PinValidateFailure(attemptsLeftInRound: 1, isFinalRound: true)],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateBlocked for WalletInstructionResult.Blocked',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => Result.error(CheckPinError(CheckPinResultBlocked(), sourceError: 'test')),
+    ),
+    expect: () => [const PinValidateBlocked()],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateTimeout for WalletInstructionResult.Timeout',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => Result.error(CheckPinError(CheckPinResultTimeout(timeoutMillis: 1000), sourceError: 'test')),
+    ),
+    expect: () => [isA<PinValidateTimeout>()],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateGenericError for CheckPinResultGenericError',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => const Result.error(GenericError(CoreGenericError('generic'), sourceError: 'test')),
+    ),
+    expect: () => [isA<PinValidateError>()],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateNetworkError with true as hasInternet flag for CheckPinResultServerError',
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => const Result.error(NetworkError(hasInternet: true, sourceError: 'test')),
+    ),
+    expect: () => [
+      isA<PinValidateError>().having(
+        (state) => (state.error as NetworkError).hasInternet,
+        'hasInternet should be true',
+        isTrue,
       ),
-      skip: 6,
-      expect: () => [const PinValidateBlocked()],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that WalletInstructionResult.Timeout results in PinValidateTimeout',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => Result.error(CheckPinError(CheckPinResultTimeout(timeoutMillis: 1000), sourceError: 'test')),
+    ],
+    skip: 6,
+  );
+  blocTest<PinBloc, PinState>(
+    'should result in PinValidateNetworkError with false as hasInternet flag for CheckPinResultServerError',
+    setUp: () => when(networkRepository.hasInternet()).thenAnswer((realInvocation) async => false),
+    build: () => PinBloc(checkPinUseCase),
+    act: (bloc) => triggerValidateFromCleanBloc(
+      bloc,
+      () => const Result.error(NetworkError(hasInternet: false, sourceError: 'test')),
+    ),
+    expect: () => [
+      isA<PinValidateError>().having(
+        (state) => (state.error as NetworkError).hasInternet,
+        'hasInternet should be false',
+        isFalse,
       ),
-      skip: 6,
-      expect: () => [isA<PinValidateTimeout>()],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that CheckPinResultGenericError results in PinValidateGenericError',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => const Result.error(GenericError(CoreGenericError('generic'), sourceError: 'test')),
-      ),
-      skip: 6,
-      expect: () => [isA<PinValidateError>()],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that CheckPinResultServerError results in PinValidateNetworkError with true as hasInternet flag',
-      build: () => bloc,
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => const Result.error(NetworkError(hasInternet: true, sourceError: 'test')),
-      ),
-      skip: 6,
-      expect: () => [
-        isA<PinValidateError>().having(
-          (state) => (state.error as NetworkError).hasInternet,
-          'hasInternet should be true',
-          isTrue,
-        ),
-      ],
-    );
-    blocTest<PinBloc, PinState>(
-      'Verify that CheckPinResultServerError results in PinValidateNetworkError with false as hasInternet flag',
-      build: () => bloc,
-      setUp: () => when(networkRepository.hasInternet()).thenAnswer((realInvocation) async => false),
-      act: (bloc) => triggerValidateFromCleanBloc(
-        bloc,
-        () => const Result.error(NetworkError(hasInternet: false, sourceError: 'test')),
-      ),
-      skip: 6,
-      expect: () => [
-        isA<PinValidateError>().having(
-          (state) => (state.error as NetworkError).hasInternet,
-          'hasInternet should be false',
-          isFalse,
-        ),
-      ],
-    );
-  });
+    ],
+    skip: 6,
+  );
 }

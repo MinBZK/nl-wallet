@@ -13,7 +13,7 @@ import 'pin_page_test.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('PinScreen shows the correct title for PinEntryInProgress state', (tester) async {
+    testWidgets('should show the correct title for the PinEntryInProgress state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinScreen(
           onUnlock: () {},
@@ -33,10 +33,11 @@ void main() {
 
       // Verify the title is shown
       final titleFinder = find.text(l10n.pinScreenHeader, findRichText: true);
+
       expect(titleFinder, findsOneWidget);
     });
 
-    testWidgets('PinScreen shows the server error for PinValidateNetworkError(hasInternet=true) state', (tester) async {
+    testWidgets('should show the server error for the PinValidateNetworkError(hasInternet=true) state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinScreen(
           onUnlock: () {},
@@ -56,6 +57,7 @@ void main() {
 
       // Verify the 'server error' title is shown
       final noInternetHeadlineFinder = find.text(l10n.errorScreenServerHeadline, findRichText: true);
+
       expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'try again' cta is shown
@@ -67,7 +69,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('PinScreen shows the generic error for PinValidateGenericError state', (tester) async {
+    testWidgets('should show the generic error for the PinValidateGenericError state', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinScreen(
           onUnlock: () {},
@@ -89,6 +91,7 @@ void main() {
 
       // Verify the 'something went wrong' title is shown
       final headlineFinder = find.text(l10n.errorScreenGenericHeadline, findRichText: true);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'try again' cta is shown

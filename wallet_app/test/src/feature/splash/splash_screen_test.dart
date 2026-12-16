@@ -45,7 +45,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('when NOT registered navigate to demo screen', (tester) async {
+    testWidgets('should navigate to the demo screen when NOT registered', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SplashScreen().withState<SplashBloc, SplashState>(
           MockSplashBloc(),
@@ -56,10 +56,11 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+
       expect(find.text(WalletRoutes.demoRoute), findsOneWidget);
     });
 
-    testWidgets('when registered and pid is NOT available navigate to personalization', (tester) async {
+    testWidgets('should navigate to personalization when registered and pid is NOT available', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SplashScreen().withState<SplashBloc, SplashState>(
           MockSplashBloc(),
@@ -70,10 +71,11 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+
       expect(find.text(WalletRoutes.walletPersonalizeRoute), findsOneWidget);
     });
 
-    testWidgets('when registered and pid is available navigate to home', (tester) async {
+    testWidgets('should navigate to home when registered and pid is available', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const SplashScreen().withState<SplashBloc, SplashState>(
           MockSplashBloc(),
@@ -84,10 +86,13 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+
       expect(find.text(WalletRoutes.dashboardRoute), findsOneWidget);
     });
 
-    testWidgets('when an issuance/disclosure session was left stuck navigate to recover session', (tester) async {
+    testWidgets('should navigate to recover session when an issuance/disclosure session was left stuck', (
+      tester,
+    ) async {
       await tester.pumpWidgetWithAppWrapper(
         const SplashScreen().withState<SplashBloc, SplashState>(
           MockSplashBloc(),
@@ -98,6 +103,7 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+
       expect(find.text(WalletRoutes.recoverSessionRoute), findsOneWidget);
     });
   });

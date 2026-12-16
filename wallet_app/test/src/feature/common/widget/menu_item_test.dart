@@ -15,7 +15,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'LeftIcon, Label, Subtitle - Light',
+      'LeftIcon, Label, Subtitle - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -32,7 +32,7 @@ void main() {
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle - Light - Scaled x3',
+      'LeftIcon, Label, Subtitle - 3x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -45,12 +45,12 @@ void main() {
           brightness: Brightness.light,
           textScaleSize: 3,
         );
-        await screenMatchesGolden('menu_item/icon.label.subtitle.light.scaled');
+        await screenMatchesGolden('menu_item/icon.label.subtitle.light.3x');
       },
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle, Underline - Light',
+      'LeftIcon, Label, Subtitle, Underline - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -68,7 +68,7 @@ void main() {
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle, Underline, Error - Light',
+      'LeftIcon, Label, Subtitle, Underline, Error - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -87,7 +87,7 @@ void main() {
     );
 
     testGoldens(
-      'Label, Subtitle, Underline - Light',
+      'Label, Subtitle, Underline - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -104,7 +104,7 @@ void main() {
     );
 
     testGoldens(
-      'Label - Light',
+      'Label - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -119,7 +119,7 @@ void main() {
     );
 
     testGoldens(
-      'Subtitle - Light',
+      'Subtitle - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -134,7 +134,7 @@ void main() {
     );
 
     testGoldens(
-      'Large, LeftIcon, Label, Subtitle - Light',
+      'Large, LeftIcon, Label, Subtitle - light',
       (tester) async {
         /// Note that the icon itself is not scaled, only the container. This should mainly be used for logos.
         await tester.pumpWidgetWithAppWrapper(
@@ -153,7 +153,7 @@ void main() {
     );
 
     testGoldens(
-      'LeftLogo, Label, Subtitle - Light',
+      'LeftLogo, Label, Subtitle - light',
       (tester) async {
         /// Note that the icon itself is not scaled, only the container. This should mainly be used for logos.
         await tester.pumpWidgetWithAppWrapper(
@@ -174,7 +174,7 @@ void main() {
     );
 
     testGoldens(
-      'Large, LeftLogo, Label, Subtitle - Light',
+      'Large, LeftLogo, Label, Subtitle - light',
       (tester) async {
         /// Note that the icon itself is not scaled, only the container. This should mainly be used for logos.
         await tester.pumpWidgetWithAppWrapper(
@@ -196,7 +196,7 @@ void main() {
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle - Dark',
+      'LeftIcon, Label, Subtitle - dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -213,7 +213,7 @@ void main() {
     );
 
     testGoldens(
-      'Image, Long Label, Long Subtitle, Long underline - Dark',
+      'Image, Long Label, Long Subtitle, Long underline - dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -235,7 +235,7 @@ void main() {
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle, Underline - Light - Focused',
+      'LeftIcon, Label, Subtitle, Underline - Focused light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -250,12 +250,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('menu_item/icon.label.subtitle.underline.light.focused');
       },
     );
 
     testGoldens(
-      'LeftIcon, Label, Subtitle, Underline - Dark - Focused',
+      'LeftIcon, Label, Subtitle, Underline - Focused dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           MenuItem(
@@ -270,12 +271,13 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('menu_item/icon.label.subtitle.underline.dark.focused');
       },
     );
 
     testGoldens(
-      'Multi item (verify vertical growth)',
+      'Multi item (verify vertical growth) dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           Column(

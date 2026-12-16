@@ -17,7 +17,7 @@ void main() {
   );
 
   group('hashCode', () {
-    test('hashCode matches', () {
+    test('should have a matching hashCode', () {
       const sameAsDefaultConfig = FlutterAppConfiguration(
         idleWarningTimeout: Duration(seconds: 7),
         idleLockTimeout: Duration(seconds: 10),
@@ -32,7 +32,7 @@ void main() {
       expect(defaultMockConfig.hashCode, sameAsDefaultConfig.hashCode);
     });
 
-    test('hashCode !matches', () {
+    test('should not have a matching hashCode', () {
       final otherWarning = FlutterAppConfiguration(
         idleWarningTimeout: const Duration(hours: 1337),
         idleLockTimeout: defaultMockConfig.idleLockTimeout,
@@ -93,7 +93,7 @@ void main() {
   });
 
   testWidgets(
-    'verify builder is called when a config is available',
+    'should call the builder when a config is available',
     (tester) async {
       bool called = false;
       await tester.pumpWidget(
@@ -111,7 +111,7 @@ void main() {
     },
   );
 
-  testWidgets('verify builder is called when a config is available', (tester) async {
+  testWidgets('should call the builder when a config is available', (tester) async {
     const expectedConfig = FlutterAppConfiguration(
       idleWarningTimeout: Duration(seconds: 7),
       idleLockTimeout: Duration(seconds: 8),

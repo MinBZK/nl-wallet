@@ -9,18 +9,18 @@ import '../../../../test_util/test_utils.dart';
 void main() {
   group('goldens', () {
     testGoldens(
-      'light',
+      'QrActionButton light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
           surfaceSize: const Size(240, 252),
         );
-        await screenMatchesGolden('qr_action_button/light');
+        await screenMatchesGolden('qr_action_button/default.light');
       },
     );
 
     testGoldens(
-      'light focused',
+      'focused light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
@@ -28,48 +28,49 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('qr_action_button/light.focused');
+
+        await screenMatchesGolden('qr_action_button/default.light.focused');
       },
     );
 
     testGoldens(
-      'light 2x textScaleSize',
+      'QrActionButton 2x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
           surfaceSize: const Size(240, 400),
           textScaleSize: 2,
         );
-        await screenMatchesGolden('qr_action_button/light.scaled');
+        await screenMatchesGolden('qr_action_button/default.light.2x');
       },
     );
 
     testGoldens(
-      'light 4x textScaleSize',
+      'QrActionButton 4x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
           surfaceSize: const Size(240, 872),
           textScaleSize: 4,
         );
-        await screenMatchesGolden('qr_action_button/light.4x_scaled');
+        await screenMatchesGolden('qr_action_button/default.light.4x');
       },
     );
 
     testGoldens(
-      'dark',
+      'QrActionButton dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
           surfaceSize: const Size(240, 252),
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('qr_action_button/dark');
+        await screenMatchesGolden('qr_action_button/default.dark');
       },
     );
 
     testGoldens(
-      'dark - focused',
+      'focused dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           QrActionButton(onPressed: () {}),
@@ -78,23 +79,25 @@ void main() {
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Trigger focused state
         await tester.pumpAndSettle();
-        await screenMatchesGolden('qr_action_button/dark.focused');
+
+        await screenMatchesGolden('qr_action_button/default.dark.focused');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widget is visible', (tester) async {
+    testWidgets('should show the widget', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         QrActionButton(onPressed: () {}),
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.qrActionButtonTitle), findsOneWidget);
       expect(find.text(l10n.qrActionButtonSubtitle), findsOneWidget);
     });
 
-    testWidgets('onPressed is triggered when tapped', (tester) async {
+    testWidgets('should trigger the onPressed when tapped', (tester) async {
       bool pressed = false;
       await tester.pumpWidgetWithAppWrapper(
         QrActionButton(onPressed: () => pressed = true),
@@ -102,6 +105,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       await tester.tap(find.text(l10n.qrActionButtonTitle));
+
       expect(pressed, isTrue);
     });
   });

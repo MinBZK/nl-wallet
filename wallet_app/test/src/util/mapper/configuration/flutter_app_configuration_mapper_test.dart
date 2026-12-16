@@ -27,38 +27,36 @@ void main() {
     reset(mockPidAttestationMapper);
   });
 
-  group('map', () {
-    test('maps all fields from FlutterConfiguration to FlutterAppConfiguration', () {
-      // Setup mock pid attestation mapper
-      const corePidAttestation = core.PidAttestation(format: core.Format.SdJwt, attestationType: 'urn:eudi:pid:nl:1');
-      const pidAttestation = PidAttestation(attestationType: 'urn:eudi:pid:nl:1', format: .sdJwt);
-      when(mockPidAttestationMapper.mapList([corePidAttestation])).thenReturn([pidAttestation]);
+  test('should map all fields from FlutterConfiguration to FlutterAppConfiguration', () {
+    // Setup mock pid attestation mapper
+    const corePidAttestation = core.PidAttestation(format: core.Format.SdJwt, attestationType: 'urn:eudi:pid:nl:1');
+    const pidAttestation = PidAttestation(attestationType: 'urn:eudi:pid:nl:1', format: .sdJwt);
+    when(mockPidAttestationMapper.mapList([corePidAttestation])).thenReturn([pidAttestation]);
 
-      const input = core.FlutterConfiguration(
-        inactiveLockTimeout: 300,
-        inactiveWarningTimeout: 60,
-        backgroundLockTimeout: 600,
-        staticAssetsBaseUrl: 'https://example.com/',
-        pidAttestations: [corePidAttestation],
-        maintenanceWindow: null,
-        version: '1.0.0',
-        environment: 'production',
-      );
+    const input = core.FlutterConfiguration(
+      inactiveLockTimeout: 300,
+      inactiveWarningTimeout: 60,
+      backgroundLockTimeout: 600,
+      staticAssetsBaseUrl: 'https://example.com/',
+      pidAttestations: [corePidAttestation],
+      maintenanceWindow: null,
+      version: '1.0.0',
+      environment: 'production',
+    );
 
-      const expectedOutput = FlutterAppConfiguration(
-        idleLockTimeout: Duration(seconds: 300),
-        idleWarningTimeout: Duration(seconds: 60),
-        backgroundLockTimeout: Duration(seconds: 600),
-        staticAssetsBaseUrl: 'https://example.com/',
-        pidAttestations: [pidAttestation],
-        maintenanceWindow: null,
-        version: '1.0.0',
-        environment: 'production',
-      );
+    const expectedOutput = FlutterAppConfiguration(
+      idleLockTimeout: Duration(seconds: 300),
+      idleWarningTimeout: Duration(seconds: 60),
+      backgroundLockTimeout: Duration(seconds: 600),
+      staticAssetsBaseUrl: 'https://example.com/',
+      pidAttestations: [pidAttestation],
+      maintenanceWindow: null,
+      version: '1.0.0',
+      environment: 'production',
+    );
 
-      expect(mapper.map(input), expectedOutput);
+    expect(mapper.map(input), expectedOutput);
 
-      verify(mockMaintenanceWindowMapper.map(null)).called(1);
-    });
+    verify(mockMaintenanceWindowMapper.map(null)).called(1);
   });
 }

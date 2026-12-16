@@ -7,18 +7,20 @@ import '../../../../test_util/test_utils.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('buttons uses generic back button text', (tester) async {
+    testWidgets('should use the generic back button text', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const BottomBackButton());
 
       final l10n = await TestUtils.englishLocalizations;
       final textFinder = find.text(l10n.generalBottomBackCta);
+
       expect(textFinder, findsOneWidget);
     });
 
-    testWidgets('expected back icon is visible', (tester) async {
+    testWidgets('should show the expected back icon', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const BottomBackButton());
 
       final iconFinder = find.byIcon(Icons.arrow_back);
+
       expect(iconFinder, findsOneWidget);
     });
   });

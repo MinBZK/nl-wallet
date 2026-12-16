@@ -8,7 +8,7 @@ import '../../../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('primary and secondary buttons are visible', (tester) async {
+    testWidgets('should show the primary and secondary buttons', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const VerticalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -23,11 +23,12 @@ void main() {
       // Validate that both buttons exists
       final acceptButtonFinder = find.text('A');
       final declineButtonFinder = find.text('D');
+
       expect(acceptButtonFinder, findsOneWidget);
       expect(declineButtonFinder, findsOneWidget);
     });
 
-    testWidgets('secondary button is invisible', (tester) async {
+    testWidgets('should hide the secondary button', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const VerticalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -45,6 +46,7 @@ void main() {
       final declineButtonFinder = find.text('D');
       // Validate button is invisible
       final opacity = _getOpacityThroughParent(tester, declineButtonFinder);
+
       expect(opacity, equals(0));
     });
   });

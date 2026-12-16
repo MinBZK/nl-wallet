@@ -10,11 +10,9 @@ void main() {
     formatter = CardStatusMetadataCardDetailScreenFormatter();
   });
 
-  group('show', () {
-    test('returns true for all card statuses', () {
-      for (final status in WalletMockData.cardStatusList) {
-        expect(formatter.show(status), true, reason: 'Failed for status: $status');
-      }
-    });
+  test('should return true for all card statuses', () {
+    for (final status in WalletMockData.cardStatusList) {
+      expect(formatter.show(status), true, reason: 'Failed for status: $status');
+    }
   });
 }

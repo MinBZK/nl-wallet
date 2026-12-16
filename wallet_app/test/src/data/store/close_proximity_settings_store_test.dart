@@ -6,9 +6,10 @@ import 'package:wallet/src/domain/usecase/wallet/impl/reset_wallet_usecase_impl.
 import '../../mocks/wallet_mocks.dart';
 
 void main() {
-  test('strict mode defaults on, persists changes, and resets with the wallet', () async {
+  test('should default strict mode on, persist changes, and reset with the wallet', () async {
     SharedPreferences.setMockInitialValues({});
     final store = CloseProximitySettingsStore(SharedPreferences.getInstance);
+
     expect(await store.getWrprcStrictMode(), isTrue);
     await store.setWrprcStrictMode(enabled: false);
     final restored = CloseProximitySettingsStore(SharedPreferences.getInstance);

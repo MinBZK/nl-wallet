@@ -143,13 +143,13 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
         );
       default:
         assert(!state.canGoBack, 'State indicates user can navigate back, but state not updated');
-        Fimber.w('State $state does not support back navigation');
+        Fimber.w('State ${state.runtimeType} does not support back navigation');
     }
   }
 
   Future<void> _onIssuanceOrganizationApproved(IssuanceOrganizationApproved event, Emitter<IssuanceState> emit) async {
     final state = this.state;
-    if (state is! IssuanceCheckOrganization) throw UnsupportedError('Incorrect state to $state');
+    if (state is! IssuanceCheckOrganization) throw UnsupportedError('Incorrect state to ${state.runtimeType}');
     final result = _startIssuanceResult;
     if (result == null) throw UnsupportedError('Bloc in incorrect state (no data loaded)');
     switch (result) {
@@ -164,14 +164,16 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
         );
       case StartIssuanceAuthorizationRequired():
       case StartIssuanceAuthorized():
-        final error = UnsupportedError('Can not navigate with ${result.runtimeType} result from $state state');
+        final error = UnsupportedError(
+          'Can not navigate with ${result.runtimeType} result from ${state.runtimeType} state',
+        );
         await _handleApplicationError(GenericError('Unexpected flow', sourceError: error), emit);
     }
   }
 
   void _onIssuanceIssuerApproved(IssuanceIssuerApproved event, Emitter<IssuanceState> emit) {
     final state = this.state;
-    if (state is! IssuanceConfirmIssuer) throw UnsupportedError('Incorrect state to $state');
+    if (state is! IssuanceConfirmIssuer) throw UnsupportedError('Incorrect state to ${state.runtimeType}');
     // There are no cards to show yet, they are retrieved after entering the PIN and reviewed afterwards.
     emit(IssuanceProvidePinToRetrieveCards(organization: state.organization));
   }
@@ -207,7 +209,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     Emitter<IssuanceState> emit,
   ) async {
     final state = tryCast<IssuanceProvidePinToRetrieveCards>(this.state);
-    if (state == null) throw StateError('Bloc in invalid state: ${this.state}');
+    if (state == null) throw StateError('Bloc in invalid state: ${this.state.runtimeType}');
 
     emit(IssuanceLoadInProgress(state.stepperProgress));
     await Future.delayed(Duration(seconds: Environment.mockRepositories ? 2 : 0));
@@ -221,7 +223,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
 
   Future<void> _onRetrievedCardsApproved(IssuanceRetrievedCardsApproved event, Emitter<IssuanceState> emit) async {
     final state = tryCast<IssuanceReviewRetrievedCards>(this.state);
-    if (state == null) throw StateError('Bloc in invalid state: ${this.state}');
+    if (state == null) throw StateError('Bloc in invalid state: ${this.state.runtimeType}');
 
     emit(IssuanceLoadInProgress(state.stepperProgress));
     final result = await _commitIssuedCardsUseCase.invoke();

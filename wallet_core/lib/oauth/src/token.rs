@@ -20,6 +20,7 @@ use url::Url;
 
 use crate::errors::RemoteErrorResponse;
 use crate::metadata::oauth_metadata::OidcProviderMetadata;
+use crate::pkce::PkceS256CodeVerifier;
 use crate::scope::Scope;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, From, Display)]
@@ -90,7 +91,7 @@ pub struct TokenRequest<G> {
     pub scope: Option<HashSet<Scope>>,
 
     /// The PKCE code verifier as defined in RFC 7636.
-    pub code_verifier: Option<String>,
+    pub code_verifier: Option<PkceS256CodeVerifier>,
 }
 
 /// An OAuth 2.0 Token Response as defined by
@@ -206,7 +207,7 @@ mod tests {
             client_id: None,
             redirect_uri: Some("https://example.com/callback".parse::<Url>().unwrap()),
             scope: None,
-            code_verifier: Some("test-verifier".to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new("test-verifier".to_string())),
         }
     }
 

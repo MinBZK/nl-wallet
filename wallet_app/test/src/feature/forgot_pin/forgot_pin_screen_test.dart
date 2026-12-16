@@ -27,17 +27,17 @@ void main() {
           RepositoryProvider<IsWalletInitializedWithPidUseCase>(create: (_) => mockIsWalletInitializedWithPidUseCase),
         ],
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
-    testGoldens('ltc41 forgot pin light', (tester) async {
+    testGoldens('ltc41 forgot pin - close variant light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ForgotPinScreen(useCloseButton: true),
         providers: [
           RepositoryProvider<IsWalletInitializedWithPidUseCase>(create: (_) => mockIsWalletInitializedWithPidUseCase),
         ],
       );
-      await screenMatchesGolden('light.close_variant');
+      await screenMatchesGolden('close_variant.light');
     });
 
     testGoldens('ltc41 forgot pin dark', (tester) async {
@@ -48,12 +48,12 @@ void main() {
           RepositoryProvider<IsWalletInitializedWithPidUseCase>(create: (_) => mockIsWalletInitializedWithPidUseCase),
         ],
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc41 clear wallet button can be found', (tester) async {
+    testWidgets('ltc41 should clear wallet button can be found', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ForgotPinScreen(),
         providers: [
@@ -62,40 +62,41 @@ void main() {
       );
       final l10n = await TestUtils.englishLocalizations;
       final clearWalletButton = find.text(l10n.forgotPinScreenCta, findRichText: true);
+
       expect(clearWalletButton, findsOneWidget);
     });
   });
 
   group('getArgument', () {
-    test('returns argument when valid map with useCloseButton is provided as true', () {
+    test('should return argument when valid map with useCloseButton is provided as true', () {
       const settings = RouteSettings(arguments: {'useCloseButton': true});
       final result = ForgotPinScreen.getArgument(settings);
 
       expect(result, const ForgotPinScreenArgument(useCloseButton: true));
     });
 
-    test('returns argument when valid map with useCloseButton is provided as false', () {
+    test('should return argument when valid map with useCloseButton is provided as false', () {
       const settings = RouteSettings(arguments: {'useCloseButton': false});
       final result = ForgotPinScreen.getArgument(settings);
 
       expect(result, const ForgotPinScreenArgument(useCloseButton: false));
     });
 
-    test('returns argument with useCloseButton false as default when no arguments are provided', () {
+    test('should return argument with useCloseButton false as default when no arguments are provided', () {
       const settings = RouteSettings(arguments: <String, dynamic>{});
       final result = ForgotPinScreen.getArgument(settings);
 
       expect(result, const ForgotPinScreenArgument(useCloseButton: false));
     });
 
-    test('returns ForgotPinScreenArgument(useCloseButton: false) when arguments are null', () {
+    test('should return ForgotPinScreenArgument(useCloseButton: false) when arguments are null', () {
       const settings = RouteSettings(arguments: null);
       final result = ForgotPinScreen.getArgument(settings);
 
       expect(result, const ForgotPinScreenArgument(useCloseButton: false));
     });
 
-    test('returns ForgotPinScreenArgument(useCloseButton: false) when reason is invalid', () {
+    test('should return ForgotPinScreenArgument(useCloseButton: false) when reason is invalid', () {
       const settings = RouteSettings(arguments: {'useCloseButton': '_invalid_value_'});
       final result = ForgotPinScreen.getArgument(settings);
 

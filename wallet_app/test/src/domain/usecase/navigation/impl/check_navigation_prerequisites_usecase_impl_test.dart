@@ -16,71 +16,86 @@ void main() {
     usecase = CheckNavigationPrerequisitesUseCaseImpl(mockWalletRepository);
   });
 
-  group('invoke', () {
-    test('Conditions are NOT met when walletUnlocked is required and wallet is currently locked', () async {
-      when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
-      final result = await usecase.invoke([NavigationPrerequisite.walletUnlocked]);
-      expect(result, isFalse);
-    });
+  test('should NOT meet conditions when walletUnlocked is required and wallet is currently locked', () async {
+    when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
+    final result = await usecase.invoke([NavigationPrerequisite.walletUnlocked]);
 
-    test('Conditions are met when walletUnlocked is required and wallet is currently unlocked', () async {
-      when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
-      final result = await usecase.invoke([NavigationPrerequisite.walletUnlocked]);
-      expect(result, isTrue);
-    });
+    expect(result, isFalse);
+  });
 
-    test('Conditions are NOT met when walletInitialized is required and wallet is currently not initialized', () async {
+  test('should meet conditions when walletUnlocked is required and wallet is currently unlocked', () async {
+    when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
+    final result = await usecase.invoke([NavigationPrerequisite.walletUnlocked]);
+
+    expect(result, isTrue);
+  });
+
+  test(
+    'should NOT meet conditions when walletInitialized is required and wallet is currently not initialized',
+    () async {
       when(mockWalletRepository.isRegistered()).thenAnswer((_) async => false);
       final result = await usecase.invoke([NavigationPrerequisite.walletInitialized]);
+
       expect(result, isFalse);
-    });
+    },
+  );
 
-    test('Conditions are met when walletInitialized is required and wallet is currently initialized', () async {
-      when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
-      final result = await usecase.invoke([NavigationPrerequisite.walletInitialized]);
-      expect(result, isTrue);
-    });
+  test('should meet conditions when walletInitialized is required and wallet is currently initialized', () async {
+    when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
+    final result = await usecase.invoke([NavigationPrerequisite.walletInitialized]);
 
-    test('Conditions are NOT met when pidInitialized is required and wallet does not contain pid', () async {
-      when(mockWalletRepository.containsPid()).thenAnswer((_) async => false);
-      final result = await usecase.invoke([NavigationPrerequisite.pidInitialized]);
-      expect(result, isFalse);
-    });
+    expect(result, isTrue);
+  });
 
-    test('Conditions are met when pidInitialized is required and wallet contains pid', () async {
-      when(mockWalletRepository.containsPid()).thenAnswer((_) async => true);
-      final result = await usecase.invoke([NavigationPrerequisite.pidInitialized]);
-      expect(result, isTrue);
-    });
+  test('should NOT meet conditions when pidInitialized is required and wallet does not contain pid', () async {
+    when(mockWalletRepository.containsPid()).thenAnswer((_) async => false);
+    final result = await usecase.invoke([NavigationPrerequisite.pidInitialized]);
 
-    test('Conditions are NOT met when walletInReadyState is required and wallet is NOT in ready state', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateEmpty());
-      final result = await usecase.invoke([NavigationPrerequisite.walletInReadyState]);
-      expect(result, isFalse);
-    });
+    expect(result, isFalse);
+  });
 
-    test('Conditions are met when walletInReadyState is required and wallet is in ready state', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
-      final result = await usecase.invoke([NavigationPrerequisite.walletInReadyState]);
-      expect(result, isTrue);
-    });
+  test('should meet conditions when pidInitialized is required and wallet contains pid', () async {
+    when(mockWalletRepository.containsPid()).thenAnswer((_) async => true);
+    final result = await usecase.invoke([NavigationPrerequisite.pidInitialized]);
 
-    test('Conditions are NOT met when walletInIssuanceState is required and wallet is NOT in issuance state', () async {
+    expect(result, isTrue);
+  });
+
+  test('should NOT meet conditions when walletInReadyState is required and wallet is NOT in ready state', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateEmpty());
+    final result = await usecase.invoke([NavigationPrerequisite.walletInReadyState]);
+
+    expect(result, isFalse);
+  });
+
+  test('should meet conditions when walletInReadyState is required and wallet is in ready state', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
+    final result = await usecase.invoke([NavigationPrerequisite.walletInReadyState]);
+
+    expect(result, isTrue);
+  });
+
+  test(
+    'should NOT meet conditions when walletInIssuanceState is required and wallet is NOT in issuance state',
+    () async {
       when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
       final result = await usecase.invoke([NavigationPrerequisite.walletInIssuanceState]);
+
       expect(result, isFalse);
-    });
+    },
+  );
 
-    test('Conditions are met when walletInIssuanceState is required and wallet is in issuance state', () async {
-      when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInIssuanceFlow());
-      final result = await usecase.invoke([NavigationPrerequisite.walletInIssuanceState]);
-      expect(result, isTrue);
-    });
+  test('should meet conditions when walletInIssuanceState is required and wallet is in issuance state', () async {
+    when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInIssuanceFlow());
+    final result = await usecase.invoke([NavigationPrerequisite.walletInIssuanceState]);
 
-    test('When no prerequisites are specified, the result should be true', () async {
-      when(mockWalletRepository.containsPid()).thenAnswer((_) async => true);
-      final result = await usecase.invoke([]);
-      expect(result, isTrue);
-    });
+    expect(result, isTrue);
+  });
+
+  test('should return true when no prerequisites are specified', () async {
+    when(mockWalletRepository.containsPid()).thenAnswer((_) async => true);
+    final result = await usecase.invoke([]);
+
+    expect(result, isTrue);
   });
 }

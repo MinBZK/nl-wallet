@@ -6,7 +6,7 @@ import 'package:wallet_core/core.dart';
 void main() {
   final mapper = PinValidationErrorMapper();
 
-  test('PinValidationErrorMapper maps to the expected values', () {
+  test('should map PinValidationErrorMapper to the expected values', () {
     expect(mapper.map(PinValidationResult.Ok), null);
     expect(mapper.map(PinValidationResult.TooFewUniqueDigits), PinValidationError.tooFewUniqueDigits);
     expect(mapper.map(PinValidationResult.SequentialDigits), PinValidationError.sequentialDigits);

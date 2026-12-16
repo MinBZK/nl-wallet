@@ -8,7 +8,7 @@ import '../../../test_util/test_utils.dart';
 
 void main() {
   group('TopicBlockList rendering', () {
-    testWidgets('renders heading block as a Semantics header', (tester) async {
+    testWidgets('should render heading block as a Semantics header', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TopicBlockList(blocks: [TopicHeadingBlock('What must you do?')]),
       );
@@ -24,14 +24,14 @@ void main() {
       );
     });
 
-    testWidgets('renders paragraph block via MarkdownBody', (tester) async {
+    testWidgets('should render paragraph block via MarkdownBody', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TopicBlockList(blocks: [TopicParagraphBlock('Start the demo again.')]),
       );
       expect(find.textContaining('Start the demo again.'), findsOneWidget);
     });
 
-    testWidgets('renders each bullet list item as natural text', (tester) async {
+    testWidgets('should render each bullet list item as natural text', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TopicBlockList(
           blocks: [
@@ -43,7 +43,7 @@ void main() {
       expect(find.textContaining('Open the app again.'), findsOneWidget);
     });
 
-    testWidgets('renders reference block with localized heading', (tester) async {
+    testWidgets('should render reference block with localized heading', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TopicBlockList(
           blocks: [
@@ -54,13 +54,14 @@ void main() {
         ),
       );
       final AppLocalizations l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.helpTopicScreenReferencesHeading), findsOneWidget);
       expect(find.text('Is the demo real?'), findsOneWidget);
     });
   });
 
   group('TopicBlockList reference tap', () {
-    testWidgets('invokes onReferenceTap with the target topicId', (tester) async {
+    testWidgets('should invoke onReferenceTap with the target topicId', (tester) async {
       String? tappedTopicId;
       await tester.pumpWidgetWithAppWrapper(
         TopicBlockList(
@@ -73,10 +74,11 @@ void main() {
         ),
       );
       await tester.tap(find.text('Target topic'));
+
       expect(tappedTopicId, 'target_cid');
     });
 
-    testWidgets('does not crash when onReferenceTap is null', (tester) async {
+    testWidgets('should not crash when onReferenceTap is null', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const TopicBlockList(
           blocks: [
@@ -90,7 +92,7 @@ void main() {
       // No expectation — the widget must simply stay alive.
     });
 
-    testWidgets('inline help:// link in a paragraph also invokes onReferenceTap', (tester) async {
+    testWidgets('should also invoke onReferenceTap for an inline help:// link in a paragraph', (tester) async {
       String? tappedTopicId;
       await tester.pumpWidgetWithAppWrapper(
         TopicBlockList(
@@ -101,6 +103,7 @@ void main() {
         ),
       );
       await tester.tap(find.textContaining('this topic'));
+
       expect(tappedTopicId, 'inline_target');
     });
   });

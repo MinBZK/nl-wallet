@@ -207,18 +207,18 @@ class DisclosureBloc extends Bloc<DisclosureEvent, DisclosureState> {
       case DisclosureConfirmPin():
         assert(
           startDisclosureResult is StartDisclosureReadyToDisclose,
-          'User should never reach $state when wallet was not ready to disclose',
+          'User should never reach ${state.runtimeType} when wallet was not ready to disclose',
         );
         _handleReadyToDisclose(startDisclosureResult as StartDisclosureReadyToDisclose, emit, afterBackPressed: true);
       default:
         assert(!state.canGoBack, 'State indicates user can navigate back, but state not updated');
-        Fimber.w('State $state does not support back navigation');
+        Fimber.w('State ${state.runtimeType} does not support back navigation');
     }
   }
 
   Future<void> _onUrlApproved(DisclosureUrlApproved event, emit) async {
     final startDisclosureResult = this.startDisclosureResult;
-    if (startDisclosureResult == null) throw UnsupportedError('Invalid event for state: $state');
+    if (startDisclosureResult == null) throw UnsupportedError('Invalid event for state: ${state.runtimeType}');
 
     switch (startDisclosureResult) {
       case StartDisclosureReadyToDisclose():
@@ -268,7 +268,7 @@ class DisclosureBloc extends Bloc<DisclosureEvent, DisclosureState> {
     } else {
       final error = GenericError(
         'App in incorrect state to move to approval',
-        sourceError: Exception('Invalid state: $state'),
+        sourceError: Exception('Invalid state: ${state.runtimeType}'),
       );
       _handleApplicationError(error, emit);
     }
@@ -287,7 +287,7 @@ class DisclosureBloc extends Bloc<DisclosureEvent, DisclosureState> {
       case DisclosureConfirmPin():
         return state.selectedIndices;
       default:
-        Fimber.e('Can not resolve selected indices for $state');
+        Fimber.e('Can not resolve selected indices for ${state.runtimeType}');
         return null;
     }
   }

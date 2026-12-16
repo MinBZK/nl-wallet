@@ -34,6 +34,7 @@ import 'package:wallet/src/data/service/semantics_event_service.dart';
 import 'package:wallet/src/data/source/wallet_datasource.dart';
 import 'package:wallet/src/data/store/active_locale_provider.dart';
 import 'package:wallet/src/data/store/close_proximity_settings_store.dart';
+import 'package:wallet/src/data/store/demo_settings_store.dart';
 import 'package:wallet/src/data/store/notification_settings_store.dart';
 import 'package:wallet/src/data/store/revocation_code_store.dart';
 import 'package:wallet/src/domain/app_event/app_event_listener.dart';
@@ -55,6 +56,8 @@ import 'package:wallet/src/domain/usecase/card/observe_wallet_cards_usecase.dart
 import 'package:wallet/src/domain/usecase/close_proximity/observe_close_proximity_connection_usecase.dart';
 import 'package:wallet/src/domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart';
 import 'package:wallet/src/domain/usecase/configuration/observe_configuration_expired_usecase.dart';
+import 'package:wallet/src/domain/usecase/demo/is_demo_transfer_enabled_usecase.dart';
+import 'package:wallet/src/domain/usecase/demo/set_demo_transfer_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/disclosure/accept_disclosure_usecase.dart';
 import 'package:wallet/src/domain/usecase/disclosure/start_disclosure_usecase.dart';
 import 'package:wallet/src/domain/usecase/event/get_most_recent_wallet_event_usecase.dart';
@@ -180,6 +183,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<BiometricUnlockManager>()])
 @GenerateNiceMocks([MockSpec<Bluetooth>()])
 @GenerateNiceMocks([MockSpec<CloseProximityRepository>()])
+@GenerateNiceMocks([MockSpec<DemoSettingsStore>()])
 @GenerateNiceMocks([MockSpec<FlutterLocalNotificationsPlugin>()])
 @GenerateNiceMocks([MockSpec<LocalAuthentication>()])
 @GenerateNiceMocks([MockSpec<LocalNotificationService>()])
@@ -236,6 +240,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<GetWalletStateUseCase>()])
 @GenerateNiceMocks([MockSpec<InitWalletTransferUseCase>()])
 @GenerateNiceMocks([MockSpec<IsBiometricLoginEnabledUseCase>()])
+@GenerateNiceMocks([MockSpec<IsDemoTransferEnabledUseCase>()])
 @GenerateNiceMocks([MockSpec<IssueCardsForReviewUseCase>()])
 @GenerateNiceMocks([MockSpec<IssuePidForReviewUseCase>()])
 @GenerateNiceMocks([MockSpec<IsWalletInitializedUseCase>()])
@@ -266,6 +271,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<RequestPermissionUseCase>()])
 @GenerateNiceMocks([MockSpec<ResetWalletUseCase>()])
 @GenerateNiceMocks([MockSpec<SetBiometricsUseCase>()])
+@GenerateNiceMocks([MockSpec<SetDemoTransferEnabledUseCase>()])
 @GenerateNiceMocks([MockSpec<SetDirectOsNotificationCallbackUsecase>()])
 @GenerateNiceMocks([MockSpec<SetPushNotificationsSettingUseCase>()])
 @GenerateNiceMocks([MockSpec<SetRevocationCodeSavedUseCase>()])
@@ -396,6 +402,7 @@ class Mocks {
     sl.registerFactory<GetWalletStateUseCase>(MockGetWalletStateUseCase.new);
     sl.registerFactory<InitWalletTransferUseCase>(MockInitWalletTransferUseCase.new);
     sl.registerFactory<IsBiometricLoginEnabledUseCase>(MockIsBiometricLoginEnabledUseCase.new);
+    sl.registerFactory<IsDemoTransferEnabledUseCase>(MockIsDemoTransferEnabledUseCase.new);
     sl.registerFactory<IssueCardsForReviewUseCase>(MockIssueCardsForReviewUseCase.new);
     sl.registerFactory<IssuePidForReviewUseCase>(MockIssuePidForReviewUseCase.new);
     sl.registerFactory<IsWalletInitializedUseCase>(MockIsWalletInitializedUseCase.new);
@@ -425,6 +432,7 @@ class Mocks {
     sl.registerFactory<RequestPermissionUseCase>(MockRequestPermissionUseCase.new);
     sl.registerFactory<ResetWalletUseCase>(MockResetWalletUseCase.new);
     sl.registerFactory<SetBiometricsUseCase>(MockSetBiometricsUseCase.new);
+    sl.registerFactory<SetDemoTransferEnabledUseCase>(MockSetDemoTransferEnabledUseCase.new);
     sl.registerFactory<SetDirectOsNotificationCallbackUsecase>(MockSetDirectOsNotificationCallbackUsecase.new);
     sl.registerFactory<SetPushNotificationsSettingUseCase>(MockSetPushNotificationsSettingUseCase.new);
     sl.registerFactory<SetRevocationCodeSavedUseCase>(MockSetRevocationCodeSavedUseCase.new);

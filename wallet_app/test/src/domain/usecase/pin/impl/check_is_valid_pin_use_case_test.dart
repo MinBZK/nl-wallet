@@ -33,6 +33,7 @@ void main() {
     const shorPin = '123';
     when(pinRepository.validatePin(shorPin)).thenAnswer((_) => throw PinValidationError.other);
     final result = await useCase.invoke(shorPin);
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -48,6 +49,7 @@ void main() {
     const sequentialPin = '123456';
     when(pinRepository.validatePin(sequentialPin)).thenAnswer((_) => throw PinValidationError.sequentialDigits);
     final result = await useCase.invoke(sequentialPin);
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -63,6 +65,7 @@ void main() {
     const nonUniquePin = '555555';
     when(pinRepository.validatePin(nonUniquePin)).thenAnswer((_) => throw PinValidationError.tooFewUniqueDigits);
     final result = await useCase.invoke(nonUniquePin);
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -74,11 +77,12 @@ void main() {
     );
   });
 
-  test('Should return an application error if a CoreError is internally thrown', () async {
+  test('should return an application error if a CoreError is internally thrown', () async {
     final sourceError = const CoreGenericError('test');
     const sequentialPin = '123456';
     when(pinRepository.validatePin(sequentialPin)).thenAnswer((_) => throw sourceError);
     final result = await useCase.invoke(sequentialPin);
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -90,10 +94,11 @@ void main() {
     );
   });
 
-  test('Should return an PinValidationError.other error on unhandled errors', () async {
+  test('should return a PinValidationError.other error on unhandled errors', () async {
     const sequentialPin = '123456';
     when(pinRepository.validatePin(sequentialPin)).thenAnswer((_) => throw Exception('some unexpected error'));
     final result = await useCase.invoke(sequentialPin);
+
     expect(result.hasError, isTrue);
     expect(
       result.error,

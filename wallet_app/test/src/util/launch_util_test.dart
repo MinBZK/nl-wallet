@@ -23,17 +23,17 @@ void main() {
     );
   });
 
-  test('launchUrlStringCatching does not throw exception with invalid url', () async {
+  test('should not throw when launchUrlStringCatching receives an invalid url', () async {
     final result = await launchUrlStringCatching('::Not valid URI::');
     expect(result, isFalse);
   });
 
-  test('launchUrlStringCatching returns true for valid uri', () async {
+  test('should return true from launchUrlStringCatching for a valid uri', () async {
     final result = await launchUrlStringCatching('https://example.org/valid');
     expect(result, isTrue);
   });
 
-  test('launchUriCatching returns true for valid uri', () async {
+  test('should return true from launchUriCatching for a valid uri', () async {
     final result = await launchUriCatching(Uri.parse('https://example.org/valid'));
     expect(result, isTrue);
   });

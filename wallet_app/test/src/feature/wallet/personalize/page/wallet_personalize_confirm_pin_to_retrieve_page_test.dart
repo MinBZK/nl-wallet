@@ -17,7 +17,7 @@ class _MockPinBloc extends MockBloc<PinEvent, PinState> implements PinBloc {}
 
 void main() {
   group('widgets', () {
-    testWidgets('renders the correct title inside a PinPage', (tester) async {
+    testWidgets('should render the correct title inside a PinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         WalletPersonalizeConfirmPinToRetrievePage(
@@ -32,7 +32,7 @@ void main() {
       expect(find.text(l10n.walletPersonalizeConfirmPinPageTitle, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('invokes onPidRetrieved with the attributes when the pin is validated', (tester) async {
+    testWidgets('should invoke onPidRetrieved with the attributes when the pin is validated', (tester) async {
       final attributes = [WalletMockData.textDataAttribute];
       final bloc = _MockPinBloc();
       whenListen(
@@ -53,7 +53,7 @@ void main() {
       expect(retrieved, attributes);
     });
 
-    testWidgets('invokes onRetrievePidFailed when the bloc emits an error state', (tester) async {
+    testWidgets('should invoke onRetrievePidFailed when the bloc emits an error state', (tester) async {
       final bloc = _MockPinBloc();
       const error = PinValidateError(error: GenericError('error', sourceError: 'test'));
       whenListen(bloc, Stream.fromIterable([error]), initialState: const PinEntryInProgress(0));
@@ -70,7 +70,7 @@ void main() {
       expect(failedState, error);
     });
 
-    testWidgets('shows the setup failed screen when the pin is blocked during setup', (tester) async {
+    testWidgets('should show the setup failed screen when the pin is blocked during setup', (tester) async {
       final bloc = _MockPinBloc();
       whenListen(
         bloc,

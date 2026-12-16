@@ -1,4 +1,5 @@
 use derive_more::Debug;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::token::AccessToken;
 use oauth::token::AuthorizationCode;
 use oauth::token::TokenRequest;
@@ -39,7 +40,7 @@ impl VciTokenRequest {
     pub fn new_authorization_code(
         authorization_code: AuthorizationCode,
         redirect_uri: Url,
-        code_verifier: String,
+        code_verifier: PkceS256CodeVerifier,
     ) -> Self {
         Self::new_authorization_code_with_client_id(authorization_code, redirect_uri, code_verifier, None)
     }
@@ -47,7 +48,7 @@ impl VciTokenRequest {
     pub fn new_authorization_code_with_client_id(
         authorization_code: AuthorizationCode,
         redirect_uri: Url,
-        code_verifier: String,
+        code_verifier: PkceS256CodeVerifier,
         client_id: Option<String>,
     ) -> Self {
         Self {
@@ -144,6 +145,7 @@ mod tests {
     use std::time::Duration;
 
     use itertools::Itertools;
+    use oauth::pkce::PkceS256CodeVerifier;
     use serde_json::json;
     use utils::vec_nonempty;
 
@@ -164,7 +166,7 @@ mod tests {
                     client_id: Some("myclient".to_string()),
                     redirect_uri: Some("https://example.com".parse().unwrap()),
                     scope: None,
-                    code_verifier: Some("myverifier".to_string()),
+                    code_verifier: Some(PkceS256CodeVerifier::new("myverifier".to_string())),
                 },
                 authorization_details: None,
             })

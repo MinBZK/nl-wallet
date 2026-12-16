@@ -48,7 +48,7 @@ void main() {
       await screenMatchesGolden('success.dark');
     });
 
-    testGoldens('ltc23 CardHistoryLoadInProgress state', (tester) async {
+    testGoldens('ltc23 CardHistoryLoadInProgress state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -58,7 +58,7 @@ void main() {
       await screenMatchesGolden('loading.light');
     });
 
-    testGoldens('ltc23 CardHistoryInitial state', (tester) async {
+    testGoldens('ltc23 CardHistoryInitial state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -68,7 +68,7 @@ void main() {
       await screenMatchesGolden('initial.light');
     });
 
-    testGoldens('ltc23 CardHistoryLoadFailure state', (tester) async {
+    testGoldens('ltc23 CardHistoryLoadFailure state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -80,7 +80,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc23 sticky headers are shown', (tester) async {
+    testWidgets('ltc23 should show sticky headers', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -113,13 +113,14 @@ void main() {
       final stickyJanFinder = find.text('January 2023');
       final stickyDecFinder = find.text('December 2022');
       final stickyNovFinder = find.text('November 2022');
+
       expect(appBarTitleFinder, findsOneWidget);
       expect(stickyJanFinder, findsOneWidget);
       expect(stickyDecFinder, findsOneWidget);
       expect(stickyNovFinder, findsOneWidget);
     });
 
-    testWidgets('ltc23 loading is rendered as expected', (tester) async {
+    testWidgets('ltc23 should render loading as expected', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -130,7 +131,7 @@ void main() {
       expect(find.byType(CenteredLoadingIndicator), findsOneWidget);
     });
 
-    testWidgets('ltc23 error is rendered as expected, with error description and retry cta', (tester) async {
+    testWidgets('ltc23 should render the error with error description and retry cta', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -142,11 +143,12 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       final retryCtaFinder = find.text(l10n.generalRetry);
       final descriptionFinder = find.text(l10n.errorScreenGenericDescription);
+
       expect(retryCtaFinder, findsOneWidget);
       expect(descriptionFinder, findsOneWidget);
     });
 
-    testWidgets('ltc23 onRowPressed triggers navigation event', (tester) async {
+    testWidgets('ltc23 should trigger a navigation event on onRowPressed', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const CardHistoryScreen().withState<CardHistoryBloc, CardHistoryState>(
           MockCardHistoryBloc(),
@@ -163,6 +165,7 @@ void main() {
 
       // Tap the card row
       final rowFinder = find.text(WalletMockData.card.title.testValue);
+
       expect(rowFinder, findsOneWidget);
       await tester.tap(rowFinder);
       await tester.pumpAndSettle();

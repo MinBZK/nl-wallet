@@ -14,11 +14,9 @@ void main() {
     usecase = GetPidIssuanceUrlUseCaseImpl(mockRepo);
   });
 
-  group('PidIssuance Url', () {
-    test('pid issuance url should be fetched through the Repository', () async {
-      final url = await usecase.invoke();
-      verify(mockRepo.getPidIssuanceUrl());
-      expect(url.value, kMockPidIssuanceUrl);
-    });
+  test('should fetch the pid issuance url through the Repository', () async {
+    final url = await usecase.invoke();
+    verify(mockRepo.getPidIssuanceUrl());
+    expect(url.value, kMockPidIssuanceUrl);
   });
 }

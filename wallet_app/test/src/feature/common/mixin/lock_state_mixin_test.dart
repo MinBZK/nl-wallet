@@ -19,7 +19,7 @@ void main() {
   });
 
   testWidgets(
-    'verify no initial callbacks',
+    'should not trigger callbacks initially',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -29,13 +29,14 @@ void main() {
           onUnlock: () => onUnlockCallCount++,
         ).withDependency<ObserveWalletLockedUseCase>((context) => observeWalletLockedUseCase),
       );
+
       expect(onLockCallCount, 0);
       expect(onUnlockCallCount, 0);
     },
   );
 
   testWidgets(
-    'verify onLock callbacks',
+    'should trigger onLock callbacks',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -47,13 +48,14 @@ void main() {
       );
       isLockedStream.add(true);
       await tester.pumpAndSettle();
+
       expect(onLockCallCount, 1);
       expect(onUnlockCallCount, 0);
     },
   );
 
   testWidgets(
-    'verify onUnlock callback',
+    'should trigger the onUnlock callback',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -67,13 +69,14 @@ void main() {
       await tester.pumpAndSettle();
       isLockedStream.add(false);
       await tester.pumpAndSettle();
+
       expect(onLockCallCount, 1);
       expect(onUnlockCallCount, 1);
     },
   );
 
   testWidgets(
-    'verify lock & unlock can trigger multiple times',
+    'should trigger lock & unlock multiple times',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -91,13 +94,14 @@ void main() {
       await tester.pumpAndSettle();
       isLockedStream.add(false);
       await tester.pumpAndSettle();
+
       expect(onLockCallCount, 2);
       expect(onUnlockCallCount, 2);
     },
   );
 
   testWidgets(
-    'verify lock does not trigger consecutively',
+    'should not trigger lock consecutively',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -113,12 +117,13 @@ void main() {
       await tester.pumpAndSettle();
       isLockedStream.add(true);
       await tester.pumpAndSettle();
+
       expect(onLockCallCount, 1);
     },
   );
 
   testWidgets(
-    'verify unlock does not trigger consecutively',
+    'should not trigger unlock consecutively',
     (WidgetTester tester) async {
       int onLockCallCount = 0;
       int onUnlockCallCount = 0;
@@ -134,6 +139,7 @@ void main() {
       await tester.pumpAndSettle();
       isLockedStream.add(false);
       await tester.pumpAndSettle();
+
       expect(onUnlockCallCount, 1);
     },
   );

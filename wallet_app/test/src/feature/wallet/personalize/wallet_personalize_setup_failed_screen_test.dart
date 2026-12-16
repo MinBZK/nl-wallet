@@ -9,32 +9,34 @@ import '../../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc1 WalletPersonalizeSetupFailedScreen Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeSetupFailedScreen light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeSetupFailedScreen(),
       );
-      await screenMatchesGolden('wallet_personalize_setup_failed/light');
+      await screenMatchesGolden('wallet_personalize_setup_failed/default.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeSetupFailedScreen Dark', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeSetupFailedScreen dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeSetupFailedScreen(),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('wallet_personalize_setup_failed/dark');
+      await screenMatchesGolden('wallet_personalize_setup_failed/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc1 description is shown', (tester) async {
+    testWidgets('ltc1 should show the description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const WalletPersonalizeSetupFailedScreen());
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.walletPersonalizeSetupFailedScreenDescription), findsOneWidget);
     });
 
-    testWidgets('ltc1 cta is shown', (tester) async {
+    testWidgets('ltc1 should show the cta', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const WalletPersonalizeSetupFailedScreen());
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.walletPersonalizeSetupFailedScreenCta), findsOneWidget);
     });
   });

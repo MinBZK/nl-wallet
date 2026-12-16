@@ -12,7 +12,6 @@ use subtle::ConstantTimeEq;
 #[derive(Debug, Clone)]
 pub struct AdminPortalLoginAttempt {
     pub nonce: String,
-    pub code_verifier: String,
     pub created_at: DateTime<Utc>,
 }
 

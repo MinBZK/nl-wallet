@@ -18,7 +18,7 @@ void main() {
   });
 
   blocTest<RevocationCodeBloc, RevocationCodeState>(
-    'verify initial state',
+    'should have the initial state',
     build: () => RevocationCodeBloc(
       setRevocationCodeSavedUseCase,
       getRegistrationRevocationCodeUseCase,
@@ -27,26 +27,22 @@ void main() {
   );
 
   blocTest<RevocationCodeBloc, RevocationCodeState>(
-    'verify RevocationCodeLoadSuccess state when code is fetched',
-    build: () => RevocationCodeBloc(
-      setRevocationCodeSavedUseCase,
-      getRegistrationRevocationCodeUseCase,
-    ),
+    'should emit the RevocationCodeLoadSuccess state when code is fetched',
     setUp: () {
       when(getRegistrationRevocationCodeUseCase.invoke()).thenAnswer(
         (_) async => const Result.success('123456'),
       );
     },
+    build: () => RevocationCodeBloc(
+      setRevocationCodeSavedUseCase,
+      getRegistrationRevocationCodeUseCase,
+    ),
     act: (bloc) => bloc.add(const RevocationCodeLoadTriggered()),
     expect: () => [const RevocationCodeLoadSuccess('123456')],
   );
 
   blocTest<RevocationCodeBloc, RevocationCodeState>(
-    'verify RevocationCodeSaveSuccess state when continue is pressed',
-    build: () => RevocationCodeBloc(
-      setRevocationCodeSavedUseCase,
-      getRegistrationRevocationCodeUseCase,
-    ),
+    'should emit the RevocationCodeSaveSuccess state when continue is pressed',
     setUp: () {
       when(getRegistrationRevocationCodeUseCase.invoke()).thenAnswer(
         (_) async => const Result.success('123456'),
@@ -55,9 +51,13 @@ void main() {
         (_) async => const Result.success(null),
       );
     },
+    build: () => RevocationCodeBloc(
+      setRevocationCodeSavedUseCase,
+      getRegistrationRevocationCodeUseCase,
+    ),
     act: (bloc) async {
       bloc.add(const RevocationCodeLoadTriggered());
-      await Future.delayed(Duration.zero);
+      await pumpEventQueue();
       bloc.add(const RevocationCodeContinuePressed());
     },
     expect: () => [

@@ -18,16 +18,18 @@ void main() {
     setBiometricsUseCase = SetBiometricsUseCaseImpl(localAuthentication, biometricRepository);
   });
 
-  test('Verify device is checked for compatibility when enabling', () async {
+  test('should check the device for compatibility when enabling', () async {
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
     await setBiometricsUseCase.invoke(enable: true);
+
     verify(localAuthentication.canCheckBiometrics).called(1);
   });
 
-  test('Verify setting to true fails when device is not supported', () async {
+  test('should fail setting to true when the device is not supported', () async {
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => false);
 
     final result = await setBiometricsUseCase.invoke(enable: true);
+
     expect(
       result,
       isA<Error>().having(
@@ -40,15 +42,17 @@ void main() {
     verifyNever(biometricRepository.enableBiometricLogin());
   });
 
-  test('Verify setting to false succeeds even when device is not supported', () async {
+  test('should succeed setting to false even when the device is not supported', () async {
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => false);
     await setBiometricsUseCase.invoke(enable: false);
+
     verify(biometricRepository.disableBiometricLogin()).called(1);
   });
 
-  test('Verify setting to true enables biometric login without authenticating', () async {
+  test('should enable biometric login without authenticating when setting to true', () async {
     when(localAuthentication.canCheckBiometrics).thenAnswer((_) async => true);
     await setBiometricsUseCase.invoke(enable: true);
+
     verifyNever(
       localAuthentication.authenticate(
         authMessages: anyNamed('authMessages'),

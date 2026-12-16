@@ -34,9 +34,9 @@ void main() {
     );
   }
 
-  group('WalletTransferSourceConfirmPinPage', () {
+  group('widgets', () {
     testWidgets(
-      'invokes CancelWalletTransferUseCase when PinBloc emits PinValidateTimeout',
+      'should invoke CancelWalletTransferUseCase when PinBloc emits PinValidateTimeout',
       (tester) async {
         whenListen(
           pinBloc,
@@ -51,7 +51,7 @@ void main() {
     );
 
     testWidgets(
-      'invokes CancelWalletTransferUseCase when PinBloc emits PinValidateBlocked',
+      'should invoke CancelWalletTransferUseCase when PinBloc emits PinValidateBlocked',
       (tester) async {
         whenListen(
           pinBloc,

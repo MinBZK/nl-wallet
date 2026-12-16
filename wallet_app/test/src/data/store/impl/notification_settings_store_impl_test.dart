@@ -23,36 +23,42 @@ void main() {
     SharedPreferences.resetStatic();
   });
 
-  test('getShowNotificationRequestFlag should return null initially', () async {
+  test('should return null initially from getShowNotificationRequestFlag', () async {
     final result = await notificationSettingsStore.getShowNotificationRequestFlag();
     expect(result, isNull);
   });
 
-  test('setShowNotificationRequestFlag and getShowNotificationRequestFlag should work correctly', () async {
-    await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: true);
-    var result = await notificationSettingsStore.getShowNotificationRequestFlag();
-    expect(result, true);
+  test(
+    'should store and return the flag with setShowNotificationRequestFlag and getShowNotificationRequestFlag',
+    () async {
+      await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: true);
+      var result = await notificationSettingsStore.getShowNotificationRequestFlag();
 
-    await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: false);
-    result = await notificationSettingsStore.getShowNotificationRequestFlag();
-    expect(result, false);
-  });
+      expect(result, true);
 
-  test('setShowNotificationRequestFlag with null should remove the flag', () async {
+      await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: false);
+      result = await notificationSettingsStore.getShowNotificationRequestFlag();
+      expect(result, false);
+    },
+  );
+
+  test('should remove the flag on setShowNotificationRequestFlag with null', () async {
     await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: true);
     await notificationSettingsStore.setShowNotificationRequestFlag(showNotificationRequest: null);
     final result = await notificationSettingsStore.getShowNotificationRequestFlag();
+
     expect(result, isNull);
   });
 
-  test('getPushNotificationsEnabled should return false by default', () async {
+  test('should return false by default from getPushNotificationsEnabled', () async {
     final result = await notificationSettingsStore.getPushNotificationsEnabled();
     expect(result, kInitialPushNotificationsEnabledValue);
   });
 
-  test('setPushNotificationsEnabled and getPushNotificationsEnabled should work correctly', () async {
+  test('should store and return the value with setPushNotificationsEnabled and getPushNotificationsEnabled', () async {
     await notificationSettingsStore.setPushNotificationsEnabled(enabled: false);
     var result = await notificationSettingsStore.getPushNotificationsEnabled();
+
     expect(result, false);
 
     await notificationSettingsStore.setPushNotificationsEnabled(enabled: true);
@@ -60,7 +66,7 @@ void main() {
     expect(result, true);
   });
 
-  test('observePushNotificationsEnabled should emit changes', () async {
+  test('should emit changes on observePushNotificationsEnabled', () async {
     final completer = Completer<void>();
     final stream = notificationSettingsStore.observePushNotificationsEnabled();
 
@@ -78,7 +84,7 @@ void main() {
     await subscription.cancel();
   });
 
-  test('observePushNotificationsEnabled should not emit duplicates', () async {
+  test('should not emit duplicates on observePushNotificationsEnabled', () async {
     final completer = Completer<void>();
     final stream = notificationSettingsStore.observePushNotificationsEnabled();
     int emissionCount = 0;
@@ -102,6 +108,7 @@ void main() {
     ); // Set the same (initial) value again
     await notificationSettingsStore.setPushNotificationsEnabled(enabled: true);
     await completer.future;
+
     expect(emissionCount, 2); // Should only have emitted twice (initial and the change)
     await subscription.cancel();
   });

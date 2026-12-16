@@ -6,24 +6,26 @@ import '../../../../../wallet_app_test_widget.dart';
 import '../../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('ltc7 ltc16 ltc19 a button to retry getting the required permission is shown', (
+  testWidgets('ltc7 ltc16 ltc19 should show a button to retry getting the required permission', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidgetWithAppWrapper(const QrScannerNoPermission(isPermanentlyDenied: false));
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.qrScanTabGrantPermissionCta), findsOneWidget);
   });
 
-  testWidgets('ltc7 ltc16 ltc19 the page heading is shown', (WidgetTester tester) async {
+  testWidgets('ltc7 ltc16 ltc19 should show the page heading', (WidgetTester tester) async {
     await tester.pumpWidgetWithAppWrapper(const QrScannerNoPermission(isPermanentlyDenied: false));
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.qrScreenPermissionTitle), findsOneWidget);
     TestUtils.expectHeading(tester, l10n.qrScreenPermissionTitle);
   });
 
-  testWidgets('ltc7 ltc16 ltc19 the back button closes the page', (WidgetTester tester) async {
+  testWidgets('ltc7 ltc16 ltc19 should close the page with the back button', (WidgetTester tester) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidgetWithAppWrapper(const SizedBox.shrink(), navigatorKey: navigatorKey);
     navigatorKey.currentState!.push(
@@ -32,6 +34,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
     expect(find.byType(QrScannerNoPermission), findsOneWidget);
 
     final l10n = await TestUtils.englishLocalizations;

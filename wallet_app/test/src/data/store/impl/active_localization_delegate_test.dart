@@ -11,20 +11,20 @@ void main() {
     delegate = ActiveLocalizationDelegate();
   });
 
-  test('delegate should not reload', () async {
+  test('should not reload on delegate', () async {
     expect(delegate.shouldReload(ActiveLocalizationDelegate()), isFalse);
   });
 
-  test('provided locale defaults to english', () async {
+  test('should default the provided locale to english', () async {
     expect(delegate.activeLocale.languageCode, 'en');
   });
 
-  test('when notified about a different language, that language is emitted as the new activeLocale', () async {
+  test('should emit a different language as the new activeLocale when notified about it', () async {
     await delegate.load(const Locale('nl'));
     expect(delegate.activeLocale.languageCode, 'nl');
   });
 
-  test('stream provides new locales when they are loaded', () async {
+  test('should provide new locales on the stream when they are loaded', () async {
     unawaited(
       expectLater(
         delegate.observe(),

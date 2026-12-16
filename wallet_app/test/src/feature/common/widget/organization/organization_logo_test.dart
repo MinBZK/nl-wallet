@@ -12,7 +12,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'rijks logo',
+      'rijks logo light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           OrganizationLogo(
@@ -21,12 +21,12 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('organization_logo/rijks');
+        await screenMatchesGolden('organization_logo/rijks.light');
       },
     );
 
     testGoldens(
-      'landscape logo',
+      'logo light - landscape',
       (tester) async {
         const landscapeSvg = '''
           <svg width="400px" height="100px" viewBox="0 0 400 100" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -45,12 +45,13 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('organization_logo/landscape');
+
+        await screenMatchesGolden('organization_logo/default.light.landscape');
       },
     );
 
     testGoldens(
-      'portrait logo',
+      'portrait logo light',
       (tester) async {
         final amsterdamPortraitSvg = '''
           <svg id="Amsterdam" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 186.3 633.7" width="735" height="2500">
@@ -64,13 +65,14 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('organization_logo/portrait');
+
+        await screenMatchesGolden('organization_logo/portrait.light');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('image is visible', (tester) async {
+    testWidgets('should show the image', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         OrganizationLogo(
           image: const AppAssetImage(WalletAssets.logo_rijksoverheid),
@@ -80,6 +82,7 @@ void main() {
 
       // Validate that the widget exists
       final widgetFinder = find.image(const AssetImage(WalletAssets.logo_rijksoverheid));
+
       expect(widgetFinder, findsOneWidget);
     });
   });

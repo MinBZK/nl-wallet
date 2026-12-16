@@ -7,7 +7,7 @@ import '../../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('max brightness is set on init', (tester) async {
+    testWidgets('should set max brightness on init', (tester) async {
       double? selectedBrightness;
       // Mock the method channel to see if the widget actually sets the brightness
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -26,7 +26,7 @@ void main() {
       expect(selectedBrightness, 1.0);
     });
 
-    testWidgets('child is rendered', (tester) async {
+    testWidgets('should render the child', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const MaxBrightness(
           child: Text('C'),
@@ -35,6 +35,7 @@ void main() {
 
       // Validate that the widget exists
       final childFinder = find.text('C');
+
       expect(childFinder, findsOneWidget);
     });
   });

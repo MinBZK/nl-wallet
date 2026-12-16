@@ -26,6 +26,8 @@ use axum_extra::extract::cookie::Cookie;
 use axum_extra::extract::cookie::SameSite;
 use chrono::DateTime;
 use chrono::Utc;
+use cookie::CookieBuilder;
+use cookie::time::Duration;
 use http::HeaderName;
 use http_utils::reqwest::ReqwestTrustAnchor;
 use http_utils::reqwest::tls_pinned_client_builder;
@@ -65,8 +67,9 @@ use wallet_provider_service::admin_portal::wallet_lookup::WalletRevocationState;
 use crate::router_state::ProductionUserState;
 use crate::settings::AdminPortalSettings;
 
-/// The `__Host-` prefix makes browsers reject this cookie unless it is `Secure`, has `Path=/` and no `Domain`, so a
-/// sibling subdomain cannot set or overwrite it.
+/// The `__Host-Http-` prefix makes browsers reject this cookie unless it is `HttpOnly` (-http),
+/// `Secure`, has `Path=/` and no `Domain`, so a sibling subdomain cannot set or overwrite it.
+pub const LOGIN_COOKIE: &str = "__Host-Http-login";
 pub const SESSION_ID_COOKIE: &str = "__Host-Http-sid";
 
 /// Failure of a `/tasks` endpoint, mapped to the matching HTTP status code.
@@ -92,8 +95,9 @@ impl IntoResponse for TaskApiError {
             Self::Create(CreateTaskError::RecoveryCodesNotDenied(_)) => StatusCode::NOT_FOUND,
             Self::Retrieve(RetrieveTaskError::UnAuthorized)
             | Self::Create(CreateTaskError::MissingPrivilege(_) | CreateTaskError::RevokeSolutionDisabled)
-            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled)
-            | Self::Review(ReviewTaskError::MissingPrivilege(_)) => StatusCode::FORBIDDEN,
+            | Self::List(ListTasksError::MissingPrivilege(_))
+            | Self::Review(ReviewTaskError::MissingPrivilege(_))
+            | Self::Execution(ExecuteTaskError::RevokeSolutionDisabled) => StatusCode::FORBIDDEN,
             Self::Retrieve(RetrieveTaskError::NotFound(_))
             | Self::Withdraw(WithdrawTaskError::NotFound(_))
             | Self::Review(ReviewTaskError::NotFound(_))
@@ -237,16 +241,30 @@ pub fn router(state: Arc<AdminPortalState>) -> Router {
         .with_state(state)
 }
 
+/// Returns a login cookie with [code_verifier].
+///
+/// This binds the login session to the client's browser and prevents CSRF attacks.
+/// Note that Lax is needed instead of Strict to allow cross-site navigation.
+/// This is beneficial as we can separate the login cookie from the session cookie and give it a separate lifetime.
+fn login_cookie(code_verifier: String, max_age: Duration) -> Cookie<'static> {
+    host_http_cookie_builder((LOGIN_COOKIE, code_verifier))
+        .same_site(SameSite::Lax)
+        .max_age(max_age)
+        .build()
+}
+
 /// Returns a session cookie with [session_id].
+///
 /// This is also a session cookie in the sense that it has no `max_age`, so it will only expire when the browser is
 /// closed. This does not decrease the security of the system, as the session is managed conservatively server side.
 fn session_cookie(session_id: String) -> Cookie<'static> {
-    Cookie::build((SESSION_ID_COOKIE, session_id))
-        .http_only(true)
-        .secure(true)
+    host_http_cookie_builder((SESSION_ID_COOKIE, session_id))
         .same_site(SameSite::Strict)
-        .path("/")
         .into()
+}
+
+fn host_http_cookie_builder<'c>(base: impl Into<Cookie<'c>>) -> CookieBuilder<'c> {
+    Cookie::build(base).http_only(true).secure(true).path("/")
 }
 
 /// Redirects to the frontend's error page, so it can show the user a proper error message
@@ -265,7 +283,12 @@ struct LoginQuery {
 
 async fn login(State(state): State<Arc<AdminPortalState>>, Query(query): Query<LoginQuery>) -> Response {
     match state.service.authorization_url(query.login_hint.as_deref()).await {
-        Ok(auth_url) => Redirect::to(auth_url.as_str()).into_response(),
+        Ok((auth_url, pkce_code_verifier)) => {
+            let max_age =
+                Duration::seconds(i64::try_from(state.service.login_attempt_ttl().as_secs()).unwrap_or(i64::MAX));
+            let cookie_jar = CookieJar::new().add(login_cookie(pkce_code_verifier.into(), max_age));
+            (cookie_jar, Redirect::to(auth_url.as_str()).into_response()).into_response()
+        }
         Err(error) => {
             warn!("/auth/login failed: {error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -285,37 +308,42 @@ async fn callback(
     cookie_jar: CookieJar,
     Query(query): Query<CallbackQuery>,
 ) -> Response {
-    let session_id = cookie_jar
-        .get(SESSION_ID_COOKIE)
-        .map(|cookie| cookie.value().to_string());
+    let code_verifier = cookie_jar.get(LOGIN_COOKIE).map(Cookie::value);
+    let session_id = cookie_jar.get(SESSION_ID_COOKIE).map(Cookie::value);
 
-    let session_id = state
+    let callback_result = state
         .service
         .handle_callback(
-            session_id.as_deref(),
+            session_id,
             query.state.as_deref(),
+            code_verifier,
             query.code.as_deref(),
             query.error.as_deref(),
         )
-        .await
-        .inspect_err(|error| warn!("/auth/callback failed: {error}"));
+        .await;
 
-    let session_id = match session_id {
-        Ok(session_id) => session_id,
-        Err(error) => return error_redirect(&state, error.reason()),
-    };
+    // Remove cookie with __Host-Http attributes (otherwise it is not removed)
+    let cookie_jar = cookie_jar.remove(host_http_cookie_builder(LOGIN_COOKIE));
+    match callback_result {
+        Ok(session_id) => {
+            let cookie_jar = cookie_jar.add(session_cookie(session_id));
+            let entry_url = state.frontend_url("/");
 
-    let jar = CookieJar::new().add(session_cookie(session_id));
-    let entry_url = state.frontend_url("/");
-
-    (jar, Redirect::to(entry_url.as_str())).into_response()
+            (cookie_jar, Redirect::to(entry_url.as_str())).into_response()
+        }
+        Err(error) => {
+            warn!("/auth/callback failed: {error}");
+            (cookie_jar, error_redirect(&state, error.reason())).into_response()
+        }
+    }
 }
 
 async fn logout(State(state): State<Arc<AdminPortalState>>, cookie_jar: CookieJar) -> Response {
     let session_id = cookie_jar
         .get(SESSION_ID_COOKIE)
         .map(|cookie| cookie.value().to_string());
-    let cookie_jar = cookie_jar.remove(Cookie::build(SESSION_ID_COOKIE).path("/"));
+    // Remove cookie with __Host-Http attributes (otherwise it is not removed)
+    let cookie_jar = cookie_jar.remove(host_http_cookie_builder(SESSION_ID_COOKIE));
 
     if let Some(session_id) = session_id
         && let Err(error) = state.service.end_session(&session_id).await
@@ -344,6 +372,11 @@ impl From<LoggedInUser> for MeResponse {
             ..
         }: LoggedInUser,
     ) -> Self {
+        let mut privileges = privileges
+            .into_iter()
+            .map(|privilege| privilege.to_string())
+            .collect_vec();
+        privileges.sort();
         Self {
             display_name,
             privileges,
@@ -727,11 +760,27 @@ mod tests {
     use rstest::rstest;
     use utils::vec_nonempty;
     use wallet_provider_domain::model::admin_task::RevokeWalletParameters;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::PersistenceError;
     use wallet_provider_service::admin_portal::MissingPrivileges;
+    use wallet_provider_service::admin_portal::Privilege;
 
     use super::*;
+
+    #[test]
+    fn me_response_uses_unprefixed_privilege_names() {
+        let user = LoggedInUser {
+            user_id: "user-1".to_string(),
+            display_name: "User One".to_string(),
+            privileges: HashSet::from([Privilege::RevokeWallet, Privilege::ShowAllTasks]),
+        };
+
+        let response = serde_json::to_value(MeResponse::from(user)).unwrap();
+        assert_eq!(response["displayName"], "User One");
+        assert_eq!(
+            response["privileges"],
+            serde_json::json!(["revoke_wallet", "show_all_tasks"])
+        );
+    }
 
     fn storage_error() -> PersistenceError {
         PersistenceError::NoRowsUpdated
@@ -765,7 +814,7 @@ mod tests {
         let user = LoggedInUser {
             user_id: "user-1".to_string(),
             display_name: "User One".to_string(),
-            privileges: vec![],
+            privileges: HashSet::new(),
         };
         let task = AdminTask {
             id: Uuid::new_v4(),
@@ -796,7 +845,7 @@ mod tests {
         StatusCode::BAD_REQUEST
     )]
     #[case::create_missing_privilege(
-        TaskApiError::Create(CreateTaskError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        TaskApiError::Create(CreateTaskError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::create_solution_disabled(
@@ -841,7 +890,7 @@ mod tests {
         StatusCode::NOT_FOUND
     )]
     #[case::review_missing_privilege(
-        TaskApiError::Review(ReviewTaskError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        TaskApiError::Review(ReviewTaskError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::review_invalid_state(TaskApiError::Review(ReviewTaskError::InvalidState), StatusCode::CONFLICT)]
@@ -880,7 +929,7 @@ mod tests {
 
     #[rstest]
     #[case::missing_privilege(
-        WalletApiError::Check(GetWalletRevocationStateError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::RevokeWallet]))),
+        WalletApiError::Check(GetWalletRevocationStateError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::RevokeWallet]))),
         StatusCode::FORBIDDEN
     )]
     #[case::not_found(
@@ -897,7 +946,7 @@ mod tests {
 
     #[rstest]
     #[case::missing_privilege(
-        RecoveryCodeApiError::Summary(GetRecoveryCodeSummaryError::MissingPrivilege(MissingPrivileges::new(vec![TaskType::BlockUser]))),
+        RecoveryCodeApiError::Summary(GetRecoveryCodeSummaryError::MissingPrivilege(MissingPrivileges::new(vec![Privilege::BlockUser]))),
         StatusCode::FORBIDDEN
     )]
     #[case::storage(
@@ -945,6 +994,8 @@ mod tests {
 
 #[cfg(all(test, feature = "db_test", feature = "hsm_test"))]
 mod http_tests {
+    use std::collections::HashSet;
+
     use axum::body::Body;
     use axum::body::to_bytes;
     use axum::http::HeaderValue;
@@ -952,13 +1003,14 @@ mod http_tests {
     use axum::http::header;
     use chrono::TimeDelta;
     use crypto::utils::random_string;
+    use http::header::SET_COOKIE;
     use serde_json::Value;
     use serde_json::json;
     use tower::ServiceExt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::AdminPortalRepository;
+    use wallet_provider_service::admin_portal::Privilege;
 
     use super::*;
     use crate::test_support::TestState;
@@ -972,7 +1024,11 @@ mod http_tests {
     }
 
     async fn setup_state_with_valid_user() -> (TestState, CookieJar, AdminPortalUserSession) {
-        setup_state_with_user_roles(vec!["privilege_admin".to_string(), "offline_access".to_string()]).await
+        setup_state_with_user_roles(vec![
+            "privilege_show_all_tasks".to_string(),
+            "offline_access".to_string(),
+        ])
+        .await
     }
 
     /// Sets up the state with a stored session for a user with `roles`. Returns the state, a cookie jar holding the
@@ -1071,7 +1127,11 @@ mod http_tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn logout_redirects_to_error_page_for_database_errors() {
         let state = setup_state_with_database_errors().await;
-        let cookie_jar = CookieJar::new().add(Cookie::new(SESSION_ID_COOKIE, "my_session"));
+        let cookie_jar = CookieJar::new().add(session_cookie("my_session".into()));
+
+        // Build request parts with the cookie jar and get a cookie-jar with the session cookie set
+        let mut parts = request_parts(&cookie_jar);
+        let cookie_jar = CookieJar::from_request_parts(&mut parts, &state).await.unwrap();
 
         let response = logout(State(Arc::clone(&state)), cookie_jar).await;
 
@@ -1082,6 +1142,12 @@ mod http_tests {
             location
                 .query_pairs()
                 .any(|(key, value)| key == "reason" && !value.is_empty())
+        );
+
+        let set_cookie = response.headers().get(SET_COOKIE).unwrap().to_str().unwrap();
+        assert!(
+            set_cookie.starts_with("__Host-Http-sid=; HttpOnly; Secure; Path=/; Max-Age=0; Expires="),
+            "Set-Cookie: {set_cookie}"
         );
     }
 
@@ -1208,7 +1274,7 @@ mod http_tests {
 
         assert_eq!(user.user_id, "user_id");
         assert_eq!(user.display_name, "Jane Doe");
-        assert_eq!(user.privileges, vec!["admin"]);
+        assert_eq!(user.privileges, HashSet::from([Privilege::ShowAllTasks]));
 
         let response = me(AuthenticatedAdminUser(user)).await;
 
@@ -1217,7 +1283,7 @@ mod http_tests {
         let json: Value = json_body(response).await;
         assert_eq!(
             json,
-            serde_json::json!({"displayName": "Jane Doe", "privileges": ["admin"]})
+            serde_json::json!({"displayName": "Jane Doe", "privileges": ["show_all_tasks"]})
         );
     }
 
@@ -1246,7 +1312,7 @@ mod http_tests {
             CsrfProtectedAdminUser(LoggedInUser {
                 user_id: "alice".to_owned(),
                 display_name: "Alice".to_owned(),
-                privileges: vec![TaskType::RevokeWallet.to_string()],
+                privileges: HashSet::from([Privilege::RevokeWallet]),
             }),
             Json::from_bytes(&serde_json::to_vec(&body).unwrap()),
         )
@@ -1278,7 +1344,7 @@ mod http_tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
-    async fn check_wallet_with(wallet_id: &str, privileges: Vec<String>) -> Response {
+    async fn check_wallet_with(wallet_id: &str, privileges: HashSet<Privilege>) -> Response {
         let state = setup_state().await;
         check_wallet(
             State(Arc::clone(&state)),
@@ -1325,7 +1391,7 @@ mod http_tests {
     #[serial_test::serial(hsm)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn check_wallet_rejects_missing_privilege_with_forbidden() {
-        let response = check_wallet_with("wallet-1", vec![]).await;
+        let response = check_wallet_with("wallet-1", HashSet::new()).await;
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
@@ -1333,7 +1399,7 @@ mod http_tests {
     #[serial_test::serial(hsm)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn check_wallet_reports_unknown_wallet_with_not_found() {
-        let response = check_wallet_with("wallet-1", vec![TaskType::RevokeWallet.to_string()]).await;
+        let response = check_wallet_with("wallet-1", HashSet::from([Privilege::RevokeWallet])).await;
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }

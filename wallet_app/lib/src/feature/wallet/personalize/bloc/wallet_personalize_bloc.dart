@@ -11,9 +11,11 @@ import '../../../../domain/model/card/wallet_card.dart';
 import '../../../../domain/model/flow_progress.dart';
 import '../../../../domain/model/result/application_error.dart';
 import '../../../../domain/usecase/card/get_wallet_cards_usecase.dart';
+import '../../../../domain/usecase/demo/is_demo_transfer_enabled_usecase.dart';
 import '../../../../domain/usecase/pid/continue_pid_issuance_usecase.dart';
 import '../../../../domain/usecase/pid/get_pid_issuance_url_usecase.dart';
 import '../../../../domain/usecase/session/cancel_session_usecase.dart';
+import '../../../../domain/usecase/transfer/skip_wallet_transfer_usecase.dart';
 import '../../../../domain/usecase/wallet/is_wallet_initialized_with_pid_usecase.dart';
 import '../../../../util/helper/onboarding_helper.dart';
 import '../../../../wallet_core/error/core_error.dart';
@@ -27,13 +29,17 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
   final CancelSessionUseCase cancelSessionUseCase;
   final ContinuePidIssuanceUseCase continuePidIssuanceUseCase;
   final IsWalletInitializedWithPidUseCase isWalletInitializedWithPidUseCase;
+  final SkipWalletTransferUseCase skipWalletTransferUseCase;
+  final IsDemoTransferEnabledUseCase isDemoTransferEnabledUseCase;
 
   WalletPersonalizeBloc(
     this.getWalletCardsUseCase,
     this.getPidIssuanceUrlUseCase,
     this.cancelSessionUseCase,
     this.continuePidIssuanceUseCase,
-    this.isWalletInitializedWithPidUseCase, {
+    this.isWalletInitializedWithPidUseCase,
+    this.skipWalletTransferUseCase,
+    this.isDemoTransferEnabledUseCase, {
     bool continueFromDigiD = false,
   }) : super(continueFromDigiD ? const WalletPersonalizeAuthenticating() : const WalletPersonalizeInitial()) {
     on<WalletPersonalizeLoginWithDigidClicked>(_onLoginWithDigidClicked);
@@ -183,12 +189,22 @@ class WalletPersonalizeBloc extends Bloc<WalletPersonalizeEvent, WalletPersonali
     final state = this.state;
     if (state is WalletPersonalizeConfirmPin) {
       emit(WalletPersonalizeAddingCards(state.stepperProgress));
-      await _loadCardsAndEmitSuccessState(userCanTransfer: event.transferState == TransferState.available);
+      final transferAvailable = event.transferState == TransferState.available;
+
+      // Auto skip transfer if DemoSettings & state demand it
+      bool transferSkipped = false;
+      if (transferAvailable && !await _isDemoTransferEnabled()) {
+        transferSkipped = !(await skipWalletTransferUseCase.invoke()).hasError;
+      }
+      await _loadCardsAndEmitSuccessState(userCanTransfer: transferAvailable && !transferSkipped);
     } else {
       Fimber.e('Pin confirmed from unexpected screen');
       emit(WalletPersonalizeError(error: GenericError('Unexpected state', sourceError: Exception())));
     }
   }
+
+  /// Falls back to the default (disabled) when the demo setting can't be read, so the flow can continue.
+  Future<bool> _isDemoTransferEnabled() async => (await isDemoTransferEnabledUseCase.invoke()).value ?? false;
 
   Future<void> _loadCardsAndEmitSuccessState({bool userCanTransfer = false}) async {
     final result = await getWalletCardsUseCase.invoke();

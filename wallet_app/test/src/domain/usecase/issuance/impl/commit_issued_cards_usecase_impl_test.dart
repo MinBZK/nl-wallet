@@ -16,7 +16,7 @@ void main() {
     usecase = CommitIssuedCardsUseCaseImpl(repository);
   });
 
-  test('invoke calls commitIssuedCards and returns success', () async {
+  test('should call commitIssuedCards and return success', () async {
     when(repository.commitIssuedCards()).thenAnswer((_) async {});
 
     final result = await usecase.invoke();
@@ -25,7 +25,7 @@ void main() {
     expect(result.hasError, isFalse);
   });
 
-  test('invoke returns error when commitIssuedCards throws an exception', () async {
+  test('should return error when commitIssuedCards throws an exception', () async {
     final exception = Exception('Test exception');
     when(repository.commitIssuedCards()).thenThrow(exception);
 
@@ -36,7 +36,7 @@ void main() {
     expect(result.error?.sourceError, equals(exception));
   });
 
-  test('invoke handles CoreError by mapping to appropriate ApplicationError', () async {
+  test('should map a CoreError to the appropriate ApplicationError', () async {
     when(repository.commitIssuedCards()).thenThrow(const CoreExpiredSessionError('test error', canRetry: false));
 
     final result = await usecase.invoke();

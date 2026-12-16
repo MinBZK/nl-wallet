@@ -15,15 +15,13 @@ void main() {
     usecase = PerformPreNavigationActionsUseCaseImpl(mockSetupMockedWalletUseCase);
   });
 
-  group('invoke', () {
-    test('When no pre navigation actions are requested, no extra usecase is invoked', () async {
-      await usecase.invoke([]);
-      verifyZeroInteractions(mockSetupMockedWalletUseCase);
-    });
+  test('should not invoke an extra usecase when no pre navigation actions are requested', () async {
+    await usecase.invoke([]);
+    verifyZeroInteractions(mockSetupMockedWalletUseCase);
+  });
 
-    test('When the action setupMockedWallet is requested, its usecase should be invoked', () async {
-      await usecase.invoke([PreNavigationAction.setupMockedWallet]);
-      verify(mockSetupMockedWalletUseCase.invoke()).called(1);
-    });
+  test('should invoke its usecase when the action setupMockedWallet is requested', () async {
+    await usecase.invoke([PreNavigationAction.setupMockedWallet]);
+    verify(mockSetupMockedWalletUseCase.invoke()).called(1);
   });
 }

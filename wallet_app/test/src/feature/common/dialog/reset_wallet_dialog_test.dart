@@ -12,7 +12,7 @@ import '../../../test_util/golden_utils.dart';
 import '../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('ResetWalletDialog shows expected copy', (tester) async {
+  testWidgets('should show the expected copy in ResetWalletDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ResetWalletDialog(),
     );
@@ -32,14 +32,14 @@ void main() {
     expect(confirmCtaFinder, findsOneWidget);
   });
 
-  testWidgets('ResetWalletDialog exposes its title as heading', (tester) async {
+  testWidgets('should expose the title of ResetWalletDialog as heading', (tester) async {
     await tester.pumpWidgetWithAppWrapper(const ResetWalletDialog());
 
     final l10n = await TestUtils.englishLocalizations;
     TestUtils.expectHeading(tester, l10n.resetWalletDialogTitle);
   });
 
-  testWidgets('ResetWalletDialog invokes ResetWalletUseCase when confirm is pressed', (tester) async {
+  testWidgets('should invoke ResetWalletUseCase when confirm is pressed in ResetWalletDialog', (tester) async {
     final ResetWalletUseCase usecase = MockResetWalletUseCase();
     await tester.pumpWidgetWithAppWrapper(
       const ResetWalletDialog(),
@@ -50,6 +50,7 @@ void main() {
 
     final l10n = await TestUtils.englishLocalizations;
     final buttonFinder = find.text(l10n.resetWalletDialogConfirmCta.toUpperCase(), findRichText: true);
+
     expect(buttonFinder, findsOneWidget);
 
     await tester.tap(buttonFinder);
@@ -57,7 +58,7 @@ void main() {
     verify(usecase.invoke()).called(1);
   });
 
-  testWidgets('ResetWalletDialog does not invoke ResetWalletUseCase when cancel is pressed', (tester) async {
+  testWidgets('should not invoke ResetWalletUseCase when cancel is pressed in ResetWalletDialog', (tester) async {
     final ResetWalletUseCase usecase = MockResetWalletUseCase();
     await tester.pumpWidgetWithAppWrapper(
       const ResetWalletDialog(),
@@ -68,6 +69,7 @@ void main() {
 
     final l10n = await TestUtils.englishLocalizations;
     final buttonFinder = find.text(l10n.resetWalletDialogCancelCta.toUpperCase());
+
     expect(buttonFinder, findsOneWidget);
 
     await tester.tap(buttonFinder);
@@ -77,10 +79,10 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'Reset Wallet Dialog',
+      'Reset Wallet Dialog light',
       (tester) async {
         await DialogUtils.pumpDialog(tester, ResetWalletDialog.show);
-        await screenMatchesGolden('reset_dialog');
+        await screenMatchesGolden('reset_dialog.light');
       },
     );
   });

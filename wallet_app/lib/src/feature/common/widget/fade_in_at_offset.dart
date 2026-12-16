@@ -114,14 +114,18 @@ class _FadeInAtOffsetState extends State<FadeInAtOffset> with AfterLayoutMixin<F
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    // If we are not monitoring a [ScrollController] this is already handled by [ScrollOffsetProvider]
-    if (_scrollController != null) {
-      MediaQuery.of(context).orientation; // Important to monitor the orientation changes.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // This helps 'sync' the scrollOffset after an orientation change
-        if (_afterFirstLayout && context.mounted) setState(() {});
-      });
-    }
+    // Always depend on the size, so we get notified of orientation (and other size) changes. Note that this
+    // dependency has to be registered on the first call, as at that point [_scrollController] is not yet resolved.
+    MediaQuery.sizeOf(context);
+
+    // When an ancestor provides a [ScrollOffset], it owns the sync: [ScrollOffsetProvider] resets the offset
+    // after an orientation change, and we rebuild through context.watch.
+    if (context.read<ScrollOffset?>() != null) return;
+
+    // A size change can silently clamp the scroll offset during layout, so re-sync after the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_afterFirstLayout && mounted) setState(() {});
+    });
   }
 
   @override

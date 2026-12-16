@@ -5,28 +5,25 @@ import 'package:wallet/src/util/extension/string_extension.dart';
 import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  group(
-    '(de)serialization',
+  test(
+    'should (de)serialize CardDetailScreenArgument without a full card correctly',
     () {
-      test(
-        'CardDetailScreenArgument without a full card is (de)serialized correctly',
-        () {
-          final expected = CardDetailScreenArgument(cardId: '567', cardTitle: 'Persoonsgegevens'.untranslated);
-          final serialized = expected.toJson();
-          final result = CardDetailScreenArgument.fromJson(serialized);
-          expect(result, expected);
-        },
-      );
+      final expected = CardDetailScreenArgument(cardId: '567', cardTitle: 'Persoonsgegevens'.untranslated);
+      final serialized = expected.toJson();
+      final result = CardDetailScreenArgument.fromJson(serialized);
 
-      test(
-        'CardDetailScreenArgument with a full card is (de)serialized correctly',
-        () {
-          final expected = CardDetailScreenArgument.fromCard(WalletMockData.card);
-          final serialized = expected.toJson();
-          final result = CardDetailScreenArgument.fromJson(serialized);
-          expect(result, expected);
-        },
-      );
+      expect(result, expected);
+    },
+  );
+
+  test(
+    'should (de)serialize CardDetailScreenArgument with a full card correctly',
+    () {
+      final expected = CardDetailScreenArgument.fromCard(WalletMockData.card);
+      final serialized = expected.toJson();
+      final result = CardDetailScreenArgument.fromJson(serialized);
+
+      expect(result, expected);
     },
   );
 }

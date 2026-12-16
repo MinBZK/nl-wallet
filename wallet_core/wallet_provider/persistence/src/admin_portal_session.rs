@@ -32,7 +32,6 @@ where
     let model = admin_portal_login_attempt::ActiveModel {
         state: Set(state),
         nonce: Set(login_attempt.nonce),
-        code_verifier: Set(login_attempt.code_verifier),
         created_at: Set(login_attempt.created_at.into()),
     };
 
@@ -69,7 +68,6 @@ where
 
     Ok(Some(AdminPortalLoginAttempt {
         nonce: model.nonce,
-        code_verifier: model.code_verifier,
         created_at: model.created_at.into(),
     }))
 }

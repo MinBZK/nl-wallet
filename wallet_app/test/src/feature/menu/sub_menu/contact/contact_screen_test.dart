@@ -18,7 +18,7 @@ void main() {
           Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
         ],
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc26 ContactScreen dark - landscape', (tester) async {
@@ -30,10 +30,10 @@ void main() {
           Provider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
         ],
       );
-      await screenMatchesGolden('dark.landscape');
+      await screenMatchesGolden('default.dark.landscape');
     });
   });
-  testWidgets('ContactScreen exposes the call us title as heading', (tester) async {
+  testWidgets('should expose the call us title of ContactScreen as heading', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ContactScreen(),
       providers: [

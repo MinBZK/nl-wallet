@@ -6,7 +6,7 @@ import '../../../mocks/wallet_mock_data.dart';
 
 void main() {
   test(
-    'identical LoginDetailScreenArgument objects are considered equal',
+    'should consider identical LoginDetailScreenArgument objects equal',
     () {
       final argument = LoginDetailScreenArgument(
         cardRequests: [],
@@ -18,12 +18,13 @@ void main() {
         organization: WalletMockData.organization,
         sharedDataWithOrganizationBefore: false,
       );
+
       expect(identicalArgument, argument);
     },
   );
 
   test(
-    'different LoginDetailScreenArgument objects are considered not equal',
+    'should consider different LoginDetailScreenArgument objects not equal',
     () {
       final argument = LoginDetailScreenArgument(
         cardRequests: [],
@@ -35,6 +36,7 @@ void main() {
         organization: WalletMockData.organization,
         sharedDataWithOrganizationBefore: false,
       );
+
       expect(differentArgument, isNot(argument));
     },
   );

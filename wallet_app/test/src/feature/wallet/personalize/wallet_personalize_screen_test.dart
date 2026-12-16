@@ -103,7 +103,7 @@ void main() {
   ];
 
   group('goldens', () {
-    testGoldens('ltc1 WalletPersonalizeInitial Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -116,7 +116,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/initial.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeLoadingIssuanceUrl Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeLoadingIssuanceUrl light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -129,7 +129,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/loading_issuance_url.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeLoadInProgress Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeLoadInProgress light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -142,7 +142,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/load_in_progress.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeAddingCards Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeAddingCards light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -155,7 +155,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/adding_cards.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeAuthenticating Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeAuthenticating light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -168,7 +168,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/authenticating.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeConnectDigid Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeConnectDigid light', (tester) async {
       const mockUrl = 'https://digid_login';
       bool mockUrlIsOpened = false;
 
@@ -190,6 +190,7 @@ void main() {
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
         ],
       );
+
       await screenMatchesGolden('wallet_personalize/connect_digid.light');
 
       // Verify that the mockUrl was passed to the url_launcher plugin
@@ -197,7 +198,7 @@ void main() {
     });
 
     testGoldens(
-      'ltc1 WalletPersonalizeAuthenticating - Cancel Dialog - Light',
+      'ltc1 WalletPersonalizeAuthenticating - Cancel Dialog - light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -212,11 +213,12 @@ void main() {
         final cancelButtonFinder = find.text(l10n.walletPersonalizeScreenDigidLoadingStopCta);
         await tester.tap(cancelButtonFinder);
         await tester.pumpAndSettle();
+
         await screenMatchesGolden('wallet_personalize/authenticating.cancel_dialog.light');
       },
     );
 
-    testGoldens('ltc1 WalletPersonalizeConfirmPin Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeConfirmPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen()
             .withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -237,7 +239,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/confirm_pin.light');
     });
 
-    testGoldens('WalletPersonalizeDigidVerified Light', (tester) async {
+    testGoldens('WalletPersonalizeDigidVerified light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -250,7 +252,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/digid_verified.light');
     });
 
-    testGoldens('WalletPersonalizeDigidVerified Dark Landscape', (tester) async {
+    testGoldens('WalletPersonalizeDigidVerified dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -262,10 +264,10 @@ void main() {
         brightness: Brightness.dark,
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('wallet_personalize/digid_verified.landscape.dark');
+      await screenMatchesGolden('wallet_personalize/digid_verified.dark.landscape');
     });
 
-    testGoldens('WalletPersonalizeConfirmPinToRetrieve Light', (tester) async {
+    testGoldens('WalletPersonalizeConfirmPinToRetrieve light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -279,7 +281,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/confirm_pin_to_retrieve.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeCheckData Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeCheckData light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -292,7 +294,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/check_data.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeSuccess Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -305,7 +307,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/success.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeSuccess Dark', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeSuccess dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -319,7 +321,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/success.dark');
     });
 
-    testGoldens('ltc1 WalletPersonalizeDigidFailure Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeDigidFailure light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -332,7 +334,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/digid_failure.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeDigidCancelled Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeDigidCancelled light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -345,7 +347,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/digid_cancelled.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeDigidFailure Light Portrait', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeDigidFailure Portrait light', (tester) async {
       /// This test verifies that the image scaling is correct when rendered in portrait mode, as the
       /// test above (WalletPersonalizeDigidFailure Light) is treated as landscape.
       await tester.pumpWidgetWithAppWrapper(
@@ -360,7 +362,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/digid_failure.portrait.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeError (GenericError) Light', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeError (GenericError) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -373,7 +375,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/generic_error.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeError (RelyingPartyError) Light - Relying Party X', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeError (RelyingPartyError) - Relying Party X light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -388,7 +390,7 @@ void main() {
       await screenMatchesGolden('wallet_personalize/relying_party_error.light');
     });
 
-    testGoldens('ltc1 WalletPersonalizeError (RelyingPartyError) Dark - Unknown relying party', (tester) async {
+    testGoldens('ltc1 WalletPersonalizeError (RelyingPartyError) - Unknown relying party dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -403,7 +405,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('continue and confirmed stop on the DigidVerified page are forwarded to the bloc', (tester) async {
+    testWidgets('should forward continue and confirmed stop on the DigidVerified page to the bloc', (tester) async {
       final mockBloc = MockWalletPersonalizeBloc();
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -426,7 +428,7 @@ void main() {
       mocktail.verify(() => mockBloc.add(const WalletPersonalizeStopPressed())).called(1);
     });
 
-    testWidgets('ltc1 continue button is shown on the success page', (tester) async {
+    testWidgets('ltc1 should show the continue button on the success page', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -437,11 +439,12 @@ void main() {
         ],
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.walletPersonalizeSuccessPageContinueCta), findsOneWidget);
     });
 
     testWidgets(
-      'ltc1 cancel dialog is dismissed if digid result comes in while it is shown',
+      'ltc1 should cancel dialog is dismissed if digid result comes in while it is shown',
       (tester) async {
         // Configure the bloc with a state where the cancel button is visible
         final mockBloc = MockWalletPersonalizeBloc();
@@ -467,6 +470,7 @@ void main() {
 
         // Verify the cancel dialog is shown
         final stopDialogTitleFinder = find.text(l10n.stopDigidLoginDialogTitle);
+
         expect(stopDialogTitleFinder, findsOneWidget);
 
         // Mock digid result coming in
@@ -480,7 +484,7 @@ void main() {
     );
 
     testWidgets(
-      'ltc1 WalletPersonalizeScreen shows the no internet error for WalletPersonalizeNetworkError(hasInternet=false)',
+      'ltc1 should show the no internet error for WalletPersonalizeNetworkError(hasInternet=false)',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -500,6 +504,7 @@ void main() {
 
         // Verify the 'no internet' title is shown
         final noInternetHeadlineFinder = find.text(l10n.errorScreenNoInternetHeadline);
+
         expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
         // Verify the 'try again' cta is shown
@@ -513,7 +518,7 @@ void main() {
     );
 
     testWidgets(
-      'ltc1 WalletPersonalizeScreen shows the no internet error for WalletPersonalizeNetworkError(hasInternet=true)',
+      'ltc1 should show the server error for WalletPersonalizeNetworkError(hasInternet=true)',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
@@ -533,6 +538,7 @@ void main() {
 
         // Verify the 'server error' title is shown
         final noInternetHeadlineFinder = find.text(l10n.errorScreenServerHeadline);
+
         expect(noInternetHeadlineFinder, findsAtLeastNWidgets(1));
 
         // Verify the 'try again' cta is shown
@@ -545,7 +551,7 @@ void main() {
       },
     );
 
-    testWidgets('ltc1 WalletPersonalizeScreen shows the generic error for SetupSecurityGenericError state', (
+    testWidgets('ltc1 should show the generic error for the SetupSecurityGenericError state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -566,6 +572,7 @@ void main() {
 
       // Verify the 'something went wrong' title is shown
       final headlineFinder = find.text(l10n.errorScreenGenericHeadline);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'try again' cta is shown
@@ -577,7 +584,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc1 WalletPersonalizeScreen shows session expired for WalletPersonalizeSessionExpired state', (
+    testWidgets('ltc1 should show session expired for the WalletPersonalizeSessionExpired state', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -598,6 +605,7 @@ void main() {
 
       // Verify the 'session expired' title is shown
       final headlineFinder = find.text(l10n.errorScreenSessionExpiredHeadline);
+
       expect(headlineFinder, findsAtLeastNWidgets(1));
 
       // Verify the 'try again' cta is shown
@@ -609,7 +617,7 @@ void main() {
       expect(showDetailsCtaFinder, findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeInitial shows WalletPersonalizeIntroPage', (tester) async {
+    testWidgets('ltc1 should show WalletPersonalizeIntroPage for WalletPersonalizeInitial', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -622,7 +630,7 @@ void main() {
       expect(find.byType(WalletPersonalizeIntroPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeLoadingIssuanceUrl shows GenericLoadingPage', (tester) async {
+    testWidgets('ltc1 should show GenericLoadingPage for WalletPersonalizeLoadingIssuanceUrl', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -635,7 +643,7 @@ void main() {
       expect(find.byType(GenericLoadingPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeConnectDigid shows GenericLoadingPage', (tester) async {
+    testWidgets('ltc1 should show GenericLoadingPage for WalletPersonalizeConnectDigid', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -648,7 +656,7 @@ void main() {
       expect(find.byType(GenericLoadingPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 WalletPersonalizeConnectDigid exposes the status as a single heading above a loader', (
+    testWidgets('ltc1 should expose the status as a single heading above a loader for WalletPersonalizeConnectDigid', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -663,6 +671,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       final titleFinder = find.text(l10n.walletPersonalizeScreenAwaitingUserAuthTitle);
+
       expect(titleFinder, findsOneWidget);
       expect(
         tester.getSemantics(titleFinder),
@@ -671,7 +680,7 @@ void main() {
       expect(find.byType(LoadingIndicator), findsOneWidget);
     });
 
-    testWidgets('ltc1 WalletPersonalizeConnectDigid announces the new status once when DigiD is opened', (
+    testWidgets('ltc1 should announce the new status once when DigiD is opened for WalletPersonalizeConnectDigid', (
       tester,
     ) async {
       final announcementService = MockAnnouncementService();
@@ -689,11 +698,12 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       verify(announcementService.announce(l10n.walletPersonalizeScreenAwaitingUserAuthTitle)).called(1);
       verifyNever(announcementService.announce(l10n.walletPersonalizeScreenLoadingDigiDUrlTitle));
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeAuthenticating shows GenericLoadingPage', (tester) async {
+    testWidgets('ltc1 should show GenericLoadingPage for WalletPersonalizeAuthenticating', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -706,7 +716,7 @@ void main() {
       expect(find.byType(GenericLoadingPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeLoadInProgress shows GenericLoadingPage', (tester) async {
+    testWidgets('ltc1 should show GenericLoadingPage for WalletPersonalizeLoadInProgress', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -719,7 +729,7 @@ void main() {
       expect(find.byType(GenericLoadingPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeCheckData shows y', (tester) async {
+    testWidgets('ltc1 should show the check data page for WalletPersonalizeCheckData', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -732,7 +742,7 @@ void main() {
       expect(find.byType(WalletPersonalizeCheckDataOfferingPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeConfirmPin shows WalletPersonalizeConfirmPinPage', (tester) async {
+    testWidgets('ltc1 should show WalletPersonalizeConfirmPinPage for WalletPersonalizeConfirmPin', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -747,7 +757,7 @@ void main() {
       expect(find.byType(WalletPersonalizeConfirmPinPage), findsOneWidget);
     });
 
-    testWidgets('Verify WalletPersonalizeConfirmPinToRetrieve shows WalletPersonalizeConfirmPinToRetrievePage', (
+    testWidgets('should show WalletPersonalizeConfirmPinToRetrievePage on WalletPersonalizeConfirmPinToRetrieve', (
       tester,
     ) async {
       await tester.pumpWidgetWithAppWrapper(
@@ -765,30 +775,33 @@ void main() {
       expect(find.byType(WalletPersonalizeConfirmPinPage), findsNothing);
     });
 
-    testWidgets('WalletPersonalizeConfirmPinToRetrieve dispatches WalletPersonalizePidRetrieved with the attributes', (
-      tester,
-    ) async {
-      final bloc = MockWalletPersonalizeBloc();
-      await tester.pumpWidgetWithAppWrapper(
-        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
-          bloc,
-          const WalletPersonalizeConfirmPinToRetrieve(),
-        ),
-        providers: [
-          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-          RepositoryProvider<IssuePidForReviewUseCase>(create: (_) => MockIssuePidForReviewUseCase()),
-        ],
-      );
+    testWidgets(
+      'should dispatch WalletPersonalizePidRetrieved with the attributes on WalletPersonalizeConfirmPinToRetrieve',
+      (
+        tester,
+      ) async {
+        final bloc = MockWalletPersonalizeBloc();
+        await tester.pumpWidgetWithAppWrapper(
+          const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+            bloc,
+            const WalletPersonalizeConfirmPinToRetrieve(),
+          ),
+          providers: [
+            RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+            RepositoryProvider<IssuePidForReviewUseCase>(create: (_) => MockIssuePidForReviewUseCase()),
+          ],
+        );
 
-      final page = tester.widget<WalletPersonalizeConfirmPinToRetrievePage>(
-        find.byType(WalletPersonalizeConfirmPinToRetrievePage),
-      );
-      page.onPidRetrieved(sampleMaleAttributes);
+        final page = tester.widget<WalletPersonalizeConfirmPinToRetrievePage>(
+          find.byType(WalletPersonalizeConfirmPinToRetrievePage),
+        );
+        page.onPidRetrieved(sampleMaleAttributes);
 
-      mocktail.verify(() => bloc.add(WalletPersonalizePidRetrieved(sampleMaleAttributes))).called(1);
-    });
+        mocktail.verify(() => bloc.add(WalletPersonalizePidRetrieved(sampleMaleAttributes))).called(1);
+      },
+    );
 
-    testWidgets('WalletPersonalizeConfirmPinToRetrieve dispatches WalletPersonalizeAcceptPidFailed on failure', (
+    testWidgets('should dispatch WalletPersonalizeAcceptPidFailed on WalletPersonalizeConfirmPinToRetrieve failure', (
       tester,
     ) async {
       final bloc = MockWalletPersonalizeBloc();
@@ -813,7 +826,7 @@ void main() {
       mocktail.verify(() => bloc.add(const WalletPersonalizeAcceptPidFailed(error: error))).called(1);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeSuccess shows success page', (tester) async {
+    testWidgets('ltc1 should show the success page for WalletPersonalizeSuccess', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -826,27 +839,33 @@ void main() {
       expect(find.byType(WalletPersonalizeSuccessPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeSuccess with userCanTransfer = true pushes WalletTransferTargetScreen', (
-      tester,
-    ) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
-          MockWalletPersonalizeBloc(),
-          const WalletPersonalizeInitial(),
-          streamStates: [
-            WalletPersonalizeSuccess(addedCards: [WalletMockData.card, WalletMockData.altCard], userCanTransfer: true),
+    testWidgets(
+      'ltc1 should push WalletTransferTargetScreen for WalletPersonalizeSuccess with userCanTransfer = true',
+      (
+        tester,
+      ) async {
+        await tester.pumpWidgetWithAppWrapper(
+          const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
+            MockWalletPersonalizeBloc(),
+            const WalletPersonalizeInitial(),
+            streamStates: [
+              WalletPersonalizeSuccess(
+                addedCards: [WalletMockData.card, WalletMockData.altCard],
+                userCanTransfer: true,
+              ),
+            ],
+          ),
+          providers: [
+            RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
           ],
-        ),
-        providers: [
-          RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-        ],
-      );
+        );
 
-      // Verify if navigation occurred by checking for the route name (rendered by our test route navigator)
-      expect(find.text(WalletRoutes.walletTransferTargetRoute), findsOneWidget);
-    });
+        // Verify if navigation occurred by checking for the route name (rendered by our test route navigator)
+        expect(find.text(WalletRoutes.walletTransferTargetRoute), findsOneWidget);
+      },
+    );
 
-    testWidgets('ltc1 Verify WalletPersonalizeError shows ErrorPage', (tester) async {
+    testWidgets('ltc1 should show ErrorPage for WalletPersonalizeError', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -861,7 +880,7 @@ void main() {
       expect(find.text(l10n.errorScreenGenericHeadline), findsAtLeast(1));
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeDigidCancelled shows WalletPersonalizeDigidErrorPage', (tester) async {
+    testWidgets('ltc1 should show WalletPersonalizeDigidErrorPage for WalletPersonalizeDigidCancelled', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -872,11 +891,12 @@ void main() {
         ],
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(TerminalPage), findsOneWidget);
       expect(find.text(l10n.walletPersonalizeDigidCancelledPageTitle), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeDigidFailure shows WalletPersonalizeDigidErrorPage', (tester) async {
+    testWidgets('ltc1 should show WalletPersonalizeDigidErrorPage for WalletPersonalizeDigidFailure', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -887,11 +907,14 @@ void main() {
         ],
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(TerminalPage), findsOneWidget);
       expect(find.text(l10n.walletPersonalizeDigidErrorPageTitle), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeError (NetworkError) shows server related ErrorPage', (tester) async {
+    testWidgets('ltc1 should show the server related ErrorPage for WalletPersonalizeError (NetworkError)', (
+      tester,
+    ) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -906,7 +929,7 @@ void main() {
       expect(find.byType(ErrorPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeGenericError shows ErrorPage', (tester) async {
+    testWidgets('ltc1 should show ErrorPage for WalletPersonalizeGenericError', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -919,7 +942,7 @@ void main() {
       expect(find.byType(ErrorPage), findsOneWidget);
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeSessionExpired shows ErrorPage', (tester) async {
+    testWidgets('ltc1 should show ErrorPage for WalletPersonalizeSessionExpired', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -936,7 +959,7 @@ void main() {
       expect(find.text(l10n.errorScreenSessionExpiredHeadline), findsAtLeast(1));
     });
 
-    testWidgets('ltc1 Verify WalletPersonalizeAddingCards shows dedicated loading message', (tester) async {
+    testWidgets('ltc1 should show a dedicated loading message for WalletPersonalizeAddingCards', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletPersonalizeScreen().withState<WalletPersonalizeBloc, WalletPersonalizeState>(
           MockWalletPersonalizeBloc(),
@@ -947,6 +970,7 @@ void main() {
         ],
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.walletPersonalizeScreenAddingCardsSubtitle), findsOneWidget);
     });
   });

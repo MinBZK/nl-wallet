@@ -9,7 +9,7 @@ import '../../../test_util/test_utils.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('placeholder screen renders headline and description', (tester) async {
+    testWidgets('should render headline and description in the placeholder screen', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const PlaceholderScreen(
           headline: 'H',
@@ -26,7 +26,7 @@ void main() {
       expect(descriptionFinder, findsOneWidget);
     });
 
-    testWidgets('showGeneric shows the generic placeholder', (tester) async {
+    testWidgets('should show the generic placeholder on showGeneric', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -41,12 +41,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       // Expect generic placeholder copy
       expect(find.text(l10n.placeholderScreenHeadline, findRichText: true), findsAtLeast(1));
       expect(find.text(l10n.placeholderScreenGenericDescription, findRichText: true), findsOneWidget);
     });
 
-    testWidgets('showContract shows the contract placeholder', (tester) async {
+    testWidgets('should show the contract placeholder on showContract', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -61,6 +62,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = await TestUtils.englishLocalizations;
+
       // Expect generic placeholder copy
       expect(find.text(l10n.placeholderScreenHeadline, findRichText: true), findsAtLeast(1));
       expect(find.text(l10n.placeholderScreenContractDescription, findRichText: true), findsOneWidget);
@@ -68,7 +70,7 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('PlaceholderScreen - custom', (tester) async {
+    testGoldens('PlaceholderScreen - custom light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const PlaceholderScreen(
           headline: 'Custom Headline',
@@ -77,7 +79,7 @@ void main() {
           illustration: WalletAssets.svg_error_card_blocked,
         ),
       );
-      await screenMatchesGolden('placeholder/custom');
+      await screenMatchesGolden('placeholder/custom.light');
     });
 
     testGoldens('PlaceholderScreen - custom - dark - landscape', (tester) async {
@@ -94,7 +96,7 @@ void main() {
       await screenMatchesGolden('placeholder/custom.dark.landscape');
     });
 
-    testGoldens('PlaceholderScreen - showGeneric', (tester) async {
+    testGoldens('PlaceholderScreen - showGeneric light', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         PlaceholderScreen(
@@ -103,10 +105,11 @@ void main() {
           illustration: WalletAssets.svg_blocked_final,
         ),
       );
-      await screenMatchesGolden('placeholder/generic');
+
+      await screenMatchesGolden('placeholder/generic.light');
     });
 
-    testGoldens('PlaceholderScreen - showContract', (tester) async {
+    testGoldens('PlaceholderScreen - showContract light', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         PlaceholderScreen(
@@ -115,7 +118,8 @@ void main() {
           illustration: WalletAssets.svg_signed,
         ),
       );
-      await screenMatchesGolden('placeholder/contract');
+
+      await screenMatchesGolden('placeholder/contract.light');
     });
   });
 }

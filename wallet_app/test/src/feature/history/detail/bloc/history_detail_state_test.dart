@@ -5,54 +5,52 @@ import 'package:wallet/src/feature/history/detail/bloc/history_detail_bloc.dart'
 import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
-  group('HistoryDetailState', () {
-    group('HistoryDetailInitial', () {
-      test('supports value equality', () {
-        expect(
-          const HistoryDetailInitial(),
-          const HistoryDetailInitial(),
-        );
-      });
+  group('HistoryDetailInitial', () {
+    test('should support value equality', () {
+      expect(
+        const HistoryDetailInitial(),
+        const HistoryDetailInitial(),
+      );
+    });
+  });
+
+  group('HistoryDetailLoadInProgress', () {
+    test('should support value equality', () {
+      expect(
+        const HistoryDetailLoadInProgress(),
+        const HistoryDetailLoadInProgress(),
+      );
+    });
+  });
+
+  group('HistoryDetailLoadSuccess', () {
+    test('should support value equality', () {
+      expect(
+        HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
+        HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
+      );
     });
 
-    group('HistoryDetailLoadInProgress', () {
-      test('supports value equality', () {
-        expect(
-          const HistoryDetailLoadInProgress(),
-          const HistoryDetailLoadInProgress(),
-        );
-      });
+    test('should support value in-equality', () {
+      expect(
+        HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
+        isNot(HistoryDetailLoadSuccess(WalletMockData.deletionEvent)),
+      );
     });
+  });
 
-    group('HistoryDetailLoadSuccess', () {
-      test('supports value equality', () {
-        expect(
-          HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
-          HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
-        );
-      });
-
-      test('supperts value in-equality', () {
-        expect(
-          HistoryDetailLoadSuccess(WalletMockData.disclosureEvent),
-          isNot(HistoryDetailLoadSuccess(WalletMockData.deletionEvent)),
-        );
-      });
+  group('HistoryDetailLoadFailure', () {
+    test('should support value equality', () {
+      expect(
+        const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
+        const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
+      );
     });
-
-    group('HistoryDetailLoadFailure', () {
-      test('supports value equality', () {
-        expect(
-          const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
-          const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
-        );
-      });
-      test('supports value in-equality', () {
-        expect(
-          const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
-          isNot(const HistoryDetailLoadFailure(GenericError('alt', sourceError: ''))),
-        );
-      });
+    test('should support value in-equality', () {
+      expect(
+        const HistoryDetailLoadFailure(GenericError('test', sourceError: '')),
+        isNot(const HistoryDetailLoadFailure(GenericError('alt', sourceError: ''))),
+      );
     });
   });
 }

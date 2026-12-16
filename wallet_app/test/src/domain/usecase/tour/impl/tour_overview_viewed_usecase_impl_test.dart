@@ -19,10 +19,8 @@ void main() {
     );
   });
 
-  group('invoke', () {
-    test('should call `setShowTourBanner` in repo on invoke', () async {
-      await usecase.invoke();
-      verify(mockTourRepository.setShowTourBanner(showTourBanner: false)).called(1);
-    });
+  test('should call `setShowTourBanner` in repo on invoke', () async {
+    await usecase.invoke();
+    verify(mockTourRepository.setShowTourBanner(showTourBanner: false)).called(1);
   });
 }

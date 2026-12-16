@@ -11,7 +11,7 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('ErrorPage.generic - retry', (tester) async {
+    testGoldens('ErrorPage.generic - retry light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.generic(
@@ -21,10 +21,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/generic_retry');
+      await screenMatchesGolden('page/generic_retry.light');
     });
 
-    testGoldens('ErrorPage.generic - close', (tester) async {
+    testGoldens('ErrorPage.generic - close light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.generic(
@@ -34,17 +34,17 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/generic_close');
+      await screenMatchesGolden('page/generic_close.light');
     });
 
-    testGoldens('ErrorPage.attestationFailed', (tester) async {
+    testGoldens('ErrorPage.attestationFailed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const Builder(builder: ErrorPage.attestationFailed),
       );
-      await screenMatchesGolden('page/attestation_failed');
+      await screenMatchesGolden('page/attestation_failed.light');
     });
 
-    testGoldens('ErrorPage.network', (tester) async {
+    testGoldens('ErrorPage.network light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.server(
@@ -54,10 +54,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/network');
+      await screenMatchesGolden('page/network.light');
     });
 
-    testGoldens('ErrorPage.noInternet', (tester) async {
+    testGoldens('ErrorPage.noInternet light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.noInternet(
@@ -67,10 +67,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/no_internet');
+      await screenMatchesGolden('page/no_internet.light');
     });
 
-    testGoldens('ErrorPage.sessionExpired', (tester) async {
+    testGoldens('ErrorPage.sessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.sessionExpired(
@@ -80,10 +80,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/session_expired');
+      await screenMatchesGolden('page/session_expired.light');
     });
 
-    testGoldens('ErrorPage.preAuthorizedCodeExpired', (tester) async {
+    testGoldens('ErrorPage.preAuthorizedCodeExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.preAuthorizedCodeExpired(
@@ -93,10 +93,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/pre_authorized_code_expired');
+      await screenMatchesGolden('page/pre_authorized_code_expired.light');
     });
 
-    testGoldens('ErrorPage.cancelledSession', (tester) async {
+    testGoldens('ErrorPage.cancelledSession light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.cancelledSession(
@@ -106,10 +106,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/cancelled_session');
+      await screenMatchesGolden('page/cancelled_session.light');
     });
 
-    testGoldens('ErrorPage.relyingParty', (tester) async {
+    testGoldens('ErrorPage.relyingParty light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.relyingParty(
@@ -120,10 +120,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/relying_party');
+      await screenMatchesGolden('page/relying_party.light');
     });
 
-    testGoldens('ErrorPage.relyingParty (for issuance)', (tester) async {
+    testGoldens('ErrorPage.relyingParty (for issuance) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.relyingParty(
@@ -135,10 +135,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/relying_party.issuance');
+      await screenMatchesGolden('page/relying_party.issuance.light');
     });
 
-    testGoldens('ErrorPage.fromError - NetworkError (no internet)', (tester) async {
+    testGoldens('ErrorPage.fromError - NetworkError (no internet) light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.fromError(
@@ -149,10 +149,10 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('page/from_error_no_internet');
+      await screenMatchesGolden('page/from_error_no_internet.light');
     });
 
-    testGoldens('ErrorPage - dark mode landscape', (tester) async {
+    testGoldens('ErrorPage dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => ErrorPage.generic(
@@ -164,12 +164,12 @@ void main() {
         brightness: Brightness.dark,
         surfaceSize: iphoneXSizeLandscape,
       );
-      await screenMatchesGolden('page/generic_retry_dark_landscape');
+      await screenMatchesGolden('page/generic_retry.dark.landscape');
     });
   });
 
   group('interactions', () {
-    testWidgets('primary action button triggers callback', (tester) async {
+    testWidgets('should trigger the callback from the primary action button', (tester) async {
       bool pressed = false;
       await tester.pumpWidgetWithAppWrapper(
         Builder(
@@ -182,10 +182,11 @@ void main() {
       );
 
       await tester.tap(find.byType(PrimaryButton));
+
       expect(pressed, isTrue);
     });
 
-    testWidgets('help desk button on attestationFailed navigates to contactRoute', (tester) async {
+    testWidgets('should navigate to contactRoute from the help desk button on attestationFailed', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const Builder(builder: ErrorPage.attestationFailed));
       final l10n = await TestUtils.englishLocalizations;
 
@@ -197,7 +198,7 @@ void main() {
   });
 
   group('fromError', () {
-    testWidgets('maps GenericError to ErrorPage.generic', (tester) async {
+    testWidgets('should map GenericError to ErrorPage.generic', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -217,7 +218,7 @@ void main() {
       );
     });
 
-    testWidgets('maps NetworkError(hasInternet: true) to ErrorPage.server', (tester) async {
+    testWidgets('should map NetworkError(hasInternet: true) to ErrorPage.server', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -236,7 +237,7 @@ void main() {
       );
     });
 
-    testWidgets('maps NetworkError(hasInternet: false) to ErrorPage.noInternet', (tester) async {
+    testWidgets('should map NetworkError(hasInternet: false) to ErrorPage.noInternet', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -255,7 +256,7 @@ void main() {
       );
     });
 
-    testWidgets('maps SessionError(state: expired) to ErrorPage.sessionExpired', (tester) async {
+    testWidgets('should map SessionError(state: expired) to ErrorPage.sessionExpired', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -274,7 +275,7 @@ void main() {
       );
     });
 
-    testWidgets('maps SessionError(state: cancelled) to ErrorPage.cancelledSession', (tester) async {
+    testWidgets('should map SessionError(state: cancelled) to ErrorPage.cancelledSession', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -298,7 +299,7 @@ void main() {
       );
     });
 
-    testWidgets('maps PreAuthorizedCodeExpiredError to ErrorPage.preAuthorizedCodeExpired', (tester) async {
+    testWidgets('should map PreAuthorizedCodeExpiredError to ErrorPage.preAuthorizedCodeExpired', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -318,7 +319,7 @@ void main() {
       );
     });
 
-    testWidgets('maps RelyingPartyError to ErrorPage.relyingParty', (tester) async {
+    testWidgets('should map RelyingPartyError to ErrorPage.relyingParty', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -337,7 +338,7 @@ void main() {
       );
     });
 
-    testWidgets('maps RelyingPartyError with organizationName to ErrorPage.relyingParty', (tester) async {
+    testWidgets('should map RelyingPartyError with organizationName to ErrorPage.relyingParty', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -365,7 +366,7 @@ void main() {
       );
     });
 
-    testWidgets('maps HardwareUnsupportedError to ErrorPage.deviceIncompatible', (tester) async {
+    testWidgets('should map HardwareUnsupportedError to ErrorPage.deviceIncompatible', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -384,7 +385,7 @@ void main() {
       );
     });
 
-    testWidgets('maps AttestationFailedError to ErrorPage.attestationFailed', (tester) async {
+    testWidgets('should map AttestationFailedError to ErrorPage.attestationFailed', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -403,7 +404,7 @@ void main() {
       );
     });
 
-    testWidgets('maps unknown error to ErrorPage.generic (default case)', (tester) async {
+    testWidgets('should map unknown error to ErrorPage.generic (default case)', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {

@@ -7,7 +7,7 @@ import '../../../test_util/golden_utils.dart';
 import '../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('ScanWithWalletDialog shows expected copy', (tester) async {
+  testWidgets('should show the expected copy in ScanWithWalletDialog', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const ScanWithWalletDialog(),
     );
@@ -27,10 +27,10 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'Scan with Wallet Dialog',
+      'Scan with Wallet Dialog light',
       (tester) async {
         await DialogUtils.pumpDialog(tester, ScanWithWalletDialog.show);
-        await screenMatchesGolden('scan_with_wallet_dialog');
+        await screenMatchesGolden('scan_with_wallet_dialog.light');
       },
     );
   });

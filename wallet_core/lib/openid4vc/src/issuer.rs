@@ -56,7 +56,6 @@ use oauth::metadata::oauth_metadata::AuthorizationServerMetadata;
 use oauth::metadata::oauth_metadata::ClientAttestationMetadataExtension;
 use oauth::metadata::oauth_metadata::GrantType;
 use oauth::metadata::oauth_metadata::ParMetadataExtension;
-use oauth::pkce::S256PkcePair;
 use oauth::scope::Scope;
 use oauth::token::AccessToken;
 use oauth::token::AuthorizationCode;
@@ -1074,9 +1073,9 @@ impl Grant {
             return Ok(());
         };
 
-        match token_request.oauth_request.code_verifier.as_deref() {
+        match token_request.oauth_request.code_verifier.as_ref() {
             None => Err(TokenRequestError::MissingCodeVerifier),
-            Some(verifier) if S256PkcePair::challenge_for(verifier) == *code_challenge => Ok(()),
+            Some(verifier) if verifier.to_challenge() == *code_challenge => Ok(()),
             Some(_) => Err(TokenRequestError::PkceVerificationFailed),
         }
     }

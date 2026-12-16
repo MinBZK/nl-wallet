@@ -22,7 +22,7 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => CardHistoryBloc(
       getWalletCardUseCase,
       getWalletEventsForCardUseCase,
@@ -33,13 +33,7 @@ void main() {
   );
 
   blocTest(
-    'ltc23 verify success state for non-PID card',
-    build: () => CardHistoryBloc(
-      getWalletCardUseCase,
-      getWalletEventsForCardUseCase,
-      getWalletEventsForPidUseCase,
-      checkIsPidUseCase,
-    ),
+    'ltc23 should emit the success state for non-PID card',
     setUp: () {
       when(
         getWalletCardUseCase.invoke(WalletMockData.card.attestationType),
@@ -51,6 +45,12 @@ void main() {
         getWalletEventsForCardUseCase.invoke(WalletMockData.card.attestationType),
       ).thenAnswer((_) => Future.value(const Result.success([])));
     },
+    build: () => CardHistoryBloc(
+      getWalletCardUseCase,
+      getWalletEventsForCardUseCase,
+      getWalletEventsForPidUseCase,
+      checkIsPidUseCase,
+    ),
     act: (bloc) => bloc.add(CardHistoryLoadTriggered(WalletMockData.card.attestationType)),
     expect: () => [const CardHistoryLoadInProgress(), CardHistoryLoadSuccess(WalletMockData.card, const [])],
     verify: (_) {
@@ -60,13 +60,7 @@ void main() {
   );
 
   blocTest(
-    'ltc23 verify success state for PID card',
-    build: () => CardHistoryBloc(
-      getWalletCardUseCase,
-      getWalletEventsForCardUseCase,
-      getWalletEventsForPidUseCase,
-      checkIsPidUseCase,
-    ),
+    'ltc23 should emit the success state for PID card',
     setUp: () {
       when(
         getWalletCardUseCase.invoke(WalletMockData.card.attestationType),
@@ -78,6 +72,12 @@ void main() {
         getWalletEventsForPidUseCase.invoke(),
       ).thenAnswer((_) => Future.value(const Result.success([])));
     },
+    build: () => CardHistoryBloc(
+      getWalletCardUseCase,
+      getWalletEventsForCardUseCase,
+      getWalletEventsForPidUseCase,
+      checkIsPidUseCase,
+    ),
     act: (bloc) => bloc.add(CardHistoryLoadTriggered(WalletMockData.card.attestationType)),
     expect: () => [const CardHistoryLoadInProgress(), CardHistoryLoadSuccess(WalletMockData.card, const [])],
     verify: (_) {
@@ -87,18 +87,18 @@ void main() {
   );
 
   blocTest(
-    'ltc23 verify error state',
+    'ltc23 should emit the error state',
+    setUp: () {
+      when(
+        getWalletCardUseCase.invoke(WalletMockData.card.attestationType),
+      ).thenAnswer((_) async => const Result.error(GenericError('failed to load card', sourceError: 'test')));
+    },
     build: () => CardHistoryBloc(
       getWalletCardUseCase,
       getWalletEventsForCardUseCase,
       getWalletEventsForPidUseCase,
       checkIsPidUseCase,
     ),
-    setUp: () {
-      when(
-        getWalletCardUseCase.invoke(WalletMockData.card.attestationType),
-      ).thenAnswer((_) async => const Result.error(GenericError('failed to load card', sourceError: 'test')));
-    },
     act: (bloc) => bloc.add(CardHistoryLoadTriggered(WalletMockData.card.attestationType)),
     expect: () => [const CardHistoryLoadInProgress(), const CardHistoryLoadFailure()],
   );

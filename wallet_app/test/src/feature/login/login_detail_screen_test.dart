@@ -43,18 +43,19 @@ void main() {
   });
 
   group('Requested credentials', () {
-    testWidgets('renders the section header title, body and icon', (tester) async {
+    testWidgets('should render the section header title, body and icon', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         buildLoginDetailScreen(cardRequests: [WalletMockData.discloseCardRequestSingleCard]),
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.loginDetailScreenCredentialsTitle), findsOneWidget);
       expect(find.text(l10n.loginDetailScreenCredentialsBody), findsOneWidget);
       expect(find.byIcon(Icons.credit_card_outlined), findsOneWidget);
     });
 
-    testWidgets('renders one SharedAttributesCard per card request', (tester) async {
+    testWidgets('should render one SharedAttributesCard per card request', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         buildLoginDetailScreen(
           cardRequests: [
@@ -67,7 +68,7 @@ void main() {
       expect(find.byType(SharedAttributesCard), findsNWidgets(2));
     });
 
-    testWidgets('renders the currently selected candidate for each card request', (tester) async {
+    testWidgets('should render the currently selected candidate for each card request', (tester) async {
       final multiCardRequest = DiscloseCardRequest(
         candidates: [WalletMockData.card, WalletMockData.altCard],
         selectedIndex: 1,
@@ -82,7 +83,7 @@ void main() {
       expect(find.textContaining(WalletMockData.card.title.testValue), findsNothing);
     });
 
-    testWidgets('renders no cards when there are no card requests', (tester) async {
+    testWidgets('should render no cards when there are no card requests', (tester) async {
       await tester.pumpWidgetWithAppWrapper(buildLoginDetailScreen(cardRequests: []));
 
       expect(find.byType(SharedAttributesCard), findsNothing);
@@ -91,7 +92,7 @@ void main() {
       expect(find.text(l10n.loginDetailScreenCredentialsTitle), findsOneWidget);
     });
 
-    testWidgets('tapping a card navigates to the CheckAttributesScreen for that card', (tester) async {
+    testWidgets('should navigate to the CheckAttributesScreen for that card when tapping a card', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         buildLoginDetailScreen(cardRequests: [WalletMockData.discloseCardRequestSingleCard]),
         providers: [
@@ -111,6 +112,7 @@ void main() {
       );
 
       final cardFinder = find.byType(SharedAttributesCard);
+
       expect(cardFinder, findsOneWidget);
       final tapTarget = find.descendant(of: cardFinder, matching: find.byType(TextButton)).first;
       await tester.tap(tapTarget);
@@ -121,21 +123,25 @@ void main() {
   });
 
   group('Organization', () {
-    testWidgets('About organization row is exposed as a single named button, without an unnamed wrapper button', (
-      tester,
-    ) async {
-      final semanticsHandle = tester.ensureSemantics();
-      await tester.pumpWidgetWithAppWrapper(
-        buildLoginDetailScreen(cardRequests: [WalletMockData.discloseCardRequestSingleCard]),
-      );
+    testWidgets(
+      'should expose the About organization row as a single named button, without an unnamed wrapper button',
+      (
+        tester,
+      ) async {
+        final semanticsHandle = tester.ensureSemantics();
+        await tester.pumpWidgetWithAppWrapper(
+          buildLoginDetailScreen(cardRequests: [WalletMockData.discloseCardRequestSingleCard]),
+        );
 
-      final l10n = await TestUtils.englishLocalizations;
-      final ctaLabel = l10n.requestDetailScreenAboutOrganizationCta(WalletMockData.organization.displayName);
-      final button = tester.getSemantics(find.text(ctaLabel));
-      expect(button, isSemantics(isButton: true, isFocusable: true, hasTapAction: true));
-      expect(button.label, contains(ctaLabel));
-      expect(button.parent!.flagsCollection.isButton, isFalse);
-      semanticsHandle.dispose();
-    });
+        final l10n = await TestUtils.englishLocalizations;
+        final ctaLabel = l10n.requestDetailScreenAboutOrganizationCta(WalletMockData.organization.displayName);
+        final button = tester.getSemantics(find.text(ctaLabel));
+
+        expect(button, isSemantics(isButton: true, isFocusable: true, hasTapAction: true));
+        expect(button.label, contains(ctaLabel));
+        expect(button.parent!.flagsCollection.isButton, isFalse);
+        semanticsHandle.dispose();
+      },
+    );
   });
 }

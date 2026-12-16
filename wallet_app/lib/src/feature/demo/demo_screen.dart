@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../navigation/wallet_routes.dart';
 import '../../util/extension/build_context_extension.dart';
+import '../../util/extension/string_extension.dart';
 import '../../util/launch_util.dart';
 import '../common/widget/bullet_list.dart';
 import '../common/widget/button/confirm/confirm_buttons.dart';
@@ -24,6 +25,7 @@ class DemoScreen extends StatelessWidget {
       child: Scaffold(
         appBar: WalletAppBar(
           title: TitleText(context.l10n.demoScreenTitle),
+          actions: [_buildSettingsButton(context)],
         ),
         body: SafeArea(
           child: LayoutBuilder(
@@ -45,6 +47,21 @@ class DemoScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsButton(BuildContext context) {
+    void onPressed() => Navigator.pushNamed(context, WalletRoutes.demoSettingsRoute);
+    return Semantics(
+      button: true,
+      attributedLabel: context.l10n.demoSettingsScreenTitle.toAttributedString(context),
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: const Icon(Icons.settings_outlined),
+        tooltip: context.l10n.demoSettingsScreenTitle,
       ),
     );
   }

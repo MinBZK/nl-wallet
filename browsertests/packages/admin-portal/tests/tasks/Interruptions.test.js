@@ -23,13 +23,7 @@ test.describe("Admin portal tasks", () => {
       await expect(page).toHaveURL(/\/tasks$/)
     })
 
-    test("A failed create can be retried", async ({
-      page,
-      adminPortal,
-      accessibilityCheck,
-      operatorApi,
-      blockedRecoveryCode,
-    }) => {
+    test("A failed create can be retried", async ({ page, adminPortal, accessibilityCheck, blockedRecoveryCode }) => {
       await page.route("**/admin-portal/tasks", (route) => route.fulfill({ status: 500, json: {} }), { times: 1 })
       await openAndGoToReasonStep(adminPortal, blockedRecoveryCode)
       await adminPortal.fillReasonAndGoToCheckStep("Browsertest")
@@ -39,7 +33,7 @@ test.describe("Admin portal tasks", () => {
 
       await adminPortal.retryButton.click()
 
-      operatorApi.withdrawAfterTest(await adminPortal.createdTaskId())
+      await adminPortal.createdTaskId()
     })
   })
 

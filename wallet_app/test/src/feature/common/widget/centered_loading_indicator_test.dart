@@ -10,24 +10,24 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light centered loading indicator',
+      'centered loading indicator light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const CenteredLoadingIndicator(),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('centered_loading_indicator/light');
+        await screenMatchesGolden('centered_loading_indicator/default.light');
       },
     );
     testGoldens(
-      'dark centered loading indicator',
+      'centered loading indicator dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const CenteredLoadingIndicator(),
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('centered_loading_indicator/dark');
+        await screenMatchesGolden('centered_loading_indicator/default.dark');
       },
     );
   });

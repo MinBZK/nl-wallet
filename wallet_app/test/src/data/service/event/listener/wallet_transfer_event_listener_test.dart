@@ -22,79 +22,77 @@ void main() {
     );
   });
 
-  group('onWalletUnlocked', () {
-    test(
-      'should cancel transfer and show moveStopped dialog',
-      () async {
-        when(getWalletStateUseCase.invoke()).thenAnswer(
-          (_) async => const WalletStateTransferring(TransferRole.destination),
-        );
+  test(
+    'should cancel transfer and show moveStopped dialog',
+    () async {
+      when(getWalletStateUseCase.invoke()).thenAnswer(
+        (_) async => const WalletStateTransferring(TransferRole.destination),
+      );
 
-        await listener.onWalletUnlocked();
+      await listener.onWalletUnlocked();
 
-        verify(cancelWalletTransferUseCase.invoke()).called(1);
-        verify(navigationService.showDialog(.moveStopped)).called(1);
-      },
-    );
+      verify(cancelWalletTransferUseCase.invoke()).called(1);
+      verify(navigationService.showDialog(.moveStopped)).called(1);
+    },
+  );
 
-    test(
-      'should cancel transfer and not navigate when state is transferring as source',
-      () async {
-        when(getWalletStateUseCase.invoke()).thenAnswer(
-          (_) async => const WalletStateTransferring(TransferRole.source),
-        );
+  test(
+    'should cancel transfer and not navigate when state is transferring as source',
+    () async {
+      when(getWalletStateUseCase.invoke()).thenAnswer(
+        (_) async => const WalletStateTransferring(TransferRole.source),
+      );
 
-        await listener.onWalletUnlocked();
+      await listener.onWalletUnlocked();
 
-        verify(cancelWalletTransferUseCase.invoke()).called(1);
-        verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
-      },
-    );
+      verify(cancelWalletTransferUseCase.invoke()).called(1);
+      verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
+    },
+  );
 
-    test(
-      'should do nothing when wallet state is not transfer related',
-      () async {
-        when(getWalletStateUseCase.invoke()).thenAnswer((_) async => const WalletStateReady());
+  test(
+    'should do nothing when wallet state is not transfer related',
+    () async {
+      when(getWalletStateUseCase.invoke()).thenAnswer((_) async => const WalletStateReady());
 
-        await listener.onWalletUnlocked();
+      await listener.onWalletUnlocked();
 
-        verifyNever(cancelWalletTransferUseCase.invoke());
-        verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
-      },
-    );
+      verifyNever(cancelWalletTransferUseCase.invoke());
+      verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
+    },
+  );
 
-    test(
-      'should cancel wallet transfer onDashboardShown on source device',
-      () async {
-        when(
-          getWalletStateUseCase.invoke(),
-        ).thenAnswer((_) async => const WalletStateTransferring(TransferRole.source));
-        await listener.onDashboardShown();
+  test(
+    'should cancel wallet transfer onDashboardShown on source device',
+    () async {
+      when(
+        getWalletStateUseCase.invoke(),
+      ).thenAnswer((_) async => const WalletStateTransferring(TransferRole.source));
+      await listener.onDashboardShown();
 
-        verify(cancelWalletTransferUseCase.invoke()).called(1);
-      },
-    );
+      verify(cancelWalletTransferUseCase.invoke()).called(1);
+    },
+  );
 
-    test(
-      'should NOT cancel wallet transfer onDashboardShown on destination device',
-      () async {
-        when(
-          getWalletStateUseCase.invoke(),
-        ).thenAnswer((_) async => const WalletStateTransferring(TransferRole.destination));
-        await listener.onDashboardShown();
+  test(
+    'should NOT cancel wallet transfer onDashboardShown on destination device',
+    () async {
+      when(
+        getWalletStateUseCase.invoke(),
+      ).thenAnswer((_) async => const WalletStateTransferring(TransferRole.destination));
+      await listener.onDashboardShown();
 
-        verifyNever(cancelWalletTransferUseCase.invoke());
-      },
-    );
+      verifyNever(cancelWalletTransferUseCase.invoke());
+    },
+  );
 
-    test(
-      'should do nothing when irrelevant listeners are triggered',
-      () async {
-        await listener.onWalletLocked();
+  test(
+    'should do nothing when irrelevant listeners are triggered',
+    () async {
+      await listener.onWalletLocked();
 
-        verifyNever(cancelWalletTransferUseCase.invoke());
-        verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
-      },
-    );
-  });
+      verifyNever(cancelWalletTransferUseCase.invoke());
+      verifyNever(navigationService.handleNavigationRequest(any, queueIfNotReady: anyNamed('queueIfNotReady')));
+    },
+  );
 }

@@ -23,55 +23,53 @@ void main() {
     when(notificationRepository.arePushNotificationsEnabled()).thenAnswer((_) async => true);
   });
 
-  group('SetDirectOsNotificationCallbackUsecaseImpl', () {
-    test('invokes callback when repository triggers notification and setting is enabled', () async {
-      final card = WalletMockData.card;
-      final type = NotificationType.cardExpired(card: card);
-      const id = 123;
+  test('should invoke callback when repository triggers notification and setting is enabled', () async {
+    final card = WalletMockData.card;
+    final type = NotificationType.cardExpired(card: card);
+    const id = 123;
 
-      OsNotification? capturedNotification;
-      usecase.invoke((notification) {
-        capturedNotification = notification;
-      });
-
-      // Capture the callback passed to the repository
-      final VerificationResult verification = verify(notificationRepository.setDirectNotificationCallback(captureAny));
-      final void Function(int, NotificationType) repoCallback = verification.captured.single;
-
-      // Trigger the repository callback
-      repoCallback(id, type);
-      await Future.delayed(Duration.zero); // Process internal async calls
-
-      // Validate (mapped) output
-      expect(capturedNotification, isNotNull);
-      expect(capturedNotification!.id, id);
-      expect(capturedNotification!.channel, type.channel);
-      expect(capturedNotification!.title, type.title(const Locale('en')));
-      expect(capturedNotification!.body, type.body(const Locale('en'), capturedNotification!.notifyAt));
+    OsNotification? capturedNotification;
+    usecase.invoke((notification) {
+      capturedNotification = notification;
     });
 
-    test('does not invoke callback when repository triggers notification and setting is disabled', () async {
-      when(notificationRepository.arePushNotificationsEnabled()).thenAnswer((_) async => false);
+    // Capture the callback passed to the repository
+    final VerificationResult verification = verify(notificationRepository.setDirectNotificationCallback(captureAny));
+    final void Function(int, NotificationType) repoCallback = verification.captured.single;
 
-      final card = WalletMockData.card;
-      final type = NotificationType.cardExpired(card: card);
-      const id = 123;
+    // Trigger the repository callback
+    repoCallback(id, type);
+    await pumpEventQueue(); // Process internal async calls
 
-      OsNotification? capturedNotification;
-      usecase.invoke((notification) {
-        capturedNotification = notification;
-      });
+    // Validate (mapped) output
+    expect(capturedNotification, isNotNull);
+    expect(capturedNotification!.id, id);
+    expect(capturedNotification!.channel, type.channel);
+    expect(capturedNotification!.title, type.title(const Locale('en')));
+    expect(capturedNotification!.body, type.body(const Locale('en'), capturedNotification!.notifyAt));
+  });
 
-      // Capture the callback passed to the repository
-      final VerificationResult verification = verify(notificationRepository.setDirectNotificationCallback(captureAny));
-      final void Function(int, NotificationType) repoCallback = verification.captured.single;
+  test('should not invoke callback when repository triggers notification and setting is disabled', () async {
+    when(notificationRepository.arePushNotificationsEnabled()).thenAnswer((_) async => false);
 
-      // Trigger the repository callback
-      repoCallback(id, type);
-      await Future.delayed(Duration.zero); // Process internal async calls
+    final card = WalletMockData.card;
+    final type = NotificationType.cardExpired(card: card);
+    const id = 123;
 
-      // Validate that callback is not invoked
-      expect(capturedNotification, isNull);
+    OsNotification? capturedNotification;
+    usecase.invoke((notification) {
+      capturedNotification = notification;
     });
+
+    // Capture the callback passed to the repository
+    final VerificationResult verification = verify(notificationRepository.setDirectNotificationCallback(captureAny));
+    final void Function(int, NotificationType) repoCallback = verification.captured.single;
+
+    // Trigger the repository callback
+    repoCallback(id, type);
+    await pumpEventQueue(); // Process internal async calls
+
+    // Validate that callback is not invoked
+    expect(capturedNotification, isNull);
   });
 }

@@ -23,17 +23,17 @@ void main() {
     );
   });
 
-  test('Call to acceptDisclosure is forwarded to wallet core with correct argument', () async {
+  test('should forward acceptDisclosure to wallet core with correct argument', () async {
     await repository.acceptDisclosure('123123', [0]);
     verify(mockTypedWalletCore.acceptDisclosure('123123', [0])).called(1);
   });
 
-  test('Call to startDisclosure is forwarded to wallet core with correct argument', () async {
+  test('should forward startDisclosure to wallet core with correct argument', () async {
     await repository.startDisclosure('uri', isQrCode: true);
     verify(mockTypedWalletCore.startDisclosure('uri', isQrCode: true)).called(1);
   });
 
-  test('StartDisclosureResultRequest is mapped successfully to StartDisclosureReadyToDisclose', () async {
+  test('should map StartDisclosureResultRequest successfully to StartDisclosureReadyToDisclose', () async {
     when(mockTypedWalletCore.startDisclosure(any, isQrCode: anyNamed('isQrCode'))).thenAnswer((_) async {
       return const StartDisclosureResult.request(
         relyingParty: Organization(
@@ -53,6 +53,7 @@ void main() {
       );
     });
     final result = await repository.startDisclosure('uri', isQrCode: true);
+
     expect(result, isA<ui.StartDisclosureReadyToDisclose>());
   });
 }

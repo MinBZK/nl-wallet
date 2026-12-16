@@ -48,7 +48,7 @@ void main() {
   });
 
   group('handleNavigationRequest', () {
-    test('When navigation prerequisites are fulfilled, trigger actual navigation', () async {
+    test('should trigger actual navigation when navigation prerequisites are fulfilled', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -58,7 +58,7 @@ void main() {
       verify(navigatorState.pushNamed(navigationRequest.destination));
     });
 
-    test('Verify PidIssuanceNavigationRequest triggers navigation', () async {
+    test('should trigger navigation for a PidIssuanceNavigationRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -74,7 +74,7 @@ void main() {
       );
     });
 
-    test('Verify walletTransferTarget navRequest triggers navigation', () async {
+    test('should trigger navigation for a walletTransferTarget navRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -90,7 +90,7 @@ void main() {
       );
     });
 
-    test('Verify appBlocked navRequest triggers navigation', () async {
+    test('should trigger navigation for an appBlocked navRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -106,7 +106,7 @@ void main() {
       );
     });
 
-    test('Verify DisclosureNavigationRequest triggers navigation', () async {
+    test('should trigger navigation for a DisclosureNavigationRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -124,7 +124,7 @@ void main() {
       );
     });
 
-    test('Verify IssuanceNavigationRequest triggers navigation', () async {
+    test('should trigger navigation for an IssuanceNavigationRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -142,7 +142,7 @@ void main() {
       );
     });
 
-    test('Verify SignNavigationRequest triggers navigation', () async {
+    test('should trigger navigation for a SignNavigationRequest', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -158,7 +158,7 @@ void main() {
       );
     });
 
-    test('Verify preNavigationActions are executed before the navigation occurs', () async {
+    test('should execute preNavigationActions before the navigation occurs', () async {
       // Allow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => true);
 
@@ -167,7 +167,7 @@ void main() {
       verifyInOrder([mockPerformPreNavigationActionsUseCase.invoke(any), navigatorKey.currentState]);
     });
 
-    test('When navigation prerequisites are not fulfilled, do not trigger actual navigation', () async {
+    test('should not trigger actual navigation when navigation prerequisites are not fulfilled', () async {
       // Disallow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
 
@@ -179,7 +179,7 @@ void main() {
   });
 
   group('processQueue', () {
-    test('Verify request is not queued if not explicitly requested', () async {
+    test('should not queue a request if not explicitly requested', () async {
       // Disallow navigation, meaning the request should be queued if that is requested
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
       await service.handleNavigationRequest(const GenericNavigationRequest('/mock'));
@@ -193,7 +193,7 @@ void main() {
       verifyNever(navigatorKey.currentState);
     });
 
-    test('Verify request is queued when requested', () async {
+    test('should queue a request when requested', () async {
       // Disallow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
       await service.handleNavigationRequest(const GenericNavigationRequest('/mock'), queueIfNotReady: true);
@@ -208,7 +208,7 @@ void main() {
     });
 
     test(
-      'Verify navigation does not occur when prerequisites are not met',
+      'should not navigate when prerequisites are not met',
       () async {
         // Disallow navigation
         when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
@@ -226,11 +226,11 @@ void main() {
   });
 
   group('hasQueuedRequest', () {
-    test('Verify hasQueuedRequest is false initially', () {
+    test('should have hasQueuedRequest false initially', () {
       expect(service.hasQueuedRequest, isFalse);
     });
 
-    test('Verify hasQueuedRequest is true when a request is queued', () async {
+    test('should have hasQueuedRequest true when a request is queued', () async {
       // Disallow navigation
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
       await service.handleNavigationRequest(const GenericNavigationRequest('/mock'), queueIfNotReady: true);
@@ -238,10 +238,11 @@ void main() {
       expect(service.hasQueuedRequest, isTrue);
     });
 
-    test('Verify hasQueuedRequest is false when a queued request is processed', () async {
+    test('should have hasQueuedRequest false when a queued request is processed', () async {
       // Disallow navigation initially
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
       await service.handleNavigationRequest(const GenericNavigationRequest('/mock'), queueIfNotReady: true);
+
       expect(service.hasQueuedRequest, isTrue);
 
       // Now allow navigation
@@ -251,10 +252,11 @@ void main() {
       expect(service.hasQueuedRequest, isFalse);
     });
 
-    test('Verify hasQueuedRequest is false when a new request is handled', () async {
+    test('should have hasQueuedRequest false when a new request is handled', () async {
       // Disallow navigation initially and queue
       when(mockCheckNavigationPrerequisitesUseCase.invoke(any)).thenAnswer((_) async => false);
       await service.handleNavigationRequest(const GenericNavigationRequest('/mock'), queueIfNotReady: true);
+
       expect(service.hasQueuedRequest, isTrue);
 
       // Handle a new request that is ready
@@ -266,17 +268,19 @@ void main() {
   });
 
   group('dialog', () {
-    test('Verify no dialog is pushed when context is not mounted', () async {
+    test('should not push a dialog when the context is not mounted', () async {
       when(context.mounted).thenAnswer((_) => false);
       await service.showDialog(WalletDialogType.idleWarning);
+
       verifyNever(navigatorState.push(any));
     });
   });
 
   group('processUpdateNotification', () {
-    test('Verify no dialog is shown when context is not mounted', () async {
+    test('should not show a dialog when the context is not mounted', () async {
       when(context.mounted).thenAnswer((_) => false);
       await service.processUpdateNotification(RecommendUpdateNotification());
+
       verifyNever(navigatorState.push(any));
     });
 
@@ -296,7 +300,7 @@ void main() {
         );
       });
 
-      testWidgets('RecommendUpdateNotification shows the UpdateNotificationDialog without a countdown', (
+      testWidgets('should show the UpdateNotificationDialog without a countdown for a RecommendUpdateNotification', (
         tester,
       ) async {
         await tester.pumpWidgetWithAppWrapper(const SizedBox(), navigatorKey: realNavigatorKey);
@@ -310,7 +314,7 @@ void main() {
         );
       });
 
-      testWidgets('WarnUpdateNotification shows the UpdateNotificationDialog with the given countdown', (
+      testWidgets('should show the UpdateNotificationDialog with the given countdown for a WarnUpdateNotification', (
         tester,
       ) async {
         const timeUntilBlocked = Duration(hours: 3);
@@ -361,7 +365,7 @@ void main() {
       }
     }
 
-    testWidgets('WalletStateUnregistered blocks with the finishSetup dialog', (tester) async {
+    testWidgets('should block with the finishSetup dialog for WalletStateUnregistered', (tester) async {
       await expectBlockedDialog(
         tester,
         const WalletStateUnregistered(),
@@ -369,7 +373,7 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateEmpty blocks with the finishSetup dialog', (tester) async {
+    testWidgets('should block with the finishSetup dialog for WalletStateEmpty', (tester) async {
       await expectBlockedDialog(
         tester,
         const WalletStateEmpty(),
@@ -377,7 +381,9 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateTransferPossible blocks with the finishTransferringDestination dialog', (tester) async {
+    testWidgets('should block with the finishTransferringDestination dialog for WalletStateTransferPossible', (
+      tester,
+    ) async {
       await expectBlockedDialog(
         tester,
         const WalletStateTransferPossible(),
@@ -385,7 +391,9 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateTransferring(source) blocks with the finishTransferringSource dialog', (tester) async {
+    testWidgets('should block with the finishTransferringSource dialog for WalletStateTransferring(source)', (
+      tester,
+    ) async {
       await expectBlockedDialog(
         tester,
         const WalletStateTransferring(.source),
@@ -393,7 +401,7 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateTransferring(destination) blocks with the finishTransferringDestination dialog', (
+    testWidgets('should block with the finishTransferringDestination dialog for WalletStateTransferring(destination)', (
       tester,
     ) async {
       await expectBlockedDialog(
@@ -403,7 +411,9 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateInDisclosureFlow blocks with the finishActiveDisclosureSession dialog', (tester) async {
+    testWidgets('should block with the finishActiveDisclosureSession dialog for WalletStateInDisclosureFlow', (
+      tester,
+    ) async {
       await expectBlockedDialog(
         tester,
         const WalletStateInDisclosureFlow(),
@@ -411,7 +421,9 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateInIssuanceFlow blocks with the finishActiveIssuanceSession dialog', (tester) async {
+    testWidgets('should block with the finishActiveIssuanceSession dialog for WalletStateInIssuanceFlow', (
+      tester,
+    ) async {
       await expectBlockedDialog(
         tester,
         const WalletStateInIssuanceFlow(),
@@ -419,7 +431,7 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateInPinChangeFlow blocks with the finishRecoverPin dialog', (tester) async {
+    testWidgets('should block with the finishRecoverPin dialog for WalletStateInPinChangeFlow', (tester) async {
       await expectBlockedDialog(
         tester,
         const WalletStateInPinChangeFlow(),
@@ -427,7 +439,7 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateInPinRecoveryFlow blocks with the finishRecoverPin dialog', (tester) async {
+    testWidgets('should block with the finishRecoverPin dialog for WalletStateInPinRecoveryFlow', (tester) async {
       await expectBlockedDialog(
         tester,
         const WalletStateInPinRecoveryFlow(),
@@ -435,15 +447,15 @@ void main() {
       );
     });
 
-    testWidgets('WalletStateReady does not block with a dialog', (tester) async {
+    testWidgets('should not block with a dialog for WalletStateReady', (tester) async {
       await expectBlockedDialog(tester, const WalletStateReady());
     });
 
-    testWidgets('WalletStateLocked does not block with a dialog', (tester) async {
+    testWidgets('should not block with a dialog for WalletStateLocked', (tester) async {
       await expectBlockedDialog(tester, const WalletStateLocked(WalletStateReady()));
     });
 
-    testWidgets('WalletStateBlocked does not block with a dialog', (tester) async {
+    testWidgets('should not block with a dialog for WalletStateBlocked', (tester) async {
       await expectBlockedDialog(
         tester,
         const WalletStateBlocked(.requiresAppUpdate, canRegisterNewAccount: false),
@@ -452,7 +464,7 @@ void main() {
   });
 
   group('onCoreError', () {
-    test('When CoreAccountRevokedError is received, navigate to app blocked screen', () async {
+    test('should navigate to the app blocked screen when CoreAccountRevokedError is received', () async {
       // Allow navigation (empty prerequisites for appBlocked)
       when(mockCheckNavigationPrerequisitesUseCase.invoke([])).thenAnswer((_) async => true);
 
@@ -477,7 +489,7 @@ void main() {
       ).called(1);
     });
 
-    test('When CoreAccountRevokedError with different reason is received, navigate with that reason', () async {
+    test('should navigate with that reason when CoreAccountRevokedError with a different reason is received', () async {
       // Allow navigation (empty prerequisites for appBlocked)
       when(mockCheckNavigationPrerequisitesUseCase.invoke([])).thenAnswer((_) async => true);
 
@@ -502,7 +514,7 @@ void main() {
       ).called(1);
     });
 
-    test('When CoreStateError is received, navigate to the invariant error screen', () async {
+    test('should navigate to the invariant error screen when CoreStateError is received', () async {
       // Allow navigation (empty prerequisites for invariantError)
       when(mockCheckNavigationPrerequisitesUseCase.invoke([])).thenAnswer((_) async => true);
 
@@ -521,7 +533,7 @@ void main() {
       ).called(1);
     });
 
-    test('When other CoreError is received, do nothing', () async {
+    test('should do nothing when another CoreError is received', () async {
       const error = CoreGenericError('Some error');
 
       await service.onCoreError(error);

@@ -28,7 +28,7 @@ void main() {
           ),
         ),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc15 check multiple attributes light', (tester) async {
@@ -98,12 +98,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc15 onDataIncorrect is triggered when pressed', (tester) async {
+    testWidgets('ltc15 should trigger the onDataIncorrect when pressed', (tester) async {
       bool isCalled = false;
       await tester.pumpWidgetWithAppWrapper(
         CheckAttributesScreen(
@@ -119,6 +119,7 @@ void main() {
 
       final l10n = await TestUtils.englishLocalizations;
       await tester.tap(find.text(l10n.checkAttributesScreenDataIncorrectCta));
+
       expect(isCalled, isTrue);
     });
   });

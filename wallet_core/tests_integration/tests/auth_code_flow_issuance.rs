@@ -11,8 +11,7 @@ use jwt::UnverifiedJwt;
 use oauth::authorization::PushedAuthorizationRequest;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
-use oauth::pkce::PkcePair;
-use oauth::pkce::S256PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use openid4vc::authorization::VciAuthorizationRequest;
 use openid4vc::client_auth::fetch_client_auth_challenge;
@@ -83,7 +82,7 @@ async fn test_acf_demo_issuer_authorize_redirects_to_consent() {
         "wallet-state".to_string(),
         Some(ISSUER_STATE.to_string()),
         HashSet::from(["com.example.insurance".parse::<Scope>().unwrap()]),
-        &S256PkcePair::generate(),
+        &PkceS256CodeVerifier::generate(),
     );
 
     let challenge =

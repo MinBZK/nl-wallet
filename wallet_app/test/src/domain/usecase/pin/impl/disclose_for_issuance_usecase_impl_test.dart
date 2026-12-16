@@ -21,7 +21,7 @@ void main() {
     usecase = DiscloseForIssuanceUseCaseImpl(repository, selectedIndices);
   });
 
-  test('invoke forwards the pin and selected indices to the repository', () async {
+  test('should forward the pin and selected indices to the repository', () async {
     when(repository.discloseForIssuance(any, any)).thenAnswer((_) async => []);
 
     await usecase.invoke(pin);
@@ -29,7 +29,7 @@ void main() {
     verify(repository.discloseForIssuance(pin, selectedIndices)).called(1);
   });
 
-  test('invoke returns the cards issued for review by the repository', () async {
+  test('should return the cards issued for review by the repository', () async {
     final cards = <WalletCard>[WalletMockData.card, WalletMockData.altCard];
     when(repository.discloseForIssuance(any, any)).thenAnswer((_) async => cards);
 
@@ -39,7 +39,7 @@ void main() {
     expect(result.value, cards);
   });
 
-  test('invoke returns a GenericError when the repository throws an unknown exception', () async {
+  test('should return a GenericError when the repository throws an unknown exception', () async {
     final exception = Exception('Test exception');
     when(repository.discloseForIssuance(any, any)).thenThrow(exception);
 
@@ -50,7 +50,7 @@ void main() {
     expect(result.error?.sourceError, exception);
   });
 
-  test('invoke maps a CoreError to the matching ApplicationError', () async {
+  test('should map a CoreError to the matching ApplicationError', () async {
     const coreError = CoreExpiredSessionError('test error', canRetry: false);
     when(repository.discloseForIssuance(any, any)).thenThrow(coreError);
 
@@ -61,7 +61,7 @@ void main() {
     expect(result.error?.sourceError, coreError);
   });
 
-  test('invoke passes through an ApplicationError thrown by the repository', () async {
+  test('should pass through an ApplicationError thrown by the repository', () async {
     const error = NetworkError(hasInternet: false, sourceError: 'offline');
     when(repository.discloseForIssuance(any, any)).thenThrow(error);
 

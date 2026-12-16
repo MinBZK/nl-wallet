@@ -15,114 +15,112 @@ void main() {
     mapper = DisplayMetadataMapper(ImageMapper());
   });
 
-  group('DisplayMetadataMapper', () {
-    test('should map basic display metadata', () {
-      const input = core.DisplayMetadata(
-        locale: 'en',
+  test('should map basic display metadata', () {
+    const input = core.DisplayMetadata(
+      locale: 'en',
+      name: 'Test Card',
+      description: 'Test Description',
+      summary: 'Test Summary',
+    );
+
+    final result = mapper.map(input);
+
+    expect(
+      result,
+      const CardDisplayMetadata(
+        language: Locale('en'),
         name: 'Test Card',
         description: 'Test Description',
-        summary: 'Test Summary',
-      );
+        rawSummary: 'Test Summary',
+        rendering: null,
+      ),
+    );
+  });
 
-      final result = mapper.map(input);
+  test('should map simple rendering metadata', () {
+    const input = core.DisplayMetadata(
+      locale: 'nl',
+      name: 'Naam',
+      rendering: core.RenderingMetadata_Simple(
+        backgroundColor: '#FFFFFF',
+        textColor: '#000000',
+      ),
+    );
 
-      expect(
-        result,
-        const CardDisplayMetadata(
-          language: Locale('en'),
-          name: 'Test Card',
-          description: 'Test Description',
-          rawSummary: 'Test Summary',
-          rendering: null,
+    final result = mapper.map(input);
+
+    expect(
+      result.rendering,
+      const CardRendering.simple(
+        bgColor: Color(0xFFFFFFFF),
+        textColor: Color(0xFF000000),
+      ),
+    );
+  });
+
+  test('should map logo in rendering metadata', () {
+    const input = core.DisplayMetadata(
+      locale: 'en',
+      name: 'Logo Card',
+      rendering: core.RenderingMetadata_Simple(
+        logo: core.ImageWithMetadata(
+          image: core.Image_Asset(path: 'assets/logo.png'),
+          altText: 'Logo Alt',
         ),
-      );
-    });
+      ),
+    );
 
-    test('should map simple rendering metadata', () {
-      const input = core.DisplayMetadata(
-        locale: 'nl',
-        name: 'Naam',
-        rendering: core.RenderingMetadata_Simple(
-          backgroundColor: '#FFFFFF',
-          textColor: '#000000',
-        ),
-      );
+    final result = mapper.map(input);
 
-      final result = mapper.map(input);
+    expect(
+      result.rendering,
+      const CardRendering.simple(
+        logo: AppAssetImage('assets/logo.png'),
+        logoAltText: 'Logo Alt',
+      ),
+    );
+  });
 
-      expect(
-        result.rendering,
-        const CardRendering.simple(
-          bgColor: Color(0xFFFFFFFF),
-          textColor: Color(0xFF000000),
-        ),
-      );
-    });
+  test('should return null rendering for SvgTemplates', () {
+    const input = core.DisplayMetadata(
+      locale: 'en',
+      name: 'SVG Template Card',
+      rendering: core.RenderingMetadata_SvgTemplates(),
+    );
 
-    test('should map logo in rendering metadata', () {
-      const input = core.DisplayMetadata(
-        locale: 'en',
-        name: 'Logo Card',
-        rendering: core.RenderingMetadata_Simple(
-          logo: core.ImageWithMetadata(
-            image: core.Image_Asset(path: 'assets/logo.png'),
-            altText: 'Logo Alt',
-          ),
-        ),
-      );
+    final result = mapper.map(input);
 
-      final result = mapper.map(input);
+    expect(result.rendering, isNull);
+  });
 
-      expect(
-        result.rendering,
-        const CardRendering.simple(
-          logo: AppAssetImage('assets/logo.png'),
-          logoAltText: 'Logo Alt',
-        ),
-      );
-    });
+  test('should handle 8-digit hex colors', () {
+    const input = core.DisplayMetadata(
+      locale: 'en',
+      name: 'Transparent Card',
+      rendering: core.RenderingMetadata_Simple(
+        backgroundColor: '#80FFFFFF',
+      ),
+    );
 
-    test('should return null rendering for SvgTemplates', () {
-      const input = core.DisplayMetadata(
-        locale: 'en',
-        name: 'SVG Template Card',
-        rendering: core.RenderingMetadata_SvgTemplates(),
-      );
+    final result = mapper.map(input);
 
-      final result = mapper.map(input);
+    expect(
+      (result.rendering! as SimpleCardRendering).bgColor,
+      const Color(0x80FFFFFF),
+    );
+  });
 
-      expect(result.rendering, isNull);
-    });
+  test('should return null for invalid hex colors', () {
+    const input = core.DisplayMetadata(
+      locale: 'en',
+      name: 'Invalid Color Card',
+      rendering: core.RenderingMetadata_Simple(
+        backgroundColor: 'invalid',
+      ),
+    );
 
-    test('should handle 8-digit hex colors', () {
-      const input = core.DisplayMetadata(
-        locale: 'en',
-        name: 'Transparent Card',
-        rendering: core.RenderingMetadata_Simple(
-          backgroundColor: '#80FFFFFF',
-        ),
-      );
+    final result = mapper.map(input);
 
-      final result = mapper.map(input);
-
-      expect(
-        (result.rendering! as SimpleCardRendering).bgColor,
-        const Color(0x80FFFFFF),
-      );
-    });
-
-    test('should return null for invalid hex colors', () {
-      const input = core.DisplayMetadata(
-        locale: 'en',
-        name: 'Invalid Color Card',
-        rendering: core.RenderingMetadata_Simple(
-          backgroundColor: 'invalid',
-        ),
-      );
-
-      final result = mapper.map(input);
-
-      expect((result.rendering! as SimpleCardRendering).bgColor, isNull);
-    });
+    expect((result.rendering! as SimpleCardRendering).bgColor, isNull);
   });
 }

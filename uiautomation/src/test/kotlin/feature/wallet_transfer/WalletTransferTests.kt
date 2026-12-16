@@ -64,7 +64,7 @@ class WalletTransferTests : TwoDeviceTestBase() {
             startTargetTransferScreen = StartTransferWalletScreen()
             targetTransferScreen = WalletTransferTargetScreen()
             targetDashboard = DashboardScreen()
-            targetNavigator.toScreen(OnboardingNavigatorScreen.PersonalizeTransferWallet)
+            targetNavigator.toScreen(OnboardingNavigatorScreen.PersonalizeTransferWallet, enableTransfer = true)
             startTargetTransferScreen.clickStartTransfer()
             targetCardDetailScreen = CardDetailScreen()
             targetCardDataScreen = CardDataScreen()

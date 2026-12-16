@@ -13,6 +13,7 @@ import 'package:wallet/src/feature/recover_session/recover_session_screen.dart';
 import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mocks.mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/test_utils.dart';
 
 void main() {
   late MockCancelSessionUseCase cancelSessionUseCase;
@@ -59,28 +60,31 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('title and description are shown', (tester) async {
+    testWidgets('should show the title and description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverSessionScreen(),
         providers: providers(),
       );
-      final l10nFinder = find.text('Continue in your browser');
+      final l10n = await TestUtils.englishLocalizations;
+      final l10nFinder = find.text(l10n.recoverSessionScreenTitle);
+
       expect(l10nFinder, findsWidgets);
     });
 
-    testWidgets('pressing stop cancels the session', (tester) async {
+    testWidgets('should cancel the session when pressing stop', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverSessionScreen(),
         providers: providers(),
       );
 
-      await tester.tap(find.text('Stop'));
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.generalStop));
       await tester.pumpAndSettle();
 
       verify(cancelSessionUseCase.invoke()).called(1);
     });
 
-    testWidgets('unlocking without a queued request cancels the session', (tester) async {
+    testWidgets('should cancel the session when unlocking without a queued request', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverSessionScreen(),
         providers: providers(),
@@ -95,7 +99,7 @@ void main() {
       verifyNever(navigationService.processQueue());
     });
 
-    testWidgets('unlocking with a queued request processes the queue instead of cancelling', (tester) async {
+    testWidgets('should process the queue instead of cancelling when unlocking with a queued request', (tester) async {
       when(navigationService.hasQueuedRequest).thenReturn(true);
 
       await tester.pumpWidgetWithAppWrapper(
@@ -112,7 +116,7 @@ void main() {
       verifyNever(cancelSessionUseCase.invoke());
     });
 
-    testWidgets('locking the app does not cancel the session or navigate', (tester) async {
+    testWidgets('should not cancel the session or navigate when locking the app', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RecoverSessionScreen(),
         providers: providers(),

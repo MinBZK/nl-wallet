@@ -5,7 +5,7 @@ import 'package:wallet/src/feature/disclosure/disclosure_screen.dart';
 
 void main() {
   test(
-    'serialize to and from Map<> yields identical object',
+    'should yield an identical object when serializing to and from Map<>',
     () {
       const expected = DisclosureScreenArgument(
         type: .remote(
@@ -15,22 +15,24 @@ void main() {
       );
       final serialized = expected.toJson();
       final result = DisclosureScreenArgument.fromJson(serialized);
+
       expect(result, expected);
     },
   );
 
   test(
-    'hashcode behaves as expected',
+    'should behave as expected for hashCode',
     () {
       const a = DisclosureScreenArgument(type: .remote('a', isQrCode: true));
       const b = DisclosureScreenArgument(type: .remote('a', isQrCode: false));
+
       expect(a.hashCode, a.hashCode);
       expect(a.hashCode, isNot(b.hashCode));
     },
   );
 
   test(
-    'toString contains uri and isQrCode',
+    'should contain uri and isQrCode in toString',
     () {
       const a = DisclosureScreenArgument(type: .remote('www.example.org', isQrCode: true));
       expect(a.toString(), contains('www.example.org'));
@@ -39,7 +41,7 @@ void main() {
   );
 
   group('DisclosureScreen.getArgument', () {
-    test('returns DisclosureScreenArgument when passed directly', () {
+    test('should return DisclosureScreenArgument when passed directly', () {
       const argument = DisclosureScreenArgument(
         type: DisclosureConnectionType.closeProximity(),
       );
@@ -50,7 +52,7 @@ void main() {
       expect(result, argument);
     });
 
-    test('returns DisclosureScreenArgument when passed as a valid Map (Remote)', () {
+    test('should return DisclosureScreenArgument when passed as a valid Map (Remote)', () {
       final map = {
         'type': {
           'runtimeType': 'remote',
@@ -68,7 +70,7 @@ void main() {
       expect(remote.isQrCode, isTrue);
     });
 
-    test('returns DisclosureScreenArgument when passed as a valid Map (CloseProximity)', () {
+    test('should return DisclosureScreenArgument when passed as a valid Map (CloseProximity)', () {
       final map = {
         'type': {
           'runtimeType': 'closeProximity',
@@ -81,7 +83,7 @@ void main() {
       expect(result.type, isA<CloseProximityDisclosure>());
     });
 
-    test('throws UnsupportedError when arguments are null', () {
+    test('should throw UnsupportedError when arguments are null', () {
       const settings = RouteSettings(arguments: null);
 
       expect(
@@ -90,7 +92,7 @@ void main() {
       );
     });
 
-    test('throws UnsupportedError when arguments are of wrong type', () {
+    test('should throw UnsupportedError when arguments are of wrong type', () {
       const settings = RouteSettings(arguments: 'not a map or argument');
 
       expect(
@@ -99,7 +101,7 @@ void main() {
       );
     });
 
-    test('throws UnsupportedError when Map is missing required fields', () {
+    test('should throw UnsupportedError when Map is missing required fields', () {
       final map = {
         'wrong_key': 'wrong_value',
       };

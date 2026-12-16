@@ -24,7 +24,7 @@ void main() {
     clearInteractions(repository);
   });
 
-  test('Verify ReadyToDisclose is returned when all is good', () async {
+  test('should return ReadyToDisclose when all is good', () async {
     final readyToDiscloseResult = StartDisclosureReadyToDisclose(
       relyingParty: WalletMockData.organization,
       requestPurpose: 'requestPurpose'.untranslated,
@@ -38,11 +38,12 @@ void main() {
     );
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isFalse);
     expect(result.value, readyToDiscloseResult);
   });
 
-  test('Verify MissingAttributes is returned when attributes are missing', () async {
+  test('should return MissingAttributes when attributes are missing', () async {
     final missingAttributesResult = StartDisclosureMissingAttributes(
       relyingParty: WalletMockData.organization,
       sessionType: DisclosureSessionType.crossDevice,
@@ -53,42 +54,46 @@ void main() {
     );
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isFalse);
     expect(result.value, missingAttributesResult);
   });
 
   test(
-    'Verify ExternalScannerError is returned when CoreDisclosureSourceMismatchError is thrown for crossDevice',
+    'should return ExternalScannerError when CoreDisclosureSourceMismatchError is thrown for crossDevice',
     () async {
       when(
         repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
       ).thenAnswer((_) async => throw const CoreDisclosureSourceMismatchError('', isCrossDevice: true));
 
       final result = await usecase.invoke(const StartDisclosureRequest.qrScan('disclosureUri'));
+
       expect(result.hasError, isTrue);
       expect(result.error, isA<ExternalScannerError>());
     },
   );
 
   test(
-    'Verify ExternalScannerError is NOT returned when CoreDisclosureSourceMismatchError is thrown for sameDevice',
+    'should NOT return ExternalScannerError when CoreDisclosureSourceMismatchError is thrown for sameDevice',
     () async {
       when(
         repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
       ).thenAnswer((_) async => throw const CoreDisclosureSourceMismatchError('', isCrossDevice: false));
 
       final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
       expect(result.hasError, isTrue);
       expect(result.error, isA<GenericError>());
     },
   );
 
-  test('Verify ExpiredError is returned when CoreExpiredSessionError is thrown (retry=true)', () async {
+  test('should return ExpiredError when CoreExpiredSessionError is thrown (retry=true)', () async {
     when(
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreExpiredSessionError('expired', canRetry: true));
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -98,12 +103,13 @@ void main() {
     );
   });
 
-  test('Verify ExpiredError is returned when CoreExpiredSessionError is thrown (retry=false)', () async {
+  test('should return ExpiredError when CoreExpiredSessionError is thrown (retry=false)', () async {
     when(
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreExpiredSessionError('expired', canRetry: false));
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -113,32 +119,35 @@ void main() {
     );
   });
 
-  test('Verify ExpiredError is returned when CoreCancelledSessionError is thrown ', () async {
+  test('should return ExpiredError when CoreCancelledSessionError is thrown', () async {
     when(
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreCancelledSessionError('cancelled'));
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isTrue);
     expect(result.error, isA<SessionError>().having((error) => error.state, 'state', SessionState.cancelled));
   });
 
-  test('Verify NetworkError is returned when CoreNetworkError is thrown ', () async {
+  test('should return NetworkError when CoreNetworkError is thrown', () async {
     when(
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreNetworkError('server'));
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isTrue);
     expect(result.error, isA<NetworkError>());
   });
 
-  test('Verify GenericError includes returnUrl if CoreGenericError contains it', () async {
+  test('should include the returnUrl in GenericError if CoreGenericError contains it', () async {
     when(
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreGenericError('generic', data: {'return_url': 'https://example.org'}));
 
     final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+
     expect(result.hasError, isTrue);
     expect(
       result.error,
@@ -150,7 +159,7 @@ void main() {
     );
   });
 
-  test('Verify startCloseProximityDisclosure is called when request is CloseProximity', () async {
+  test('should call startCloseProximityDisclosure when the request is CloseProximity', () async {
     final readyToDiscloseResult = StartDisclosureReadyToDisclose(
       relyingParty: WalletMockData.organization,
       requestPurpose: 'requestPurpose'.untranslated,
@@ -164,6 +173,7 @@ void main() {
     );
 
     final result = await usecase.invoke(const StartDisclosureRequest.closeProximity());
+
     expect(result.hasError, isFalse);
     expect(result.value, readyToDiscloseResult);
     verify(repository.continueCloseProximityDisclosure()).called(1);

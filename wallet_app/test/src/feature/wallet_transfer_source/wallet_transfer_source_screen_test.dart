@@ -24,7 +24,7 @@ class MockWalletTransferSourceBloc extends MockBloc<WalletTransferSourceEvent, W
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc62 ltc63 WalletTransferInitial', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferInitial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -44,7 +44,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_initial.dark.landscape');
     });
-    testGoldens('ltc62 ltc63 WalletTransferLoading', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferLoading light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -53,7 +53,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_loading.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferCancelling', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferCancelling light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -62,7 +62,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_cancelling.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferIntroduction', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferIntroduction light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -71,7 +71,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_introduction.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferConfirmPin', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferConfirmPin light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -83,7 +83,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_confirm_pin.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferTransferring', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferTransferring light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -95,7 +95,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_transferring.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferSuccess', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -104,7 +104,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_success.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferStopped', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -114,7 +114,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_stopped.light');
     });
 
-    testGoldens('ltc62 ltc63 WalletTransferStopped - PinRecovery', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferStopped - PinRecovery light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -124,7 +124,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_stopped_for_pin_recovery.light');
     });
 
-    testGoldens('ltc62 ltc63 WalletTransferGenericError', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -133,7 +133,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_generic_error.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferNetworkError', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferNetworkError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -142,7 +142,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_network_error.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferSessionExpired', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferSessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -151,7 +151,7 @@ void main() {
       );
       await screenMatchesGolden('wallet_transfer_session_expired.light');
     });
-    testGoldens('ltc62 ltc63 WalletTransferFailed', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferFailed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -161,7 +161,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_failed.light');
     });
 
-    testGoldens('ltc62 ltc63 WalletTransferFailed - See Details', (tester) async {
+    testGoldens('ltc62 ltc63 WalletTransferFailed - See Details light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
           MockWalletTransferSourceBloc(),
@@ -197,8 +197,10 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text('See details'));
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.generalShowDetailsCta));
       await tester.pumpAndSettle();
+
       await screenMatchesGolden('wallet_transfer_failed.detail_sheet.light');
     });
 
@@ -320,7 +322,7 @@ void main() {
     });
   });
 
-  testGoldens('ltc62 ltc63 WalletTransferTransferring - Stop Sheet', (tester) async {
+  testGoldens('ltc62 ltc63 WalletTransferTransferring - Stop Sheet light', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
         MockWalletTransferSourceBloc(),
@@ -329,13 +331,14 @@ void main() {
       providers: [RepositoryProvider<ConfirmWalletTransferUseCase>(create: (c) => MockConfirmWalletTransferUseCase())],
     );
 
-    await tester.tap(find.text('Stop'));
+    final l10n = await TestUtils.englishLocalizations;
+    await tester.tap(find.text(l10n.generalStop));
     await tester.pumpAndSettle();
 
     await screenMatchesGolden('wallet_transfer_transferring.stop_sheet.light');
   });
 
-  testGoldens('ltc62 ltc63 WalletTransferTransferring - Pin Recovery Stop Sheet', (tester) async {
+  testGoldens('ltc62 ltc63 WalletTransferTransferring - Pin Recovery Stop Sheet light', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       const WalletTransferSourceScreen().withState<WalletTransferSourceBloc, WalletTransferSourceState>(
         MockWalletTransferSourceBloc(),

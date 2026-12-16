@@ -88,6 +88,8 @@ scripts/migrate-db.sh         # run DB migrations
 - State files use `freezed`; JSON via `json_serializable`
 - Localization via ARB files (`flutter gen-l10n` after changes)
 - Mock repositories available in `packages/wallet_mock/` for UI dev/testing
+- Test conventions (names, groups, golden files, LTC IDs): see `wallet_app/test/README.md`; check with
+  `dart run tool/lint_tests.dart` from `wallet_app/`
 
 ### Git
 - GPG-signed commits required

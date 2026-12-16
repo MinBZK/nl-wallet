@@ -10,24 +10,24 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light animated linear progress @ 0.25',
+      'animated linear progress @ 0.25 light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const AnimatedLinearProgressIndicator(progress: 0.25),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('animated_linear_progress_indicator/light');
+        await screenMatchesGolden('animated_linear_progress_indicator/default.light');
       },
     );
     testGoldens(
-      'light animated linear progress @ 0.75',
+      'animated linear progress @ 0.75 dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const AnimatedLinearProgressIndicator(progress: 0.75),
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('animated_linear_progress_indicator/dark');
+        await screenMatchesGolden('animated_linear_progress_indicator/default.dark');
       },
     );
   });

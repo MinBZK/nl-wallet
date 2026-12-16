@@ -21,7 +21,7 @@ void main() {
     );
   });
 
-  test('emits noMaintenance when configuration has no maintenance window', () async {
+  test('should emit noMaintenance when configuration has no maintenance window', () async {
     when(
       mockConfigurationRepository.observeAppConfiguration,
     ).thenAnswer(
@@ -33,7 +33,7 @@ void main() {
     expect(result, const MaintenanceState.noMaintenance());
   });
 
-  test('emits inMaintenance when currently in maintenance window', () async {
+  test('should emit inMaintenance when currently in maintenance window', () async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -58,7 +58,7 @@ void main() {
     );
   });
 
-  test('emits noMaintenance when maintenance window exists but is not active', () async {
+  test('should emit noMaintenance when maintenance window exists but is not active', () async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -83,7 +83,7 @@ void main() {
     );
   });
 
-  test('emits state changes when configuration stream emits multiple times', () async {
+  test('should emit state changes when configuration stream emits multiple times', () async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {
@@ -122,7 +122,7 @@ void main() {
     );
   });
 
-  test('uses distinct() to prevent duplicate emissions of the same state', () async {
+  test('should use distinct() to prevent duplicate emissions of the same state', () async {
     await withClock(
       Clock.fixed(DateTime(2025, 1, 15, 10, 30)),
       () async {

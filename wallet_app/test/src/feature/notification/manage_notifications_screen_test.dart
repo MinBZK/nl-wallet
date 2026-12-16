@@ -20,7 +20,7 @@ void main() {
   });
 
   group('goldens', () {
-    testGoldens('ltc72 ManageNotificationsScreen light enabled', (tester) async {
+    testGoldens('ltc72 ManageNotificationsScreen enabled light', (tester) async {
       when(() => manageNotificationsBloc.state).thenReturn(const ManageNotificationsLoaded(pushEnabled: true));
 
       await tester.pumpWidgetWithAppWrapper(
@@ -30,10 +30,10 @@ void main() {
         ),
       );
 
-      await screenMatchesGolden('manage_notifications/light_enabled');
+      await screenMatchesGolden('manage_notifications/enabled.light');
     });
 
-    testGoldens('ltc72 ManageNotificationsScreen light disabled - scaled', (tester) async {
+    testGoldens('ltc72 ManageNotificationsScreen disabled - 2x light', (tester) async {
       when(() => manageNotificationsBloc.state).thenReturn(const ManageNotificationsLoaded(pushEnabled: false));
 
       await tester.pumpWidgetWithAppWrapper(
@@ -44,10 +44,10 @@ void main() {
         textScaleSize: 2,
       );
 
-      await screenMatchesGolden('manage_notifications/light_disabled.scaled');
+      await screenMatchesGolden('manage_notifications/disabled.light.2x');
     });
 
-    testGoldens('ltc72 ManageNotificationsScreen dark enabled', (tester) async {
+    testGoldens('ltc72 ManageNotificationsScreen enabled dark', (tester) async {
       when(() => manageNotificationsBloc.state).thenReturn(const ManageNotificationsLoaded(pushEnabled: true));
 
       await tester.pumpWidgetWithAppWrapper(
@@ -58,10 +58,10 @@ void main() {
         ),
       );
 
-      await screenMatchesGolden('manage_notifications/dark_enabled');
+      await screenMatchesGolden('manage_notifications/enabled.dark');
     });
 
-    testGoldens('ltc72 ManageNotificationsScreen dark disabled landscape', (tester) async {
+    testGoldens('ltc72 ManageNotificationsScreen disabled dark - landscape', (tester) async {
       when(() => manageNotificationsBloc.state).thenReturn(const ManageNotificationsLoaded(pushEnabled: false));
 
       await tester.pumpWidgetWithAppWrapper(
@@ -72,7 +72,8 @@ void main() {
           child: const ManageNotificationsScreen(),
         ),
       );
-      await screenMatchesGolden('manage_notifications/dark_disabled.landscape');
+
+      await screenMatchesGolden('manage_notifications/disabled.dark.landscape');
     });
   });
 }

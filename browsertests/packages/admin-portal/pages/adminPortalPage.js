@@ -3,8 +3,9 @@ import { expect } from "@playwright/test"
 const KEYCLOAK_CLIENT_ID = "wallet-backend"
 
 export class AdminPortalPage {
-  constructor(page) {
+  constructor(page, onTaskCreated = () => {}) {
     this.page = page
+    this.onTaskCreated = onTaskCreated
 
     // App: login view
     this.loginButton = page.getByRole("button", { name: "Inloggen" })
@@ -69,6 +70,7 @@ export class AdminPortalPage {
 
     // recovery code step of the block and unblock user wizards
     this.recoveryCodeSearchInput = page.getByRole("textbox", { name: "Zoek herstelcode" })
+    this.foundUser = page.getByRole("region", { name: "Gebruiker gevonden" })
 
     // reason field, in the wizard and in modals
     this.reasonInput = page.getByRole("textbox", { name: "Reden" })
@@ -232,6 +234,11 @@ export class AdminPortalPage {
     return this.page.getByRole("button", { name: `Kies deze gebruiker ${recoveryCode}`, exact: true })
   }
 
+  /** The button that removes a chosen user, by their recovery code, in the wizard. */
+  removeUserButton(recoveryCode) {
+    return this.page.getByRole("button", { name: `Verwijder ${recoveryCode}`, exact: true })
+  }
+
   async searchWallet(walletId) {
     await this.walletSearchInput.fill(walletId)
     await this.searchButton.click()
@@ -242,9 +249,13 @@ export class AdminPortalPage {
     await this.chooseWalletButton(walletId).click()
   }
 
-  async addRecoveryCode(recoveryCode) {
+  async searchRecoveryCode(recoveryCode) {
     await this.recoveryCodeSearchInput.fill(recoveryCode)
     await this.searchButton.click()
+  }
+
+  async addRecoveryCode(recoveryCode) {
+    await this.searchRecoveryCode(recoveryCode)
     await this.chooseUserButton(recoveryCode).click()
   }
 
@@ -264,7 +275,9 @@ export class AdminPortalPage {
   async createdTaskId() {
     await this.taskCreatedHeading.waitFor()
     const idRow = await this.detailRow("Taak ID").innerText()
-    return idRow.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/)[0]
+    const taskId = idRow.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/)[0]
+    this.onTaskCreated(taskId)
+    return taskId
   }
 
   async withdrawTask(reason) {

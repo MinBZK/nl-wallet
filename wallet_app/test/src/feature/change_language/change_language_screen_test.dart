@@ -24,7 +24,7 @@ void main() {
           ChangeLanguageSuccess(availableLanguages: mockLanguages, selectedLocale: mockLanguages.first.locale),
         ),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc30 ChangeLanguageScreen dark', (tester) async {
@@ -35,22 +35,22 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
 
-    testGoldens('ltc30 Loading state', (tester) async {
+    testGoldens('ltc30 Loading state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ChangeLanguageScreen().withState<ChangeLanguageBloc, ChangeLanguageState>(
           MockChangeLanguageBloc(),
           ChangeLanguageInitial(),
         ),
       );
-      await screenMatchesGolden('loading');
+      await screenMatchesGolden('loading.light');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc30 languages are visible', (tester) async {
+    testWidgets('ltc30 should show the languages', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ChangeLanguageScreen().withState<ChangeLanguageBloc, ChangeLanguageState>(
           MockChangeLanguageBloc(),

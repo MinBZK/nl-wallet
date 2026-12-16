@@ -9,7 +9,7 @@ import '../../../../../../wallet_app_test_widget.dart';
 
 void main() {
   group('widgets', () {
-    testWidgets('primary and secondary buttons are visible', (tester) async {
+    testWidgets('should show the primary and secondary buttons', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HorizontalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -24,11 +24,12 @@ void main() {
       // Validate that both buttons exists
       final acceptButtonFinder = find.text('A');
       final declineButtonFinder = find.text('D');
+
       expect(acceptButtonFinder, findsOneWidget);
       expect(declineButtonFinder, findsOneWidget);
     });
 
-    testWidgets('secondary button is off screen when hidden', (tester) async {
+    testWidgets('should place the secondary button off screen when hidden', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HorizontalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -47,10 +48,11 @@ void main() {
 
       final secondaryButtonFinder = find.text('D');
       final alignment = _getAlignmentThroughParent(tester, secondaryButtonFinder);
+
       expect(alignment.x, equals(hiddenXAlignment));
     });
 
-    testWidgets('secondary button is visible when not hidden', (tester) async {
+    testWidgets('should show the secondary button when not hidden', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HorizontalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -68,10 +70,11 @@ void main() {
 
       final secondaryButtonFinder = find.text('D');
       final alignment = _getAlignmentThroughParent(tester, secondaryButtonFinder);
+
       expect(alignment.x != hiddenXAlignment, isTrue);
     });
 
-    testWidgets('secondary button show sup in semantics tree', (tester) async {
+    testWidgets('should show the secondary button in the semantics tree', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HorizontalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -88,10 +91,11 @@ void main() {
 
       final secondaryButtonFinder = find.text('D');
       final isExcluding = _getExcludeSemanticsThroughParent(tester, secondaryButtonFinder);
+
       expect(isExcluding, isFalse);
     });
 
-    testWidgets('secondary button does not show up in semantics tree when hidden', (tester) async {
+    testWidgets('should not show the secondary button in the semantics tree when hidden', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HorizontalConfirmButtons(
           primaryButton: PrimaryButton(
@@ -108,6 +112,7 @@ void main() {
 
       final secondaryButtonFinder = find.text('D');
       final isExcluding = _getExcludeSemanticsThroughParent(tester, secondaryButtonFinder);
+
       expect(isExcluding, isTrue);
     });
   });

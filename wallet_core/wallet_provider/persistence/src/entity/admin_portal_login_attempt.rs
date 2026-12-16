@@ -8,7 +8,6 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false, column_type = "Text")]
     pub state: String,
     pub nonce: String,
-    pub code_verifier: String,
     pub created_at: DateTimeWithTimeZone,
 }
 

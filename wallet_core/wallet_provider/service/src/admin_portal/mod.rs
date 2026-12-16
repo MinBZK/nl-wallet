@@ -22,14 +22,16 @@ use oauth::authorization::AuthorizationCodeRequest;
 use oauth::authorization::OidcAuthorizationRequest;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::metadata::well_known::WellKnownMetadata;
-use oauth::pkce::PkcePair;
-use oauth::pkce::S256PkcePair;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use oauth::token::AuthorizationCode;
 use oauth::token::AuthorizationCodeGrantType;
 use oauth::token::TokenRequest;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use strum::Display;
+use strum::EnumString;
+use strum::IntoEnumIterator;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
@@ -40,6 +42,7 @@ use uuid::Uuid;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
 use wallet_provider_domain::model::admin_portal_session::CsrfToken;
+use wallet_provider_domain::model::admin_task::TaskPayload;
 use wallet_provider_domain::model::admin_task::TaskType;
 use wallet_provider_domain::repository::AdminPortalRepository;
 use wallet_provider_domain::repository::PersistenceError;
@@ -63,60 +66,82 @@ static ADMIN_SCOPES: LazyLock<HashSet<Scope>> = LazyLock::new(|| {
     ])
 });
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, Display)]
+#[strum(serialize_all = "snake_case")]
+pub enum Privilege {
+    RevokeWallet,
+    BlockUser,
+    UnblockUser,
+    RevokeSolution,
+    ShowAllTasks,
+}
+
+impl From<TaskType> for Privilege {
+    fn from(task_type: TaskType) -> Self {
+        match task_type {
+            TaskType::RevokeWallet => Self::RevokeWallet,
+            TaskType::BlockUser => Self::BlockUser,
+            TaskType::UnblockUser => Self::UnblockUser,
+            TaskType::RevokeSolution => Self::RevokeSolution,
+        }
+    }
+}
+
+impl From<&TaskPayload> for Privilege {
+    fn from(payload: &TaskPayload) -> Self {
+        payload.task_type().into()
+    }
+}
+
 /// The logged-in user, as reported to the Admin Portal frontend.
 #[derive(Debug)]
 pub struct LoggedInUser {
     pub user_id: String,
     pub display_name: String,
-    pub privileges: Vec<String>,
+    pub privileges: HashSet<Privilege>,
 }
 
-/// The user lacks the privilege for every one of the `required` task types, i.e. at least one of them was needed.
+/// The user lacks every privilege in the list, at least one of which was needed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("denied; user lacks any privilege in: {0:?}")]
-pub struct MissingPrivileges(Vec<TaskType>);
+pub struct MissingPrivileges(Vec<Privilege>);
 
 impl MissingPrivileges {
-    pub fn new(required: Vec<TaskType>) -> Self {
+    pub fn new(required: Vec<Privilege>) -> Self {
         Self(required)
     }
 
     #[cfg(test)]
-    /// The task types of which the user needed at least one.
-    pub fn required(&self) -> &[TaskType] {
+    pub fn required(&self) -> &[Privilege] {
         &self.0
     }
 }
 
 impl LoggedInUser {
-    /// Whether this user holds the privilege for `task_type`.
-    pub fn is_authorized_to(&self, task_type: TaskType) -> bool {
-        self.authorized_task_types().any(|privilege| privilege == task_type)
+    pub fn is_authorized_to(&self, privilege: Privilege) -> bool {
+        self.privileges.contains(&privilege)
     }
 
-    /// Returns [`MissingPrivileges`] unless this user holds the privilege for `task_type`.
-    pub fn verify_authorized_to(&self, task_type: TaskType) -> Result<(), MissingPrivileges> {
-        self.verify_authorized_to_any_of([task_type])
+    pub fn verify_authorized_to(&self, privilege: Privilege) -> Result<(), MissingPrivileges> {
+        self.verify_authorized_to_any_of([privilege])
     }
 
-    /// Returns [`MissingPrivileges`] unless this user holds the privilege for at least one of `task_types`.
-    /// An empty `task_types` always fails.
+    /// An empty collection always fails.
     pub fn verify_authorized_to_any_of(
         &self,
-        task_types: impl IntoIterator<Item = TaskType>,
+        privileges: impl IntoIterator<Item = Privilege>,
     ) -> Result<(), MissingPrivileges> {
-        let required: Vec<TaskType> = task_types.into_iter().collect();
-
-        if required.iter().any(|&task_type| self.is_authorized_to(task_type)) {
+        let required: Vec<Privilege> = privileges.into_iter().collect();
+        if required.iter().any(|privilege| self.privileges.contains(privilege)) {
             Ok(())
         } else {
             Err(MissingPrivileges::new(required))
         }
     }
 
-    /// The task types this user may create and review, i.e. the privileges that name a [`TaskType`].
-    pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> {
-        self.privileges.iter().filter_map(|privilege| privilege.parse().ok())
+    /// The task types this user may create and review.
+    pub fn authorized_task_types(&self) -> impl Iterator<Item = TaskType> + '_ {
+        TaskType::iter().filter(|&task_type| self.is_authorized_to(task_type.into()))
     }
 }
 
@@ -152,6 +177,7 @@ impl AuditUser for LoggedInUser {
 pub enum LoginError {
     #[error("OIDC provider error: {0}")]
     Oidc(#[source] OidcHttpClientError),
+
     #[error("session storage error: {0}")]
     Storage(#[source] PersistenceError),
 }
@@ -161,10 +187,13 @@ pub enum LoginError {
 pub enum TokenVerificationError {
     #[error("web token error: {0}")]
     Token(#[source] JsonWebTokenError),
+
     #[error("invalid nonce")]
     InvalidNonce,
+
     #[error("missing kid claim")]
     MissingKeyIdentifier,
+
     #[error("unsupported algorithm: {0:?}")]
     UnsupportedAlgorithm(Algorithm),
 }
@@ -174,18 +203,28 @@ pub enum TokenVerificationError {
 pub enum CallbackError {
     #[error("unknown or expired state")]
     InvalidState,
+
     #[error("upstream error: {0}")]
     Upstream(String),
+
+    #[error("missing code verifier")]
+    MissingCodeVerifier,
+
     #[error("missing code")]
     MissingCode,
+
     #[error("token exchange failed")]
     TokenExchangeFailed,
+
     #[error("id_token validation failed")]
     InvalidToken,
+
     #[error("OIDC provider error: {0}")]
     Oidc(#[source] OidcHttpClientError),
+
     #[error("session storage error: {0}")]
     Storage(#[source] PersistenceError),
+
     #[error("token verification error: {0}")]
     TokenVerification(#[source] TokenVerificationError),
 }
@@ -266,12 +305,12 @@ impl<R, T, U> AdminPortalService<R, T, U> {
         }
     }
 
-    pub fn session_ttl(&self) -> Duration {
-        self.session_ttl
+    pub fn login_attempt_ttl(&self) -> Duration {
+        self.login_attempt_ttl
     }
 
-    fn expires_at(&self, now: DateTime<Utc>) -> DateTime<Utc> {
-        now + self.session_ttl
+    pub fn session_ttl(&self) -> Duration {
+        self.session_ttl
     }
 }
 
@@ -380,28 +419,27 @@ where
         extend: bool,
     ) -> Result<Option<AdminPortalUserSession>, PersistenceError> {
         let now = self.time.generate();
-        let new_expires_at = extend.then_some(now).map(|now| self.expires_at(now));
+        let new_expires_at = extend.then_some(now).map(|now| now + self.session_ttl);
         self.repository
             .fetch_user_session(session_id, now, new_expires_at)
             .await
     }
 
-    /// Starts a login attempt: stores PKCE/nonce state for the pending exchange and returns the
-    /// Keycloak authorization URL that the browser should be redirected to.
-    pub async fn authorization_url(&self, login_hint: Option<&str>) -> Result<Url, LoginError> {
+    /// Starts a login attempt: stores nonce state for the pending exchange and returns
+    /// the Keycloak authorization URL that the browser should be redirected to and the
+    /// used PKCE code verifier.
+    pub async fn authorization_url(&self, login_hint: Option<&str>) -> Result<(Url, PkceS256CodeVerifier), LoginError> {
         self.cleanup_expired().await;
         let metadata = self.oidc_client.fetch_metadata().await.map_err(LoginError::Oidc)?;
 
         let session_state = random_token();
         let nonce = Nonce::new_random();
-        let pkce_pair = S256PkcePair::generate();
 
         self.repository
             .insert_login_attempt(
                 session_state.clone(),
                 AdminPortalLoginAttempt {
                     nonce: nonce.to_string(),
-                    code_verifier: pkce_pair.code_verifier().to_string(),
                     created_at: self.time.generate(),
                 },
             )
@@ -409,13 +447,15 @@ where
             .map_err(LoginError::Storage)?;
 
         let scope: &HashSet<Scope> = &ADMIN_SCOPES;
+        let pkce_code_verifier = PkceS256CodeVerifier::generate();
+
         let oidc_request = OidcAuthorizationRequest {
             auth_request: AuthorizationCodeRequest::new(
                 self.keycloak_client_id.to_string(),
                 self.redirect_uri.clone(),
                 session_state.to_string(),
                 scope.clone(),
-                &pkce_pair,
+                &pkce_code_verifier,
             ),
             nonce: Some(nonce.clone()),
             login_hint: login_hint.map(str::to_string),
@@ -427,7 +467,7 @@ where
 
         info!("login redirect issued for issuer {}", metadata.issuer_identifier());
 
-        Ok(auth_url)
+        Ok((auth_url, pkce_code_verifier))
     }
 
     /// Handles the OIDC callback: exchanges the authorization code for tokens, validates them and
@@ -436,6 +476,7 @@ where
         &self,
         session_id: Option<&str>,
         state: Option<&str>,
+        code_verifier: Option<&str>,
         code: Option<&str>,
         error: Option<&str>,
     ) -> Result<String, CallbackError> {
@@ -467,6 +508,8 @@ where
             return Err(CallbackError::Upstream(error.to_string()));
         }
 
+        // Get code verifier and code
+        let code_verifier = code_verifier.ok_or(CallbackError::MissingCodeVerifier)?;
         let code = code.ok_or(CallbackError::MissingCode)?;
 
         // Obtain metadata
@@ -475,12 +518,12 @@ where
         // Request Token
         let token_request = TokenRequest {
             grant_type: AuthorizationCodeGrantType::AuthorizationCode {
-                code: AuthorizationCode::from(code.to_string()),
+                code: AuthorizationCode::from(code.to_owned()),
             },
-            client_id: Some(self.keycloak_client_id.to_string()),
+            client_id: Some(self.keycloak_client_id.clone()),
             redirect_uri: Some(self.redirect_uri.clone()),
             scope: None,
-            code_verifier: Some(login_attempt.code_verifier.to_string()),
+            code_verifier: Some(PkceS256CodeVerifier::new(code_verifier.to_owned())),
         };
         let (token_response, jwks) = try_join!(
             async {
@@ -519,7 +562,7 @@ where
                     display_name: id_token.name,
                     roles,
                     id_token: token_response.id_token,
-                    expires_at: self.expires_at(self.time.generate()),
+                    expires_at: self.time.generate() + self.session_ttl,
                 },
             )
             .await
@@ -568,11 +611,16 @@ fn random_token() -> String {
 }
 
 // Keycloak realm roles are named "privilege_<name>", remove this prefix.
-fn to_privileges(roles: &[String]) -> Vec<String> {
+fn to_privileges(roles: &[String]) -> HashSet<Privilege> {
     roles
         .iter()
         .filter_map(|role| role.strip_prefix(PRIVILEGE_ROLE_PREFIX))
-        .map(str::to_string)
+        .filter_map(|privilege| {
+            privilege
+                .parse()
+                .inspect_err(|_| warn!("ignoring unknown role: {PRIVILEGE_ROLE_PREFIX}{privilege}"))
+                .ok()
+        })
         .collect()
 }
 
@@ -598,16 +646,15 @@ struct RealmAccess {
 /// Test helpers shared across the `admin_portal` service submodules.
 #[cfg(test)]
 pub(crate) mod test_support {
-    use wallet_provider_domain::model::admin_task::TaskType;
-
     use super::LoggedInUser;
+    use crate::admin_portal::Privilege;
 
-    /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, authorized for `task_types`.
-    pub(crate) fn user(user_id: &str, task_types: &[TaskType]) -> LoggedInUser {
+    /// Builds a [`LoggedInUser`] with a display name derived from `user_id`, and the given `privileges`.
+    pub(crate) fn user(user_id: &str, privileges: impl IntoIterator<Item = Privilege>) -> LoggedInUser {
         LoggedInUser {
             user_id: user_id.to_string(),
             display_name: user_id.replace("user-", "User "),
-            privileges: task_types.iter().map(TaskType::to_string).collect(),
+            privileges: privileges.into_iter().collect(),
         }
     }
 }
@@ -642,7 +689,6 @@ mod tests {
     use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
     use wallet_provider_domain::model::admin_portal_session::AdminPortalUserSession;
     use wallet_provider_domain::model::admin_portal_session::CsrfToken;
-    use wallet_provider_domain::model::admin_task::TaskType;
     use wallet_provider_domain::repository::PersistenceError;
     use wallet_provider_persistence::repositories::mock::MockAdminPortalRepository;
 
@@ -650,6 +696,7 @@ mod tests {
     use crate::admin_portal::AdminPortalService;
     use crate::admin_portal::CallbackError;
     use crate::admin_portal::LoginError;
+    use crate::admin_portal::Privilege;
     use crate::admin_portal::TokenVerificationError;
     use crate::admin_portal::UuidV7Generator;
     use crate::admin_portal::test_support::user;
@@ -785,7 +832,6 @@ yP3ST1F3e7Cha7l54e71Lg==
     fn login_attempt(nonce: &str) -> AdminPortalLoginAttempt {
         AdminPortalLoginAttempt {
             nonce: nonce.to_string(),
-            code_verifier: "test-code-verifier".to_string(),
             created_at: TEST_NOW,
         }
     }
@@ -860,7 +906,9 @@ yP3ST1F3e7Cha7l54e71Lg==
             self.server
                 .mock_async(move |when, then| {
                     when.method(POST)
-                        .path(format!("/realms/{TEST_REALM}/protocol/openid-connect/token"));
+                        .path(format!("/realms/{TEST_REALM}/protocol/openid-connect/token"))
+                        .form_urlencoded_tuple("code", "code")
+                        .form_urlencoded_tuple("code_verifier", "code-verifier");
                     then.status(200).json_body(json!({
                         "id_token": id_token,
                         "access_token": access_token,
@@ -894,14 +942,30 @@ yP3ST1F3e7Cha7l54e71Lg==
     }
 
     #[test]
-    fn to_privileges_strips_prefix_and_ignores_non_privilege_roles() {
+    fn to_privileges_recognizes_deployed_roles_and_ignores_unknown_roles() {
         let roles = vec![
-            "privilege_admin".to_string(),
-            "privilege_support".to_string(),
+            "privilege_revoke_wallet".to_string(),
+            "privilege_block_user".to_string(),
+            "privilege_unblock_user".to_string(),
+            "privilege_revoke_solution".to_string(),
+            "privilege_show_all_tasks".to_string(),
+            "privilege_ShowAllTasks".to_string(),
+            "privilege_unknown".to_string(),
+            "show_all_tasks".to_string(),
             "offline_access".to_string(),
         ];
 
-        assert_eq!(to_privileges(&roles), vec!["admin".to_string(), "support".to_string()]);
+        let privileges = to_privileges(&roles);
+        assert_eq!(
+            privileges,
+            HashSet::from([
+                Privilege::RevokeWallet,
+                Privilege::BlockUser,
+                Privilege::UnblockUser,
+                Privilege::RevokeSolution,
+                Privilege::ShowAllTasks,
+            ])
+        );
     }
 
     #[test]
@@ -930,16 +994,16 @@ yP3ST1F3e7Cha7l54e71Lg==
     }
 
     #[test]
-    fn verify_authorized_to_any_of_accepts_any_of_task_types() {
-        let user = user("user-1", &[TaskType::UnblockUser]);
+    fn verify_authorized_to_any_of_accepts_any_of_privileges() {
+        let user = user("user-1", [Privilege::UnblockUser]);
 
         assert!(
-            user.verify_authorized_to_any_of([TaskType::BlockUser, TaskType::UnblockUser])
+            user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::UnblockUser])
                 .is_ok()
         );
-        assert!(user.verify_authorized_to_any_of([TaskType::UnblockUser]).is_ok());
+        assert!(user.verify_authorized_to_any_of([Privilege::UnblockUser]).is_ok());
         assert!(
-            user.verify_authorized_to_any_of([TaskType::BlockUser, TaskType::RevokeWallet])
+            user.verify_authorized_to_any_of([Privilege::BlockUser, Privilege::RevokeWallet])
                 .is_err()
         );
         assert!(user.verify_authorized_to_any_of([]).is_err());
@@ -963,7 +1027,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let url = service.authorization_url(None).await.unwrap();
+        let (url, pkce_code_verifier) = service.authorization_url(None).await.unwrap();
 
         let (state, session) = captured.lock().unwrap().take().unwrap();
         assert_eq!(session.created_at, TEST_NOW);
@@ -982,7 +1046,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         assert_eq!(query["state"], state);
         assert_eq!(query["nonce"], session.nonce);
         assert_eq!(query["code_challenge_method"], "S256");
-        assert!(!query["code_challenge"].is_empty());
+        assert_eq!(query["code_challenge"], pkce_code_verifier.to_challenge());
         assert!(!query.contains_key("login_hint"));
     }
 
@@ -996,7 +1060,7 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let url = service.authorization_url(Some("user@example.org")).await.unwrap();
+        let (url, _) = service.authorization_url(Some("user@example.org")).await.unwrap();
 
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
         assert_eq!(query["login_hint"], "user@example.org");
@@ -1027,7 +1091,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, None, Some("code"), None).await;
+        let result = service
+            .handle_callback(None, None, Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::InvalidState));
     }
@@ -1045,7 +1111,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(None, Some("unknown-state"), Some("code"), None)
+            .handle_callback(None, Some("unknown-state"), Some("code-verifier"), Some("code"), None)
             .await;
 
         assert_matches!(result, Err(CallbackError::InvalidState));
@@ -1073,7 +1139,13 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(Some("session-id"), Some("unknown-state"), Some("code"), None)
+            .handle_callback(
+                Some("session-id"),
+                Some("unknown-state"),
+                Some("code-verifier"),
+                Some("code"),
+                None,
+            )
             .await;
 
         assert_eq!(result.expect("callback should succeed"), "session-id".to_string());
@@ -1090,7 +1162,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::Storage(PersistenceError::NoRowsUpdated)));
     }
@@ -1107,10 +1181,28 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = service_with_repository(&keycloak_url, repository);
 
         let result = service
-            .handle_callback(None, Some("state"), None, Some("access_denied"))
+            .handle_callback(None, Some("state"), None, None, Some("access_denied"))
             .await;
 
         assert_matches!(result, Err(CallbackError::Upstream(ref reason)) if reason == "access_denied");
+    }
+
+    #[tokio::test]
+    async fn handle_callback_without_code_verifier_returns_missing_code_verifier() {
+        let mut repository = MockAdminPortalRepository::new();
+        expect_cleanup(&mut repository);
+        repository
+            .expect_take_login_attempt()
+            .returning(|_| Ok(Some(login_attempt("nonce"))));
+
+        let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
+        let service = service_with_repository(&keycloak_url, repository);
+
+        let result = service
+            .handle_callback(None, Some("state"), None, Some("code"), None)
+            .await;
+
+        assert_matches!(result, Err(CallbackError::MissingCodeVerifier));
     }
 
     #[tokio::test]
@@ -1124,7 +1216,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         let keycloak_url = BaseUrl::from_str("https://keycloak.example.org").unwrap();
         let service = service_with_repository(&keycloak_url, repository);
 
-        let result = service.handle_callback(None, Some("state"), None, None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), None, None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::MissingCode));
     }
@@ -1143,7 +1237,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(result, Err(CallbackError::TokenExchangeFailed));
     }
@@ -1181,7 +1277,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         let service = oidc.service(repository);
 
-        let result = service.handle_callback(None, Some("state"), Some("code"), None).await;
+        let result = service
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
+            .await;
 
         assert_matches!(
             result,
@@ -1235,7 +1333,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = oidc.service(repository);
 
         let session_id = service
-            .handle_callback(None, Some("session-state"), Some("auth-code"), None)
+            .handle_callback(None, Some("session-state"), Some("code-verifier"), Some("code"), None)
             .await
             .unwrap();
 
@@ -1288,7 +1386,7 @@ yP3ST1F3e7Cha7l54e71Lg==
         let service = oidc.service(repository);
 
         service
-            .handle_callback(None, Some("state"), Some("code"), None)
+            .handle_callback(None, Some("state"), Some("code-verifier"), Some("code"), None)
             .await
             .expect_err("login should fail when the access_token cannot be validated");
     }
@@ -1371,8 +1469,9 @@ yP3ST1F3e7Cha7l54e71Lg==
         expect_cleanup(&mut repository);
 
         let user_session = user_session([
-            "privilege_admin".to_string(),
-            "privilege_support".to_string(),
+            "privilege_revoke_wallet".to_string(),
+            "privilege_show_all_tasks".to_string(),
+            "privilege_unknown".to_string(),
             "offline_access".to_string(),
         ]);
         let display_name = user_session.display_name.clone();
@@ -1398,6 +1497,9 @@ yP3ST1F3e7Cha7l54e71Lg==
 
         assert!(user.csrf_token.verify(csrf_token.as_ref()));
         assert_eq!(user.user.display_name, display_name);
-        assert_eq!(user.user.privileges, vec!["admin".to_string(), "support".to_string()]);
+        assert_eq!(
+            user.user.privileges,
+            HashSet::from([Privilege::RevokeWallet, Privilege::ShowAllTasks])
+        );
     }
 }

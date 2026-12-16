@@ -149,8 +149,7 @@ mod tests {
     use attestation_types::credential_kind::CredentialKind;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::pkce::PkceCodeChallenge;
-    use oauth::pkce::PkcePair;
-    use oauth::pkce::S256PkcePair;
+    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::scope::Scope;
 
     use super::InvalidAuthorizationRequest;
@@ -186,7 +185,7 @@ mod tests {
             WALLET_STATE.to_string(),
             None,
             scope,
-            &S256PkcePair::generate(),
+            &PkceS256CodeVerifier::generate(),
         )
     }
 

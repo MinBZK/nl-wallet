@@ -15,7 +15,7 @@ class MockPinBloc extends MockBloc<PinEvent, PinState> implements PinBloc {}
 
 void main() {
   group('goldens', () {
-    testGoldens('PinEntryInProgress - 0 - Initial', (tester) async {
+    testGoldens('PinEntryInProgress - 0 - Initial light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -23,10 +23,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('pin_page/pin_initial');
+
+      await screenMatchesGolden('pin_page/pin_initial.light');
     });
 
-    testGoldens('PinEntryInProgress - 0 - Initial - Extreme scaling', (tester) async {
+    testGoldens('PinEntryInProgress - 0 - Initial - 3.25x light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -35,10 +36,11 @@ void main() {
         textScaleSize: 3.25,
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('pin_page/pin_initial_scaled');
+
+      await screenMatchesGolden('pin_page/pin_initial.light.3_25x');
     });
 
-    testGoldens('PinEntryInProgress - 3', (tester) async {
+    testGoldens('PinEntryInProgress - 3 light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -46,40 +48,41 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('pin_page/pin_entry_in_progress');
+
+      await screenMatchesGolden('pin_page/pin_entry_in_progress.light');
     });
 
-    testGoldens('PinValidateInProgress', (tester) async {
+    testGoldens('PinValidateInProgress light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
           const PinValidateInProgress(),
         ),
       );
-      await screenMatchesGolden('pin_page/pin_validating');
+      await screenMatchesGolden('pin_page/pin_validating.light');
     });
 
-    testGoldens('PinValidateFailure', (tester) async {
+    testGoldens('PinValidateFailure light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
           const PinValidateFailure(attemptsLeftInRound: 3, isFinalRound: false),
         ),
       );
-      await screenMatchesGolden('pin_page/pin_validate_failure');
+      await screenMatchesGolden('pin_page/pin_validate_failure.light');
     });
 
-    testGoldens('PinValidateFailure - final attempt', (tester) async {
+    testGoldens('PinValidateFailure - final attempt light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
           const PinValidateFailure(attemptsLeftInRound: 1, isFinalRound: true),
         ),
       );
-      await screenMatchesGolden('pin_page/pin_validate_final_chance');
+      await screenMatchesGolden('pin_page/pin_validate_final_chance.light');
     });
 
-    testGoldens('PinValidateGenericError', (tester) async {
+    testGoldens('PinValidateGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -87,10 +90,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('pin_page/pin_validate_generic_error');
+
+      await screenMatchesGolden('pin_page/pin_validate_generic_error.light');
     });
 
-    testGoldens('PinValidateNetworkError', (tester) async {
+    testGoldens('PinValidateNetworkError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -98,12 +102,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await screenMatchesGolden('pin_page/pin_validate_network_error');
+
+      await screenMatchesGolden('pin_page/pin_validate_network_error.light');
     });
   });
 
   group('widgets', () {
-    testWidgets('PinPage renders the correct header', (tester) async {
+    testWidgets('should render the correct header in PinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
@@ -122,7 +127,7 @@ void main() {
       expect(headerFinder, findsOneWidget);
     });
 
-    testWidgets('PinPage renders the correct header in portrait', (tester) async {
+    testWidgets('should render the correct header in portrait in PinPage', (tester) async {
       tester.view.physicalSize = tester.view.physicalSize.flipped;
       addTearDown(() => tester.view.resetPhysicalSize());
 
@@ -144,7 +149,7 @@ void main() {
       expect(headerFinder, findsOneWidget);
     });
 
-    testWidgets('PinPage exposes the header title as a heading of its own', (tester) async {
+    testWidgets('should expose the header title as a heading of its own in PinPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(
           headerBuilder: (context, _, _) => const PinHeader(title: 'Title', description: 'Description'),
@@ -154,10 +159,13 @@ void main() {
       await tester.pumpAndSettle();
 
       TestUtils.expectHeading(tester, 'Title');
+
       expect(tester.getSemantics(find.text('Description')), isNot(isSemantics(isHeader: true)));
     });
 
-    testWidgets('PinPage renders the default error with the correct amount of leftover attempts', (tester) async {
+    testWidgets('should render the default error with the correct amount of leftover attempts in PinPage', (
+      tester,
+    ) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
@@ -178,7 +186,7 @@ void main() {
       expect(attemptsLeftFinder, findsOneWidget);
     });
 
-    testWidgets('PinPage exposes the error dialog title as heading', (tester) async {
+    testWidgets('should expose the error dialog title of PinPage as heading', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
@@ -191,7 +199,7 @@ void main() {
       TestUtils.expectHeading(tester, l10n.pinErrorDialogTitle);
     });
 
-    testWidgets('PinPage executes navigation when blocked', (tester) async {
+    testWidgets('should execute navigation when blocked in PinPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -203,7 +211,7 @@ void main() {
       expect(find.text(WalletRoutes.pinBlockedRoute), findsOneWidget);
     });
 
-    testWidgets('PinPage executes navigation when timeout is triggered', (tester) async {
+    testWidgets('should trigger PinPage executes navigation when timeout', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         PinPage(onPinValidated: (_) {}).withState<PinBloc, PinState>(
           MockPinBloc(),
@@ -211,6 +219,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+
       expect(find.text(WalletRoutes.pinTimeoutRoute), findsOneWidget);
     });
   });

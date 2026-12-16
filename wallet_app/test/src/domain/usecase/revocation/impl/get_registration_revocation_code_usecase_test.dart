@@ -13,7 +13,7 @@ void main() {
     useCase = GetRegistrationRevocationCodeUseCaseImpl(revocationRepository);
   });
 
-  test('invoke returns success with code', () async {
+  test('should return success with code', () async {
     const code = '123456';
     when(revocationRepository.getRegistrationRevocationCode()).thenAnswer((_) async => code);
 
@@ -23,7 +23,7 @@ void main() {
     verify(revocationRepository.getRegistrationRevocationCode()).called(1);
   });
 
-  test('invoke returns error when repository fails', () async {
+  test('should return error when repository fails', () async {
     when(revocationRepository.getRegistrationRevocationCode()).thenThrow(Exception());
 
     final result = await useCase.invoke();

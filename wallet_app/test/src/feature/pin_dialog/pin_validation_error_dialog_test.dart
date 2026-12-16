@@ -7,7 +7,7 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   for (final reason in PinValidationError.values) {
-    testWidgets('PinValidationErrorDialog ($reason) exposes its title as heading', (tester) async {
+    testWidgets('should expose the title of PinValidationErrorDialog ($reason) as heading', (tester) async {
       await DialogUtils.pumpDialog(tester, (context) => PinValidationErrorDialog.show(context, reason));
 
       final l10n = await TestUtils.englishLocalizations;

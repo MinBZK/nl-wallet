@@ -50,33 +50,31 @@ void main() {
     );
   });
 
-  group('map', () {
-    test('card with `InMemory` persistence should return null as `id`', () {
-      final WalletCard actual = mapper.map(_kSampleCard);
-      expect(actual.attestationId, isNull);
-    });
+  test('should return null as `id` for a card with `InMemory` persistence', () {
+    final WalletCard actual = mapper.map(_kSampleCard);
+    expect(actual.attestationId, isNull);
+  });
 
-    test('card with `stored` persistence should return storage `id`', () {
-      const input = core.AttestationPresentation(
-        identity: core.AttestationIdentity.fixed(id: 'id-987'),
-        attestationType: _kSampleAttestationType,
-        format: .SdJwt,
-        displayMetadata: [CoreMockData.enDisplayMetadata],
-        attributes: [],
-        issuer: _kSampleIssuer,
-        validityStatus: core.ValidityStatus_Valid(validUntil: null),
-      );
-      expect(mapper.map(input).attestationId, 'id-987');
-    });
+  test('should return the storage `id` for a card with `stored` persistence', () {
+    const input = core.AttestationPresentation(
+      identity: core.AttestationIdentity.fixed(id: 'id-987'),
+      attestationType: _kSampleAttestationType,
+      format: .SdJwt,
+      displayMetadata: [CoreMockData.enDisplayMetadata],
+      attributes: [],
+      issuer: _kSampleIssuer,
+      validityStatus: core.ValidityStatus_Valid(validUntil: null),
+    );
+    expect(mapper.map(input).attestationId, 'id-987');
+  });
 
-    test('all card attributes should be mapped by the attributeMapper', () {
-      mapper.map(_kSampleCard);
+  test('should map all card attributes with the attributeMapper', () {
+    mapper.map(_kSampleCard);
 
-      verify(
-        mockCardAttributeMapper.mapList(
-          _kSampleCard.attributes.map((e) => CardAttributeWithCardId(null, e)),
-        ),
-      ).called(1);
-    });
+    verify(
+      mockCardAttributeMapper.mapList(
+        _kSampleCard.attributes.map((e) => CardAttributeWithCardId(null, e)),
+      ),
+    ).called(1);
   });
 }

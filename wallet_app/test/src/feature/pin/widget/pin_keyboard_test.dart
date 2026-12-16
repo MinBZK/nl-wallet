@@ -15,56 +15,55 @@ import 'package:wallet/src/feature/pin/widget/pin_keyboard.dart';
 import '../../../../wallet_app_test_widget.dart';
 
 void main() {
-  group('PinKeyboard', () {
-    testWidgets('should display all numeric keys', (WidgetTester tester) async {
-      await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
+  testWidgets('should display all numeric keys', (WidgetTester tester) async {
+    await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
 
-      // Verify all pin options [1..9] are displayed
-      for (int i = 0; i < 10; i++) {
-        expect(find.text(i.toString(), findRichText: true), findsOneWidget);
-      }
-    });
+    // Verify all pin options [1..9] are displayed
+    for (int i = 0; i < 10; i++) {
+      expect(find.text(i.toString(), findRichText: true), findsOneWidget);
+    }
+  });
 
-    testWidgets('should display a backspace key', (WidgetTester tester) async {
-      await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
+  testWidgets('should display a backspace key', (WidgetTester tester) async {
+    await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
 
-      expect(find.byIcon(Icons.keyboard_backspace_rounded), findsOneWidget);
-    });
+    expect(find.byIcon(Icons.keyboard_backspace_rounded), findsOneWidget);
+  });
 
-    testWidgets('should meet text contrast guidelines', (WidgetTester tester) async {
-      final SemanticsHandle handle = tester.ensureSemantics();
-      await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
-      handle.dispose();
-    });
+  testWidgets('should meet text contrast guidelines', (WidgetTester tester) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    await tester.pumpWidgetWithAppWrapper(const PinKeyboard());
 
-    testWidgets('should trigger `onKeyPressed` callback when a key is pressed', (WidgetTester tester) async {
-      int lastPressedKey = -1;
-      final pinKeyboard = PinKeyboard(
-        onKeyPressed: (key) => lastPressedKey = key,
-      );
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+  });
 
-      await tester.pumpWidgetWithAppWrapper(pinKeyboard);
-      for (int i = 0; i < 10; i++) {
-        final widgetFinder = find.text(i.toString(), findRichText: true);
-        await tester.tap(widgetFinder);
-        expect(i, lastPressedKey);
-      }
-    });
+  testWidgets('should trigger `onKeyPressed` callback when a key is pressed', (WidgetTester tester) async {
+    int lastPressedKey = -1;
+    final pinKeyboard = PinKeyboard(
+      onKeyPressed: (key) => lastPressedKey = key,
+    );
 
-    testWidgets('should trigger `onBackspacePressed` callback when the backspace key is pressed', (
-      WidgetTester tester,
-    ) async {
-      bool onBackspaceWasPressed = false;
-      final pinKeyboard = PinKeyboard(
-        onBackspacePressed: () => onBackspaceWasPressed = true,
-      );
-
-      await tester.pumpWidgetWithAppWrapper(pinKeyboard);
-      final widgetFinder = find.byIcon(Icons.keyboard_backspace_rounded);
+    await tester.pumpWidgetWithAppWrapper(pinKeyboard);
+    for (int i = 0; i < 10; i++) {
+      final widgetFinder = find.text(i.toString(), findRichText: true);
       await tester.tap(widgetFinder);
+      expect(i, lastPressedKey);
+    }
+  });
 
-      expect(onBackspaceWasPressed, isTrue);
-    });
+  testWidgets('should trigger `onBackspacePressed` callback when the backspace key is pressed', (
+    WidgetTester tester,
+  ) async {
+    bool onBackspaceWasPressed = false;
+    final pinKeyboard = PinKeyboard(
+      onBackspacePressed: () => onBackspaceWasPressed = true,
+    );
+
+    await tester.pumpWidgetWithAppWrapper(pinKeyboard);
+    final widgetFinder = find.byIcon(Icons.keyboard_backspace_rounded);
+    await tester.tap(widgetFinder);
+
+    expect(onBackspaceWasPressed, isTrue);
   });
 }

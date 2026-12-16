@@ -10,7 +10,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light text',
+      'text light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ExplanationSheet(
@@ -20,11 +20,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('explanation_sheet/light');
+        await screenMatchesGolden('explanation_sheet/default.light');
       },
     );
     testGoldens(
-      'dark text',
+      'text dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const ExplanationSheet(
@@ -35,13 +35,13 @@ void main() {
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('explanation_sheet/dark');
+        await screenMatchesGolden('explanation_sheet/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('widgets are visible', (tester) async {
+    testWidgets('should show the widgets', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const ExplanationSheet(
           title: 'T',
@@ -54,12 +54,13 @@ void main() {
       final titleFinder = find.text('T');
       final descriptionFinder = find.text('D');
       final closeButtonFinder = find.text('C');
+
       expect(titleFinder, findsOneWidget);
       expect(descriptionFinder, findsOneWidget);
       expect(closeButtonFinder, findsOneWidget);
     });
 
-    testWidgets('show displays the sheet and close button dismisses it', (tester) async {
+    testWidgets('should show displays the sheet and close button dismisses it', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) => Scaffold(
@@ -78,6 +79,7 @@ void main() {
 
       await tester.tap(find.text('Show Sheet'));
       await tester.pumpAndSettle();
+
       expect(find.text('T'), findsOneWidget);
 
       await tester.tap(find.text('C'));

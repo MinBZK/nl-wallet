@@ -10,7 +10,7 @@ void main() {
 
   group('goldens', () {
     testGoldens(
-      'light header',
+      'header light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           Builder(
@@ -20,11 +20,11 @@ void main() {
           ),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('history_section_header/light');
+        await screenMatchesGolden('history_section_header/default.light');
       },
     );
     testGoldens(
-      'dark header',
+      'header dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           Builder(
@@ -35,13 +35,13 @@ void main() {
           brightness: Brightness.dark,
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('history_section_header/dark');
+        await screenMatchesGolden('history_section_header/default.dark');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('Date is rendered as "January 2023"', (tester) async {
+    testWidgets('should render the date as "January 2023"', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         Builder(
           builder: (context) {
@@ -52,6 +52,7 @@ void main() {
 
       // Validate that the widget exists
       final widgetFinder = find.text('January 2023');
+
       expect(widgetFinder, findsOneWidget);
     });
   });

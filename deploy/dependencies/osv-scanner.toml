@@ -29,11 +29,6 @@ effectiveUntil = 2027-06-01
 reason = "`basic-toml` is only used by `askama`'s `config` feature, which we disable. `uniffi_bindgen` still enables it, and `askama` has not yet released a version without this dependency."
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0440"
-effectiveUntil = 2027-01-01
-reason = "`astral-tokio-tar` is an unmaintained transitive dependency of `testcontainers`, which is only used in tests. Waiting for `testcontainers` to upgrade."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0459"
 effectiveUntil = 2027-01-01
 reason = "The fixed `libsqlite3-sys` version 0.39 conflicts with dependencies of `sqlx`, which is already fix upstream. However, a new version has not yet been released."

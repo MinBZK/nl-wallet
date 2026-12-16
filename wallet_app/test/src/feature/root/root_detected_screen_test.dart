@@ -9,24 +9,24 @@ import '../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
-    testGoldens('WalletPersonalizeNoDigidScreen Light', (tester) async {
+    testGoldens('WalletPersonalizeNoDigidScreen light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RootDetectedScreen(),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
-    testGoldens('WalletPersonalizeNoDigidScreen Dark', (tester) async {
+    testGoldens('WalletPersonalizeNoDigidScreen dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const RootDetectedScreen(),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('description is shown in paragraphs', (tester) async {
+    testWidgets('should show the description in paragraphs', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const RootDetectedScreen());
       final l10n = await TestUtils.englishLocalizations;
       l10n.rootDetectedScreenDescription.split('\n\n').forEach(

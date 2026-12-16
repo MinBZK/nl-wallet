@@ -31,34 +31,34 @@ void main() {
       await screenMatchesGolden('success.light');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card issued', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card issued light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
           HistoryDetailLoadSuccess(WalletMockData.issuanceEvent),
         ),
       );
-      await screenMatchesGolden('success.card.issued');
+      await screenMatchesGolden('success.card.issued.light');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card renewed', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card renewed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
           HistoryDetailLoadSuccess(WalletMockData.issuanceEventCardRenewed),
         ),
       );
-      await screenMatchesGolden('success.card.renewed');
+      await screenMatchesGolden('success.card.renewed.light');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status expired', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status expired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
           HistoryDetailLoadSuccess(WalletMockData.issuanceEventCardStatusExpired),
         ),
       );
-      await screenMatchesGolden('success.card.status.expired');
+      await screenMatchesGolden('success.card.status.expired.light');
     });
 
     testGoldens('ltc22 HistoryDetailLoadSuccess card renewed - light', (tester) async {
@@ -71,24 +71,24 @@ void main() {
       await screenMatchesGolden('success.renewed.light');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status revoked', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status revoked light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
           HistoryDetailLoadSuccess(WalletMockData.issuanceEventCardStatusRevoked),
         ),
       );
-      await screenMatchesGolden('success.card.status.revoked');
+      await screenMatchesGolden('success.card.status.revoked.light');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status corrupted', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess issuance - card status corrupted light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
           HistoryDetailLoadSuccess(WalletMockData.issuanceEventCardStatusCorrupted),
         ),
       );
-      await screenMatchesGolden('success.card.status.corrupted');
+      await screenMatchesGolden('success.card.status.corrupted.light');
     });
 
     testGoldens('ltc22 HistoryDetailLoadSuccess deletion - light', (tester) async {
@@ -98,7 +98,7 @@ void main() {
           HistoryDetailLoadSuccess(WalletMockData.deletionEvent),
         ),
       );
-      await screenMatchesGolden('success.card.deleted');
+      await screenMatchesGolden('success.card.deleted.light');
     });
 
     testGoldens('ltc22 HistoryDetailLoadSuccess deletion - dark', (tester) async {
@@ -123,7 +123,7 @@ void main() {
       await screenMatchesGolden('success.dark');
     });
 
-    testGoldens('ltc22 HistoryDetailLoadSuccess - dark landscape', (tester) async {
+    testGoldens('ltc22 HistoryDetailLoadSuccess dark - landscape', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -145,7 +145,7 @@ void main() {
       await screenMatchesGolden('loading.light');
     });
 
-    testGoldens('ltc22 Error state', (tester) async {
+    testGoldens('ltc22 Error state light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -155,7 +155,7 @@ void main() {
       await screenMatchesGolden('loading.error.light');
     });
 
-    testGoldens('ltc22 Disclose cancelled', (tester) async {
+    testGoldens('ltc22 Disclose cancelled light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -176,7 +176,7 @@ void main() {
       await screenMatchesGolden('cancelled.dark');
     });
 
-    testGoldens('ltc22 Disclose error - some attributes possibly shared', (tester) async {
+    testGoldens('ltc22 Disclose error - some attributes possibly shared light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -186,7 +186,7 @@ void main() {
       await screenMatchesGolden('disclose.error.light');
     });
 
-    testGoldens('ltc22 Disclose error - no attributes shared', (tester) async {
+    testGoldens('ltc22 Disclose error - no attributes shared light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -198,7 +198,7 @@ void main() {
       await screenMatchesGolden('disclose.error.nothing_shared.light');
     });
 
-    testGoldens('ltc22 Disclose error - dark - some attributes possibly shared', (tester) async {
+    testGoldens('ltc22 Disclose error - some attributes possibly shared dark', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -209,7 +209,7 @@ void main() {
       await screenMatchesGolden('disclose.error.dark');
     });
 
-    testGoldens('ltc22 Login error', (tester) async {
+    testGoldens('ltc22 Login error light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -219,7 +219,7 @@ void main() {
       await screenMatchesGolden('login.error.light');
     });
 
-    testGoldens('ltc22 Login error - nothing shared', (tester) async {
+    testGoldens('ltc22 Login error - nothing shared light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -231,7 +231,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('ltc22 Disclose event is rendered with DisclosePage', (tester) async {
+    testWidgets('ltc22 should render a Disclose event with DisclosePage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -240,6 +240,7 @@ void main() {
         surfaceSize: _kVeryTallScreen,
       );
       final l10n = await TestUtils.englishLocalizations;
+
       //sharedAttributesCardTitle
       expect(find.byType(HistoryDetailDisclosurePage), findsOneWidget);
       expect(find.textContaining(WalletMockData.organization.displayName), findsAtLeast(1));
@@ -253,7 +254,7 @@ void main() {
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc22 Issuance event is rendered with IssuePage', (tester) async {
+    testWidgets('ltc22 should render an Issuance event with IssuePage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -261,6 +262,7 @@ void main() {
         ),
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(HistoryDetailIssuePage), findsOneWidget);
       expect(find.textContaining(WalletMockData.organization.displayName), findsOneWidget);
       final count = WalletMockData.issuanceEvent.sharedAttributes.length;
@@ -270,7 +272,7 @@ void main() {
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc22 Deletion event is rendered with DeletionPage', (tester) async {
+    testWidgets('ltc22 should render a Deletion event with DeletionPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -278,6 +280,7 @@ void main() {
         ),
       );
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.byType(HistoryDetailDeletionPage), findsOneWidget);
       expect(find.textContaining(WalletMockData.organization.displayName), findsOneWidget);
       final count = WalletMockData.deletionEvent.sharedAttributes.length;
@@ -289,7 +292,7 @@ void main() {
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc22 Login event is rendered with LoginPage', (tester) async {
+    testWidgets('ltc22 should render a Login event with LoginPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -299,6 +302,7 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       //sharedAttributesCardTitle
       expect(find.byType(HistoryDetailDisclosurePage), findsOneWidget);
       expect(find.textContaining(WalletMockData.organization.displayName), findsAtLeast(1));
@@ -313,7 +317,7 @@ void main() {
       expect(find.text(l10n.generalBottomBackCta), findsOneWidget);
     });
 
-    testWidgets('ltc22 Sign event is rendered with SignPage', (tester) async {
+    testWidgets('ltc22 should render a Sign event with SignPage', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -324,7 +328,7 @@ void main() {
       expect(find.byType(HistoryDetailSignPage), findsOneWidget);
     });
 
-    testWidgets('ltc22 Error screen is rendered for HistoryDetailLoadFailure', (tester) async {
+    testWidgets('ltc22 should render the error screen for HistoryDetailLoadFailure', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const HistoryDetailScreen().withState<HistoryDetailBloc, HistoryDetailState>(
           MockHistoryDetailBloc(),
@@ -333,6 +337,7 @@ void main() {
       );
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.errorScreenGenericHeadline), findsAtLeast(1));
       expect(find.text(l10n.errorScreenGenericDescriptionCloseVariant), findsOneWidget);
       expect(find.text(l10n.generalClose), findsOneWidget); // CTA to close is visible

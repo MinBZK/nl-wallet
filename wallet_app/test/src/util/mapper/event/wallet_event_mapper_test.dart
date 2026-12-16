@@ -18,12 +18,6 @@ void main() {
   late MockMapper<core.DisclosureType, DisclosureType> disclosureTypeMapper;
   late WalletEventMapper mapper;
 
-  setUpAll(() {
-    provideDummy<WalletCard>(WalletMockData.card);
-    provideDummy<LocalizedText>(const {});
-    provideDummy<DisclosureType>(DisclosureType.regular);
-  });
-
   setUp(() {
     cardMapper = MockMapper<core.AttestationPresentation, WalletCard>();
     organizationMapper = MockMapper<core.Organization, Organization>();
@@ -45,7 +39,7 @@ void main() {
   });
 
   group('WalletEvent_Deletion', () {
-    test('ltc22 ltc23 maps to a successful DeletionEvent with the mapped card', () {
+    test('ltc22 ltc23 should map to a successful DeletionEvent with the mapped card', () {
       const input = core.WalletEvent_Deletion(
         id: 'evt-1',
         dateTime: '2024-05-01T00:00:00.000Z',
@@ -64,7 +58,7 @@ void main() {
   });
 
   group('WalletEvent_Disclosure', () {
-    test('ltc22 ltc23 maps a successful disclosure to a DisclosureEvent with the relying party', () {
+    test('ltc22 ltc23 should map a successful disclosure to a DisclosureEvent with the relying party', () {
       const input = core.WalletEvent_Disclosure(
         id: 'evt-2',
         dateTime: '2024-03-01T00:00:00.000Z',
@@ -85,7 +79,7 @@ void main() {
   });
 
   group('WalletEvent_Issuance', () {
-    test('ltc22 ltc23 maps a non-renewed issuance to IssuanceEvent.cardIssued', () {
+    test('ltc22 ltc23 should map a non-renewed issuance to IssuanceEvent.cardIssued', () {
       const input = core.WalletEvent_Issuance(
         id: 'evt-3',
         dateTime: '2024-01-01T00:00:00.000Z',
@@ -102,7 +96,7 @@ void main() {
       expect(issuance.card, WalletMockData.card);
     });
 
-    test('ltc22 ltc23 maps a renewed issuance to IssuanceEvent.cardRenewed', () {
+    test('ltc22 ltc23 should map a renewed issuance to IssuanceEvent.cardRenewed', () {
       const input = core.WalletEvent_Issuance(
         id: 'evt-4',
         dateTime: '2024-01-01T00:00:00.000Z',
@@ -111,6 +105,7 @@ void main() {
       );
 
       final result = mapper.map(input) as IssuanceEvent;
+
       expect(result.eventType, IssuanceEventType.cardRenewed);
     });
   });

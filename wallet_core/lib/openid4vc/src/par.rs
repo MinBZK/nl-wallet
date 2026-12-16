@@ -2,8 +2,7 @@
 pub mod test {
     use std::collections::HashSet;
 
-    use oauth::pkce::PkcePair;
-    use oauth::pkce::S256PkcePair;
+    use oauth::pkce::PkceS256CodeVerifier;
 
     use crate::authorization::VciAuthorizationRequest;
     use crate::store::Store;
@@ -15,7 +14,7 @@ pub mod test {
             String::from("state"),
             None,
             HashSet::new(),
-            &S256PkcePair::generate(),
+            &PkceS256CodeVerifier::generate(),
         )
     }
 

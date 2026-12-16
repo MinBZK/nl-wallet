@@ -16,13 +16,13 @@ void main() {
   });
 
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: () => MenuBloc(lockWalletUsecase, navigationService),
     verify: (bloc) => expect(bloc.state, const MenuInitial()),
   );
 
   blocTest(
-    'MenuLockWalletPressed invokes the lock usecase and dashboard navigation request',
+    'should invoke the lock usecase and dashboard navigation request on MenuLockWalletPressed',
     build: () => MenuBloc(lockWalletUsecase, navigationService),
     act: (bloc) => bloc.add(MenuLockWalletPressed()),
     verify: (bloc) {
@@ -36,15 +36,17 @@ void main() {
     },
   );
 
-  test('ltc26 MenuState equals works', () {
+  test('ltc26 should compare MenuState with equals', () {
     final a = const MenuInitial();
     final b = const MenuInitial();
+
     expect(a, b, reason: 'MenuInitial instances should be equal');
   });
 
-  test('ltc26 MenuEvent equals works', () {
+  test('ltc26 should compare MenuEvent with equals', () {
     final a = MenuLockWalletPressed();
     final b = MenuLockWalletPressed();
+
     expect(a, b, reason: 'MenuLockWalletPressed instances should be equal');
   });
 }

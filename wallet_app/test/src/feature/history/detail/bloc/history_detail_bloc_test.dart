@@ -6,13 +6,13 @@ import '../../../../mocks/wallet_mock_data.dart';
 
 void main() {
   blocTest(
-    'verify initial state',
+    'should have the initial state',
     build: HistoryDetailBloc.new,
     verify: (bloc) => expect(bloc.state, const HistoryDetailInitial()),
   );
 
   blocTest(
-    'verify transition to HistoryDetailLoadSuccess when cards can be loaded',
+    'should transition to HistoryDetailLoadSuccess when cards can be loaded',
     build: HistoryDetailBloc.new,
     act: (bloc) => bloc.add(HistoryDetailLoadTriggered(event: WalletMockData.disclosureEvent)),
     expect: () => [HistoryDetailLoadSuccess(WalletMockData.disclosureEvent)],

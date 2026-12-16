@@ -73,203 +73,204 @@ void main() {
     );
   }
 
-  group('CoreWalletEventRepository', () {
-    test('getEvents should fetch, map, and filter events', () async {
-      final coreEvents = [
-        core.WalletEvent_Issuance(
-          id: '1',
-          dateTime: now.toIso8601String(),
-          attestation: const core.AttestationPresentation(
-            identity: core.AttestationIdentity.ephemeral(),
-            attestationType: 'pid',
-            format: core.Format.SdJwt,
-            displayMetadata: [],
-            issuer: core.Organization(
-              legalName: '',
-              displayName: '',
-              serviceDescription: [],
-              identifier: '',
-              countryCode: '',
-              supportUri: 'https://example.org/support',
-              personType: core.PersonType.LegalPerson,
-            ),
-            attributes: [],
-            validityStatus: core.ValidityStatus.valid(validUntil: null),
+  test('should fetch, map, and filter events on getEvents', () async {
+    final coreEvents = [
+      core.WalletEvent_Issuance(
+        id: '1',
+        dateTime: now.toIso8601String(),
+        attestation: const core.AttestationPresentation(
+          identity: core.AttestationIdentity.ephemeral(),
+          attestationType: 'pid',
+          format: core.Format.SdJwt,
+          displayMetadata: [],
+          issuer: core.Organization(
+            legalName: '',
+            displayName: '',
+            serviceDescription: [],
+            identifier: '',
+            countryCode: '',
+            supportUri: 'https://example.org/support',
+            personType: core.PersonType.LegalPerson,
           ),
-          renewed: false,
+          attributes: [],
+          validityStatus: core.ValidityStatus.valid(validUntil: null),
         ),
-      ];
+        renewed: false,
+      ),
+    ];
 
-      final mappedEvents = [
-        WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: createCard(attestationType: 'other', format: AttestationFormat.sdJwt),
-          eventType: IssuanceEventType.cardIssued,
-        ),
-      ];
-
-      when(
-        walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize')),
-      ).thenAnswer((_) async => coreEvents);
-      when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
-
-      final config = createConfig([]);
-      when(walletCore.observeConfig()).thenAnswer(
-        (_) => Stream.value(
-          const core.FlutterConfiguration(
-            inactiveWarningTimeout: 0,
-            inactiveLockTimeout: 0,
-            backgroundLockTimeout: 0,
-            pidAttestations: [],
-            staticAssetsBaseUrl: '',
-            version: '',
-            environment: '',
-          ),
-        ),
-      );
-      when(configMapper.map(any)).thenReturn(config);
-
-      final result = await repository.getEvents();
-
-      expect(result, mappedEvents);
-      verify(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).called(1);
-    });
-
-    test('getEvents with removeDuplicatePidEvents: false should return all events without filtering', () async {
-      final coreEvents = [
-        core.WalletEvent_Issuance(
-          id: '1',
-          dateTime: now.toIso8601String(),
-          attestation: const core.AttestationPresentation(
-            identity: core.AttestationIdentity.ephemeral(),
-            attestationType: 'pid',
-            format: core.Format.SdJwt,
-            displayMetadata: [],
-            issuer: core.Organization(
-              legalName: '',
-              displayName: '',
-              serviceDescription: [],
-              identifier: '',
-              countryCode: '',
-              supportUri: 'https://example.org/support',
-              personType: core.PersonType.LegalPerson,
-            ),
-            attributes: [],
-            validityStatus: core.ValidityStatus.valid(validUntil: null),
-          ),
-          renewed: false,
-        ),
-      ];
-
-      final mappedEvents = [
-        WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
-          eventType: IssuanceEventType.cardIssued,
-        ),
-      ];
-
-      when(
-        walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize')),
-      ).thenAnswer((_) async => coreEvents);
-      when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
-
-      final result = await repository.getEvents(page: 0, pageSize: 100, removeDuplicatePidEvents: false);
-
-      expect(result, mappedEvents);
-      verify(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).called(1);
-      verifyNever(walletCore.observeConfig()); // Filtering relies on config, so make sure it's not fetched.
-    });
-
-    test('getEvents throws when pagination is combined with removeDuplicatePidEvents: true', () async {
-      expect(
-        () => repository.getEvents(page: 0, pageSize: 100, removeDuplicatePidEvents: true),
-        throwsArgumentError,
-      );
-      expect(
-        () => repository.getEvents(page: 0, pageSize: 100),
-        throwsArgumentError,
-      );
-    });
-
-    test('getEvents with removeDuplicatePidEvents: true should filter events', () async {
-      final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
-      final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
-
-      final eventSdJwt = WalletEvent.issuance(
+    final mappedEvents = [
+      WalletEvent.issuance(
         dateTime: now,
         status: EventStatus.success,
-        card: pidSdJwt,
+        card: createCard(attestationType: 'other', format: AttestationFormat.sdJwt),
         eventType: IssuanceEventType.cardIssued,
-      );
-      final eventMdoc = WalletEvent.issuance(
+      ),
+    ];
+
+    when(
+      walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize')),
+    ).thenAnswer((_) async => coreEvents);
+    when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
+
+    final config = createConfig([]);
+    when(walletCore.observeConfig()).thenAnswer(
+      (_) => Stream.value(
+        const core.FlutterConfiguration(
+          inactiveWarningTimeout: 0,
+          inactiveLockTimeout: 0,
+          backgroundLockTimeout: 0,
+          pidAttestations: [],
+          staticAssetsBaseUrl: '',
+          version: '',
+          environment: '',
+        ),
+      ),
+    );
+    when(configMapper.map(any)).thenReturn(config);
+
+    final result = await repository.getEvents();
+
+    expect(result, mappedEvents);
+    verify(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).called(1);
+  });
+
+  test('should return all events without filtering on getEvents with removeDuplicatePidEvents: false', () async {
+    final coreEvents = [
+      core.WalletEvent_Issuance(
+        id: '1',
+        dateTime: now.toIso8601String(),
+        attestation: const core.AttestationPresentation(
+          identity: core.AttestationIdentity.ephemeral(),
+          attestationType: 'pid',
+          format: core.Format.SdJwt,
+          displayMetadata: [],
+          issuer: core.Organization(
+            legalName: '',
+            displayName: '',
+            serviceDescription: [],
+            identifier: '',
+            countryCode: '',
+            supportUri: 'https://example.org/support',
+            personType: core.PersonType.LegalPerson,
+          ),
+          attributes: [],
+          validityStatus: core.ValidityStatus.valid(validUntil: null),
+        ),
+        renewed: false,
+      ),
+    ];
+
+    final mappedEvents = [
+      WalletEvent.issuance(
         dateTime: now,
         status: EventStatus.success,
-        card: pidMdoc,
+        card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
         eventType: IssuanceEventType.cardIssued,
-      );
+      ),
+    ];
 
-      final mappedEvents = [eventSdJwt, eventMdoc];
+    when(
+      walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize')),
+    ).thenAnswer((_) async => coreEvents);
+    when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
 
-      when(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).thenAnswer((_) async => []);
-      when(walletEventMapper.mapList(any)).thenReturn(mappedEvents);
+    final result = await repository.getEvents(page: 0, pageSize: 100, removeDuplicatePidEvents: false);
 
-      final config = createConfig([const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt)]);
-      when(walletCore.observeConfig()).thenAnswer((_) => Stream.value(CoreMockData.flutterConfiguration));
-      when(configMapper.map(CoreMockData.flutterConfiguration)).thenReturn(config);
+    expect(result, mappedEvents);
+    verify(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).called(1);
+    verifyNever(walletCore.observeConfig()); // Filtering relies on config, so make sure it's not fetched.
+  });
 
-      final result = await repository.getEvents(removeDuplicatePidEvents: true);
+  test('should throw on getEvents when pagination is combined with removeDuplicatePidEvents: true', () async {
+    expect(
+      () => repository.getEvents(page: 0, pageSize: 100, removeDuplicatePidEvents: true),
+      throwsArgumentError,
+    );
+    expect(
+      () => repository.getEvents(page: 0, pageSize: 100),
+      throwsArgumentError,
+    );
+  });
 
-      expect(result, [eventSdJwt]);
-    });
+  test('should filter events on getEvents with removeDuplicatePidEvents: true', () async {
+    final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
+    final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
 
-    test('getEventsForCard should fetch and map events for a card', () async {
-      final coreEvents = [
-        core.WalletEvent_Issuance(
-          id: 'some-id',
-          dateTime: now.toIso8601String(),
-          attestation: const core.AttestationPresentation(
-            identity: core.AttestationIdentity.ephemeral(),
-            attestationType: 'pid',
-            format: core.Format.SdJwt,
-            displayMetadata: [],
-            issuer: core.Organization(
-              legalName: '',
-              displayName: '',
-              serviceDescription: [],
-              identifier: '',
-              countryCode: '',
-              supportUri: 'https://example.org/support',
-              personType: core.PersonType.LegalPerson,
-            ),
-            attributes: [],
-            validityStatus: core.ValidityStatus.valid(validUntil: null),
+    final eventSdJwt = WalletEvent.issuance(
+      dateTime: now,
+      status: EventStatus.success,
+      card: pidSdJwt,
+      eventType: IssuanceEventType.cardIssued,
+    );
+    final eventMdoc = WalletEvent.issuance(
+      dateTime: now,
+      status: EventStatus.success,
+      card: pidMdoc,
+      eventType: IssuanceEventType.cardIssued,
+    );
+
+    final mappedEvents = [eventSdJwt, eventMdoc];
+
+    when(walletCore.getHistory(page: anyNamed('page'), pageSize: anyNamed('pageSize'))).thenAnswer((_) async => []);
+    when(walletEventMapper.mapList(any)).thenReturn(mappedEvents);
+
+    final config = createConfig([const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt)]);
+    when(walletCore.observeConfig()).thenAnswer((_) => Stream.value(CoreMockData.flutterConfiguration));
+    when(configMapper.map(CoreMockData.flutterConfiguration)).thenReturn(config);
+
+    final result = await repository.getEvents(removeDuplicatePidEvents: true);
+
+    expect(result, [eventSdJwt]);
+  });
+
+  test('should fetch and map events for a card on getEventsForCard', () async {
+    final coreEvents = [
+      core.WalletEvent_Issuance(
+        id: 'some-id',
+        dateTime: now.toIso8601String(),
+        attestation: const core.AttestationPresentation(
+          identity: core.AttestationIdentity.ephemeral(),
+          attestationType: 'pid',
+          format: core.Format.SdJwt,
+          displayMetadata: [],
+          issuer: core.Organization(
+            legalName: '',
+            displayName: '',
+            serviceDescription: [],
+            identifier: '',
+            countryCode: '',
+            supportUri: 'https://example.org/support',
+            personType: core.PersonType.LegalPerson,
           ),
-          renewed: false,
+          attributes: [],
+          validityStatus: core.ValidityStatus.valid(validUntil: null),
         ),
-      ];
+        renewed: false,
+      ),
+    ];
 
-      final mappedEvents = [
-        WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
-          eventType: IssuanceEventType.cardIssued,
-        ),
-      ];
+    final mappedEvents = [
+      WalletEvent.issuance(
+        dateTime: now,
+        status: EventStatus.success,
+        card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
+        eventType: IssuanceEventType.cardIssued,
+      ),
+    ];
 
-      when(walletCore.getHistoryForCard('some-id')).thenAnswer((_) async => coreEvents);
-      when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
+    when(walletCore.getHistoryForCard('some-id')).thenAnswer((_) async => coreEvents);
+    when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
 
-      final result = await repository.getEventsForCard('some-id');
+    final result = await repository.getEventsForCard('some-id');
 
-      expect(result, mappedEvents);
-      verify(walletCore.getHistoryForCard('some-id')).called(1);
-    });
+    expect(result, mappedEvents);
+    verify(walletCore.getHistoryForCard('some-id')).called(1);
+  });
 
-    test('readMostRecentDisclosureEvent should return the most recent disclosure event with given status', () async {
+  test(
+    'should return the most recent disclosure event with the given status on readMostRecentDisclosureEvent',
+    () async {
       final card = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
       final mostRecentDisclosureEvent = WalletEvent.disclosure(
         dateTime: now,
@@ -304,9 +305,71 @@ void main() {
       final result = await repository.readMostRecentDisclosureEvent('some-id', EventStatus.success);
 
       expect(result, mostRecentDisclosureEvent);
-    });
+    },
+  );
 
-    test('observeRecentEvents should stream mapped and filtered events', () async {
+  test('should stream mapped and filtered events on observeRecentEvents', () async {
+    final coreEvents = [
+      core.WalletEvent_Issuance(
+        id: '1',
+        dateTime: now.toIso8601String(),
+        attestation: const core.AttestationPresentation(
+          identity: core.AttestationIdentity.ephemeral(),
+          attestationType: 'pid',
+          format: core.Format.SdJwt,
+          displayMetadata: [],
+          issuer: core.Organization(
+            legalName: '',
+            displayName: '',
+            serviceDescription: [],
+            identifier: '',
+            countryCode: '',
+            supportUri: 'https://example.org/support',
+            personType: core.PersonType.LegalPerson,
+          ),
+          attributes: [],
+          validityStatus: core.ValidityStatus.valid(validUntil: null),
+        ),
+        renewed: false,
+      ),
+    ];
+
+    final mappedEvents = [
+      WalletEvent.issuance(
+        dateTime: now,
+        status: EventStatus.success,
+        card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
+        eventType: IssuanceEventType.cardIssued,
+      ),
+    ];
+
+    when(walletCore.observeRecentHistory()).thenAnswer((_) => Stream.value(coreEvents));
+    when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
+
+    final config = createConfig([]);
+    when(walletCore.observeConfig()).thenAnswer(
+      (_) => Stream.value(
+        const core.FlutterConfiguration(
+          inactiveWarningTimeout: 0,
+          inactiveLockTimeout: 0,
+          backgroundLockTimeout: 0,
+          pidAttestations: [],
+          staticAssetsBaseUrl: '',
+          version: '',
+          environment: '',
+        ),
+      ),
+    );
+    when(configMapper.map(any)).thenReturn(config);
+
+    final result = await repository.observeRecentEvents().first;
+
+    expect(result, mappedEvents);
+  });
+
+  test(
+    'should stream mapped events without filtering on observeRecentEvents with removeDuplicatePidEvents: false',
+    () async {
       final coreEvents = [
         core.WalletEvent_Issuance(
           id: '1',
@@ -344,7 +407,64 @@ void main() {
       when(walletCore.observeRecentHistory()).thenAnswer((_) => Stream.value(coreEvents));
       when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
 
-      final config = createConfig([]);
+      final result = await repository.observeRecentEvents(removeDuplicatePidEvents: false).first;
+
+      expect(result, mappedEvents);
+      verifyNever(walletCore.observeConfig()); // Filtering relies on config, make sure it's not fetched.
+    },
+  );
+
+  test('should filter events on observeRecentEvents with removeDuplicatePidEvents: true', () async {
+    final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
+    final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
+
+    final eventSdJwt = WalletEvent.issuance(
+      dateTime: now,
+      status: EventStatus.success,
+      card: pidSdJwt,
+      eventType: IssuanceEventType.cardIssued,
+    );
+    final eventMdoc = WalletEvent.issuance(
+      dateTime: now,
+      status: EventStatus.success,
+      card: pidMdoc,
+      eventType: IssuanceEventType.cardIssued,
+    );
+    final nonPidEvent = WalletEvent.issuance(
+      dateTime: now,
+      status: .success,
+      card: WalletMockData.altCard,
+      eventType: .cardIssued,
+    );
+
+    final mappedEvents = [eventSdJwt, eventMdoc, nonPidEvent];
+
+    when(walletCore.observeRecentHistory()).thenAnswer((_) => Stream.value([]));
+    when(walletEventMapper.mapList(any)).thenReturn(mappedEvents);
+
+    final config = createConfig([const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc)]);
+    when(walletCore.observeConfig()).thenAnswer((_) => Stream.value(CoreMockData.flutterConfiguration));
+    when(configMapper.map(CoreMockData.flutterConfiguration)).thenReturn(config);
+
+    final result = await repository.observeRecentEvents(removeDuplicatePidEvents: true).first;
+
+    expect(result, [eventMdoc, nonPidEvent]);
+  });
+
+  group('filterDuplicatePidEvents', () {
+    test('should return all events if no PID events are present', () async {
+      final events = [
+        WalletEvent.issuance(
+          dateTime: now,
+          status: EventStatus.success,
+          card: createCard(attestationType: 'not-pid', format: AttestationFormat.sdJwt),
+          eventType: IssuanceEventType.cardIssued,
+        ),
+      ];
+
+      final config = createConfig([
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
+      ]);
       when(walletCore.observeConfig()).thenAnswer(
         (_) => Stream.value(
           const core.FlutterConfiguration(
@@ -360,59 +480,12 @@ void main() {
       );
       when(configMapper.map(any)).thenReturn(config);
 
-      final result = await repository.observeRecentEvents().first;
+      final result = await repository.filterDuplicatePidEvents(events);
 
-      expect(result, mappedEvents);
+      expect(result, events);
     });
 
-    test(
-      'observeRecentEvents with removeDuplicatePidEvents: false should stream mapped events without filtering',
-      () async {
-        final coreEvents = [
-          core.WalletEvent_Issuance(
-            id: '1',
-            dateTime: now.toIso8601String(),
-            attestation: const core.AttestationPresentation(
-              identity: core.AttestationIdentity.ephemeral(),
-              attestationType: 'pid',
-              format: core.Format.SdJwt,
-              displayMetadata: [],
-              issuer: core.Organization(
-                legalName: '',
-                displayName: '',
-                serviceDescription: [],
-                identifier: '',
-                countryCode: '',
-                supportUri: 'https://example.org/support',
-                personType: core.PersonType.LegalPerson,
-              ),
-              attributes: [],
-              validityStatus: core.ValidityStatus.valid(validUntil: null),
-            ),
-            renewed: false,
-          ),
-        ];
-
-        final mappedEvents = [
-          WalletEvent.issuance(
-            dateTime: now,
-            status: EventStatus.success,
-            card: createCard(attestationType: 'pid', format: AttestationFormat.sdJwt),
-            eventType: IssuanceEventType.cardIssued,
-          ),
-        ];
-
-        when(walletCore.observeRecentHistory()).thenAnswer((_) => Stream.value(coreEvents));
-        when(walletEventMapper.mapList(coreEvents)).thenReturn(mappedEvents);
-
-        final result = await repository.observeRecentEvents(removeDuplicatePidEvents: false).first;
-
-        expect(result, mappedEvents);
-        verifyNever(walletCore.observeConfig()); // Filtering relies on config, make sure it's not fetched.
-      },
-    );
-
-    test('observeRecentEvents with removeDuplicatePidEvents: true should filter events', () async {
+    test('should filter duplicate PID events based on priority', () async {
       final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
       final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
 
@@ -428,235 +501,163 @@ void main() {
         card: pidMdoc,
         eventType: IssuanceEventType.cardIssued,
       );
-      final nonPidEvent = WalletEvent.issuance(
-        dateTime: now,
-        status: .success,
-        card: WalletMockData.altCard,
-        eventType: .cardIssued,
+
+      final events = [eventSdJwt, eventMdoc];
+
+      // SD-JWT has higher priority
+      final config = createConfig([
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
+      ]);
+
+      when(walletCore.observeConfig()).thenAnswer(
+        (_) => Stream.value(
+          const core.FlutterConfiguration(
+            inactiveWarningTimeout: 0,
+            inactiveLockTimeout: 0,
+            backgroundLockTimeout: 0,
+            pidAttestations: [],
+            staticAssetsBaseUrl: '',
+            version: '',
+            environment: '',
+          ),
+        ),
       );
+      when(configMapper.map(any)).thenReturn(config);
 
-      final mappedEvents = [eventSdJwt, eventMdoc, nonPidEvent];
+      final result = await repository.filterDuplicatePidEvents(events);
 
-      when(walletCore.observeRecentHistory()).thenAnswer((_) => Stream.value([]));
-      when(walletEventMapper.mapList(any)).thenReturn(mappedEvents);
-
-      final config = createConfig([const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc)]);
-      when(walletCore.observeConfig()).thenAnswer((_) => Stream.value(CoreMockData.flutterConfiguration));
-      when(configMapper.map(CoreMockData.flutterConfiguration)).thenReturn(config);
-
-      final result = await repository.observeRecentEvents(removeDuplicatePidEvents: true).first;
-
-      expect(result, [eventMdoc, nonPidEvent]);
+      expect(result, [eventSdJwt]);
     });
 
-    group('filterDuplicatePidEvents', () {
-      test('should return all events if no PID events are present', () async {
-        final events = [
-          WalletEvent.issuance(
-            dateTime: now,
-            status: EventStatus.success,
-            card: createCard(attestationType: 'not-pid', format: AttestationFormat.sdJwt),
-            eventType: IssuanceEventType.cardIssued,
+    test('should keep the other event if priority is reversed', () async {
+      final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
+      final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
+
+      final eventSdJwt = WalletEvent.issuance(
+        dateTime: now,
+        status: EventStatus.success,
+        card: pidSdJwt,
+        eventType: IssuanceEventType.cardIssued,
+      );
+      final eventMdoc = WalletEvent.issuance(
+        dateTime: now,
+        status: EventStatus.success,
+        card: pidMdoc,
+        eventType: IssuanceEventType.cardIssued,
+      );
+
+      final events = [eventSdJwt, eventMdoc];
+
+      // MDOC has higher priority
+      final config = createConfig([
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
+      ]);
+
+      when(walletCore.observeConfig()).thenAnswer(
+        (_) => Stream.value(
+          const core.FlutterConfiguration(
+            inactiveWarningTimeout: 0,
+            inactiveLockTimeout: 0,
+            backgroundLockTimeout: 0,
+            pidAttestations: [],
+            staticAssetsBaseUrl: '',
+            version: '',
+            environment: '',
           ),
-        ];
+        ),
+      );
+      when(configMapper.map(any)).thenReturn(config);
 
-        final config = createConfig([
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
-        ]);
-        when(walletCore.observeConfig()).thenAnswer(
-          (_) => Stream.value(
-            const core.FlutterConfiguration(
-              inactiveWarningTimeout: 0,
-              inactiveLockTimeout: 0,
-              backgroundLockTimeout: 0,
-              pidAttestations: [],
-              staticAssetsBaseUrl: '',
-              version: '',
-              environment: '',
-            ),
+      final result = await repository.filterDuplicatePidEvents(events);
+
+      expect(result, [eventMdoc]);
+    });
+
+    test('should not filter events that do not match in time', () async {
+      final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
+      final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
+
+      final eventSdJwt = WalletEvent.issuance(
+        dateTime: now,
+        status: EventStatus.success,
+        card: pidSdJwt,
+        eventType: IssuanceEventType.cardIssued,
+      );
+      final eventMdoc = WalletEvent.issuance(
+        dateTime: now.add(const Duration(seconds: 1)),
+        status: EventStatus.success,
+        card: pidMdoc,
+        eventType: IssuanceEventType.cardIssued,
+      );
+
+      final events = [eventSdJwt, eventMdoc];
+
+      final config = createConfig([
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
+      ]);
+
+      when(walletCore.observeConfig()).thenAnswer(
+        (_) => Stream.value(
+          const core.FlutterConfiguration(
+            inactiveWarningTimeout: 0,
+            inactiveLockTimeout: 0,
+            backgroundLockTimeout: 0,
+            pidAttestations: [],
+            staticAssetsBaseUrl: '',
+            version: '',
+            environment: '',
           ),
-        );
-        when(configMapper.map(any)).thenReturn(config);
+        ),
+      );
+      when(configMapper.map(any)).thenReturn(config);
 
-        final result = await repository.filterDuplicatePidEvents(events);
+      final result = await repository.filterDuplicatePidEvents(events);
 
-        expect(result, events);
-      });
+      expect(result, containsAll([eventSdJwt, eventMdoc]));
+    });
 
-      test('should filter duplicate PID events based on priority', () async {
-        final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
-        final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
+    test('should filter duplicate deletion events', () async {
+      final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
+      final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
 
-        final eventSdJwt = WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidSdJwt,
-          eventType: IssuanceEventType.cardIssued,
-        );
-        final eventMdoc = WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidMdoc,
-          eventType: IssuanceEventType.cardIssued,
-        );
+      final eventSdJwt = WalletEvent.deletion(
+        dateTime: now,
+        status: EventStatus.success,
+        card: pidSdJwt,
+      );
+      final eventMdoc = WalletEvent.deletion(
+        dateTime: now,
+        status: EventStatus.success,
+        card: pidMdoc,
+      );
 
-        final events = [eventSdJwt, eventMdoc];
+      final events = [eventSdJwt, eventMdoc];
 
-        // SD-JWT has higher priority
-        final config = createConfig([
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
-        ]);
+      final config = createConfig([
+        const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
+      ]);
 
-        when(walletCore.observeConfig()).thenAnswer(
-          (_) => Stream.value(
-            const core.FlutterConfiguration(
-              inactiveWarningTimeout: 0,
-              inactiveLockTimeout: 0,
-              backgroundLockTimeout: 0,
-              pidAttestations: [],
-              staticAssetsBaseUrl: '',
-              version: '',
-              environment: '',
-            ),
+      when(walletCore.observeConfig()).thenAnswer(
+        (_) => Stream.value(
+          const core.FlutterConfiguration(
+            inactiveWarningTimeout: 0,
+            inactiveLockTimeout: 0,
+            backgroundLockTimeout: 0,
+            pidAttestations: [],
+            staticAssetsBaseUrl: '',
+            version: '',
+            environment: '',
           ),
-        );
-        when(configMapper.map(any)).thenReturn(config);
+        ),
+      );
+      when(configMapper.map(any)).thenReturn(config);
 
-        final result = await repository.filterDuplicatePidEvents(events);
+      final result = await repository.filterDuplicatePidEvents(events);
 
-        expect(result, [eventSdJwt]);
-      });
-
-      test('should keep the other event if priority is reversed', () async {
-        final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
-        final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
-
-        final eventSdJwt = WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidSdJwt,
-          eventType: IssuanceEventType.cardIssued,
-        );
-        final eventMdoc = WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidMdoc,
-          eventType: IssuanceEventType.cardIssued,
-        );
-
-        final events = [eventSdJwt, eventMdoc];
-
-        // MDOC has higher priority
-        final config = createConfig([
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
-        ]);
-
-        when(walletCore.observeConfig()).thenAnswer(
-          (_) => Stream.value(
-            const core.FlutterConfiguration(
-              inactiveWarningTimeout: 0,
-              inactiveLockTimeout: 0,
-              backgroundLockTimeout: 0,
-              pidAttestations: [],
-              staticAssetsBaseUrl: '',
-              version: '',
-              environment: '',
-            ),
-          ),
-        );
-        when(configMapper.map(any)).thenReturn(config);
-
-        final result = await repository.filterDuplicatePidEvents(events);
-
-        expect(result, [eventMdoc]);
-      });
-
-      test('should not filter events that do not match in time', () async {
-        final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
-        final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
-
-        final eventSdJwt = WalletEvent.issuance(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidSdJwt,
-          eventType: IssuanceEventType.cardIssued,
-        );
-        final eventMdoc = WalletEvent.issuance(
-          dateTime: now.add(const Duration(seconds: 1)),
-          status: EventStatus.success,
-          card: pidMdoc,
-          eventType: IssuanceEventType.cardIssued,
-        );
-
-        final events = [eventSdJwt, eventMdoc];
-
-        final config = createConfig([
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.mdoc),
-        ]);
-
-        when(walletCore.observeConfig()).thenAnswer(
-          (_) => Stream.value(
-            const core.FlutterConfiguration(
-              inactiveWarningTimeout: 0,
-              inactiveLockTimeout: 0,
-              backgroundLockTimeout: 0,
-              pidAttestations: [],
-              staticAssetsBaseUrl: '',
-              version: '',
-              environment: '',
-            ),
-          ),
-        );
-        when(configMapper.map(any)).thenReturn(config);
-
-        final result = await repository.filterDuplicatePidEvents(events);
-
-        expect(result, containsAll([eventSdJwt, eventMdoc]));
-      });
-
-      test('should filter duplicate deletion events', () async {
-        final pidSdJwt = createCard(attestationType: 'pid', format: AttestationFormat.sdJwt);
-        final pidMdoc = createCard(attestationType: 'pid', format: AttestationFormat.mdoc);
-
-        final eventSdJwt = WalletEvent.deletion(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidSdJwt,
-        );
-        final eventMdoc = WalletEvent.deletion(
-          dateTime: now,
-          status: EventStatus.success,
-          card: pidMdoc,
-        );
-
-        final events = [eventSdJwt, eventMdoc];
-
-        final config = createConfig([
-          const PidAttestation(attestationType: 'pid', format: AttestationFormat.sdJwt),
-        ]);
-
-        when(walletCore.observeConfig()).thenAnswer(
-          (_) => Stream.value(
-            const core.FlutterConfiguration(
-              inactiveWarningTimeout: 0,
-              inactiveLockTimeout: 0,
-              backgroundLockTimeout: 0,
-              pidAttestations: [],
-              staticAssetsBaseUrl: '',
-              version: '',
-              environment: '',
-            ),
-          ),
-        );
-        when(configMapper.map(any)).thenReturn(config);
-
-        final result = await repository.filterDuplicatePidEvents(events);
-
-        expect(result, [eventSdJwt]);
-      });
+      expect(result, [eventSdJwt]);
     });
   });
 }

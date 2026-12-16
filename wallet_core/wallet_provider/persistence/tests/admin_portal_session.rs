@@ -33,7 +33,6 @@ async fn test_login_attempt() {
         state.clone(),
         AdminPortalLoginAttempt {
             nonce: "nonce".to_string(),
-            code_verifier: "verifier".to_string(),
             created_at: now,
         },
     )
@@ -46,7 +45,6 @@ async fn test_login_attempt() {
         .unwrap()
         .expect("login attempt should be present");
     assert_eq!(login_attempt.nonce, "nonce");
-    assert_eq!(login_attempt.code_verifier, "verifier");
     assert_eq!(login_attempt.created_at, now);
 
     let result = admin_portal_session::take_login_attempt(&db, &state).await.unwrap();
@@ -67,7 +65,6 @@ async fn test_cleanup_expired_login_attempts() {
         old_state.clone(),
         AdminPortalLoginAttempt {
             nonce: "nonce".to_string(),
-            code_verifier: "verifier".to_string(),
             created_at: now - TimeDelta::minutes(20),
         },
     )
@@ -78,7 +75,6 @@ async fn test_cleanup_expired_login_attempts() {
         recent_state.clone(),
         AdminPortalLoginAttempt {
             nonce: "nonce".to_string(),
-            code_verifier: "verifier".to_string(),
             created_at: now,
         },
     )

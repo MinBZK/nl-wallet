@@ -35,6 +35,10 @@ import '../domain/usecase/close_proximity/observe_close_proximity_connection_use
 import '../domain/usecase/close_proximity/start_close_proximity_disclosure_usecase.dart';
 import '../domain/usecase/configuration/impl/observe_configuration_expired_usecase_impl.dart';
 import '../domain/usecase/configuration/observe_configuration_expired_usecase.dart';
+import '../domain/usecase/demo/impl/is_demo_transfer_enabled_usecase_impl.dart';
+import '../domain/usecase/demo/impl/set_demo_transfer_enabled_usecase_impl.dart';
+import '../domain/usecase/demo/is_demo_transfer_enabled_usecase.dart';
+import '../domain/usecase/demo/set_demo_transfer_enabled_usecase.dart';
 import '../domain/usecase/disclosure/impl/start_disclosure_usecase_impl.dart';
 import '../domain/usecase/disclosure/start_disclosure_usecase.dart';
 import '../domain/usecase/event/get_most_recent_wallet_event_usecase.dart';
@@ -195,6 +199,7 @@ class WalletUseCaseProvider extends StatelessWidget {
         ..._buildNotificationUseCases(context),
         ..._buildHelpAndTourUseCases(context),
         ..._buildWalletTransferUseCases(context),
+        ..._buildDemoUseCases(context),
         ..._buildRevocationUseCases(context),
         ..._buildSystemUseCases(context),
       ],
@@ -473,6 +478,15 @@ class WalletUseCaseProvider extends StatelessWidget {
     ),
     RepositoryProvider<ReceiveWalletTransferUseCase>(
       create: (context) => ReceiveWalletTransferUseCaseImpl(context.read()),
+    ),
+  ];
+
+  List<RepositoryProvider> _buildDemoUseCases(BuildContext context) => [
+    RepositoryProvider<IsDemoTransferEnabledUseCase>(
+      create: (context) => IsDemoTransferEnabledUseCaseImpl(context.read()),
+    ),
+    RepositoryProvider<SetDemoTransferEnabledUseCase>(
+      create: (context) => SetDemoTransferEnabledUseCaseImpl(context.read()),
     ),
   ];
 

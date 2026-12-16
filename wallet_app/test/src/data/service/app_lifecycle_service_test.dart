@@ -11,32 +11,27 @@ void main() {
     service = AppLifecycleService();
   });
 
-  group(
-    'AppLifecycle Changes ',
-    () {
-      test(
-        'When notifyStateChanged is called the service should reflect this change',
-        () async {
-          unawaited(
-            expectLater(
-              service.observe(),
-              emitsInOrder(
-                [
-                  AppLifecycleState.resumed /* initial value */,
-                  AppLifecycleState.inactive,
-                  AppLifecycleState.resumed,
-                  AppLifecycleState.paused,
-                  AppLifecycleState.detached,
-                ],
-              ),
-            ),
-          );
-          service.notifyStateChanged(AppLifecycleState.inactive);
-          service.notifyStateChanged(AppLifecycleState.resumed);
-          service.notifyStateChanged(AppLifecycleState.paused);
-          service.notifyStateChanged(AppLifecycleState.detached);
-        },
+  test(
+    'should reflect the change when notifyStateChanged is called',
+    () async {
+      unawaited(
+        expectLater(
+          service.observe(),
+          emitsInOrder(
+            [
+              AppLifecycleState.resumed /* initial value */,
+              AppLifecycleState.inactive,
+              AppLifecycleState.resumed,
+              AppLifecycleState.paused,
+              AppLifecycleState.detached,
+            ],
+          ),
+        ),
       );
+      service.notifyStateChanged(AppLifecycleState.inactive);
+      service.notifyStateChanged(AppLifecycleState.resumed);
+      service.notifyStateChanged(AppLifecycleState.paused);
+      service.notifyStateChanged(AppLifecycleState.detached);
     },
   );
 }

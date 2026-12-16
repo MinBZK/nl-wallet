@@ -5,7 +5,7 @@ import 'package:wallet/src/feature/lock/widget/interaction_detector.dart';
 import '../../../../wallet_app_test_widget.dart';
 
 void main() {
-  testWidgets('InteractionDetector calls onInteraction when hit', (WidgetTester tester) async {
+  testWidgets('should call onInteraction when hit in InteractionDetector', (WidgetTester tester) async {
     bool interacted = false;
 
     await tester.pumpWidgetWithAppWrapper(

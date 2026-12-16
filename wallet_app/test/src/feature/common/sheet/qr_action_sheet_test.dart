@@ -11,70 +11,74 @@ const kGoldenSize = Size(390, 341);
 void main() {
   group('goldens', () {
     testGoldens(
-      'light',
+      'QrActionSheet light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const QrActionSheet(),
           surfaceSize: kGoldenSize,
         );
-        await screenMatchesGolden('qr_action_sheet/light');
+        await screenMatchesGolden('qr_action_sheet/default.light');
       },
     );
 
     testGoldens(
-      'dark',
+      'QrActionSheet dark',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const QrActionSheet(),
           surfaceSize: kGoldenSize,
           brightness: Brightness.dark,
         );
-        await screenMatchesGolden('qr_action_sheet/dark');
+        await screenMatchesGolden('qr_action_sheet/default.dark');
       },
     );
 
     testGoldens(
-      'light 2x textScaleSize',
+      'QrActionSheet 2x light',
       (tester) async {
         await tester.pumpWidgetWithAppWrapper(
           const QrActionSheet(),
           surfaceSize: const Size(390, 695),
           textScaleSize: 2,
         );
-        await screenMatchesGolden('qr_action_sheet/light.scaled');
+        await screenMatchesGolden('qr_action_sheet/default.light.2x');
       },
     );
   });
 
   group('widgets', () {
-    testWidgets('title and description are visible', (tester) async {
+    testWidgets('should show the title and description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const QrActionSheet());
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.qrActionSheetTitle), findsOneWidget);
       expect(find.text(l10n.qrActionSheetDescription), findsOneWidget);
     });
 
-    testWidgets('scan option label and description are visible', (tester) async {
+    testWidgets('should show the scan option label and description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const QrActionSheet());
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.qrActionSheetScanQrTitle), findsOneWidget);
       expect(find.text(l10n.qrActionSheetScanQrDescription), findsOneWidget);
     });
 
-    testWidgets('show QR option label and description are visible', (tester) async {
+    testWidgets('should show the show QR option label and description', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const QrActionSheet());
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.qrActionSheetShowQrTitle), findsOneWidget);
       expect(find.text(l10n.qrActionSheetShowQrDescription), findsOneWidget);
     });
 
-    testWidgets('close button is visible', (tester) async {
+    testWidgets('should show the close button', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const QrActionSheet());
 
       final l10n = await TestUtils.englishLocalizations;
+
       expect(find.text(l10n.generalSheetCloseCta), findsOneWidget);
     });
   });

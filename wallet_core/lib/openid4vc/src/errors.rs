@@ -459,9 +459,10 @@ impl ErrorWithCode for GetAuthRequestError {
 
             Self::ExpiredEphemeralId(_) => GetAuthRequestErrorCode::ExpiredEphemeralId,
 
-            Self::JwtSign(_) | Self::ReturnUrlConfigurationMismatch | Self::UnknownUseCase(_) => {
-                GetAuthRequestErrorCode::ServerError
-            }
+            Self::JwtSign(_)
+            | Self::ReturnUrlConfigurationMismatch
+            | Self::ReturnUrlTemplate(_)
+            | Self::UnknownUseCase(_) => GetAuthRequestErrorCode::ServerError,
 
             Self::QueryParametersMissing | Self::QueryParametersDeserialization(_) => {
                 GetAuthRequestErrorCode::InvalidRequest

@@ -21,7 +21,7 @@ const _testQrData =
 
 void main() {
   group('goldens', () {
-    testGoldens('ltc61 ltc64 WalletTransferIntroduction', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferIntroduction light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -45,7 +45,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_introduction.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferIntroduction - opt out dialog', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferIntroduction - opt out dialog light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -61,7 +61,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_introduction.opt_out_dialog.light');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferLoadingQrData', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferLoadingQrData light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -85,7 +85,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_loading_qr_data.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -94,6 +94,7 @@ void main() {
         providers: [RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase())],
       );
       await TestUtils.preCacheWalletLogoForQrImageView(tester);
+
       await screenMatchesGolden('wallet_transfer_awaiting_qr_scan.light');
     });
 
@@ -108,10 +109,11 @@ void main() {
         providers: [RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase())],
       );
       await TestUtils.preCacheWalletLogoForQrImageView(tester);
+
       await screenMatchesGolden('wallet_transfer_awaiting_qr_scan.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan - dialog', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan - dialog light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -128,7 +130,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_awaiting_qr_scan.dialog.light');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan - dialog - tablet', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferAwaitingQrScan - dialog - tablet light', (tester) async {
       // Extra test on tablet form factor to verify size/orientation based QR widget scaling.
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
@@ -166,7 +168,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_awaiting_qr_scan.dialog.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferAwaitingConfirmation', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferAwaitingConfirmation light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -190,7 +192,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_awaiting_confirmation.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferTransferring', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferTransferring light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -214,7 +216,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_transferring.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferTransferring - stop sheet', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferTransferring - stop sheet light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -225,6 +227,7 @@ void main() {
       // Tap the stop button in the AppBar
       await tester.tap(find.byIcon(Icons.block_flipped).first);
       await tester.pumpAndSettle();
+
       await screenMatchesGolden('wallet_transfer_transferring_stop_sheet.light');
     });
 
@@ -241,10 +244,11 @@ void main() {
       // Tap the stop button in the AppBar
       await tester.tap(find.byIcon(Icons.block_flipped).first);
       await tester.pumpAndSettle();
+
       await screenMatchesGolden('wallet_transfer_transferring_stop_sheet.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferSuccess', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferSuccess light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -268,7 +272,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_success.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferFailed', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferFailed light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -292,7 +296,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_failed.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferStopped', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferStopped light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -316,7 +320,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_stopped.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferGenericError', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferGenericError light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),
@@ -340,7 +344,7 @@ void main() {
       await screenMatchesGolden('wallet_transfer_generic_error.dark.landscape');
     });
 
-    testGoldens('ltc61 ltc64 WalletTransferSessionExpired', (tester) async {
+    testGoldens('ltc61 ltc64 WalletTransferSessionExpired light', (tester) async {
       await tester.pumpWidgetWithAppWrapper(
         const WalletTransferTargetScreen().withState<WalletTransferTargetBloc, WalletTransferTargetState>(
           MockWalletTransferTargetBloc(),

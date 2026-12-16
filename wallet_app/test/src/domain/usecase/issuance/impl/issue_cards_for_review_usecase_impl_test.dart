@@ -18,7 +18,7 @@ void main() {
     usecase = IssueCardsForReviewUseCaseImpl(repository);
   });
 
-  test('invoke returns the issued cards', () async {
+  test('should return the issued cards', () async {
     const pin = '123456';
     final cards = <WalletCard>[WalletMockData.card, WalletMockData.altCard];
     when(repository.issueCardsForReview(any)).thenAnswer((_) async => cards);
@@ -30,7 +30,7 @@ void main() {
     expect(result.value, cards);
   });
 
-  test('invoke returns error when issuing throws an exception', () async {
+  test('should return error when issuing throws an exception', () async {
     final exception = Exception('Test exception');
     when(repository.issueCardsForReview(any)).thenThrow(exception);
 
@@ -41,7 +41,7 @@ void main() {
     expect(result.error?.sourceError, equals(exception));
   });
 
-  test('invoke maps an instruction error to a CheckPinError', () async {
+  test('should map an instruction error to a CheckPinError', () async {
     when(repository.issueCardsForReview(any)).thenThrow(const WalletInstructionError.blocked());
 
     final result = await usecase.invoke('123456');

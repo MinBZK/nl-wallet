@@ -17,7 +17,7 @@ void main() {
           onPinValidated: (_) {},
         ),
       );
-      await screenMatchesGolden('sign_confirm_pin/light');
+      await screenMatchesGolden('sign_confirm_pin/default.light');
     });
 
     testGoldens('SignConfirmPinPage dark', (tester) async {
@@ -28,12 +28,12 @@ void main() {
         ),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('sign_confirm_pin/dark');
+      await screenMatchesGolden('sign_confirm_pin/default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('SignConfirmPinPage renders the correct title & subtitle', (tester) async {
+    testWidgets('should render the correct title & subtitle in SignConfirmPinPage', (tester) async {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         SignConfirmPinPage(

@@ -14,74 +14,72 @@ void main() {
     requestPermissionUseCase = RequestPermissionUseCaseImpl();
   });
 
-  group('RequestPermissionUseCaseImpl', () {
-    test('returns granted when permission is requested and granted', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        MethodCall methodCall,
-      ) async {
-        if (methodCall.method == 'requestPermissions') {
-          return {
-            Permission.camera.value: 1, // PermissionStatus.granted
-          };
-        }
-        return null;
-      });
-
-      final result = await requestPermissionUseCase.invoke([Permission.camera]);
-
-      expect(result, const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
+  test('should return granted when permission is requested and granted', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall methodCall,
+    ) async {
+      if (methodCall.method == 'requestPermissions') {
+        return {
+          Permission.camera.value: 1, // PermissionStatus.granted
+        };
+      }
+      return null;
     });
 
-    test('returns permanently denied when permission is requested and permanently denied', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        MethodCall methodCall,
-      ) async {
-        if (methodCall.method == 'requestPermissions') {
-          return {
-            Permission.camera.value: 4, // PermissionStatus.permanentlyDenied
-          };
-        }
-        if (methodCall.method == 'checkPermissionStatus') {
-          return 4; // PermissionStatus.permanentlyDenied
-        }
-        return null;
-      });
+    final result = await requestPermissionUseCase.invoke([Permission.camera]);
 
-      final result = await requestPermissionUseCase.invoke([Permission.camera]);
+    expect(result, const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
+  });
 
-      expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true));
+  test('should return permanently denied when permission is requested and permanently denied', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall methodCall,
+    ) async {
+      if (methodCall.method == 'requestPermissions') {
+        return {
+          Permission.camera.value: 4, // PermissionStatus.permanentlyDenied
+        };
+      }
+      if (methodCall.method == 'checkPermissionStatus') {
+        return 4; // PermissionStatus.permanentlyDenied
+      }
+      return null;
     });
 
-    test('returns denied when permission is requested and denied', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        MethodCall methodCall,
-      ) async {
-        if (methodCall.method == 'requestPermissions') {
-          return {
-            Permission.camera.value: 0, // PermissionStatus.denied
-          };
-        }
-        if (methodCall.method == 'checkPermissionStatus') {
-          return 0; // PermissionStatus.denied
-        }
-        return null;
-      });
+    final result = await requestPermissionUseCase.invoke([Permission.camera]);
 
-      final result = await requestPermissionUseCase.invoke([Permission.camera]);
+    expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true));
+  });
 
-      expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
+  test('should return denied when permission is requested and denied', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall methodCall,
+    ) async {
+      if (methodCall.method == 'requestPermissions') {
+        return {
+          Permission.camera.value: 0, // PermissionStatus.denied
+        };
+      }
+      if (methodCall.method == 'checkPermissionStatus') {
+        return 0; // PermissionStatus.denied
+      }
+      return null;
     });
 
-    test('returns default result when exception occurs', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        MethodCall methodCall,
-      ) async {
-        throw Exception('Test error');
-      });
+    final result = await requestPermissionUseCase.invoke([Permission.camera]);
 
-      final result = await requestPermissionUseCase.invoke([Permission.camera]);
+    expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
+  });
 
-      expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
+  test('should return default result when exception occurs', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      MethodCall methodCall,
+    ) async {
+      throw Exception('Test error');
     });
+
+    final result = await requestPermissionUseCase.invoke([Permission.camera]);
+
+    expect(result, const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
   });
 }

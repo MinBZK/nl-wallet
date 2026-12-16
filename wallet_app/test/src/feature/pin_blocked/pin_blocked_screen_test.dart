@@ -14,7 +14,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const PinBlockedScreen(),
       );
-      await screenMatchesGolden('light');
+      await screenMatchesGolden('default.light');
     });
 
     testGoldens('ltc46 PinBlockedScreen dark', (tester) async {
@@ -22,12 +22,12 @@ void main() {
         const PinBlockedScreen(),
         brightness: Brightness.dark,
       );
-      await screenMatchesGolden('dark');
+      await screenMatchesGolden('default.dark');
     });
   });
 
   group('widgets', () {
-    testWidgets('ltc46 verify PinBlockedScreen renders expected text', (tester) async {
+    testWidgets('ltc46 should render the expected text in PinBlockedScreen', (tester) async {
       await tester.pumpWidgetWithAppWrapper(const PinBlockedScreen());
 
       final AppLocalizations l10n = await TestUtils.englishLocalizations;

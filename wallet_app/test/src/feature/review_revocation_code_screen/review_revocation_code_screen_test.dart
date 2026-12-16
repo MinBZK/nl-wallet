@@ -16,68 +16,66 @@ class MockReviewRevocationCodeBloc extends MockBloc<ReviewRevocationCodeEvent, R
 const sampleRevocationCode = 'AB12CD34EF56GH78IJ';
 
 void main() {
-  group('ReviewRevocationCodeScreen', () {
-    late MockReviewRevocationCodeBloc mockBloc;
-    late MockGetRevocationCodeUseCase mockGetRevocationCodeUseCase;
+  late MockReviewRevocationCodeBloc mockBloc;
+  late MockGetRevocationCodeUseCase mockGetRevocationCodeUseCase;
 
-    setUp(() {
-      mockBloc = MockReviewRevocationCodeBloc();
-      mockGetRevocationCodeUseCase = MockGetRevocationCodeUseCase();
-    });
+  setUp(() {
+    mockBloc = MockReviewRevocationCodeBloc();
+    mockGetRevocationCodeUseCase = MockGetRevocationCodeUseCase();
+  });
 
-    testGoldens('ltc73 ReviewRevocationCodeInitial', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+  testGoldens('ltc73 ReviewRevocationCodeInitial light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+        mockBloc,
+        const ReviewRevocationCodeInitial(),
+      ),
+    );
+    await screenMatchesGolden('review_revocation_code_initial.light');
+  });
+
+  testGoldens('ltc73 ReviewRevocationCodeProvidePin light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      RepositoryProvider<GetRevocationCodeUseCase>.value(
+        value: mockGetRevocationCodeUseCase,
+        child: const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
           mockBloc,
-          const ReviewRevocationCodeInitial(),
+          const ReviewRevocationCodeProvidePin(),
         ),
-      );
-      await screenMatchesGolden('review_revocation_code_initial');
-    });
+      ),
+    );
+    await screenMatchesGolden('review_revocation_code_provide_pin.light');
+  });
 
-    testGoldens('ltc73 ReviewRevocationCodeProvidePin', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        RepositoryProvider<GetRevocationCodeUseCase>.value(
-          value: mockGetRevocationCodeUseCase,
-          child: const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
-            mockBloc,
-            const ReviewRevocationCodeProvidePin(),
-          ),
-        ),
-      );
-      await screenMatchesGolden('review_revocation_code_provide_pin');
-    });
+  testGoldens('ltc73 ReviewRevocationCodeSuccess light', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+        mockBloc,
+        const ReviewRevocationCodeSuccess(sampleRevocationCode),
+      ),
+    );
+    await screenMatchesGolden('review_revocation_code_success.light');
+  });
 
-    testGoldens('ltc73 ReviewRevocationCodeSuccess', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
-          mockBloc,
-          const ReviewRevocationCodeSuccess(sampleRevocationCode),
-        ),
-      );
-      await screenMatchesGolden('review_revocation_code_success');
-    });
+  testGoldens('ltc73 ReviewRevocationCodeSuccess light - landscape', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+        mockBloc,
+        const ReviewRevocationCodeSuccess(sampleRevocationCode),
+      ),
+      surfaceSize: iphoneXSizeLandscape,
+    );
+    await screenMatchesGolden('review_revocation_code_success.light.landscape');
+  });
 
-    testGoldens('ltc73 ReviewRevocationCodeSuccess - Landscape', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
-          mockBloc,
-          const ReviewRevocationCodeSuccess(sampleRevocationCode),
-        ),
-        surfaceSize: iphoneXSizeLandscape,
-      );
-      await screenMatchesGolden('review_revocation_code_success.landscape');
-    });
-
-    testGoldens('ltc73 ReviewRevocationCodeSuccess - dark', (tester) async {
-      await tester.pumpWidgetWithAppWrapper(
-        const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
-          mockBloc,
-          const ReviewRevocationCodeSuccess(sampleRevocationCode),
-        ),
-        brightness: Brightness.dark,
-      );
-      await screenMatchesGolden('review_revocation_code_success.dark');
-    });
+  testGoldens('ltc73 ReviewRevocationCodeSuccess - dark', (tester) async {
+    await tester.pumpWidgetWithAppWrapper(
+      const ReviewRevocationCodeScreen().withState<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+        mockBloc,
+        const ReviewRevocationCodeSuccess(sampleRevocationCode),
+      ),
+      brightness: Brightness.dark,
+    );
+    await screenMatchesGolden('review_revocation_code_success.dark');
   });
 }

@@ -225,7 +225,7 @@ class WalletTransferTargetScreen extends StatelessWidget {
       case WalletTransferSuccess():
         DashboardScreen.show(context);
       default:
-        Fimber.d('Unhandled onPopInvoked for state: $state');
+        Fimber.d('Unhandled onPopInvoked for state: ${state.runtimeType}');
     }
   }
 

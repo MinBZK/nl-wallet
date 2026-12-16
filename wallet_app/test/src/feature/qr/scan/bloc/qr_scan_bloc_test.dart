@@ -30,7 +30,7 @@ void main() {
   });
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify initial state',
+    'ltc7 ltc16 ltc19 should have the initial state',
     build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
     verify: (bloc) {
       expect(bloc.state, QrScanInitial());
@@ -38,47 +38,43 @@ void main() {
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify permission state when permission is not permanentlyDenied',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc.add(const QrScanCheckPermission()),
+    'ltc7 ltc16 ltc19 should emit the permission state when permission is not permanentlyDenied',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
       ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: false));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc.add(const QrScanCheckPermission()),
     expect: () => [const QrScanNoPermission(permanentlyDenied: false)],
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify permission state when permission is permanentlyDenied',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc.add(const QrScanCheckPermission()),
+    'ltc7 ltc16 ltc19 should emit the permission state when permission is permanentlyDenied',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
       ).thenAnswer((_) async => const PermissionCheckResult(isGranted: false, isPermanentlyDenied: true));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc.add(const QrScanCheckPermission()),
     expect: () => [const QrScanNoPermission(permanentlyDenied: true)],
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify scanner moves to scanning when permission is granted',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc.add(const QrScanCheckPermission()),
+    'ltc7 ltc16 ltc19 should move the scanner to scanning when permission is granted',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
       ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc.add(const QrScanCheckPermission()),
     expect: () => [QrScanScanning()],
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify scanner moves to scan failed when scanner throws',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc
-      ..add(const QrScanCheckPermission())
-      ..add(const QrScanCodeDetected(Barcode())),
+    'ltc7 ltc16 ltc19 should move the scanner to scan failed when the scanner throws',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
@@ -87,16 +83,16 @@ void main() {
         decodeQrUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test')));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc
+      ..add(const QrScanCheckPermission())
+      ..add(const QrScanCodeDetected(Barcode())),
     wait: const Duration(milliseconds: 100),
     expect: () => [QrScanScanning(), const QrScanLoading(), QrScanFailure()],
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify scanner moves to scan failed when scanner returns an error',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc
-      ..add(const QrScanCheckPermission())
-      ..add(const QrScanCodeDetected(Barcode())),
+    'ltc7 ltc16 ltc19 should return an error when scanner moves to scan failed when scanner',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
@@ -105,16 +101,16 @@ void main() {
         decodeQrUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.error(GenericError('', sourceError: 'test')));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc
+      ..add(const QrScanCheckPermission())
+      ..add(const QrScanCodeDetected(Barcode())),
     wait: const Duration(milliseconds: 100),
     expect: () => [QrScanScanning(), const QrScanLoading(), QrScanFailure()],
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 verify scanner moves to scan success when scanner returns a valid result',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc
-      ..add(const QrScanCheckPermission())
-      ..add(const QrScanCodeDetected(Barcode())),
+    'ltc7 ltc16 ltc19 should return a valid result when scanner moves to scan success when scanner',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
@@ -123,6 +119,10 @@ void main() {
         decodeQrUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.success(GenericNavigationRequest('/destination')));
     },
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc
+      ..add(const QrScanCheckPermission())
+      ..add(const QrScanCodeDetected(Barcode())),
     wait: const Duration(milliseconds: 100),
     expect: () => [
       QrScanScanning(),
@@ -136,13 +136,7 @@ void main() {
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 triggering multiple scans only should only result in one decode attempt (i.e. process one barcode at a time)',
-    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
-    act: (bloc) => bloc
-      ..add(const QrScanCheckPermission())
-      ..add(const QrScanCodeDetected(Barcode(rawValue: 'a')))
-      ..add(const QrScanCodeDetected(Barcode(rawValue: 'b')))
-      ..add(const QrScanCodeDetected(Barcode(rawValue: 'c'))),
+    'ltc7 ltc16 ltc19 should only result in one decode attempt when triggering multiple scans (i.e. process one barcode at a time)',
     setUp: () {
       when(
         requestPermissionUseCase.invoke([Permission.camera]),
@@ -151,17 +145,32 @@ void main() {
         decodeQrUseCase.invoke(any),
       ).thenAnswer((_) async => const Result.success(GenericNavigationRequest('/destination')));
     },
-    verify: (bloc) => verify(decodeQrUseCase.invoke(any)).called(1),
+    build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
+    act: (bloc) => bloc
+      ..add(const QrScanCheckPermission())
+      ..add(const QrScanCodeDetected(Barcode(rawValue: 'a')))
+      ..add(const QrScanCodeDetected(Barcode(rawValue: 'b')))
+      ..add(const QrScanCodeDetected(Barcode(rawValue: 'c'))),
     wait: const Duration(milliseconds: 100),
     expect: () => [
       QrScanScanning(),
       const QrScanLoading(),
       const QrScanSuccess(GenericNavigationRequest('/destination')),
     ],
+    verify: (bloc) => verify(decodeQrUseCase.invoke(any)).called(1),
   );
 
   blocTest(
-    'ltc7 ltc16 ltc19 resetting the scanner should allow the next uri to be decoded',
+    'ltc7 ltc16 ltc19 should allow the next uri to be decoded after resetting the scanner',
+    setUp: () {
+      when(
+        requestPermissionUseCase.invoke([Permission.camera]),
+      ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
+      when(decodeQrUseCase.invoke(any)).thenAnswer((invocation) async {
+        final Barcode barcode = invocation.positionalArguments.first;
+        return Result.success(GenericNavigationRequest(barcode.rawValue!));
+      });
+    },
     build: () => QrScanBloc(decodeQrUseCase, requestPermissionUseCase, moveToReadyStateUseCase),
     act: (bloc) async {
       bloc
@@ -173,16 +182,6 @@ void main() {
         ..add(const QrScanReset())
         ..add(const QrScanCodeDetected(Barcode(rawValue: 'b')));
     },
-    setUp: () {
-      when(
-        requestPermissionUseCase.invoke([Permission.camera]),
-      ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
-      when(decodeQrUseCase.invoke(any)).thenAnswer((invocation) async {
-        final Barcode barcode = invocation.positionalArguments.first;
-        return Result.success(GenericNavigationRequest(barcode.rawValue!));
-      });
-    },
-    verify: (bloc) => verify(decodeQrUseCase.invoke(any)).called(2),
     wait: const Duration(milliseconds: 100),
     expect: () => [
       QrScanScanning(),
@@ -193,5 +192,6 @@ void main() {
       QrScanScanning(),
       const QrScanSuccess(GenericNavigationRequest('b')),
     ],
+    verify: (bloc) => verify(decodeQrUseCase.invoke(any)).called(2),
   );
 }

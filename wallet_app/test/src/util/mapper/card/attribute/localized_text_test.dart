@@ -13,31 +13,28 @@ LocalizedText _kSampleCardAttributeLabels = {
 };
 
 void main() {
-  group('map', () {
-    test('languageCodes should return matching labels', () {
-      expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kGermanLocale), 'Sprache');
-      expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kDutchLocale), 'Taal');
-      expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kEnglishLocale), 'Language');
-    });
+  test('should return matching labels for languageCodes', () {
+    expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kGermanLocale), 'Sprache');
+    expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kDutchLocale), 'Taal');
+    expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kEnglishLocale), 'Language');
+  });
 
-    test(
-      'resolving with a language code that does not exists should default to the english translation if that is available',
-      () {
-        expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kNonExistingLocale), 'Language');
-      },
-    );
+  test(
+    'should default to the english translation when resolving a language code that does not exist, if available',
+    () {
+      expect(_kSampleCardAttributeLabels.l10nValueForLocale(_kNonExistingLocale), 'Language');
+    },
+  );
 
-    test('resolving with a language code that does not exists should default to the first available '
-        'translation if neither it, nor an english translation can be found', () {
-      expect({_kGermanLocale: 'Sprache', _kDutchLocale: 'Taal'}.l10nValueForLocale(_kNonExistingLocale), 'Sprache');
-    });
+  test('should default to the first available translation when neither the language code nor an english translation can be found', () {
+    expect({_kGermanLocale: 'Sprache', _kDutchLocale: 'Taal'}.l10nValueForLocale(_kNonExistingLocale), 'Sprache');
+  });
 
-    test('if no translations are available it should default to an empty string', () {
-      expect(<Locale, String>{}.l10nValueForLocale(_kNonExistingLocale), '');
-    });
+  test('should default to an empty string when no translations are available', () {
+    expect(<Locale, String>{}.l10nValueForLocale(_kNonExistingLocale), '');
+  });
 
-    test('empty labels list should return empty string', () {
-      expect(<Locale, String>{}.l10nValueForLocale(_kNonExistingLocale), '');
-    });
+  test('should return an empty string for an empty labels list', () {
+    expect(<Locale, String>{}.l10nValueForLocale(_kNonExistingLocale), '');
   });
 }

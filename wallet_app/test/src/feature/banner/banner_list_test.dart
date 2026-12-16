@@ -49,8 +49,8 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
   }
 
-  group('BannerList Goldens', () {
-    testGoldens('ltc14 ltc42 empty list - light theme', (tester) async {
+  group('goldens', () {
+    testGoldens('ltc14 ltc42 empty list light', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [],
@@ -59,7 +59,7 @@ void main() {
       await screenMatchesGolden('banner_list.empty.light');
     });
 
-    testGoldens('ltc14 ltc42 single tour banner - light theme', (tester) async {
+    testGoldens('ltc14 ltc42 single tour banner light', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [tourBanner],
@@ -68,7 +68,7 @@ void main() {
       await screenMatchesGolden('banner_list.single_tour.light');
     });
 
-    testGoldens('ltc14 ltc42 single update banner (notify) - light theme', (tester) async {
+    testGoldens('ltc14 ltc42 single update banner (notify) light', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [updateNotifyBanner],
@@ -77,17 +77,17 @@ void main() {
       await screenMatchesGolden('banner_list.single_update_notify.light');
     });
 
-    testGoldens('ltc14 ltc42 multiple banners (tour and update) - light theme', (tester) async {
+    testGoldens('ltc14 ltc42 multiple banners (tour and update) light', (tester) async {
       await pumpBannerList(tester, initialBanners: [tourBanner, updateRecommendBanner]);
       await screenMatchesGolden('banner_list.multiple_banners.light');
     });
 
-    testGoldens('ltc14 ltc42 multiple banners (update and tour) - light theme', (tester) async {
+    testGoldens('ltc14 ltc42 multiple banners (update and tour) light', (tester) async {
       await pumpBannerList(tester, initialBanners: [updateRecommendBanner, tourBanner]);
       await screenMatchesGolden('banner_list.multiple_banners_alt_order.light');
     });
 
-    testGoldens('ltc71 multiple banners (expiry, expired, revoked) - light theme', (tester) async {
+    testGoldens('ltc71 multiple banners (expiry, expired, revoked) light', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [
@@ -100,7 +100,7 @@ void main() {
       await screenMatchesGolden('banner_list.multiple_expiry_banners.light');
     });
 
-    testGoldens('ltc71 multiple banners (expiry, expired, revoked) - dark theme', (tester) async {
+    testGoldens('ltc71 multiple banners (expiry, expired, revoked) dark', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [
@@ -114,7 +114,7 @@ void main() {
       await screenMatchesGolden('banner_list.multiple_expiry_banners.dark');
     });
 
-    testGoldens('ltc14 ltc42 single tour banner - dark theme', (tester) async {
+    testGoldens('ltc14 ltc42 single tour banner dark', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [tourBanner],
@@ -124,7 +124,7 @@ void main() {
       await screenMatchesGolden('banner_list.single_tour.dark');
     });
 
-    testGoldens('ltc14 ltc42 multiple banners - dark theme', (tester) async {
+    testGoldens('ltc14 ltc42 multiple banners dark', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [updateNotifyBanner, tourBanner],
@@ -133,14 +133,14 @@ void main() {
       await screenMatchesGolden('banner_list.multiple_banners.dark');
     });
 
-    testGoldens('ltc14 ltc42 single tour banner - text scaled', (tester) async {
+    testGoldens('ltc14 ltc42 single tour banner - 1.5x light', (tester) async {
       await pumpBannerList(
         tester,
         initialBanners: [tourBanner],
         textScaleSize: 1.5,
         surfaceSize: const Size(390, 163),
       );
-      await screenMatchesGolden('banner_list.single_tour.scaled.light');
+      await screenMatchesGolden('banner_list.single_tour.light.1_5x');
     });
   });
 }

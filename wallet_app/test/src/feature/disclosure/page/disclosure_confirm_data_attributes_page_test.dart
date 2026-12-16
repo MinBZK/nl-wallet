@@ -11,7 +11,7 @@ import '../../../mocks/wallet_mock_data.dart';
 import '../../../test_util/test_utils.dart';
 
 void main() {
-  testWidgets('ltc15 card titles are shown', (tester) async {
+  testWidgets('ltc15 should show the card titles', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
         onAcceptPressed: () {},
@@ -28,13 +28,14 @@ void main() {
 
     // Check if the card title is shown
     final cardFinder = find.textContaining(WalletMockData.card.title.testValue);
+
     expect(cardFinder, findsOneWidget);
     // Check if the altCard title is shown
     final altCardFinder = find.textContaining(WalletMockData.altCard.title.testValue);
     expect(altCardFinder, findsOneWidget);
   });
 
-  testWidgets('ltc15 organization title is shown', (tester) async {
+  testWidgets('ltc15 should show the organization title', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
         onAcceptPressed: () {},
@@ -50,10 +51,11 @@ void main() {
     // - title
     // - organization detail row
     final orgNameFinder = find.textContaining(WalletMockData.organization.displayName);
+
     expect(orgNameFinder, findsNWidgets(2));
   });
 
-  testWidgets('ltc15 data purpose is shown', (tester) async {
+  testWidgets('ltc15 should show the data purpose', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
         onAcceptPressed: () {},
@@ -67,10 +69,11 @@ void main() {
 
     // Check if the purpose is shown
     final titleFinder = find.text('data purpose');
+
     expect(titleFinder, findsOneWidget);
   });
 
-  testWidgets('purpose section is hidden when the purpose is empty', (tester) async {
+  testWidgets('should hide the purpose section when the purpose is empty', (tester) async {
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
         onAcceptPressed: () {},
@@ -83,10 +86,11 @@ void main() {
     );
 
     final l10n = await TestUtils.englishLocalizations;
+
     expect(find.text(l10n.disclosureConfirmDataAttributesSubtitlePurpose), findsNothing);
   });
 
-  testWidgets('ltc15 verify decline button callback', (tester) async {
+  testWidgets('ltc15 should call the callback when the decline button is pressed', (tester) async {
     bool isCalled = false;
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
@@ -106,10 +110,11 @@ void main() {
     await tester.scrollUntilVisible(declineButtonFinder, 50);
     await tester.pumpAndSettle();
     await tester.tap(declineButtonFinder);
+
     expect(isCalled, isTrue);
   });
 
-  testWidgets('ltc15 verify accept button callback', (tester) async {
+  testWidgets('ltc15 should call the callback when the accept button is pressed', (tester) async {
     bool isCalled = false;
     await tester.pumpWidgetWithAppWrapper(
       DisclosureConfirmDataAttributesPage(
@@ -129,10 +134,11 @@ void main() {
     await tester.scrollUntilVisible(acceptButtonFinder, 50);
     await tester.pumpAndSettle();
     await tester.tap(acceptButtonFinder);
+
     expect(isCalled, isTrue);
   });
 
-  testWidgets('privacy policy section and its divider are hidden without a privacy policy url', (tester) async {
+  testWidgets('should hide the privacy policy section and its divider without a privacy policy url', (tester) async {
     final l10n = await TestUtils.englishLocalizations;
     // Tall enough to build every sliver, so all dividers can be counted.
     const surfaceSize = Size(375, 3000);
@@ -153,6 +159,7 @@ void main() {
     }
 
     final withUrl = await pumpAndCountDividers(WalletMockData.organization);
+
     expect(find.text(l10n.privacySectionTitle), findsOneWidget);
 
     final withoutUrl = await pumpAndCountDividers(WalletMockData.organization.copyWith(privacyPolicyUri: null));

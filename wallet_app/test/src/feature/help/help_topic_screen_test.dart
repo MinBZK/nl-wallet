@@ -65,12 +65,12 @@ Future<void> _pumpScreen(
 
 void main() {
   group('HelpTopicScreen body states', () {
-    testWidgets('shows loading indicator while the bloc is loading', (tester) async {
+    testWidgets('should show loading indicator while the bloc is loading', (tester) async {
       await _pumpScreen(tester, const HelpTopicLoadInProgress());
       expect(find.byType(LoadingIndicator), findsOneWidget);
     });
 
-    testWidgets('renders topic title and blocks once loaded', (tester) async {
+    testWidgets('should render topic title and blocks once loaded', (tester) async {
       await _pumpScreen(tester, _loadedState);
 
       // Title appears both in the app bar and as the body hero — match at least once.
@@ -79,7 +79,7 @@ void main() {
       expect(find.textContaining('NL Wallet is a digital wallet for your cards.'), findsOneWidget);
     });
 
-    testWidgets('renders an ErrorPage on load failure', (tester) async {
+    testWidgets('should render an ErrorPage on load failure', (tester) async {
       await _pumpScreen(
         tester,
         const HelpTopicLoadFailure(GenericError('asset missing', sourceError: 'asset missing')),

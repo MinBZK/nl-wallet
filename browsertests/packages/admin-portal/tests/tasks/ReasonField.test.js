@@ -49,12 +49,7 @@ test.describe("Admin portal tasks", () => {
       ["special characters", "Reden 😀 👩‍💻 🇳🇱 Café naïve Ærø ñ ß 日本語 العربية Привет <>&\"'`%$#@!{}[]\\/;--"],
       ["HTML", '<img src=x onerror="window.__xss=true"><b>vet</b>'],
     ]) {
-      test(`A reason with ${name} is shown and sent unchanged`, async ({
-        page,
-        adminPortal,
-        operatorApi,
-        blockedRecoveryCode,
-      }) => {
+      test(`A reason with ${name} is shown and sent unchanged`, async ({ page, adminPortal, blockedRecoveryCode }) => {
         const createUrl = "**/admin-portal/tasks"
         await openAndGoToReasonStep(adminPortal, blockedRecoveryCode)
 
@@ -65,7 +60,7 @@ test.describe("Admin portal tasks", () => {
         await adminPortal.submitTask()
 
         expect((await createRequest).postDataJSON().taskReason).toBe(reason)
-        operatorApi.withdrawAfterTest(await adminPortal.createdTaskId())
+        await adminPortal.createdTaskId()
         expect(await page.evaluate(() => globalThis.__xss)).toBeUndefined()
       })
     }

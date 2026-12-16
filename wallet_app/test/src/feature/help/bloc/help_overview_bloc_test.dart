@@ -23,13 +23,13 @@ void main() {
   HelpOverviewBloc buildBloc() => HelpOverviewBloc(getHelpCategoriesUseCase, locale);
 
   blocTest<HelpOverviewBloc, HelpOverviewState>(
-    'initial state is HelpOverviewInitial',
+    'should have HelpOverviewInitial as initial state',
     build: buildBloc,
     verify: (bloc) => expect(bloc.state, isA<HelpOverviewInitial>()),
   );
 
   blocTest<HelpOverviewBloc, HelpOverviewState>(
-    'emits [InProgress, LoadSuccess] when the usecase returns categories',
+    'should emit [InProgress, LoadSuccess] when the usecase returns categories',
     build: () {
       when(getHelpCategoriesUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.success([
@@ -48,7 +48,7 @@ void main() {
   );
 
   blocTest<HelpOverviewBloc, HelpOverviewState>(
-    'emits [InProgress, LoadSuccess] with an empty list when the usecase returns no categories',
+    'should emit [InProgress, LoadSuccess] with an empty list when the usecase returns no categories',
     build: buildBloc,
     act: (bloc) => bloc.add(const HelpOverviewLoadTriggered()),
     expect: () => const <HelpOverviewState>[
@@ -58,7 +58,7 @@ void main() {
   );
 
   blocTest<HelpOverviewBloc, HelpOverviewState>(
-    'emits [InProgress, LoadFailure] when the usecase fails',
+    'should emit [InProgress, LoadFailure] when the usecase fails',
     build: () {
       when(getHelpCategoriesUseCase.invoke(any)).thenAnswer(
         (_) async => const Result.error(GenericError('unsupported locale', sourceError: 'locale')),
@@ -73,7 +73,7 @@ void main() {
   );
 
   group('events', () {
-    test('HelpOverviewLoadTriggered instances are equal', () {
+    test('should be equal for HelpOverviewLoadTriggered instances', () {
       expect(const HelpOverviewLoadTriggered(), equals(const HelpOverviewLoadTriggered()));
     });
   });
