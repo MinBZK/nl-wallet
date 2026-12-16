@@ -151,10 +151,16 @@ class TypedWalletCore {
     runnable: () => core.identifyUri(uri: uri),
   );
 
-  Future<core.Organization> continueIssuance(String uri) => _callWithFlowBreadcrumb(
-    'issuance.continue',
-    failureCode: 'issuance.fail.continue',
-    runnable: () => core.continueIssuance(uri: uri),
+  Future<core.Organization> continueIssuanceWithRedirectUri(String uri) => _callWithFlowBreadcrumb(
+    'issuance.continue_redirect_uri',
+    failureCode: 'issuance.fail.continue_redirect_uri',
+    runnable: () => core.continueIssuanceWithRedirectUri(uri: uri),
+  );
+
+  Future<core.Organization> continueIssuanceWithTransactionCode(String transactionCode) => _callWithFlowBreadcrumb(
+    'issuance.continue_transaction_code',
+    failureCode: 'issuance.fail.continue_transaction_code',
+    runnable: () => core.continueIssuanceWithTransactionCode(transactionCode: transactionCode),
   );
 
   Future<core.DisclosureBasedIssuanceInstructionResult> continueDisclosureBasedIssuance(

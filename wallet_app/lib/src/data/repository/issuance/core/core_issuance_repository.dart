@@ -70,6 +70,9 @@ class CoreIssuanceRepository implements IssuanceRepository {
         return StartIssuanceAuthorizationRequired(authUrl);
       case core.IssuanceStartResult_Authorized(:final issuer):
         return StartIssuanceAuthorized(issuer: _relyingPartyMapper.map(issuer));
+      case core.IssuanceStartResult_TransactionCode():
+        // TODO(PVW-6650): Imlement showing the Transaction Code entry screen.
+        throw UnimplementedError();
     }
   }
 
@@ -91,7 +94,7 @@ class CoreIssuanceRepository implements IssuanceRepository {
 
   @override
   Future<Organization> continueIssuance(String uri) async {
-    final issuer = await _walletCore.continueIssuance(uri);
+    final issuer = await _walletCore.continueIssuanceWithRedirectUri(uri);
     return _relyingPartyMapper.map(issuer);
   }
 

@@ -110,6 +110,12 @@ enum FlutterApiErrorType {
     /// A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
     PreAuthorizedCodeExpired,
 
+    /// The Transaction Code the user provided for a Pre-Authorized issuance flow is not correct. The user may be able
+    /// to retry entering the code.
+    // TODO (PVW-6576): Return this error during issuance when the Issuer responds with `invalid_tx_code`.
+    #[expect(dead_code)]
+    InvalidTransactionCode,
+
     /// Wallet has been revoked.
     Revoked,
 

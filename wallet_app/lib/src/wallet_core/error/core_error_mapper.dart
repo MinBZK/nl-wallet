@@ -17,7 +17,8 @@ class CoreErrorMapper extends Mapper<String, CoreError> {
   CoreError _mapErrorType(FlutterApiError error) {
     return switch (error.type) {
       FlutterApiErrorType.generic ||
-      FlutterApiErrorType.server => CoreGenericError(error.description, data: error.data),
+      FlutterApiErrorType.server ||
+      FlutterApiErrorType.invalidTransactionCode => CoreGenericError(error.description, data: error.data),
       FlutterApiErrorType.networking => CoreNetworkError(error.description, data: error.data),
       FlutterApiErrorType.walletState => CoreStateError(error.description, data: error.data),
       FlutterApiErrorType.redirectUri => _mapRedirectUriError(error),

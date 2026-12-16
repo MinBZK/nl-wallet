@@ -36,7 +36,7 @@ class CorePidRepository extends PidRepository with PidFilterMixin {
   @override
   Future<void> continuePidIssuance(String uri) async {
     // The returned issuer is ignored, as the PID screens do not show it.
-    await _walletCore.continueIssuance(uri);
+    await _walletCore.continueIssuanceWithRedirectUri(uri);
   }
 
   @override

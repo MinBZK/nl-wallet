@@ -1,9 +1,24 @@
 use crate::models::attestation::AttestationPresentation;
 use crate::models::organization::Organization;
 
+pub enum TransactionCodeInputMode {
+    Numeric,
+    Text,
+}
+
 pub enum IssuanceStartResult {
     AuthorizationUrl(String),
-    Authorized { issuer: Organization },
+    TransactionCode {
+        issuer: Organization,
+        input_mode: TransactionCodeInputMode,
+        /// A length hint for the Transaction Code to be entered. The UI should interpret this length as the number
+        /// of Unicode grapheme clusters, as this matches what the user visually interprets as a single character.
+        length: Option<u8>,
+        description: Option<String>,
+    },
+    Authorized {
+        issuer: Organization,
+    },
 }
 
 impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
