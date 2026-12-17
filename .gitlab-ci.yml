@@ -133,3 +133,5 @@ variables:
       paths:
         - "vendor/bundle"
       policy: $CACHE_POLICY
+  before_script:
+    - deploy/bin/clean-cache.sh 28 vendor/bundle
