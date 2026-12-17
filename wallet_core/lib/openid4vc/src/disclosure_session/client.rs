@@ -854,13 +854,11 @@ mod tests {
                     .to_string()
                     .into_bytes()
             }
-            RegistrationCertificateFormat::Cwt => {
-                SignedWrprcCwt::sign_with_certificate(&payload, &signer, &TimeGenerator)
-                    .await
-                    .unwrap()
-                    .to_vec()
-                    .unwrap()
-            }
+            RegistrationCertificateFormat::Cwt => SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator)
+                .await
+                .unwrap()
+                .to_vec()
+                .unwrap(),
         };
         let registration_certificate = verifier_session.registration_certificate.as_mut().unwrap();
         registration_certificate.certificate = certificate;

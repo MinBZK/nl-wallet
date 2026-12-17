@@ -626,6 +626,10 @@ impl jwt::JwtTyp for RegistrationCertificatePayload {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
 }
 
+impl cose::CoseTyp for RegistrationCertificatePayload {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
 async fn sign_registration_certificate(
     payload: RegistrationCertificatePayload,
     signing_key_pair: &KeyPair,
@@ -642,7 +646,7 @@ async fn sign_registration_certificate(
         }
         RegistrationCertificateFormat::Cwt => {
             Ok(
-                SignedWrprcCwt::sign_with_certificate(&payload, signing_key_pair, &TimeGenerator)
+                SignedWrprcCwt::sign_with_iat(&payload, signing_key_pair, &TimeGenerator)
                     .await?
                     .to_vec()?,
             )

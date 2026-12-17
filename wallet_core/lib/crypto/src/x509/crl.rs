@@ -16,6 +16,7 @@ use reqwest::Client;
 use reqwest::header::ACCEPT;
 use url::Url;
 use utils::generator::Generator;
+use utils::vec_at_least::VecNonEmpty;
 use webpki::CertRevocationList;
 use webpki::OwnedCertRevocationList;
 use x509_parser::extensions::DistributionPointName;
@@ -76,9 +77,6 @@ pub enum CertificateCrlVerificationError {
     #[error("invalid CRL distribution point URL: {0}")]
     #[category(pd)]
     InvalidDistributionPoint(#[source] url::ParseError),
-    #[error("certificate chain is empty")]
-    #[category(critical)]
-    EmptyChain,
     #[error("no usable CRL distribution point available for certificate")]
     #[category(critical)]
     NoCrlDistributionPoint,
@@ -322,12 +320,12 @@ where
     /// CRL retrieval or revocation checking fails.
     pub async fn verify_chain(
         &self,
-        chain: &[BorrowingCertificate],
+        chain: &VecNonEmpty<BorrowingCertificate>,
         trust_anchors: &TrustAnchors,
         usage: Option<CertificateExtendedKeyUsage>,
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<(), CertificateCrlVerificationError> {
-        let (leaf, intermediate_certs) = chain.split_first().ok_or(CertificateCrlVerificationError::EmptyChain)?;
+        let (leaf, intermediate_certs) = chain.split_first();
 
         // Validate the certificate path before following distribution-point URLs supplied by the certificate. This
         // prevents an untrusted certificate from turning CRL retrieval into an arbitrary network request.
@@ -514,6 +512,7 @@ mod tests {
     use url::Url;
     use utils::generator::TimeGenerator;
     use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_nonempty;
     use webpki::RevocationReason as WebpkiRevocationReason;
     use x509_parser::parse_x509_crl;
 
@@ -777,11 +776,11 @@ mod tests {
         let trust_anchors = ca.to_trust_anchors();
 
         provider
-            .verify_chain(std::slice::from_ref(&leaf), &trust_anchors, None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf.clone()], &trust_anchors, None, &TimeGenerator)
             .await
             .expect("certificate should verify");
         provider
-            .verify_chain(&[leaf], &trust_anchors, None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &trust_anchors, None, &TimeGenerator)
             .await
             .expect("certificate should verify again, served from cache");
 
@@ -815,11 +814,16 @@ mod tests {
         let trust_anchors = ca.to_trust_anchors();
 
         provider
-            .verify_chain(&[cached_leaf], &trust_anchors, None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![cached_leaf], &trust_anchors, None, &TimeGenerator)
             .await
             .expect("certificate should verify and populate the CRL cache");
         provider
-            .verify_chain(&[leaf_with_alternatives], &trust_anchors, None, &TimeGenerator)
+            .verify_chain(
+                &vec_nonempty![leaf_with_alternatives],
+                &trust_anchors,
+                None,
+                &TimeGenerator,
+            )
             .await
             .expect("certificate should verify using the cached distribution point");
 
@@ -907,7 +911,7 @@ mod tests {
 
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
         provider
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect("certificate should verify using the working distribution point");
 
@@ -957,7 +961,7 @@ mod tests {
 
         verifier
             .verify_chain(
-                &[
+                &vec_nonempty![
                     leaf.certificate().clone(),
                     intermediate.as_borrowing_certificate().unwrap(),
                 ],
@@ -985,7 +989,7 @@ mod tests {
 
         let verifier = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
         verifier
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect("certificate should verify with a deduplicated CRL");
 
@@ -1204,7 +1208,7 @@ mod tests {
         let verifier = CertificateCrlVerifier::new_with_fetcher(MockCrlFetcher::new([(url, crl)]), 10);
 
         verifier
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect("certificate should verify using the issuer-signed mock CRL");
     }
@@ -1224,7 +1228,7 @@ mod tests {
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
 
         provider
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect("certificate should verify");
     }
@@ -1254,7 +1258,7 @@ mod tests {
 
         verifier
             .verify_chain(
-                &[leaf, ca.as_borrowing_certificate().unwrap()],
+                &vec_nonempty![leaf, ca.as_borrowing_certificate().unwrap()],
                 &ca.to_trust_anchors(),
                 None,
                 &TimeGenerator,
@@ -1345,7 +1349,7 @@ mod tests {
 
         let result = verifier
             .verify_chain(
-                &[
+                &vec_nonempty![
                     leaf,
                     unused.as_borrowing_certificate().unwrap(),
                     intermediate_cert,
@@ -1379,7 +1383,7 @@ mod tests {
         let server = MockServer::start_async().await;
         let url: Url = server.url("/crl.der").parse().unwrap();
         let (untrusted_ca, leaf) = ca_and_leaf_with_cdps(vec![url]);
-        let mut chain = vec![leaf];
+        let mut chain = vec_nonempty![leaf];
         if include_root {
             chain.push(untrusted_ca.as_borrowing_certificate().unwrap());
         }
@@ -1426,7 +1430,7 @@ mod tests {
 
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
         let trust_anchors = ca.to_trust_anchors();
-        let mut chain = vec![leaf];
+        let mut chain = vec_nonempty![leaf];
         if include_root {
             chain.push(ca.as_borrowing_certificate().unwrap());
         }
@@ -1519,7 +1523,7 @@ mod tests {
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
 
         // Verification should fail because of revoked intermediate
-        let mut chain = vec![leaf.certificate().clone(), intermediate_cert];
+        let mut chain = vec_nonempty![leaf.certificate().clone(), intermediate_cert];
         if include_root {
             chain.push(root.as_borrowing_certificate().unwrap());
         }
@@ -1540,7 +1544,7 @@ mod tests {
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
 
         let error = provider
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect_err("certificate without a CDP extension should fail verification");
         assert!(matches!(error, CertificateCrlVerificationError::NoCrlDistributionPoint));
@@ -1582,7 +1586,7 @@ mod tests {
         let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
         let error = provider
             .verify_chain(
-                &[
+                &vec_nonempty![
                     leaf.certificate().clone(),
                     intermediate.as_borrowing_certificate().unwrap(),
                 ],
@@ -1618,7 +1622,7 @@ mod tests {
         let provider = CertificateCrlVerifier::new_without_caching(httpmock_reqwest_client_builder().build().unwrap());
 
         let error = provider
-            .verify_chain(&[leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
+            .verify_chain(&vec_nonempty![leaf], &ca.to_trust_anchors(), None, &TimeGenerator)
             .await
             .expect_err("expired CRL should fail verification");
         assert!(matches!(
@@ -1626,17 +1630,5 @@ mod tests {
             CertificateCrlVerificationError::Revocation(CertificateVerifyError::Verification(error))
                 if matches!(*error, webpki::Error::CrlExpired { .. })
         ));
-    }
-
-    #[tokio::test]
-    async fn verify_chain_fails_for_empty_chain() {
-        let ca = Ca::generate_mock();
-        let provider = CertificateCrlVerifier::new(httpmock_reqwest_client_builder().build().unwrap(), 10);
-
-        let error = provider
-            .verify_chain(&[], &ca.to_trust_anchors(), None, &TimeGenerator)
-            .await
-            .expect_err("empty chain should fail verification");
-        assert!(matches!(error, CertificateCrlVerificationError::EmptyChain));
     }
 }

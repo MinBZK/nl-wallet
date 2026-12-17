@@ -234,7 +234,7 @@ impl ValidityInfo {
         if matches!(validity, ValidityRequirement::Valid) && time < DateTime::<Utc>::try_from(&self.valid_from)? {
             Err(ValidityError::NotYetValid(self.valid_from.0.0.clone()))
         } else if time > DateTime::<Utc>::try_from(&self.valid_until)? {
-            Err(ValidityError::Expired(self.valid_from.0.0.clone()))
+            Err(ValidityError::Expired(self.valid_until.0.0.clone()))
         } else {
             Ok(())
         }
@@ -276,7 +276,7 @@ impl IssuerSigned {
             .transpose()?
             .unwrap_or_default();
 
-        let signing_cert = self.issuer_auth.unprotected_x5chain()?.into_first();
+        let signing_cert = self.issuer_auth.unprotected_header().x5chain().first();
         let ca_cns = signing_cert
             .issuer_common_names()
             .map_err(Error::CertificateNameError)?;
@@ -397,7 +397,7 @@ impl Document {
         }
         debug!("signature valid");
 
-        let issuer_certificate = &self.issuer_signed.issuer_auth.unprotected_x5chain()?.into_first();
+        let issuer_certificate = self.issuer_signed.issuer_auth.unprotected_header().x5chain().first();
 
         let revocation_status = match &mso.status {
             Some(MdocStatus::StatusList(status_list_claim)) => {
@@ -500,20 +500,20 @@ mod tests {
             .unwrap();
 
         let validity = new_validity_info(-2, -1);
-        assert!(matches!(
+        assert_matches!(
             validity.verify_is_valid_at(now, ValidityRequirement::Valid),
-            Err(ValidityError::Expired(_))
-        ));
-        assert!(matches!(
+            Err(ValidityError::Expired(expired_at)) if expired_at == validity.valid_until.0.0
+        );
+        assert_matches!(
             validity.verify_is_valid_at(now, ValidityRequirement::AllowNotYetValid),
-            Err(ValidityError::Expired(_))
-        ));
+            Err(ValidityError::Expired(expired_at)) if expired_at == validity.valid_until.0.0
+        );
 
         let validity = new_validity_info(1, 2);
-        assert!(matches!(
+        assert_matches!(
             validity.verify_is_valid_at(now, ValidityRequirement::Valid),
-            Err(ValidityError::NotYetValid(_))
-        ));
+            Err(ValidityError::NotYetValid(valid_from)) if valid_from == validity.valid_from.0.0
+        );
         validity
             .verify_is_valid_at(now, ValidityRequirement::AllowNotYetValid)
             .unwrap();

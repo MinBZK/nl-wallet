@@ -14,7 +14,6 @@ use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
 use chrono::Utc;
 use ciborium::value::Value;
 use cose::CoseError;
-use cose::wrprc_cwt::WrprcCwtError;
 use jwt::error::JwtParseError;
 use mdoc::DeviceResponseStatus;
 use mdoc::ItemsRequest;
@@ -187,17 +186,13 @@ impl RegistrationCertificateCase {
                 )
                 | (
                     Self::TamperedSignature,
-                    RegistrationCertificateVerification(Envelope::Cwt(WrprcCwtError::Cose(
-                        CoseError::Esp256SignatureVerificationFailed(_),
-                    ))),
+                    RegistrationCertificateVerification(Envelope::Cwt(CoseError::Esp256SignatureVerificationFailed(_))),
                 )
                 | (
                     Self::Untrusted,
-                    RegistrationCertificateVerification(Envelope::Cwt(WrprcCwtError::Cose(
-                        CoseError::CertificateVerify(_),
-                    ))),
+                    RegistrationCertificateVerification(Envelope::Cwt(CoseError::CertificateVerify(_))),
                 )
-                | (Self::Expired, RegistrationCertificateVerification(Envelope::Cwt(WrprcCwtError::Expired)))
+                | (Self::Expired, RegistrationCertificateVerification(Envelope::Cwt(CoseError::Expired)))
                 | (
                     Self::MismatchedReader,
                     RegistrationCertificateBinding(Validation::SubjectIdentifierMismatch {

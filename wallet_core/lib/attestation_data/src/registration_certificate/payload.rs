@@ -100,10 +100,6 @@ pub struct UncheckedRegistrationCertificate {
     pub intermediary: Option<Intermediary>,
 }
 
-impl jwt::JwtTyp for UncheckedRegistrationCertificate {
-    const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
-}
-
 #[derive(Debug)]
 pub enum Subject {
     LegalPerson { legal_name: String },
@@ -143,6 +139,21 @@ impl ParsedRegistrationCertificate {
 
 impl jwt::JwtTyp for ParsedRegistrationCertificate {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
+}
+
+impl cose::CoseTyp for ParsedRegistrationCertificate {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
+impl cose::Validity for ParsedRegistrationCertificate {
+    fn expiration(&self) -> Option<DateTime<Utc>> {
+        self.payload.exp
+    }
+
+    /// ETSI TS 119 475 V1.2.1 does not define an `nbf` field for the registration certificate.
+    fn not_before(&self) -> Option<DateTime<Utc>> {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -275,13 +286,9 @@ mod tests {
     }
 
     #[test]
-    fn registration_certificate_payload_types_use_jades_type() {
+    fn registration_certificate_payload_type_uses_jades_type() {
         assert_eq!(
             <ParsedRegistrationCertificate as jwt::JwtTyp>::TYP,
-            jwt::jades_b_b::JADES_B_B_JWT_TYP
-        );
-        assert_eq!(
-            <UncheckedRegistrationCertificate as jwt::JwtTyp>::TYP,
             jwt::jades_b_b::JADES_B_B_JWT_TYP
         );
     }

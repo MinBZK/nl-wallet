@@ -5,6 +5,7 @@ use base64::engine::general_purpose::URL_SAFE_PAD_INDIFFERENT;
 use base64::prelude::*;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CoseError;
 use cose::wrprc_cwt::UnverifiedWrprcCwt;
 use cose::wrprc_cwt::WrprcCwtError;
 use crypto::trust_anchor::TrustAnchors;
@@ -53,7 +54,7 @@ pub enum RegistrationCertificateEnvelopeError {
     #[error("could not verify registration certificate JWT: {0}")]
     Jwt(#[source] JwtX5cVerifyError),
     #[error("could not verify registration certificate CWT: {0}")]
-    Cwt(#[source] WrprcCwtError),
+    Cwt(#[source] CoseError),
 }
 
 /// A registration certificate in JWT or CWT form, with an encoded, unparsed payload.
@@ -151,17 +152,19 @@ pub fn verify_registration_certificate_envelope(
     trust_anchors: &TrustAnchors,
     time: &impl Generator<DateTime<Utc>>,
 ) -> Result<VerifiedRegistrationCertificateEnvelope, RegistrationCertificateEnvelopeError> {
-    let payload = match registration_certificate.clone() {
+    let payload = match registration_certificate {
         RegistrationCertificateEnvelope::Jwt(unverified) => {
             let (_, payload) = unverified
                 .parse_and_verify_jades_b_b(trust_anchors, time, None)
                 .map_err(RegistrationCertificateEnvelopeError::Jwt)?;
             payload
         }
-        RegistrationCertificateEnvelope::Cwt(unverified) => (*unverified)
-            .into_verified_against_trust_anchors(trust_anchors, time, None)
-            .map_err(RegistrationCertificateEnvelopeError::Cwt)?
-            .into_payload(),
+        RegistrationCertificateEnvelope::Cwt(unverified) => {
+            let (_, payload) = unverified
+                .verify_against_trust_anchors(trust_anchors, time, None)
+                .map_err(RegistrationCertificateEnvelopeError::Cwt)?;
+            payload
+        }
     };
 
     Ok(VerifiedRegistrationCertificateEnvelope { payload })

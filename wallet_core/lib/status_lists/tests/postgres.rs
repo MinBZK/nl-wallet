@@ -16,7 +16,7 @@ use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
 use cose::CborIntMap;
-use cose::TypedCose;
+use cose::UnverifiedCose;
 use coset::CoseSign1;
 use coset::TaggedCborSerializable;
 use crypto::keys::EcdsaKey;
@@ -228,9 +228,10 @@ async fn assert_published_list(
 
     // `from_tagged_slice` requires the `COSE_Sign1_Tagged` (CBOR tag 18) form
     let cwt_path = config.publish_dir.cwt_path(&external_id);
-    let status_list_cwt = TypedCose::<CoseSign1, CborIntMap<StatusListCwtClaims>>::from(
+    let status_list_cwt = UnverifiedCose::<CoseSign1, CborIntMap<StatusListCwtClaims>>::try_new(
         CoseSign1::from_tagged_slice(&tokio::fs::read(cwt_path).await.unwrap()).unwrap(),
-    );
+    )
+    .unwrap();
     let CborIntMap(cwt_claims) = status_list_cwt
         .verify_and_parse(&PublicKey::from(verifying_key))
         .unwrap();

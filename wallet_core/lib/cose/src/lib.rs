@@ -5,6 +5,7 @@
 
 mod cbor_int_map;
 mod error;
+mod header;
 mod key;
 mod message;
 mod serialization;
@@ -14,6 +15,7 @@ pub mod wrprc_cwt;
 
 pub use cbor_int_map::*;
 pub use error::*;
+pub use header::*;
 pub use key::*;
 pub use message::*;
 pub use serialization::*;

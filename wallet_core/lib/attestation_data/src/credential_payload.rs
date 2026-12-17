@@ -6,8 +6,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use cose::CoseError;
 use cose::CoseKey;
-use cose::TypedCose;
-use coset::CoseSign1;
+use cose::SignedCose;
 use crypto::keys::AsPublicKeyRef;
 use crypto::keys::EcdsaKey;
 use crypto::keys::PublicKey;
@@ -18,6 +17,7 @@ use jwt::error::JwkConversionError;
 use jwt::jwk::jwk_from_public_key;
 use mdoc::DeviceKeyInfo;
 use mdoc::DigestAlgorithm;
+use mdoc::IssuerAuth;
 use mdoc::IssuerNameSpaces;
 use mdoc::IssuerNameSpacesPreConditionError;
 use mdoc::IssuerSigned;
@@ -399,10 +399,13 @@ impl CredentialPayload {
         };
 
         let mso = TaggedBytes(mso);
-        let issuer_auth: TypedCose<CoseSign1, TaggedBytes<MobileSecurityObject>> =
-            TypedCose::sign_with_certificate(&mso, issuer_keypair)
-                .await
-                .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
+        // This parses the headers that were just written, while the mdoc is only serialized afterwards. An outgoing
+        // `IssuerSigned` that holds the `SignedCose` would not need this conversion.
+        let issuer_auth: IssuerAuth = SignedCose::sign_with_certificate(&mso, issuer_keypair)
+            .await
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?
+            .into_unverified()
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
         let TaggedBytes(mso) = mso;
 
         Ok((
@@ -842,7 +845,7 @@ mod test {
 
         // The issuer certificate generated above should be included in the IssuerAuth
         assert_eq!(
-            &issuer_signed.issuer_auth.unprotected_x5chain().unwrap().into_first(),
+            issuer_signed.issuer_auth.unprotected_header().x5chain().first(),
             issuance_key.certificate()
         );
 

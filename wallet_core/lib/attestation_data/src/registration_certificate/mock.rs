@@ -41,6 +41,10 @@ impl jwt::JwtTyp for RegistrationCertificateFixture {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
 }
 
+impl cose::CoseTyp for RegistrationCertificateFixture {
+    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+}
+
 #[derive(Debug, Clone)]
 pub struct StaticStatusListClient(pub StatusListJwt);
 
@@ -271,7 +275,7 @@ impl MockRegistrationCertificateAuthority {
 
     pub fn sign_cwt(&self, payload: &RegistrationCertificateFixture) -> Vec<u8> {
         let signing_key_pair = self.ca.generate_issuer_mock().unwrap();
-        SignedWrprcCwt::sign_with_certificate(payload, &signing_key_pair, &TimeGenerator)
+        SignedWrprcCwt::sign_with_iat(payload, &signing_key_pair, &TimeGenerator)
             .now_or_never()
             .unwrap()
             .unwrap()

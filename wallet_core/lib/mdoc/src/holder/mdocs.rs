@@ -43,9 +43,7 @@ impl Mdoc {
             accepted_issuer_algorithms,
         )?;
 
-        // TODO (PVW-4132): the x5chain is already parsed in `IssuerSigned::verify` and
-        // `IssuerAuth::verify_against_trust_anchors`, so we shouldn't need to parse it again here.
-        let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_x5chain()?;
+        let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_header().x5chain().clone();
 
         let mdoc = Mdoc {
             mso,
@@ -60,7 +58,7 @@ impl Mdoc {
     pub fn dangerous_parse_unverified(issuer_signed: IssuerSigned) -> Result<Self, CoseError> {
         let TaggedBytes(mso) = issuer_signed.issuer_auth.dangerous_parse_unverified()?;
 
-        let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_x5chain()?;
+        let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_header().x5chain().clone();
 
         let mdoc = Self {
             mso,
@@ -116,12 +114,12 @@ mod test {
     use crate::iso::mdocs::MobileSecurityObjectVersion;
     use crate::iso::mdocs::ValidityInfo;
     use crate::utils::cose::CoseKey;
-    use crate::utils::cose::TypedCose;
+    use crate::utils::cose::SignedCose;
     use crate::utils::serialization::TaggedBytes;
 
     impl Mdoc {
         pub fn new_unverified(mso: MobileSecurityObject, issuer_signed: IssuerSigned) -> Self {
-            let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_x5chain().unwrap();
+            let issuer_certificate_chain = issuer_signed.issuer_auth.unprotected_header().x5chain().clone();
 
             Self {
                 mso,
@@ -163,9 +161,11 @@ mod test {
             };
 
             let mso_tagged = TaggedBytes(mso);
-            let issuer_auth = TypedCose::sign_with_certificate(&mso_tagged, &issuer_key_pair)
+            let issuer_auth = SignedCose::sign_with_certificate(&mso_tagged, &issuer_key_pair)
                 .now_or_never()
                 .unwrap()
+                .unwrap()
+                .into_unverified()
                 .unwrap();
 
             let TaggedBytes(mso) = mso_tagged;
@@ -301,7 +301,9 @@ pub mod mock {
 mod tests {
     use std::assert_matches;
 
-    use cose::header_with_x5chain;
+    use ciborium::Value;
+    use cose::COSE_X5CHAIN_HEADER_LABEL;
+    use cose::UnverifiedCose;
     use coset::CoseSign1Builder;
     use coset::HeaderBuilder;
     use coset::iana;
@@ -315,7 +317,6 @@ mod tests {
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
-    use utils::vec_nonempty;
 
     use super::Mdoc;
     use crate::Error;
@@ -334,7 +335,14 @@ mod tests {
         let issuer_key = ca.generate_issuer_mock().unwrap();
         let issuer_auth = CoseSign1Builder::new()
             .protected(HeaderBuilder::new().algorithm(algorithm).build())
-            .unprotected(header_with_x5chain(&vec_nonempty![issuer_key.certificate()]))
+            .unprotected(
+                HeaderBuilder::new()
+                    .value(
+                        COSE_X5CHAIN_HEADER_LABEL,
+                        Value::Bytes(issuer_key.certificate().to_vec()),
+                    )
+                    .build(),
+            )
             .payload(issuer_signed.issuer_auth.as_ref().payload.clone().unwrap())
             .create_signature(b"", |data| {
                 let signature: Signature = issuer_key.private_key().sign(data);
@@ -343,7 +351,7 @@ mod tests {
             .build();
 
         let issuer_signed = IssuerSigned {
-            issuer_auth: issuer_auth.into(),
+            issuer_auth: UnverifiedCose::try_new(issuer_auth).unwrap(),
             ..issuer_signed
         };
 

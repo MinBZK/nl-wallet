@@ -51,7 +51,7 @@ impl DocRequest {
                 // Perform verification and return the `Certificate`.
                 let cose = reader_auth.clone_with_payload(serialization::cbor_serialize(&reader_auth_payload)?);
                 cose.verify_against_trust_anchors(trust_anchors, time, Some(CertificateExtendedKeyUsage::MdlReader))?;
-                let cert = cose.unprotected_x5chain()?.into_first();
+                let cert = cose.unprotected_header().x5chain().first().clone();
 
                 Ok(cert)
             })
@@ -78,18 +78,18 @@ impl DocRequest {
             Some(CertificateExtendedKeyUsage::MdlReader),
         )
         .await?;
-        Ok(cose.unprotected_x5chain()?.into_first())
+        Ok(cose.unprotected_header().x5chain().first().clone())
     }
 }
 
 #[cfg(any(test, feature = "test"))]
 pub mod test {
-    use coset::CoseSign1;
     use crypto::server_keys::KeyPair;
 
     use super::*;
+    use crate::iso::device_retrieval::ReaderAuth;
     use crate::iso::device_retrieval::ReaderAuthenticationBytes;
-    use crate::utils::cose::TypedCose;
+    use crate::utils::cose::SignedCose;
 
     /// Create a `DocRequest` including reader authentication,
     /// based on a `SessionTranscript` and `KeyPair`.
@@ -102,21 +102,16 @@ pub mod test {
         let items_request = items_request.into();
         let reader_auth_keyed = ReaderAuthenticationKeyed::new(session_transcript, &items_request);
 
-        let cose = TypedCose::<_, ReaderAuthenticationBytes>::sign_with_certificate(
+        let cose = SignedCose::<_, ReaderAuthenticationBytes, _, _>::sign_with_certificate(
             &TaggedBytes(CborSeq(reader_auth_keyed)),
             key_pair,
         )
         .await
+        .unwrap()
+        .into_unverified()
         .unwrap();
 
-        // Remove the payload from the COSE sign1 message
-        let cose: TypedCose<_, ReaderAuthenticationBytes> = CoseSign1 {
-            payload: None,
-            ..cose.into_inner()
-        }
-        .into();
-
-        let reader_auth = Some(cose.into_inner().into());
+        let reader_auth = Some(ReaderAuth::try_new(cose.clone_without_payload().into_inner()).unwrap());
 
         // Create and encrypt the `DeviceRequest`.
         DocRequest {

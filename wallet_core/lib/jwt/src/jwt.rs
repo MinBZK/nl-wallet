@@ -382,7 +382,7 @@ where
         let certificates = self.extract_x5c_certificates()?;
 
         crl_verifier
-            .verify_chain(certificates.as_ref(), trust_anchors, certificate_usage, time)
+            .verify_chain(&certificates, trust_anchors, certificate_usage, time)
             .await
             .map_err(|error| match error {
                 CertificateCrlVerificationError::CertificateVerify(source) => {

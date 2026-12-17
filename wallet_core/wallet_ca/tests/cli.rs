@@ -10,7 +10,7 @@ use assert_cmd::prelude::*;
 use assert_fs::TempDir;
 use assert_fs::fixture::ChildPath;
 use assert_fs::prelude::*;
-use attestation_data::registration_certificate::UncheckedRegistrationCertificate;
+use attestation_data::registration_certificate::ParsedRegistrationCertificate;
 use attestation_data::registration_certificate::mock::verifier_registration_certificate_payload;
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
@@ -603,21 +603,19 @@ fn generate_and_validate_registration_certificate() -> Result<()> {
 
     let jwt = generate_registration_certificate(&wrprc_crt, &wrprc_key, &wrpac_crt, &payload_file, "jwt")?;
     let jwt = String::from_utf8(jwt)?;
-    let jwt: UnverifiedJwt<UncheckedRegistrationCertificate, JadesbbHeader> = jwt.parse()?;
+    let jwt: UnverifiedJwt<ParsedRegistrationCertificate, JadesbbHeader> = jwt.parse()?;
     let (_, jwt_payload) = jwt.parse_and_verify_against_trust_anchors(
         &trust_anchors,
         &TimeGenerator,
         None,
         DEFAULT_VALIDATION.to_owned(),
     )?;
-    assert_eq!(jwt_payload.sub, "NTRNL-00000002");
+    assert_eq!(jwt_payload.payload().sub, "NTRNL-00000002");
 
     let cwt = generate_registration_certificate(&wrprc_crt, &wrprc_key, &wrpac_crt, &payload_file, "cwt")?;
-    let cwt = UnverifiedWrprcCwt::<UncheckedRegistrationCertificate>::from_slice(&cwt)?;
-    let cwt_payload = cwt
-        .into_verified_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?
-        .into_payload();
-    assert_eq!(cwt_payload.sub, "NTRNL-00000002");
+    let cwt = UnverifiedWrprcCwt::<ParsedRegistrationCertificate>::from_slice(&cwt)?;
+    let (_, cwt_payload) = cwt.verify_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?;
+    assert_eq!(cwt_payload.payload().sub, "NTRNL-00000002");
 
     let mut expired_payload = payload.clone();
     let now = Utc::now().timestamp();
