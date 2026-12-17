@@ -96,6 +96,7 @@ class CheckAttributesScreen extends StatelessWidget {
               enableAnimation: !context.isScreenReaderEnabled,
               child: CustomScrollView(
                 key: ValueKey<int>(state.card.hashCode),
+                scrollCacheExtent: context.screenReaderListCacheExtent,
                 slivers: [
                   _buildCardSliver(context, state),
                   _buildTitleAndSubtitleSliver(context, state),

@@ -45,6 +45,7 @@ class CardPreviewScreen extends StatelessWidget {
         Expanded(
           child: WalletScrollbar(
             child: CustomScrollView(
+              scrollCacheExtent: context.screenReaderListCacheExtent,
               slivers: [
                 const SliverSizedBox(height: 12),
                 _buildHeader(context),

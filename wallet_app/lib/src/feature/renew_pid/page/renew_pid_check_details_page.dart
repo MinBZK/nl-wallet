@@ -28,6 +28,7 @@ class RenewPidCheckDetailsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: CustomScrollView(
+        scrollCacheExtent: context.screenReaderListCacheExtent,
         slivers: <Widget>[
           const SliverSizedBox(height: 24),
           SliverToBoxAdapter(child: _buildHeaderSection(context)),

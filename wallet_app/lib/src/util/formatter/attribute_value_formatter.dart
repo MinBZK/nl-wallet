@@ -26,6 +26,31 @@ class AttributeValueFormatter {
     };
   }
 
+  /// Like [formatWithLocale], but also formats a value whose meaning depends on the claim it belongs to.
+  static String formatAttribute(Locale locale, DataAttribute attribute, {bool inline = false}) {
+    final value = attribute.value;
+    if (value is NumberValue && _isSexClaim(attribute.key)) {
+      final sex = _formatSex(locale, value.value);
+      if (sex != null) return sex;
+    }
+    return formatWithLocale(locale, value, inline: inline);
+  }
+
+  // Matches both the SD-JWT claim ('sex') and the mdoc element ('<namespace>__sex') of the PID and the mDL.
+  static bool _isSexClaim(AttributeKey key) => key == 'sex' || key.endsWith('__sex');
+
+  static String? _formatSex(Locale locale, num code) => switch (code) {
+    0 => locale.l10n.cardValueSexNotKnown,
+    1 => locale.l10n.cardValueSexMale,
+    2 => locale.l10n.cardValueSexFemale,
+    3 => locale.l10n.cardValueSexOther,
+    4 => locale.l10n.cardValueSexInter,
+    5 => locale.l10n.cardValueSexDiverse,
+    6 => locale.l10n.cardValueSexOpen,
+    9 => locale.l10n.cardValueSexNotApplicable,
+    _ => null,
+  };
+
   static String _formatStringValue(Locale locale, StringValue attribute) =>
       attribute.value.isEmpty ? locale.l10n.cardValueEmpty : attribute.value;
 

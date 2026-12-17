@@ -33,6 +33,7 @@ class WalletPersonalizeCheckDataOfferingPage extends StatelessWidget {
     return SafeArea(
       child: WalletScrollbar(
         child: CustomScrollView(
+          scrollCacheExtent: context.screenReaderListCacheExtent,
           slivers: <Widget>[
             const SliverSizedBox(height: 12),
             SliverToBoxAdapter(child: _buildHeaderSection(context)),
