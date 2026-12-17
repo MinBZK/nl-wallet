@@ -141,6 +141,8 @@
 - The PIN screen for deleting a card now has a back button.
 - While the PIN is being checked, the wallet app no longer lets the user leave
   the screen, so the result is no longer lost.
+- When you check new cards before adding them, a screen reader now names the
+  card with each "Check details" button.
 - The "Recent activity" on the card details of the PID now also includes sharing
   and issuance events of the other PID formats, so these events are no longer
   missing.
