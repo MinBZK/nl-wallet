@@ -898,6 +898,15 @@
         }
     },
     "issuanceReviewCardsPageShowDetailsCta": "Bekijk details",
+    "issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": "Bekijk details van {card}",
+    "@issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": {
+        "placeholders": {
+            "card": {
+                "example": "Card Title",
+                "type": "String"
+            }
+        }
+    },
     "issuanceReviewCardsPageSubtitle": "{cards, plural, one {Kaart uitgegeven door {organization}.} other {Kaarten uitgegeven door {organization}.}}",
     "@issuanceReviewCardsPageSubtitle": {
         "placeholders": {

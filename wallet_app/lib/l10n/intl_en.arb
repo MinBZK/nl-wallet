@@ -902,6 +902,15 @@
         }
     },
     "issuanceReviewCardsPageShowDetailsCta": "Check details",
+    "issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": "Check details of {card}",
+    "@issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": {
+        "placeholders": {
+            "card": {
+                "example": "Card Title",
+                "type": "String"
+            }
+        }
+    },
     "issuanceReviewCardsPageSubtitle": "{cards, plural, one {Card issued by {organization}.} other {Cards issued by {organization}.}}",
     "@issuanceReviewCardsPageSubtitle": {
         "placeholders": {
