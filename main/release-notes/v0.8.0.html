@@ -202,6 +202,8 @@ accepted when requesting a status list, preferring CWT for mdoc credentials
 and JWT for SD-JWT credentials.</p></li>
 <li><p>The size of a status list is limited to 5 MiB as received, and to 16 MiB after
 decompression. Larger status lists are rejected.</p></li>
+<li><p>A status list in CWT format is only accepted when it has an <code class="docutils literal notranslate"><span class="pre">exp</span></code> claim, as
+required by ISO/IEC 18013-5. Its <code class="docutils literal notranslate"><span class="pre">nbf</span></code> claim is honoured when present.</p></li>
 <li><p>When an issuer does not offer credential previews, the wallet app now shows
 the received cards after the PIN has been entered, so the user can check them
 before adding them or decline them. Declined cards are not stored. For the
@@ -319,6 +321,14 @@ array element by index, or all array elements with the <code class="docutils lit
 <li><p>A verifier now lists all issuer and device algorithms that it accepts for
 mdocs in the <code class="docutils literal notranslate"><span class="pre">issuerauth_alg_values</span></code> and <code class="docutils literal notranslate"><span class="pre">deviceauth_alg_values</span></code> of its
 Authorization Request.</p></li>
+<li><p>COSE messages (mdocs and CWTs) are now rejected when <code class="docutils literal notranslate"><span class="pre">crit</span></code> lists a header
+parameter that is not processed, when a header parameter is present in both
+the protected and the unprotected header, or when <code class="docutils literal notranslate"><span class="pre">crit</span></code> or <code class="docutils literal notranslate"><span class="pre">typ</span></code> is in the
+unprotected header as required by RFC 9052 and RFC 9596.</p></li>
+<li><p>Registration certificates (WRPRCs) in CWT format are parsed more leniently:
+<code class="docutils literal notranslate"><span class="pre">typ</span></code> is compared case-insensitively, <code class="docutils literal notranslate"><span class="pre">crit</span></code> may also list <code class="docutils literal notranslate"><span class="pre">typ</span></code>, <code class="docutils literal notranslate"><span class="pre">x5chain</span></code>
+and CWT Claims (when it only holds <code class="docutils literal notranslate"><span class="pre">iat</span></code>), and a <code class="docutils literal notranslate"><span class="pre">null</span></code> value for <code class="docutils literal notranslate"><span class="pre">exp</span></code> in
+the payload is treated as absent.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
