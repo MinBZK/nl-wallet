@@ -24,6 +24,7 @@ variables:
   BUNDLE_DEPLOYMENT: "true"
   BUNDLE_RETRY: 10
   DO_NOT_TRACK: "true"
+  FASTLANE_SKIP_UPDATE_CHECK: 1
   PYTHONUNBUFFERED: 1
   RUSTUP_AUTO_INSTALL: "0"
 
@@ -133,3 +134,5 @@ variables:
       paths:
         - "vendor/bundle"
       policy: $CACHE_POLICY
+  before_script:
+    - deploy/bin/clean-cache.sh 28 vendor/bundle
