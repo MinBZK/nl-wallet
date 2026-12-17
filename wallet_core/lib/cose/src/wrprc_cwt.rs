@@ -103,8 +103,9 @@ impl<T: CoseTyp> TryFrom<Header> for WrprcCwtInnerHeader<T> {
             .map(|index| ClaimsSet::from_cbor_value(header.rest.remove(index).1))
             .transpose()
             .map_err(CoseError::InvalidCwtClaims)?;
-        // RFC 9052, section 3.1: `crit` may only list a header parameter that is present.
-        if claims.is_some() {
+        // RFC 9052, section 3.1: `crit` may only list a header parameter that is present and processed. The CWT Claims
+        // carry the claimed signing time as `iat` (ETSI TS 119 152-1 V1.1.1, 5.1.9), which is the only claim processed.
+        if claims.as_ref().is_some_and(holds_only_issued_at) {
             remove_critical(&mut header, iana::HeaderParameter::CwtClaims);
         }
 
@@ -118,6 +119,28 @@ impl<T: CoseTyp> TryFrom<Header> for WrprcCwtInnerHeader<T> {
             issued_at,
         })
     }
+}
+
+fn holds_only_issued_at(claims: &ClaimsSet) -> bool {
+    // Destructure without `..`, so that a claim added to `ClaimsSet` has to be considered here.
+    let ClaimsSet {
+        issuer,
+        subject,
+        audience,
+        expiration_time,
+        not_before,
+        issued_at: _,
+        cwt_id,
+        rest,
+    } = claims;
+
+    issuer.is_none()
+        && subject.is_none()
+        && audience.is_none()
+        && expiration_time.is_none()
+        && not_before.is_none()
+        && cwt_id.is_none()
+        && rest.is_empty()
 }
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
