@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 use attestation_types::status_claim::StatusClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::SUPPORTED_MAC0_ALGORITHMS;
+use cose::SUPPORTED_SIGN1_ALGORITHMS;
 use coset::iana;
 use crypto::keys::PublicKey;
 use crypto::trust_anchor::TrustAnchors;
@@ -24,7 +26,6 @@ use tracing::debug;
 use tracing::warn;
 use utils::generator::Generator;
 use utils::vec_at_least::VecNonEmpty;
-use utils::vec_nonempty;
 
 use crate::Error;
 use crate::Result;
@@ -106,25 +107,32 @@ pub enum VerificationError {
 /// The algorithms that this crate can verify for the issuer signature, i.e. the `IssuerAuth`: those that ISO/IEC
 /// 18013-5 allows and that the `cose` crate can verify.
 pub static SUPPORTED_ISSUER_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> = LazyLock::new(|| {
-    vec_nonempty![
-        iana::Algorithm::ES256,
-        iana::Algorithm::ESP256,
-        iana::Algorithm::ES384,
-        iana::Algorithm::ESP384,
-        iana::Algorithm::ESB256,
-        iana::Algorithm::ESB384,
-    ]
+    ALLOWED_ISSUER_ALGORITHMS
+        .iter()
+        .copied()
+        .filter(|algorithm| SUPPORTED_SIGN1_ALGORITHMS.contains(algorithm))
+        .collect_vec()
+        .try_into()
+        .expect("ISO/IEC 18013-5 allows at least one issuer algorithm that the cose crate can verify")
 });
 
+/// The signature algorithms usable with the device key, which this crate parses as a P-256 key.
+const DEVICE_KEY_SIGNATURE_ALGORITHMS: &[iana::Algorithm] = &[iana::Algorithm::ES256, iana::Algorithm::ESP256];
+
 /// The algorithms that this crate can verify for the device signature or MAC, i.e. the `DeviceAuth`: those that
-/// ISO/IEC 18013-5 allows, that the `cose` crate can verify and that this crate's own limits permit. The device key is
-/// parsed as a P-256 key, so only P-256 signatures can be verified.
+/// ISO/IEC 18013-5 allows and that the `cose` crate can verify, either as a signature with the device key or as a MAC
+/// with a key derived from it through ECDH.
 pub static SUPPORTED_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> = LazyLock::new(|| {
-    vec_nonempty![
-        iana::Algorithm::ES256,
-        iana::Algorithm::ESP256,
-        iana::Algorithm::HMAC_256_256,
-    ]
+    ALLOWED_DEVICE_ALGORITHMS
+        .iter()
+        .copied()
+        .filter(|algorithm| {
+            (SUPPORTED_SIGN1_ALGORITHMS.contains(algorithm) && DEVICE_KEY_SIGNATURE_ALGORITHMS.contains(algorithm))
+                || SUPPORTED_MAC0_ALGORITHMS.contains(algorithm)
+        })
+        .collect_vec()
+        .try_into()
+        .expect("ISO/IEC 18013-5 allows at least one device algorithm that the cose crate can verify")
 });
 
 impl DeviceResponse {
@@ -446,8 +454,6 @@ mod tests {
 
     use chrono::Duration;
     use chrono::Utc;
-    use cose::SUPPORTED_MAC0_ALGORITHMS;
-    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::examples::Examples;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -456,6 +462,7 @@ mod tests {
     use p256::elliptic_curve::Generate;
     use token_status_list::verification::client::mock::StatusListClientStub;
     use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_nonempty;
 
     use super::*;
     use crate::examples::EXAMPLE_ATTR_NAME;
@@ -671,22 +678,5 @@ mod tests {
             error,
             Error::Verification(VerificationError::DeviceAlgorithmNotAccepted(iana::Algorithm::ES256))
         );
-    }
-
-    #[test]
-    fn supported_algorithms_are_allowed_and_verifiable_by_cose() {
-        let cose_algorithms = SUPPORTED_SIGN1_ALGORITHMS
-            .iter()
-            .chain(SUPPORTED_MAC0_ALGORITHMS)
-            .collect_vec();
-
-        for algorithm in SUPPORTED_ISSUER_ALGORITHMS.iter() {
-            assert!(ALLOWED_ISSUER_ALGORITHMS.contains(algorithm), "{algorithm:?}");
-            assert!(SUPPORTED_SIGN1_ALGORITHMS.contains(algorithm), "{algorithm:?}");
-        }
-        for algorithm in SUPPORTED_DEVICE_ALGORITHMS.iter() {
-            assert!(ALLOWED_DEVICE_ALGORITHMS.contains(algorithm), "{algorithm:?}");
-            assert!(cose_algorithms.contains(&algorithm), "{algorithm:?}");
-        }
     }
 }

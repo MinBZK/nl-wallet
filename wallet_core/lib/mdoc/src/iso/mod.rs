@@ -5,7 +5,7 @@ use coset::iana;
 
 /// The algorithms that ISO/IEC 18013-5 allows for the issuer authentication (`IssuerAuth`). This set may be different
 /// from the algorithms supported by the `cose` crate.
-pub const ALLOWED_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
+pub(crate) const ALLOWED_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
     iana::Algorithm::ES256,
     iana::Algorithm::ESP256,
     iana::Algorithm::ES384,
@@ -21,7 +21,7 @@ pub const ALLOWED_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
 
 /// The algorithms that ISO/IEC 18013-5 allows for the device authentication (`DeviceAuth`): a signature or a MAC.
 /// Everything from the issuer algorithm set plus HMAC-256 is supported.
-pub const ALLOWED_DEVICE_ALGORITHMS: &[iana::Algorithm] = &[
+pub(crate) const ALLOWED_DEVICE_ALGORITHMS: &[iana::Algorithm] = &[
     iana::Algorithm::ES256,
     iana::Algorithm::ESP256,
     iana::Algorithm::ES384,
