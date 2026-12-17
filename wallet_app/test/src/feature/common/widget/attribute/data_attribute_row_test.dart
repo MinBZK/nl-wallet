@@ -6,6 +6,7 @@ import 'package:wallet/src/feature/common/widget/attribute/data_attribute_row.da
 
 import '../../../../../wallet_app_test_widget.dart';
 import '../../../../test_util/golden_utils.dart';
+import '../../../../test_util/test_utils.dart';
 
 void main() {
   group('goldens', () {
@@ -284,6 +285,30 @@ void main() {
         surfaceSize: const Size(220, 44),
       );
       await screenMatchesGolden('data_attribute_row/array_single_value.light');
+    });
+  });
+
+  group('widgets', () {
+    testWidgets('should show the sex as text when the claim holds an ISO/IEC 5218 code', (tester) async {
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.pumpWidgetWithAppWrapper(
+        DataAttributeRow(
+          attribute: DataAttribute.untranslated(label: 'Sex', value: const NumberValue(2), key: 'sex'),
+        ),
+      );
+
+      expect(find.text(l10n.cardValueSexFemale), findsOneWidget);
+      expect(find.text('2'), findsNothing);
+    });
+
+    testWidgets('should show the number as is when the claim is not a sex claim', (tester) async {
+      await tester.pumpWidgetWithAppWrapper(
+        DataAttributeRow(
+          attribute: DataAttribute.untranslated(label: 'Grade', value: const NumberValue(2), key: 'grade'),
+        ),
+      );
+
+      expect(find.text('2'), findsOneWidget);
     });
   });
 }

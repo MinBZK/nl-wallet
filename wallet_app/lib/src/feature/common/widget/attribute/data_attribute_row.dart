@@ -27,7 +27,7 @@ class DataAttributeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListItem(
       label: _buildLabel(context, attribute.value),
-      subtitle: _buildSubtitle(context, attribute.value),
+      subtitle: _buildSubtitle(context, attribute.value, isRoot: true),
     );
   }
 
@@ -41,7 +41,7 @@ class DataAttributeRow extends StatelessWidget {
     return Text.rich(labelSpan);
   }
 
-  Widget _buildSubtitle(BuildContext context, AttributeValue attributeValue) {
+  Widget _buildSubtitle(BuildContext context, AttributeValue attributeValue, {bool isRoot = false}) {
     // Check for non-empty array, this value is not simply formatted and displayed.
     if (attributeValue is ArrayValue && attributeValue.value.isNotEmpty) {
       return _buildArrayStyleSubtitle(context, attributeValue);
@@ -55,7 +55,10 @@ class DataAttributeRow extends StatelessWidget {
       return _buildMapStyleSubtitle(context, attributeValue);
     }
 
-    final prettyValue = attributeValue.prettyPrint(context);
+    // Only the root value belongs to the claim; nested entries have no key of their own.
+    final prettyValue = isRoot
+        ? AttributeValueFormatter.formatAttribute(context.activeLocale, attribute)
+        : attributeValue.prettyPrint(context);
     return Text.rich(
       prettyValue.toTextSpan(context),
       semanticsLabel: BsnHelper.isValidBsnFormat(prettyValue) ? SemanticsHelper.splitNumberString(prettyValue) : null,

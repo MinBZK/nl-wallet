@@ -72,6 +72,7 @@ class CardDataScreen extends StatelessWidget {
               };
               return WalletScrollbar(
                 child: CustomScrollView(
+                  scrollCacheExtent: context.screenReaderListCacheExtent,
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(

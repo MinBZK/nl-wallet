@@ -37,6 +37,7 @@ class ConfirmAgreementPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return WalletScrollbar(
       child: CustomScrollView(
+        scrollCacheExtent: context.screenReaderListCacheExtent,
         slivers: <Widget>[
           const SliverSizedBox(height: 8),
           SliverToBoxAdapter(child: _buildHeaderSection(context)),
