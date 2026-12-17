@@ -44,8 +44,10 @@ use oauth::errors::RemoteErrorCode;
 use oauth::errors::RemoteErrorResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use oauth::token::AccessToken;
+use oauth::token::AuthorizationCode;
 use p256::ecdsa::SigningKey;
 use reqwest::header::AUTHORIZATION;
 use sd_jwt::error::DecoderError;
@@ -714,7 +716,90 @@ fn map_pre_authorized_token_error(error: WalletIssuanceError, token_request: &Vc
 
 impl<H: VcMessageClient> HttpIssuanceSession<H> {
     #[expect(clippy::too_many_arguments, reason = "constructor method")]
-    pub(crate) async fn create(
+    pub(crate) async fn create_authorization_code(
+        message_client: H,
+        authorization_code: AuthorizationCode,
+        redirect_uri: Url,
+        pkce_code_verifier: PkceS256CodeVerifier,
+        credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
+        credential_issuer: IssuerIdentifier,
+        issuer_endpoints: IssuerEndpoints,
+        issuer_registration: IssuerRegistration,
+        batch_size: NonZeroU8,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
+        token_endpoint: Url,
+        client_auth_challenge: ClientAttestationChallengeMechanism,
+        wia_client: &impl WiaClient,
+        authorization_server: &IssuerIdentifier,
+        dpop: DpopState,
+    ) -> Result<Self, WalletIssuanceError> {
+        // Create the Token Request to be sent to the issuer with the minimal amount of information required. This does
+        // not include either a `scope` or `authorization_details` field, as we have no need to further restrict the
+        // credentials requested at this point.
+        let token_request =
+            VciTokenRequest::new_authorization_code(authorization_code, redirect_uri, pkce_code_verifier);
+
+        Self::create(
+            message_client,
+            credential_configurations,
+            credential_issuer,
+            issuer_endpoints,
+            issuer_registration,
+            batch_size,
+            encryption_parameters,
+            token_endpoint,
+            client_auth_challenge,
+            token_request,
+            wia_client,
+            authorization_server,
+            dpop,
+        )
+        .await
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "constructor method")]
+    pub(crate) async fn create_pre_authorized_code(
+        message_client: H,
+        pre_authorized_code: AuthorizationCode,
+        transaction_code: Option<String>,
+        credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
+        credential_issuer: IssuerIdentifier,
+        issuer_endpoints: IssuerEndpoints,
+        issuer_registration: IssuerRegistration,
+        batch_size: NonZeroU8,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
+        token_endpoint: Url,
+        challenge_endpoint: Option<Url>,
+        wia_client: &impl WiaClient,
+        authorization_server: &IssuerIdentifier,
+    ) -> Result<Self, WalletIssuanceError> {
+        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code, transaction_code);
+
+        // In the pre-authorized code flow, no PAR request was sent whose response might have included a
+        // challenge for Attestation-Based Client Authentication. So we can either use the challenge_endpoint,
+        // if the issuer has one, or the issuer does not use WIA PoP challenges so we don't use one.
+        let client_auth_challenge = ClientAttestationChallengeMechanism::new_pre_authorized(challenge_endpoint);
+
+        Self::create(
+            message_client,
+            credential_configurations,
+            credential_issuer,
+            issuer_endpoints,
+            issuer_registration,
+            batch_size,
+            encryption_parameters,
+            token_endpoint,
+            client_auth_challenge,
+            token_request,
+            wia_client,
+            authorization_server,
+            DpopState::generate(),
+        )
+        .await
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "internal constructor method")]
+    async fn create(
         message_client: H,
         credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
         credential_issuer: IssuerIdentifier,
@@ -1688,7 +1773,7 @@ mod tests {
             None,
             oauth_metadata.oauth_metadata.token_endpoint,
             mechanism,
-            VciTokenRequest::new_mock(),
+            VciTokenRequest::new_pre_authorized("123".to_string().into(), None),
             &wia_client,
             &oauth_metadata.oauth_metadata.issuer,
             DpopState::generate(),
@@ -1778,8 +1863,10 @@ mod tests {
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_metadata.issuer_identifier().clone());
 
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        HttpIssuanceSession::create(
+        HttpIssuanceSession::create_pre_authorized_code(
             mock_msg_client,
+            "123".to_string().into(),
+            None,
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer,
             issuer_metadata.endpoints,
@@ -1787,16 +1874,9 @@ mod tests {
             batch_size,
             None,
             oauth_metadata.oauth_metadata.token_endpoint,
-            ClientAttestationChallengeMechanism::ChallengeEndpoint(
-                oauth_metadata
-                    .client_attestation_metadata_extension
-                    .challenge_endpoint
-                    .unwrap(),
-            ),
-            VciTokenRequest::new_mock(),
+            oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             &MockWiaClient::new(),
             &oauth_metadata.oauth_metadata.issuer,
-            DpopState::generate(),
         )
         .now_or_never()
         .unwrap()

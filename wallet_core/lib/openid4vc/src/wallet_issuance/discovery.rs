@@ -47,13 +47,11 @@ use super::PreAuthorizedIssuanceFlow;
 use super::WalletIssuanceError;
 use super::authorization::HttpAuthorizationSession;
 use super::authorization_endpoints::AuthorizationEndpoints;
-use super::dpop::DpopState;
 use super::encryption::CredentialMessageEncryptionParameters;
 use super::issuance_session::HttpIssuanceSession;
 use super::issuance_session::HttpVcMessageClient;
 use super::issuer_registration::IssuerRegistration;
 use super::transaction_code::HttpTransactionCodeSession;
-use crate::client_auth::ClientAttestationChallengeMechanism;
 use crate::client_auth::check_client_attestation_metadata;
 use crate::credential_offer::CredentialOffer;
 use crate::credential_offer::CredentialOfferContainer;
@@ -68,7 +66,6 @@ use crate::metadata::issuer_metadata::SignedIssuerMetadataPayload;
 use crate::metadata::oauth_metadata::IssuerAuthorizationServerMetadata;
 use crate::registration_certificate::RegistrationCertificateError;
 use crate::registration_certificate::validate_registration_certificate_and_issuance;
-use crate::token::VciTokenRequest;
 
 const BATCH_SIZE_MAX: NonZeroU8 = NonZeroU8::MAX;
 
@@ -915,16 +912,11 @@ where
     ) -> Result<HttpIssuanceSession, WalletIssuanceError> {
         let message_client = HttpVcMessageClient::new(self.http_client.clone());
 
-        // TODO (PVW-6576): Include a `tx_code` if the Credential Offer indicates that the Issuer expects one.
-        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code, None);
-
-        // In the pre-authorized code flow, no PAR request was sent whose response might have included a
-        // challenge for Attestation-Based Client Authentication. So we can either use the challenge_endpoint,
-        // if the issuer has one, or the issuer does not use WIA PoP challenges so we don't use one.
-        let client_auth_challenge = ClientAttestationChallengeMechanism::new_pre_authorized(challenge_endpoint);
-
-        HttpIssuanceSession::create(
+        HttpIssuanceSession::create_pre_authorized_code(
             message_client,
+            pre_authorized_code,
+            // TODO (PVW-6576): Include a `tx_code` if the Credential Offer indicates that the Issuer expects one.
+            None,
             credential_configurations,
             credential_issuer,
             issuer_endpoints,
@@ -932,11 +924,9 @@ where
             batch_size,
             encryption_parameters,
             token_endpoint,
-            client_auth_challenge,
-            token_request,
+            challenge_endpoint,
             wia_client,
             authorization_server,
-            DpopState::generate(),
         )
         .await
     }

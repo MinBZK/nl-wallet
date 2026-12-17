@@ -21,7 +21,6 @@ use crate::metadata::issuer_metadata::CredentialResponseEncryption;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::metadata::issuer_metadata::IssuerMetadata;
 use crate::metadata::issuer_metadata::JoinCredentialConfigurationId;
-use crate::token::VciTokenRequest;
 
 pub struct ExtendingVctRetrieverStub;
 impl ExtendingVctRetriever for ExtendingVctRetrieverStub {
@@ -99,11 +98,5 @@ impl IssuerEndpoints {
         let nonce_endpoint = issuer_url.join_issuer_url("/issuance/nonce");
 
         Self::new(credential_endpoint, nonce_endpoint)
-    }
-}
-
-impl VciTokenRequest {
-    pub fn new_mock() -> Self {
-        VciTokenRequest::new_pre_authorized("123".to_string().into(), None)
     }
 }
