@@ -822,7 +822,7 @@ where
         let issuer_signed = self
             .sd_jwt
             .issuer_signed
-            .into_verified(issuer_pubkey, SD_JWT_VALIDATION.to_owned().into())?;
+            .into_verified(issuer_pubkey, SD_JWT_VALIDATION.clone().into())?;
 
         let kb_verification_options = KbVerificationOptions {
             expected_aud: kb_expected_aud,

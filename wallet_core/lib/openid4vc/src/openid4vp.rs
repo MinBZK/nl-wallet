@@ -101,7 +101,7 @@ const RESPONSE_ENCRYPTION_ALGORITHMS: &[EncryptionAlgorithm] =
 pub const REGISTRATION_CERTIFICATE_FORMAT: &str = "registration_cert";
 
 /// The issuer algorithms that a verifier accepts and advertises for mdocs: all that the `mdoc` crate can verify.
-static ACCEPTED_MDOC_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<iana::Algorithm>> = &SUPPORTED_ISSUER_ALGORITHMS;
+const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<iana::Algorithm>> = &SUPPORTED_ISSUER_ALGORITHMS;
 
 /// The device algorithms that a verifier accepts and advertises for mdocs: only signatures, as a MAC needs an
 /// ephemeral reader key, which OpenID4VP does not have.
