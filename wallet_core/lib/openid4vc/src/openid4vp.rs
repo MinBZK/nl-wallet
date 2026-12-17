@@ -13,6 +13,7 @@ use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use base64::prelude::*;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::SUPPORTED_SIGN1_ALGORITHMS;
 use coset::iana;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
@@ -108,7 +109,7 @@ static ACCEPTED_MDOC_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> =
     SUPPORTED_DEVICE_ALGORITHMS
         .iter()
         .copied()
-        .filter(|algorithm| *algorithm != iana::Algorithm::HMAC_256_256)
+        .filter(|algorithm| SUPPORTED_SIGN1_ALGORITHMS.contains(algorithm))
         .collect_vec()
         .try_into()
         .expect("the mdoc crate supports at least one device signature algorithm")
