@@ -56,6 +56,7 @@ use mdoc::verifier::SUPPORTED_DEVICE_ALGORITHMS;
 use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
 use oauth::jose::JwsAlgorithm;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
+use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
 use serde::Deserialize;
 use serde::Deserializer;
@@ -115,11 +116,10 @@ static ACCEPTED_MDOC_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> =
         .expect("the mdoc crate supports at least one device signature algorithm")
 });
 
-/// The issuer algorithms that a verifier accepts and advertises for SD-JWTs.
-static ACCEPTED_SD_JWT_ISSUER_ALGORITHMS: LazyLock<VecNonEmpty<jwt::Algorithm>> =
-    LazyLock::new(|| vec_nonempty![jwt::Algorithm::ES256, jwt::Algorithm::ES384]);
+/// The issuer algorithms that a verifier accepts and advertises for SD-JWTs: all that the `sd_jwt` crate allows.
+const ACCEPTED_SD_JWT_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<jwt::Algorithm>> = &SD_JWT_ALLOWED_ALGORITHMS;
 
-/// The KB-JWT algorithms that a verifier accepts and advertises for SD-JWTs.
+/// The KB-JWT algorithms that a verifier accepts and advertises for SD-JWTs: only ES256 for now.
 static ACCEPTED_SD_JWT_KB_ALGORITHMS: LazyLock<VecNonEmpty<jwt::Algorithm>> =
     LazyLock::new(|| vec_nonempty![jwt::Algorithm::ES256]);
 
@@ -627,7 +627,7 @@ impl NormalizedVpAuthorizationRequest {
                         deviceauth_alg_values: Some(cose_algorithm_identifiers(&ACCEPTED_MDOC_DEVICE_ALGORITHMS)),
                     }),
                     sd_jwt: Some(SdJwtAlgValues {
-                        sd_jwt_alg_values: Some(jws_algorithms(&ACCEPTED_SD_JWT_ISSUER_ALGORITHMS)),
+                        sd_jwt_alg_values: Some(jws_algorithms(ACCEPTED_SD_JWT_ISSUER_ALGORITHMS)),
                         kb_jwt_alg_values: Some(jws_algorithms(&ACCEPTED_SD_JWT_KB_ALGORITHMS)),
                     }),
                 },

@@ -29,7 +29,7 @@ mod tests {
     #[rstest]
     #[case::es256(JwsAlgorithm::Known(Algorithm::ES256), "ES256")]
     #[case::eddsa(JwsAlgorithm::Known(Algorithm::EdDSA), "EdDSA")]
-    #[case::other(JwsAlgorithm::Other(String::from("ES512")), "ES512")]
+    #[case::other(JwsAlgorithm::Other("ES512".to_owned()), "ES512")]
     fn serializes_as_the_jose_name(#[case] algorithm: JwsAlgorithm, #[case] name: &str) {
         assert_eq!(serde_json::to_value(&algorithm).unwrap(), json!(name));
         assert_eq!(serde_json::from_value::<JwsAlgorithm>(json!(name)).unwrap(), algorithm);

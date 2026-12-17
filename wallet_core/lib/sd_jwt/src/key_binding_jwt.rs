@@ -29,6 +29,7 @@ use crate::error::SigningError;
 use crate::hasher::Hasher;
 use crate::sd_jwt::SdJwtClaims;
 use crate::sd_jwt::VerifiedSdJwt;
+use crate::sd_jwt::first_not_allowed;
 
 // <https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-22.html#section-4.3-3.1.2.1>
 pub const KB_JWT_HEADER_TYP: &str = "kb+jwt";
@@ -78,7 +79,7 @@ impl UnverifiedKeyBindingJwt {
         kb_verification_options: &KbVerificationOptions,
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<VerifiedKeyBindingJwt, KeyBindingError> {
-        let validation = kb_jwt_validation(kb_verification_options.expected_aud, accepted_algorithms);
+        let validation = kb_jwt_validation(kb_verification_options.expected_aud, accepted_algorithms)?;
         let verified = self.0.into_verified_with_cnf(cnf, validation)?;
 
         let payload = verified.payload();
@@ -106,11 +107,15 @@ impl UnverifiedKeyBindingJwt {
     }
 }
 
-fn kb_jwt_validation(expected_aud: &str, accepted_algorithms: &[Algorithm]) -> JwtValidation {
+fn kb_jwt_validation(expected_aud: &str, accepted_algorithms: &[Algorithm]) -> Result<JwtValidation, KeyBindingError> {
+    if let Some(algorithm) = first_not_allowed(accepted_algorithms) {
+        return Err(KeyBindingError::AlgorithmNotAllowed(algorithm));
+    }
+
     let mut validation = JwtValidation::default_with_algorithms(accepted_algorithms);
     validation.dont_validate_exp();
     validation.require_aud(expected_aud);
-    validation
+    Ok(validation)
 }
 
 /// Builder-style struct to ease the creation of a [`SignedKeyBindingJwt`].
@@ -421,6 +426,21 @@ mod test {
             KeyBindingError::JwtVerify(JwtVerifyError::Validation(error))
                 if *error.kind() == jsonwebtoken::errors::ErrorKind::InvalidAlgorithm
         );
+    }
+
+    #[tokio::test]
+    async fn test_parse_should_error_when_accepting_algorithm_that_is_not_allowed() {
+        let signing_key = SigningKey::generate();
+        let kb_jwt = example_kb_jwt(&signing_key).await.to_string();
+
+        let error = verify_example_kb_jwt(
+            &kb_jwt,
+            signing_key.verifying_key(),
+            &[Algorithm::ES256, Algorithm::EdDSA],
+        )
+        .expect_err("accepting an algorithm that is not allowed should be an error");
+
+        assert_matches!(error, KeyBindingError::AlgorithmNotAllowed(Algorithm::EdDSA));
     }
 
     #[test]

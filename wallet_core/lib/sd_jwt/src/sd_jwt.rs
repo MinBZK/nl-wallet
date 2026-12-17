@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::str::FromStr;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use attestation_types::claim_path::ClaimPath;
@@ -48,6 +49,7 @@ use utils::generator::Generator;
 use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
+use utils::vec_nonempty;
 
 use crate::claims::ClaimDisclosability;
 use crate::claims::ClaimType;
@@ -179,7 +181,7 @@ impl UnverifiedSdJwt {
             trust_anchors,
             time,
             Some(CertificateExtendedKeyUsage::Mdl),
-            sd_jwt_validation(accepted_issuer_algorithms),
+            sd_jwt_validation(accepted_issuer_algorithms)?,
         )?;
 
         let disclosures = Self::parse_and_verify_disclosures(&self.disclosures, issuer_signed.payload())?;
@@ -584,7 +586,7 @@ impl UnverifiedSdJwtPresentation {
             trust_anchors,
             time,
             Some(CertificateExtendedKeyUsage::Mdl),
-            sd_jwt_validation(accepted_issuer_algorithms),
+            sd_jwt_validation(accepted_issuer_algorithms)?,
         )?;
 
         let key_binding_jwt = self.key_binding_jwt.into_verified(
@@ -776,12 +778,30 @@ impl UnsignedSdJwtPresentation {
     }
 }
 
-fn sd_jwt_validation(accepted_algorithms: &[Algorithm]) -> JwtValidation {
+/// The algorithms that an SD-JWT and its KB-JWT may be signed with. RFC 9901 (7.1, step 2.1) leaves this choice to the
+/// application. We deliberately exclude RSA, and the `jwt` crate does not support Brainpool. ES384 is also allowed for
+/// KB-JWTs, even though this crate only creates them with ES256.
+pub static ALLOWED_ALGORITHMS: LazyLock<VecNonEmpty<Algorithm>> =
+    LazyLock::new(|| vec_nonempty![Algorithm::ES256, Algorithm::ES384]);
+
+/// Returns the first of `accepted_algorithms` that is not in [`ALLOWED_ALGORITHMS`], if any.
+pub(crate) fn first_not_allowed(accepted_algorithms: &[Algorithm]) -> Option<Algorithm> {
+    accepted_algorithms
+        .iter()
+        .find(|algorithm| !ALLOWED_ALGORITHMS.as_slice().contains(algorithm))
+        .copied()
+}
+
+fn sd_jwt_validation(accepted_algorithms: &[Algorithm]) -> Result<JwtValidation, DecoderError> {
+    if let Some(algorithm) = first_not_allowed(accepted_algorithms) {
+        return Err(DecoderError::IssuerAlgorithmNotAllowed(algorithm));
+    }
+
     let mut validation = JwtValidation::default_with_algorithms(accepted_algorithms);
     validation.validate_nbf();
     validation.set_leeway(Duration::default());
     validation.dangerous_dont_validate_aud();
-    validation
+    Ok(validation)
 }
 
 #[cfg(any(test, feature = "test"))]
@@ -794,7 +814,7 @@ where
     pub(crate) fn into_verified(self, pubkey: &impl AsPublicKeyRef) -> Result<VerifiedSdJwt<C, H>, DecoderError> {
         let issuer_signed = self
             .issuer_signed
-            .into_verified(pubkey, sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS))?;
+            .into_verified(pubkey, sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS)?)?;
         let disclosures = Self::parse_and_verify_disclosures(&self.disclosures, issuer_signed.payload())?;
         Ok(VerifiedSdJwt {
             issuer_signed,
@@ -824,7 +844,7 @@ where
         use std::time::Duration;
         let issuer_signed = self.sd_jwt.issuer_signed.into_verified(
             issuer_pubkey,
-            sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS),
+            sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS)?,
         )?;
 
         let kb_verification_options = KbVerificationOptions {
@@ -1088,6 +1108,24 @@ mod test {
             DecoderError::JwtX5cVerification(JwtX5cVerifyError::JwtVerify(JwtVerifyError::Validation(error)))
                 if *error.kind() == ErrorKind::InvalidAlgorithm
         );
+    }
+
+    #[test]
+    fn accepting_an_issuer_algorithm_that_is_not_allowed_is_an_error() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let issuer_keypair = ca.generate_issuer_mock().unwrap();
+        let holder_key = SigningKey::generate();
+
+        let error = SignedSdJwt::pid_example(&issuer_keypair, &PublicKeyRef::from(holder_key.verifying_key()))
+            .into_unverified()
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                &[Algorithm::ES256, Algorithm::EdDSA],
+                &MockTimeGenerator::default(),
+            )
+            .expect_err("accepting an algorithm that is not allowed should be an error");
+
+        assert_matches!(error, DecoderError::IssuerAlgorithmNotAllowed(Algorithm::EdDSA));
     }
 
     #[test]
