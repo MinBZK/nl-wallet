@@ -212,11 +212,9 @@ mod test {
 
     use chrono::DateTime;
     use chrono::Days;
-    use crypto::keys::PublicKeyRef;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
-    use jwt::ESP256_ONLY_VALIDATION;
-    use jwt::JwtDecodingKey;
+    use jwt::DEFAULT_VALIDATION;
     use jwt::error::JwtX5cVerifyError;
     use utils::generator::mock::MockTimeGenerator;
 
@@ -235,19 +233,21 @@ mod test {
         let (expected_header, expected_claims, signed) =
             mock_status_list_jwt(&keypair, Some(SLT_EXP), Some(SLT_TTL)).await;
 
-        let verified = signed
+        let (header, payload) = signed
             .0
-            .into_verified(
-                JwtDecodingKey::from(PublicKeyRef::from(keypair.private_key().verifying_key())),
-                &*ESP256_ONLY_VALIDATION,
+            .parse_and_verify_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                &MockTimeGenerator::default(),
+                None,
+                DEFAULT_VALIDATION.to_owned(),
             )
             .unwrap();
-        assert_eq!(*verified.header(), expected_header);
+        assert_eq!(header, expected_header);
         // the `iat` claim is set when signing the token
-        assert_eq!(verified.payload().status_list, expected_claims.status_list);
-        assert_eq!(verified.payload().sub, expected_claims.sub);
-        assert_eq!(verified.payload().ttl, expected_claims.ttl);
-        assert_eq!(verified.payload().exp, expected_claims.exp);
+        assert_eq!(payload.status_list, expected_claims.status_list);
+        assert_eq!(payload.sub, expected_claims.sub);
+        assert_eq!(payload.ttl, expected_claims.ttl);
+        assert_eq!(payload.exp, expected_claims.exp);
     }
 
     #[tokio::test]

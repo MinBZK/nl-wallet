@@ -20,8 +20,11 @@ test = ["dep:anyhow", "dep:hex", "dep:hex-literal", "dep:parking_lot", "dep:rand
 [dependencies]
 aes-gcm.workspace = true
 base64.workspace = true
+bp256 = { workspace = true, features = ["pkcs8", "serde"] }
+bp384 = { workspace = true, features = ["pkcs8", "serde"] }
 chrono.workspace = true
 derive_more = { workspace = true, features = ["debug", "as_ref", "from", "from_str", "into", "display"] }
+ecdsa.workspace = true
 indexmap = { workspace = true, features = ["serde"] }
 itertools.workspace = true
 moka = { workspace = true, features = ["future"] }
@@ -69,7 +72,7 @@ chrono = { workspace = true, features = ["now"] }
 cmac.workspace = true
 ctr.workspace = true
 der = { workspace = true, features = ["derive", "heapless", "oid"] }
-ecdsa.workspace = true
+ecdsa = { workspace = true, features = ["algorithm"] }
 hex-literal.workspace = true
 httpmock.workspace = true
 rcgen = { workspace = true, features = ["x509-parser", "aws_lc_rs", "pem"] }

@@ -161,6 +161,7 @@ pub mod verification {
     use chrono::DateTime;
     use chrono::Duration;
     use chrono::Utc;
+    use coset::iana;
     use crypto::trust_anchor::TrustAnchors;
     use url::Url;
     use utils::generator::Generator;
@@ -218,6 +219,7 @@ pub mod verification {
             &self,
             trust_anchors: &TrustAnchors,
             url: &Url,
+            accepted_cwt_algorithms: &[iana::Algorithm],
             time: &impl Generator<DateTime<Utc>>,
         ) -> Result<StatusListTokenClaims, StatusListTokenVerificationError> {
             match self {
@@ -225,7 +227,7 @@ pub mod verification {
                     .parse_and_verify(trust_anchors, url, time)
                     .map_err(StatusListTokenVerificationError::Jwt),
                 Self::Cwt(cwt) => cwt
-                    .parse_and_verify(trust_anchors, url, time)
+                    .parse_and_verify(trust_anchors, url, accepted_cwt_algorithms, time)
                     .map_err(StatusListTokenVerificationError::Cwt),
             }
         }
@@ -234,6 +236,7 @@ pub mod verification {
 
 #[cfg(all(test, feature = "verification"))]
 mod verification_test {
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::server_keys::generate::Ca;
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
@@ -262,7 +265,12 @@ mod verification_test {
         };
 
         let claims = token
-            .parse_and_verify(&ca.to_trust_anchors(), &sub, &MockTimeGenerator::default())
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
             .unwrap();
 
         assert_eq!(claims.sub, sub);

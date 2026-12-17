@@ -721,7 +721,6 @@ mod test {
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use chrono::TimeZone;
     use chrono::Utc;
-    use coset::iana;
     use crypto::keys::PublicKeyRef;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -735,6 +734,7 @@ mod test {
     use mdoc::MdocStatus;
     use mdoc::holder::Mdoc;
     use mdoc::utils::serialization::TaggedBytes;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
     use mdoc::verifier::ValidityRequirement;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
@@ -836,7 +836,7 @@ mod test {
                 ValidityRequirement::Valid,
                 &TimeGenerator,
                 &ca.to_trust_anchors(),
-                &[iana::Algorithm::ES256],
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             )
             .expect("the IssuerSigned sent in the preview should be valid");
 

@@ -116,6 +116,7 @@ pub mod verification {
     use chrono::DateTime;
     use chrono::Utc;
     use cose::CoseError;
+    use coset::iana;
     use crypto::trust_anchor::TrustAnchors;
     use url::Url;
     use utils::generator::Generator;
@@ -129,17 +130,32 @@ pub mod verification {
         #[error("CWT verification failed: {0}")]
         CwtVerification(#[source] CoseError),
 
+        #[error("CWT algorithm not accepted: {0:?}")]
+        AlgorithmNotAccepted(iana::Algorithm),
+
         #[error("CWT claims verification failed: {0}")]
         Claims(#[source] StatusListTokenClaimsVerificationError),
     }
 
     impl StatusListCwt {
+        /// The status list spec does not restrict the signature algorithm, but ISO 18013-5 does, so the caller passes
+        /// the algorithms it accepts.
         pub fn parse_and_verify(
             &self,
             trust_anchors: &TrustAnchors,
             url: &Url,
+            accepted_algorithms: &[iana::Algorithm],
             time: &impl Generator<DateTime<Utc>>,
         ) -> Result<StatusListTokenClaims, StatusListCwtVerificationError> {
+            let algorithm = self
+                .0
+                .0
+                .algorithm()
+                .map_err(StatusListCwtVerificationError::CwtVerification)?;
+            if !accepted_algorithms.contains(&algorithm) {
+                return Err(StatusListCwtVerificationError::AlgorithmNotAccepted(algorithm));
+            }
+
             // TODO Add a generic CWT `exp` check at the cose level, as required by the spec. (PVW-6512)
             let claims = self
                 .0
@@ -197,6 +213,8 @@ mod verification_test {
     use chrono::Days;
     use chrono::SubsecRound;
     use chrono::Utc;
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
+    use coset::iana;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use utils::generator::mock::MockTimeGenerator;
@@ -224,6 +242,7 @@ mod verification_test {
             .parse_and_verify(
                 &ca.to_trust_anchors(),
                 &expected_claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .unwrap();
@@ -241,7 +260,12 @@ mod verification_test {
         let (signed, claims, _) = mock_signed_status_list_cwt().await;
 
         let err = signed
-            .parse_and_verify(&TrustAnchors::empty(), &claims.sub, &MockTimeGenerator::default())
+            .parse_and_verify(
+                &TrustAnchors::empty(),
+                &claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
             .unwrap_err();
 
         assert_matches!(err, StatusListCwtVerificationError::CwtVerification(_));
@@ -255,6 +279,7 @@ mod verification_test {
             .parse_and_verify(
                 &ca.to_trust_anchors(),
                 &"http://example.com/sub".parse().unwrap(),
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .unwrap_err();
@@ -273,6 +298,7 @@ mod verification_test {
             .parse_and_verify(
                 &ca.to_trust_anchors(),
                 &claims.sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::new(claims.exp.unwrap().add(Days::new(1))),
             )
             .unwrap_err();
@@ -280,6 +306,26 @@ mod verification_test {
         assert_matches!(
             err,
             StatusListCwtVerificationError::Claims(StatusListTokenClaimsVerificationError::Expired)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_status_list_cwt_verification_rejects_algorithm_that_is_not_accepted() {
+        // The mock status list CWT is signed with ES256.
+        let (signed, claims, ca) = mock_signed_status_list_cwt().await;
+
+        let err = signed
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &claims.sub,
+                &[iana::Algorithm::ES384],
+                &MockTimeGenerator::default(),
+            )
+            .unwrap_err();
+
+        assert_matches!(
+            err,
+            StatusListCwtVerificationError::AlgorithmNotAccepted(iana::Algorithm::ES256)
         );
     }
 }

@@ -75,13 +75,6 @@ use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::registration_certificate::RegistrationCertificateError;
 
-const SUPPORTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
-    iana::Algorithm::ES256,
-    iana::Algorithm::ES384,
-    iana::Algorithm::ESP256,
-    iana::Algorithm::ESP384,
-];
-
 /// Outcome of one request. Each endpoint specifies which challenges the wallet can answer.
 /// A challenge carries the data needed to build the next proof.
 #[derive(Debug)]
@@ -588,6 +581,7 @@ pub trait IssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
+        accepted_issuer_algorithms: &[iana::Algorithm],
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>

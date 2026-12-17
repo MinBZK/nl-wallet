@@ -32,7 +32,7 @@ impl Mdoc {
         issuer_signed: IssuerSigned,
         time: &impl Generator<DateTime<Utc>>,
         trust_anchors: &TrustAnchors,
-        supported_algorithms: &[iana::Algorithm],
+        accepted_issuer_algorithms: &[iana::Algorithm],
     ) -> crate::Result<Mdoc> {
         // Unfortunately we have to discard the `attributes` here, even though
         // the only consumer of this function will need them right away.
@@ -40,7 +40,7 @@ impl Mdoc {
             ValidityRequirement::AllowNotYetValid,
             time,
             trust_anchors,
-            supported_algorithms,
+            accepted_issuer_algorithms,
         )?;
 
         // TODO (PVW-4132): the x5chain is already parsed in `IssuerSigned::verify` and
@@ -194,7 +194,6 @@ pub mod mock {
     use chrono::DateTime;
     use chrono::Utc;
     use ciborium::Value;
-    use coset::iana;
     use crypto::keys::CredentialEcdsaKey;
     use crypto::mock_remote::MockRemoteEcdsaKey;
     use crypto::server_keys::generate::Ca;
@@ -209,6 +208,7 @@ pub mod mock {
     use crate::iso::disclosure::DeviceResponse;
     use crate::iso::mdocs::Entry;
     use crate::iso::mdocs::MdocStatus;
+    use crate::verifier::SUPPORTED_ISSUER_ALGORITHMS;
 
     impl Mdoc {
         /// Out of the example data structures in the standard, assemble an mdoc.
@@ -233,7 +233,7 @@ pub mod mock {
                 issuer_signed,
                 &IsoCertTimeGenerator,
                 &ca.to_trust_anchors(),
-                &[iana::Algorithm::ES256],
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             )
             .unwrap()
         }
@@ -294,5 +294,101 @@ pub mod mock {
             )
             .await
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::assert_matches;
+
+    use cose::header_with_x5chain;
+    use coset::CoseSign1Builder;
+    use coset::HeaderBuilder;
+    use coset::iana;
+    use crypto::mock_remote::MockRemoteEcdsaKey;
+    use crypto::server_keys::generate::Ca;
+    use crypto::trust_anchor::TrustAnchors;
+    use itertools::Itertools;
+    use p256::ecdsa::Signature;
+    use p256::ecdsa::SigningKey;
+    use p256::ecdsa::signature::Signer;
+    use p256::elliptic_curve::Generate;
+    use rstest::rstest;
+    use utils::generator::mock::MockTimeGenerator;
+    use utils::vec_nonempty;
+
+    use super::Mdoc;
+    use crate::Error;
+    use crate::iso::IssuerSigned;
+    use crate::verifier::SUPPORTED_ISSUER_ALGORITHMS;
+    use crate::verifier::VerificationError;
+
+    /// Re-sign the issuer authentication of a mock mdoc, announcing `algorithm` in the protected header.
+    async fn new_issuer_signed(algorithm: iana::Algorithm) -> (IssuerSigned, TrustAnchors) {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let device_key = MockRemoteEcdsaKey::new("identifier".to_owned(), SigningKey::generate());
+        let issuer_signed = Mdoc::new_mock_with_ca_and_key(&ca, &device_key)
+            .await
+            .into_issuer_signed();
+
+        let issuer_key = ca.generate_issuer_mock().unwrap();
+        let issuer_auth = CoseSign1Builder::new()
+            .protected(HeaderBuilder::new().algorithm(algorithm).build())
+            .unprotected(header_with_x5chain(&vec_nonempty![issuer_key.certificate()]))
+            .payload(issuer_signed.issuer_auth.as_ref().payload.clone().unwrap())
+            .create_signature(b"", |data| {
+                let signature: Signature = issuer_key.private_key().sign(data);
+                signature.to_vec()
+            })
+            .build();
+
+        let issuer_signed = IssuerSigned {
+            issuer_auth: issuer_auth.into(),
+            ..issuer_signed
+        };
+
+        (issuer_signed, ca.to_trust_anchors())
+    }
+
+    #[rstest]
+    #[case::es256(iana::Algorithm::ES256)]
+    #[case::esp256(iana::Algorithm::ESP256)]
+    #[tokio::test]
+    async fn new_accepts_issuer_signature(#[case] algorithm: iana::Algorithm) {
+        let (issuer_signed, trust_anchors) = new_issuer_signed(algorithm).await;
+
+        Mdoc::new(
+            issuer_signed,
+            &MockTimeGenerator::default(),
+            &trust_anchors,
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+        )
+        .expect("an mdoc signed with a supported algorithm should be accepted");
+    }
+
+    #[rstest]
+    #[case::es256(iana::Algorithm::ES256)]
+    #[case::esp256(iana::Algorithm::ESP256)]
+    #[tokio::test]
+    async fn new_rejects_issuer_algorithm_that_is_not_accepted(#[case] algorithm: iana::Algorithm) {
+        let (issuer_signed, trust_anchors) = new_issuer_signed(algorithm).await;
+        let accepted_issuer_algorithms = SUPPORTED_ISSUER_ALGORITHMS
+            .iter()
+            .copied()
+            .filter(|accepted| *accepted != algorithm)
+            .collect_vec();
+
+        let error = Mdoc::new(
+            issuer_signed,
+            &MockTimeGenerator::default(),
+            &trust_anchors,
+            &accepted_issuer_algorithms,
+        )
+        .expect_err("an mdoc signed with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::IssuerAlgorithmNotAccepted(rejected)) if rejected == algorithm
+        );
     }
 }

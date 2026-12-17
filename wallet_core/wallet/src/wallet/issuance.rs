@@ -46,6 +46,7 @@ use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
+use wallet_account::ACCEPTED_MDOC_ISSUER_ALGORITHMS;
 use wallet_account::NL_WALLET_CLIENT_ID;
 use wallet_account::messages::instructions::DiscloseRecoveryCode;
 use wallet_configuration::wallet_config::PidAttributesConfiguration;
@@ -827,6 +828,7 @@ where
             .accept_issuance(
                 NonZeroU8::MAX,
                 config.accept_issuance_anchors(),
+                ACCEPTED_MDOC_ISSUER_ALGORITHMS,
                 &remote_wscd,
                 &TimeGenerator,
             )

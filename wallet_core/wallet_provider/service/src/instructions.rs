@@ -1367,7 +1367,6 @@ mod tests {
     use hsm::service::HsmError;
     use itertools::Itertools;
     use jwt::Algorithm;
-    use jwt::JwtDecodingKey;
     use jwt::JwtValidation;
     use jwt::nonce::Nonce;
     use mockall::predicate;
@@ -2125,24 +2124,11 @@ mod tests {
     });
 
     fn validate_wia_disclosure(wia_disclosure: &WiaDisclosure) {
-        let wia_key = wia_disclosure
-            .wia()
-            .dangerous_parse_unverified()
-            .unwrap()
-            .1
-            .cnf
-            .try_to_public_key()
-            .unwrap();
+        let wia_cnf = wia_disclosure.wia().dangerous_parse_unverified().unwrap().1.cnf;
 
         wia_disclosure
             .wia_pop()
-            .parse_and_verify(
-                JwtDecodingKey::from(&wia_key),
-                ISSUANCE_VALIDATION
-                    .to_owned()
-                    .try_into_validation()
-                    .expect("created with only ES256"),
-            )
+            .parse_and_verify_with_cnf(&wia_cnf, ISSUANCE_VALIDATION.to_owned())
             .unwrap();
     }
 

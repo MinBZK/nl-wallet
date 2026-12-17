@@ -22,6 +22,7 @@ use tracing::instrument;
 use update_policy_model::update_policy::VersionState;
 use url::Url;
 use utils::generator::TimeGenerator;
+use wallet_account::ACCEPTED_MDOC_ISSUER_ALGORITHMS;
 use wallet_account::NL_WALLET_CLIENT_ID;
 use wallet_account::messages::instructions::DiscloseRecoveryCodePinRecovery;
 use wallet_configuration::wallet_config::WalletConfiguration;
@@ -354,6 +355,7 @@ where
             .accept_issuance(
                 NonZeroU8::MIN,
                 config.accept_issuance_anchors(),
+                ACCEPTED_MDOC_ISSUER_ALGORITHMS,
                 &pin_recovery_wscd,
                 &TimeGenerator,
             )

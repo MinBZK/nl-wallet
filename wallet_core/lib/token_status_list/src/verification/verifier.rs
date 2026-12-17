@@ -7,6 +7,7 @@ use attestation_types::status_claim::StatusClaim;
 use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use coset::iana;
 use crypto::trust_anchor::TrustAnchors;
 use moka::Expiry;
 use moka::future::Cache;
@@ -135,12 +136,13 @@ where
         issuer_trust_anchors: &TrustAnchors,
         status_claim: StatusClaim,
         format: StatusListFormat,
+        accepted_cwt_algorithms: &[iana::Algorithm],
         time: &impl Generator<DateTime<Utc>>,
     ) -> RevocationStatus {
         let StatusClaim::StatusList(StatusListClaim { uri, idx }) = status_claim;
 
         let result = self
-            .fetch_status_list_claims(uri, format, issuer_trust_anchors, time)
+            .fetch_status_list_claims(uri, format, issuer_trust_anchors, accepted_cwt_algorithms, time)
             .await;
 
         match result {
@@ -176,6 +178,7 @@ where
         url: Url,
         format: StatusListFormat,
         issuer_trust_anchors: &TrustAnchors,
+        accepted_cwt_algorithms: &[iana::Algorithm],
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<StatusListTokenClaims, StatusListVerificationError> {
         let key = CacheKey { url, format };
@@ -187,7 +190,7 @@ where
                 .get_with(key.clone(), async {
                     let token = self.client.fetch(key.url.clone(), key.format).await.map_err(Arc::new)?;
                     let fetched_at = Instant::now();
-                    let claims = token.parse_and_verify(issuer_trust_anchors, &key.url, time);
+                    let claims = token.parse_and_verify(issuer_trust_anchors, &key.url, accepted_cwt_algorithms, time);
                     let cache_validity = claims.as_ref().ok().map(|claims| CacheValidity {
                         exp: claims.exp,
                         ttl: claims.ttl,
@@ -209,7 +212,7 @@ where
             }
             let claims = cached
                 .token
-                .parse_and_verify(issuer_trust_anchors, &key.url, time)
+                .parse_and_verify(issuer_trust_anchors, &key.url, accepted_cwt_algorithms, time)
                 .map_err(Arc::new)?;
 
             // An earlier caller may not have trusted this token, leaving its TTL unknown when it was cached.
@@ -261,6 +264,7 @@ mod test {
     use chrono::DateTime;
     use chrono::Days;
     use chrono::Utc;
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use crypto::x509::CertificateConfiguration;
@@ -307,6 +311,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -322,6 +327,7 @@ mod test {
                     idx: 3,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -337,6 +343,7 @@ mod test {
                     idx: u32::MAX,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -352,6 +359,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -367,6 +375,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -382,6 +391,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::new(Utc::now().add(Days::new(2))),
             )
             .now_or_never()
@@ -410,6 +420,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -458,6 +469,7 @@ mod test {
                         idx: 1,
                     }),
                     format,
+                    SUPPORTED_SIGN1_ALGORITHMS,
                     &MockTimeGenerator::default(),
                 )
                 .now_or_never()
@@ -510,7 +522,13 @@ mod test {
         // Every trust-anchor set shares the fetched token, but no caller reuses a verification result.
         for (trust_anchors, expected) in cases.iter().chain(&cases) {
             let status = verifier
-                .verify(trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(*expected, status);
@@ -563,6 +581,7 @@ mod test {
                     &ca.to_trust_anchors(),
                     status_claim.clone(),
                     StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
                     &MockTimeGenerator::new(time),
                 )
                 .now_or_never()
@@ -590,7 +609,13 @@ mod test {
 
         for trust_anchors in [TrustAnchors::empty(), Ca::generate_mock().to_trust_anchors()] {
             let status = verifier
-                .verify(&trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    &trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(RevocationStatus::Undetermined, status);
@@ -619,7 +644,13 @@ mod test {
             (ca.to_trust_anchors(), RevocationStatus::Valid),
         ] {
             let status = verifier
-                .verify(&trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    &trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(expected, status);

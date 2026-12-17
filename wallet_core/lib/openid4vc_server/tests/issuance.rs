@@ -34,6 +34,7 @@ use jwe::encryption::JweEncrypter;
 use jwe::encryption::JwePublicKey;
 use jwt::VerifiedJwt;
 use language_tags::LanguageTag;
+use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::dpop::DPOP_HEADER_NAME;
 use oauth::dpop::DPOP_NONCE_HEADER_NAME;
@@ -406,6 +407,7 @@ async fn authorization_code_flow(
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&server.issuer_trust_anchors, &server.wptl_ca.to_trust_anchors()),
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -438,6 +440,7 @@ async fn ltc1_issuance_allows_missing_optional_attribute() {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&server.issuer_trust_anchors, &server.wptl_ca.to_trust_anchors()),
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -546,6 +549,7 @@ async fn pre_authorized_code_flow(#[case] attestation_count: NonZeroUsize, #[cas
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_ca.to_trust_anchors()),
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             &wscd,
             &MockTimeGenerator::default(),
         )

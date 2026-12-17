@@ -3,10 +3,10 @@ use coset::iana::EnumI64;
 use serde::Deserialize;
 use serde::Serialize;
 
-/// A numeric COSE algorithm identifier suitable for use in protocol messages.
+/// A numeric COSE algorithm identifier as it appears in OpenID4VCI and OpenID4VP messages.
 ///
 /// [`CoseAlgorithmIdentifier::Known`] means that this type explicitly models the registered identifier. It does not
-/// imply that every signing or verification operation in this crate supports that algorithm. Identifiers not yet
+/// imply that the wallet or verifier supports that algorithm. Identifiers not yet
 /// modeled by this type, including registered identifiers, are preserved as [`CoseAlgorithmIdentifier::Unknown`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "i64", into = "i64")]
@@ -19,8 +19,7 @@ impl CoseAlgorithmIdentifier {
     /// Whether this identifier is compatible with ECDSA using P-256 and SHA-256.
     ///
     /// COSE ES256 (-7) specifies ECDSA with SHA-256, but not the curve. When the caller knows that the key uses P-256,
-    /// ES256 and fully specified ESP256 (-9) describe the same operation. This classification does not imply that every
-    /// cryptographic operation in this crate accepts both identifiers on the wire.
+    /// ES256 and fully specified ESP256 (-9) describe the same operation.
     pub fn is_ecdsa_p256(&self) -> bool {
         matches!(self, Self::Known(iana::Algorithm::ES256 | iana::Algorithm::ESP256))
     }

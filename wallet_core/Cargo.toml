@@ -127,6 +127,8 @@ base64 = "0.23.1"
 bitflags = "2.10.0"
 # bollard version is same as testcontainers
 bollard = "0.22.0"
+bp256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "sha256", "std"] }
+bp384 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "sha384", "std"] }
 built = "0.8.1"
 cfg_eval = "0.1.2"
 chrono = { version = "0.4.42", default-features = false, features = ["std"] }

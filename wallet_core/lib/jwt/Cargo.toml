@@ -39,6 +39,8 @@ utils.path = "../utils"
 [dev-dependencies]
 anyhow.workspace = true
 axum.workspace = true
+bp256.workspace = true
+bp384.workspace = true
 futures.workspace = true
 httpmock.workspace = true
 rand.workspace = true

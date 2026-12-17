@@ -27,6 +27,8 @@ use mdoc::SessionTranscript;
 use mdoc::holder::disclosure::create_doc_request;
 use mdoc::utils::serialization::cbor_deserialize;
 use mdoc::utils::serialization::cbor_serialize;
+use mdoc::verifier::SUPPORTED_DEVICE_ALGORITHMS;
+use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
 use mockall::predicate::always;
 use mockall::predicate::eq;
 use p256::ecdsa::SigningKey;
@@ -346,6 +348,8 @@ pub async fn verify_response(expected: &Verification, received: &ResponseArtifac
             &TimeGenerator,
             &expected.issuer_trust_anchors,
             &revocation,
+            SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+            SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
         )
         .await?;
     let [document] = documents.as_slice() else {
