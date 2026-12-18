@@ -2,8 +2,8 @@
   "name": "admin-portal-browsertests",
   "description": "Browsertest for the admin portal",
   "scripts": {
-    "test:ci": "npx playwright test --config=config/ci.config.js",
-    "test:local": "npx playwright test --config=config/local.config.js"
+    "test:ci": "pnx playwright test --config=config/ci.config.js",
+    "test:local": "pnx playwright test --config=config/local.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.1"

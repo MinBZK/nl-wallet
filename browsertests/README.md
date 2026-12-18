@@ -20,7 +20,7 @@ check only, and `fallback-pages` does neither.
 - **Node.js ≥ 22.13** (the pnpm version this repo tracks requires it). With
   [nvm](https://github.com/nvm-sh/nvm): `nvm install 22 && nvm use 22`.
 - **pnpm** via Corepack (bundled with Node): `corepack enable pnpm`.
-- **Playwright browsers**: installed via `npx playwright install` (see below).
+- **Playwright browsers**: installed via `pnx playwright install` (see below).
   Local configs use only Chromium; CI configs also use WebKit.
 
 ## Setup
@@ -29,7 +29,7 @@ From this directory (`browsertests/`):
 
 ```bash
 pnpm install --frozen-lockfile
-npx playwright install chromium      # add `webkit` too if you run the CI config
+pnx playwright install chromium      # add `webkit` too if you run the CI config
 ```
 
 ## Running the tests
@@ -130,7 +130,7 @@ known portal defects; re-enable each one as its issue is fixed.
 Invoke Playwright directly for more control (keep the env var):
 
 ```bash
-DEMO_INDEX_URL="http://localhost:3005/" npx playwright test --config=config/local.config.js \
+DEMO_INDEX_URL="http://localhost:3005/" pnx playwright test --config=config/local.config.js \
   --headed          # watch the browser
   # --ui            # interactive UI mode
   # --debug         # step through with the inspector
