@@ -329,6 +329,9 @@ unprotected header as required by RFC 9052 and RFC 9596.</p></li>
 <code class="docutils literal notranslate"><span class="pre">typ</span></code> is compared case-insensitively, <code class="docutils literal notranslate"><span class="pre">crit</span></code> may also list <code class="docutils literal notranslate"><span class="pre">typ</span></code>, <code class="docutils literal notranslate"><span class="pre">x5chain</span></code>
 and CWT Claims (when it only holds <code class="docutils literal notranslate"><span class="pre">iat</span></code>), and a <code class="docutils literal notranslate"><span class="pre">null</span></code> value for <code class="docutils literal notranslate"><span class="pre">exp</span></code> in
 the payload is treated as absent.</p></li>
+<li><p>CBOR with trailing data is now rejected. A WRPRC in CWT format keeps the CBOR
+tags it was received with, and a COSE message without payload keeps its
+received protected header, so its signature or MAC still verifies.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
