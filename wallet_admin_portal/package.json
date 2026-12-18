@@ -23,9 +23,9 @@
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
-    "@tsconfig/node24": "^24.0.5",
+    "@tsconfig/node26": "^26.0.2",
     "@types/jsdom": "^28.0.3",
-    "@types/node": "^24.19.0",
+    "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vitest/coverage-v8": "^4.1.11",
     "@vitest/eslint-plugin": "^1.6.27",
@@ -48,8 +48,5 @@
     "vitest": "^4.1.11",
     "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "^3.3.11"
-  },
-  "engines": {
-    "node": "^22.18.0 || >=24.12.0"
   }
 }
