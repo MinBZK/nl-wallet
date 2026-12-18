@@ -73,9 +73,9 @@ use wscd::payload::wia::WiaDisclosure;
 use wscd::wia::WiaClient;
 
 use super::AcceptIssuanceTrustAnchors;
-use super::AcceptedIssuerAlgorithms;
 use super::Attempt;
 use super::IssuanceSession;
+use super::IssuerAlgorithms;
 use super::OfferedCredentialMetadata;
 use super::WalletIssuanceError;
 use super::authorization::AttestedRequest;
@@ -909,7 +909,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         key_result: IssuanceKeyResult,
         dpop_nonce: Option<DpopNonce>,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        accepted_issuer_algorithms: AcceptedIssuerAlgorithms<'a>,
+        accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         time: &G,
     ) -> Result<CredentialWithMetadata, WalletIssuanceError>
     where
@@ -1127,7 +1127,7 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
-        accepted_issuer_algorithms: AcceptedIssuerAlgorithms<'a>,
+        accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>
@@ -3118,7 +3118,7 @@ mod tests {
             .accept_issuance(
                 max_copy_count,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-                AcceptedIssuerAlgorithms::all_supported(),
+                IssuerAlgorithms::all_supported(),
                 &wscd,
                 &MockTimeGenerator::default(),
             )
@@ -3202,7 +3202,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MIN,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3245,7 +3245,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3343,7 +3343,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &single_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3384,7 +3384,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &duplicate_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3435,7 +3435,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3477,7 +3477,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3519,7 +3519,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3563,7 +3563,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3609,7 +3609,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3655,7 +3655,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3717,7 +3717,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4102,7 +4102,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4146,7 +4146,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&signer.issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4208,7 +4208,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-            AcceptedIssuerAlgorithms::all_supported(),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )

@@ -20,13 +20,13 @@ use itertools::Either;
 use jwt::error::JwtVerifyError;
 use language_tags::LanguageTag;
 use openid4vc::disclosure_session::DisclosureClient;
-use openid4vc::wallet_issuance::AcceptedIssuerAlgorithms;
 use openid4vc::wallet_issuance::AuthorizationSession;
 use openid4vc::wallet_issuance::CredentialSelection;
 use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
+use openid4vc::wallet_issuance::IssuerAlgorithms;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -271,7 +271,7 @@ pub enum PidAttestationFormat {
     Either,
 }
 
-pub(super) const ACCEPTED_ISSUER_ALGORITHMS: AcceptedIssuerAlgorithms<'static> = AcceptedIssuerAlgorithms {
+pub(super) const ACCEPTED_ISSUER_ALGORITHMS: IssuerAlgorithms<'static> = IssuerAlgorithms {
     mso_mdoc: ACCEPTED_MDOC_ISSUER_ALGORITHMS,
     sd_jwt: ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
 };

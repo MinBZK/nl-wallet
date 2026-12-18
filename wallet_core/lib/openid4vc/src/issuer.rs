@@ -1842,9 +1842,9 @@ mod tests {
     use crate::token::VciTokenRequest;
     use crate::token::VciTokenResponse;
     use crate::wallet_issuance::AcceptIssuanceTrustAnchors;
-    use crate::wallet_issuance::AcceptedIssuerAlgorithms;
     use crate::wallet_issuance::Attempt;
     use crate::wallet_issuance::IssuanceSession;
+    use crate::wallet_issuance::IssuerAlgorithms;
     use crate::wallet_issuance::WalletIssuanceError;
     use crate::wallet_issuance::authorization::AuthorizationServerResponse;
     use crate::wallet_issuance::dpop::DpopState;
@@ -2309,7 +2309,7 @@ mod tests {
             .accept_issuance(
                 NonZeroU8::MIN,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
-                AcceptedIssuerAlgorithms::all_supported(),
+                IssuerAlgorithms::all_supported(),
                 &IssuanceMockRemoteWscd::new(&wptl_ca),
                 &MockTimeGenerator::default(),
             )
