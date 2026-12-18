@@ -102,6 +102,14 @@ pub enum VerificationError {
     #[error("device algorithm not accepted: {0:?}")]
     #[category(critical)]
     DeviceAlgorithmNotAccepted(iana::Algorithm),
+
+    #[error("accepted issuer algorithm is not allowed: {0:?}")]
+    #[category(critical)]
+    IssuerAlgorithmNotAllowed(iana::Algorithm),
+
+    #[error("accepted device algorithm is not allowed: {0:?}")]
+    #[category(critical)]
+    DeviceAlgorithmNotAllowed(iana::Algorithm),
 }
 
 /// The algorithms that this crate can verify for the issuer signature, i.e. the `IssuerAuth`: those that ISO/IEC
@@ -134,6 +142,17 @@ pub static SUPPORTED_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> =
         .try_into()
         .expect("ISO/IEC 18013-5 allows at least one device algorithm that the cose crate can verify")
 });
+
+/// Returns the first of `accepted_algorithms` that is not in `supported_algorithms`, if any.
+fn first_not_supported(
+    accepted_algorithms: &[iana::Algorithm],
+    supported_algorithms: &[iana::Algorithm],
+) -> Option<iana::Algorithm> {
+    accepted_algorithms
+        .iter()
+        .find(|algorithm| !supported_algorithms.contains(algorithm))
+        .copied()
+}
 
 impl DeviceResponse {
     /// Verify a [`DeviceResponse`], returning the verified attributes, grouped per doctype and namespace.
@@ -249,6 +268,11 @@ impl IssuerSigned {
         trust_anchors: &TrustAnchors,
         accepted_issuer_algorithms: &[iana::Algorithm],
     ) -> Result<IssuerSignedVerificationResult> {
+        if let Some(algorithm) = first_not_supported(accepted_issuer_algorithms, SUPPORTED_ISSUER_ALGORITHMS.as_slice())
+        {
+            Err(VerificationError::IssuerAlgorithmNotAllowed(algorithm))?;
+        }
+
         let algorithm = self.issuer_auth.algorithm()?;
         if !accepted_issuer_algorithms.contains(&algorithm) {
             Err(VerificationError::IssuerAlgorithmNotAccepted(algorithm))?;
@@ -434,6 +458,11 @@ impl Document {
     }
 
     fn verify_device_signature_alg(&self, accepted_device_algorithms: &[iana::Algorithm]) -> Result<()> {
+        if let Some(algorithm) = first_not_supported(accepted_device_algorithms, SUPPORTED_DEVICE_ALGORITHMS.as_slice())
+        {
+            Err(VerificationError::DeviceAlgorithmNotAllowed(algorithm))?;
+        }
+
         let device_signature_alg = match &self.device_signed.device_auth {
             DeviceAuth::DeviceSignature(device_sig) => device_sig.algorithm(),
             DeviceAuth::DeviceMac(device_mac) => device_mac.algorithm(),
@@ -677,6 +706,58 @@ mod tests {
         assert_matches!(
             error,
             Error::Verification(VerificationError::DeviceAlgorithmNotAccepted(iana::Algorithm::ES256))
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_errors_when_accepting_issuer_algorithm_that_is_not_allowed() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let (device_response, session_transcript) = sign_device_response(&ca).await;
+
+        let error = device_response
+            .verify(
+                None,
+                &session_transcript,
+                &MockTimeGenerator::default(),
+                &ca.to_trust_anchors(),
+                &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
+                    ca.generate_issuer_status_list_mock().unwrap(),
+                ))),
+                &[iana::Algorithm::ES256, iana::Algorithm::RS256],
+                SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
+            )
+            .await
+            .expect_err("accepting an issuer algorithm that is not allowed should be an error");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::IssuerAlgorithmNotAllowed(iana::Algorithm::RS256))
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_errors_when_accepting_device_algorithm_that_is_not_allowed() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let (device_response, session_transcript) = sign_device_response(&ca).await;
+
+        let error = device_response
+            .verify(
+                None,
+                &session_transcript,
+                &MockTimeGenerator::default(),
+                &ca.to_trust_anchors(),
+                &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
+                    ca.generate_issuer_status_list_mock().unwrap(),
+                ))),
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                &[iana::Algorithm::ES256, iana::Algorithm::RS256],
+            )
+            .await
+            .expect_err("accepting a device algorithm that is not allowed should be an error");
+
+        assert_matches!(
+            error,
+            Error::Verification(VerificationError::DeviceAlgorithmNotAllowed(iana::Algorithm::RS256))
         );
     }
 }

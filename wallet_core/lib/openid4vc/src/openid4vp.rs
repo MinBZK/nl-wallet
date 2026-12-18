@@ -53,9 +53,10 @@ use mdoc::DeviceResponse;
 use mdoc::SessionTranscript;
 use mdoc::utils::serialization::CborBase64;
 use mdoc::verifier::SUPPORTED_DEVICE_ALGORITHMS;
-use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
+use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
 use oauth::jose::JwsAlgorithm;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
+use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
 use serde::Deserialize;
 use serde::Deserializer;
@@ -101,7 +102,7 @@ const RESPONSE_ENCRYPTION_ALGORITHMS: &[EncryptionAlgorithm] =
 pub const REGISTRATION_CERTIFICATE_FORMAT: &str = "registration_cert";
 
 /// The issuer algorithms that a verifier accepts and advertises for mdocs: all that the `mdoc` crate can verify.
-const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<iana::Algorithm>> = &SUPPORTED_ISSUER_ALGORITHMS;
+const ACCEPTED_MDOC_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<iana::Algorithm>> = &MDOC_SUPPORTED_ISSUER_ALGORITHMS;
 
 /// The device algorithms that a verifier accepts and advertises for mdocs: only signatures, as a MAC needs an
 /// ephemeral reader key, which OpenID4VP does not have.
@@ -114,6 +115,17 @@ static ACCEPTED_MDOC_DEVICE_ALGORITHMS: LazyLock<VecNonEmpty<iana::Algorithm>> =
         .try_into()
         .expect("the mdoc crate supports at least one device signature algorithm")
 });
+
+/// The issuer algorithms that a verifier accepts and advertises for SD-JWTs: all that the `sd_jwt` crate allows.
+const ACCEPTED_SD_JWT_ISSUER_ALGORITHMS: &LazyLock<VecNonEmpty<jwt::Algorithm>> = &SD_JWT_ALLOWED_ALGORITHMS;
+
+/// The KB-JWT algorithms that a verifier accepts and advertises for SD-JWTs: only ES256 for now.
+static ACCEPTED_SD_JWT_KB_ALGORITHMS: LazyLock<VecNonEmpty<jwt::Algorithm>> =
+    LazyLock::new(|| vec_nonempty![jwt::Algorithm::ES256]);
+
+fn jws_algorithms(algorithms: &VecNonEmpty<jwt::Algorithm>) -> VecNonEmpty<JwsAlgorithm> {
+    algorithms.nonempty_iter().copied().map(JwsAlgorithm::from).collect()
+}
 
 fn cose_algorithm_identifiers(algorithms: &VecNonEmpty<iana::Algorithm>) -> VecNonEmpty<CoseAlgorithmIdentifier> {
     algorithms
@@ -408,7 +420,8 @@ pub struct SdJwtAlgValues {
 
 impl SdJwtAlgValues {
     pub fn supports_es256(&self) -> bool {
-        let contains_es_256 = |alg: &VecNonEmpty<JwsAlgorithm>| alg.iter().contains(&JwsAlgorithm::ES256);
+        let contains_es_256 =
+            |alg: &VecNonEmpty<JwsAlgorithm>| alg.iter().contains(&JwsAlgorithm::Known(jwt::Algorithm::ES256));
         self.sd_jwt_alg_values.as_ref().is_none_or(contains_es_256)
             && self.kb_jwt_alg_values.as_ref().is_none_or(contains_es_256)
     }
@@ -614,8 +627,8 @@ impl NormalizedVpAuthorizationRequest {
                         deviceauth_alg_values: Some(cose_algorithm_identifiers(&ACCEPTED_MDOC_DEVICE_ALGORITHMS)),
                     }),
                     sd_jwt: Some(SdJwtAlgValues {
-                        sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
-                        kb_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
+                        sd_jwt_alg_values: Some(jws_algorithms(ACCEPTED_SD_JWT_ISSUER_ALGORITHMS)),
+                        kb_jwt_alg_values: Some(jws_algorithms(&ACCEPTED_SD_JWT_KB_ALGORITHMS)),
                     }),
                 },
                 // HAIP requires verifiers to list both A128GCM and A256GCM.
@@ -1154,7 +1167,14 @@ impl VpAuthorizationResponse {
         };
 
         let presentation = unverified_presentation
-            .into_verified_against_trust_anchors(trust_anchors, &kb_verification_options, time, revocation_verifier)
+            .into_verified_against_trust_anchors(
+                trust_anchors,
+                ACCEPTED_SD_JWT_ISSUER_ALGORITHMS.as_slice(),
+                ACCEPTED_SD_JWT_KB_ALGORITHMS.as_slice(),
+                &kb_verification_options,
+                time,
+                revocation_verifier,
+            )
             .await?;
 
         let disclosed_attestation = DisclosedAttestation::try_from(presentation)?;
@@ -1231,7 +1251,7 @@ mod tests {
     use mdoc::examples::Example;
     use mdoc::holder::Mdoc;
     use mdoc::holder::disclosure::PartialMdoc;
-    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
     use oauth::authorization::ResponseType;
     use oauth::jose::JwsAlgorithm;
     use rstest::rstest;
@@ -1434,7 +1454,7 @@ mod tests {
         // The verifier accepts every issuer algorithm that the `mdoc` crate supports.
         assert_eq!(
             mso_mdoc.issuerauth_alg_values.unwrap().into_inner(),
-            SUPPORTED_ISSUER_ALGORITHMS
+            MDOC_SUPPORTED_ISSUER_ALGORITHMS
                 .iter()
                 .copied()
                 .map(CoseAlgorithmIdentifier::from)
@@ -3138,8 +3158,8 @@ mod tests {
         assert_eq!(
             deserialized.sd_jwt,
             Some(SdJwtAlgValues {
-                sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
-                kb_jwt_alg_values: vec_nonempty![JwsAlgorithm::ES256].into(),
+                sd_jwt_alg_values: vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)].into(),
+                kb_jwt_alg_values: vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)].into(),
             })
         );
     }

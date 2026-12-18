@@ -234,6 +234,30 @@ impl<H: Hasher> SdJwtBuilder<H> {
     }
 }
 
+#[cfg(test)]
+impl<H: Hasher> SdJwtBuilder<H> {
+    /// Like [`Self::finish`], but signs the issuer-signed part with `encoding_key` and `algorithm`, so that tests can
+    /// use keys and algorithms for which there is no [`EcdsaKey`], such as P-384. No `x5c` header is included.
+    pub(crate) fn finish_with_encoding_key(
+        self,
+        algorithm: jwt::Algorithm,
+        encoding_key: &jwt::EncodingKey,
+    ) -> UnverifiedSdJwt<SdJwtVcClaims, jwt::Header> {
+        let header = jwt::Header {
+            typ: Some(SdJwtVcClaims::TYP.to_owned()),
+            ..jwt::Header::new(algorithm)
+        };
+        let issuer_signed = jsonwebtoken::encode(&header, &self.encoder.encode(), encoding_key).unwrap();
+
+        std::iter::once(issuer_signed.as_str())
+            .chain(self.disclosures.iter().map(Disclosure::encoded))
+            .map(|part| format!("{part}~"))
+            .collect::<String>()
+            .parse()
+            .unwrap()
+    }
+}
+
 #[cfg(feature = "test")]
 mod examples {
     use attestation_types::claim_path::ClaimPath;

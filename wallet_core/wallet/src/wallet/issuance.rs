@@ -26,6 +26,7 @@ use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
 use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
+use openid4vc::wallet_issuance::IssuerAlgorithms;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -47,6 +48,7 @@ use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
 use wallet_account::ACCEPTED_MDOC_ISSUER_ALGORITHMS;
+use wallet_account::ACCEPTED_SD_JWT_ISSUER_ALGORITHMS;
 use wallet_account::NL_WALLET_CLIENT_ID;
 use wallet_account::messages::instructions::DiscloseRecoveryCode;
 use wallet_configuration::wallet_config::PidAttributesConfiguration;
@@ -268,6 +270,11 @@ pub enum PidAttestationFormat {
     SdJwt,
     Either,
 }
+
+pub(super) const ACCEPTED_ISSUER_ALGORITHMS: IssuerAlgorithms<'static> = IssuerAlgorithms {
+    mso_mdoc: ACCEPTED_MDOC_ISSUER_ALGORITHMS,
+    sd_jwt: ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
+};
 
 /// The credentials received by [`Wallet::receive_credentials`], containing everything needed to process and store them.
 struct ReceivedCredentials {
@@ -828,7 +835,7 @@ where
             .accept_issuance(
                 NonZeroU8::MAX,
                 config.accept_issuance_anchors(),
-                ACCEPTED_MDOC_ISSUER_ALGORITHMS,
+                ACCEPTED_ISSUER_ALGORITHMS,
                 &remote_wscd,
                 &TimeGenerator,
             )

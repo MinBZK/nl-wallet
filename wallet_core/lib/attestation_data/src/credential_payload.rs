@@ -737,7 +737,7 @@ mod test {
     use mdoc::MdocStatus;
     use mdoc::holder::Mdoc;
     use mdoc::utils::serialization::TaggedBytes;
-    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
     use mdoc::verifier::ValidityRequirement;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
@@ -746,6 +746,7 @@ mod test {
     use sd_jwt::claims::ClaimValue;
     use sd_jwt::key_binding_jwt::KbVerificationOptions;
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
     use sd_jwt::test::disclose_claims;
@@ -839,7 +840,7 @@ mod test {
                 ValidityRequirement::Valid,
                 &TimeGenerator,
                 &ca.to_trust_anchors(),
-                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                MDOC_SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             )
             .expect("the IssuerSigned sent in the preview should be valid");
 
@@ -939,7 +940,11 @@ mod test {
 
         // The IssuerSigned should be valid
         let verified_sd_jwt = unverified_sd_jwt
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator)
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                &TimeGenerator,
+            )
             .expect("the IssuerSigned sent in the preview should be valid");
 
         // The issuer certificate generated above should be included in the IssuerAuth
@@ -985,7 +990,11 @@ mod test {
             .await
             .unwrap()
             .into_unverified()
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator)
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                &TimeGenerator,
+            )
             .expect("the signed SD-JWT should be valid");
 
         let concealed_claims = verified_sd_jwt
@@ -1327,6 +1336,8 @@ mod test {
         presented_sd_jwt
             .into_verified_against_trust_anchors(
                 &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &time_generator,
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_key_pair))),

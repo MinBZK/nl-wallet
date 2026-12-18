@@ -2257,6 +2257,7 @@ mod tests {
     use utils::vec_nonempty;
     use uuid::Uuid;
     use uuid::uuid;
+    use wallet_account::ACCEPTED_SD_JWT_ISSUER_ALGORITHMS;
     use wallet_account::RevocationCode;
     use wallet_account::messages::errors::AccountRevokedData;
     use wallet_account::messages::errors::IncorrectPinData;
@@ -2327,7 +2328,11 @@ mod tests {
         let issuer_ca = Ca::generate_issuer_mock_ca().unwrap();
         recovery_code_sd_jwt(&issuer_ca)
             .1
-            .into_verified_against_trust_anchors(&issuer_ca.to_trust_anchors(), &MockTimeGenerator::default())
+            .into_verified_against_trust_anchors(
+                &issuer_ca.to_trust_anchors(),
+                ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
             .unwrap()
     }
 

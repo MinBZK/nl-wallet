@@ -699,7 +699,7 @@ impl CredentialFormat {
     ) -> Self {
         Self::SdJwt {
             vct,
-            credential_signing_alg_values_supported: Some(vec_nonempty![JwsAlgorithm::ES256]),
+            credential_signing_alg_values_supported: Some(vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)]),
             type_metadata_uri,
             credential_metadata: Some(credential_metadata),
         }
@@ -792,7 +792,7 @@ pub struct ProofMetadata {
 impl ProofMetadata {
     fn new_ecdsa_p256_sha256() -> Self {
         Self {
-            proof_signing_alg_values_supported: vec_nonempty![JwsAlgorithm::ES256],
+            proof_signing_alg_values_supported: vec_nonempty![JwsAlgorithm::Known(jwt::Algorithm::ES256)],
             key_attestations_required: Some(KeyAttestationsRequired {
                 key_storage: HashSet::from([AttackPotentialResistance::Iso18045High]),
                 user_authentication: HashSet::from([AttackPotentialResistance::Iso18045High]),
@@ -1595,7 +1595,7 @@ mod tests {
                 .as_ref()
                     .map(|values| values.iter())
                     .unwrap_or_default()
-                    .eq(&[JwsAlgorithm::ES256])
+                    .eq(&[JwsAlgorithm::Known(jwt::Algorithm::ES256)])
         );
         assert_eq!(
             config.scope.as_ref().map(AsRef::as_ref),
