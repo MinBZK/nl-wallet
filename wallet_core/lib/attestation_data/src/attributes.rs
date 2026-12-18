@@ -26,6 +26,7 @@ use serde_with::serde_as;
 use utils::vec_at_least::VecNonEmpty;
 
 use crate::decoded_claims::claim_path;
+use crate::decoded_claims::claim_path::TypeMismatch;
 use crate::metadata::AttestationClaims;
 use crate::metadata::ClaimConstraint;
 
@@ -249,15 +250,19 @@ pub enum AttributesTraversalBehaviour {
 }
 
 impl claim_path::ClaimNode for Attribute {
-    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
-        let Self::Object(map) = self else { return Err(()) };
+    type Key<'k> = &'k str;
+
+    fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
+        let Self::Object(map) = self else {
+            return Err(TypeMismatch);
+        };
         Ok(map.get(key))
     }
 
-    fn elements(&self) -> Option<&[Self]> {
+    fn elements(&self) -> Result<&[Self], TypeMismatch> {
         match self {
-            Self::Array(elements) => Some(elements),
-            _ => None,
+            Self::Array(elements) => Ok(elements),
+            _ => Err(TypeMismatch),
         }
     }
 }
@@ -490,6 +495,8 @@ impl Attributes {
             return Vec::new();
         };
         claim_path::select(&path, self.0.get(path.claim().as_str()))
+            .map(VecNonEmpty::into_inner)
+            .unwrap_or_default()
     }
 
     /// Insert the specified attribute at the specified location.
@@ -759,6 +766,7 @@ pub mod test {
     use std::assert_matches;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use indexmap::IndexMap;
     use mdoc::Entry;
     use rstest::rstest;
@@ -773,6 +781,8 @@ pub mod test {
     use super::AttributesError;
     use super::AttributesHandlingError;
     use super::AttributesTraversalBehaviour;
+    use crate::decoded_claims::SelectionError;
+    use crate::decoded_claims::claim_path;
 
     #[test]
     fn prune_overlapping_array_queries() {
@@ -1018,6 +1028,18 @@ pub mod test {
 
         assert_eq!(attributes.get(&path), Ok(None));
         assert!(attributes.has_claim_path(&path));
+    }
+
+    #[rstest]
+    #[case::index_on_text(json!(["city", 0]))]
+    #[case::wildcard_on_object(json!(["house", null]))]
+    fn test_attributes_select_array_step_on_non_array(#[case] path: serde_json::Value) {
+        let attributes = setup_issuable_attributes();
+        let path: SdJwtClaimsPathPointer = serde_json::from_value(path).unwrap();
+
+        let selected = claim_path::select(&path, attributes.as_ref().get(path.claim().as_str()));
+
+        assert_matches!(selected, Err(SelectionError::TypeMismatch));
     }
 
     #[rstest]
