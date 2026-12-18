@@ -17,8 +17,8 @@ check only, and `fallback-pages` does neither.
 
 ## Prerequisites
 
-- **Node.js ≥ 22.13** (the pnpm version this repo tracks requires it). With
-  [nvm](https://github.com/nvm-sh/nvm): `nvm install 22 && nvm use 22`.
+- **Node.js ≥ 26.0**. With [nvm](https://github.com/nvm-sh/nvm):
+  `nvm install 26 && nvm use 26`.
 - **pnpm** via Corepack (bundled with Node): `corepack enable pnpm`.
 - **Playwright browsers**: installed via `pnx playwright install` (see below).
   Local configs use only Chromium; CI configs also use WebKit.
