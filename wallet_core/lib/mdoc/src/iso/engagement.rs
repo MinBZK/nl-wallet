@@ -8,8 +8,11 @@
 use std::borrow::Cow;
 use std::fmt::Debug;
 
+use cose::CborError;
 use cose::CborIndexedFields;
 use cose::CborIntMap;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use crypto::utils::sha256_into_vec;
 use http_utils::urls::BaseUrl;
 use mdoc_derive::CborIndexedFields;
@@ -25,15 +28,11 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::errors::Result;
 use crate::iso::disclosure::*;
 use crate::utils::cose::CoseKey;
-use crate::utils::serialization;
-use crate::utils::serialization::CborError;
 use crate::utils::serialization::CborSeq;
 use crate::utils::serialization::DeviceAuthenticationString;
 use crate::utils::serialization::OpenID4VPHandoverString;
 use crate::utils::serialization::RequiredValue;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_deserialize;
-use crate::utils::serialization::cbor_serialize;
 
 /// The data structure that the holder signs with the mdoc private key when disclosing attributes out of that mdoc.
 ///
@@ -87,7 +86,7 @@ impl<'a> DeviceAuthenticationKeyed<'a> {
 
     pub fn challenge(doc_type: &'a str, session_transcript: &'a SessionTranscript) -> Result<Vec<u8>> {
         let device_auth = Self::new(doc_type, session_transcript);
-        let challenge = serialization::cbor_serialize(&TaggedBytes(CborSeq(device_auth)))?;
+        let challenge = cbor_serialize(&TaggedBytes(CborSeq(device_auth)))?;
 
         Ok(challenge)
     }
@@ -458,7 +457,6 @@ mod tests {
     use super::*;
     use crate::examples::EXAMPLE_DOC_TYPE;
     use crate::examples::Example;
-    use crate::utils::serialization;
     use crate::utils::serialization::TaggedBytes;
 
     #[test]
@@ -468,7 +466,7 @@ mod tests {
         let device_auth = DeviceAuthenticationKeyed::new(EXAMPLE_DOC_TYPE, &session_transcript);
 
         assert_eq!(
-            serialization::cbor_serialize(&TaggedBytes(CborSeq(device_auth))).unwrap(),
+            cbor_serialize(&TaggedBytes(CborSeq(device_auth))).unwrap(),
             DeviceAuthenticationBytes::example_bts()
         );
     }
@@ -505,10 +503,7 @@ mod tests {
                 })),
             }
         ));
-        assert_eq!(
-            serialization::cbor_serialize(&session_transcript).unwrap(),
-            example_session_transcript
-        );
+        assert_eq!(cbor_serialize(&session_transcript).unwrap(), example_session_transcript);
     }
 
     mod openid4vp {

@@ -142,7 +142,7 @@ impl jwt::JwtTyp for ParsedRegistrationCertificate {
 }
 
 impl cose::CoseTyp for ParsedRegistrationCertificate {
-    const TYP: &'static str = cose::wrprc_cwt::WRPRC_CWT_TYPE;
+    const TYP: &'static str = cose::wrprc::WRPRC_CWT_TYPE;
 }
 
 impl cose::Validity for ParsedRegistrationCertificate {

@@ -286,9 +286,9 @@ mod tests {
     use attestation_types::credential_format::Format;
     use base64::Engine;
     use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+    use cose::cbor_serialize;
     use mdoc::DeviceResponse;
     use mdoc::examples::Example;
-    use mdoc::utils::serialization::cbor_serialize;
     use sd_jwt::examples::SD_JWT_VC;
     use serde_json::json;
 

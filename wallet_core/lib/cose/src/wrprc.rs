@@ -7,14 +7,12 @@ use chrono::DateTime;
 use chrono::Utc;
 use ciborium::value::Value;
 use coset::AsCborValue;
-use coset::CborSerializable;
 use coset::CoseSign1;
 use coset::Header;
 use coset::Label;
 use coset::cwt::ClaimsSet;
 use coset::cwt::Timestamp;
 use coset::iana;
-use coset::iana::CborTag;
 use coset::iana::EnumI64;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
@@ -23,9 +21,14 @@ use serde::Serialize;
 use utils::generator::Generator;
 use utils::vec_nonempty;
 
+use crate::CapturedTags;
+use crate::CborError;
 use crate::Cose;
 use crate::CoseError;
 use crate::CoseTyp;
+use crate::CwtSign1;
+use crate::CwtTagError;
+use crate::CwtTagged;
 use crate::HeaderWithAlg;
 use crate::HeaderWithTyp;
 use crate::HeaderWithX5chain;
@@ -33,6 +36,7 @@ use crate::SignedCose;
 use crate::UnverifiedCose;
 use crate::header::NoHeader;
 use crate::header::remove_critical;
+use crate::serialization::cbor_deserialize;
 
 /// ETSI TS 119 475 type for a Wallet Relying Party Registration Certificate encoded as a CWT.
 pub const WRPRC_CWT_TYPE: &str = "rc-wrp+cwt";
@@ -149,45 +153,44 @@ pub enum WrprcCwtError {
     #[error("COSE error: {0}")]
     Cose(#[source] CoseError),
 
-    #[error("could not decode or encode the COSE_Sign1 object: {0}")]
+    #[error("could not decode the COSE_Sign1 object: {0}")]
     #[category(critical)]
     CoseSerialization(#[source] coset::CoseError),
 
-    #[error("invalid COSE_Sign1 structure: {0}")]
-    #[category(critical)]
-    InvalidCoseSign1(&'static str),
+    #[error("CBOR error: {0}")]
+    Cbor(#[source] CborError),
 
-    #[error("unexpected CBOR tag for COSE_Sign1: {0}")]
-    #[category(critical)]
-    UnexpectedCborTag(u64),
+    #[error("invalid CBOR tags: {0}")]
+    Tag(#[source] CwtTagError),
 }
 
 /// A parsed, but not yet authenticated, WRPRC encoded as a CWT.
 ///
 /// Parsing validates the COSE structure and WRPRC CWT profile, but does not establish the authenticity of the header
 /// or payload. Use `verify_against_trust_anchors` before consuming either as trusted input.
-pub type UnverifiedWrprcCwt<T> = UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>>;
+pub type UnverifiedWrprcCwt<T> = CwtSign1<T, WrprcCwtHeader<T>>;
+
+/// The `COSE_Sign1` message inside a WRPRC CWT.
+type UnverifiedWrprcCose<T> = UnverifiedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
 /// A freshly signed WRPRC encoded as a CWT.
 pub type SignedWrprcCwt<T> = SignedCose<CoseSign1, T, WrprcCwtHeader<T>>;
 
 impl<T: CoseTyp> UnverifiedWrprcCwt<T> {
-    /// Parse a `COSE_Sign1` object that is untagged, tagged as `COSE_Sign1`, or tagged as CWT around a tagged
-    /// `COSE_Sign1`.
+    /// Parse a WRPRC CWT in any of the forms of [`CwtTagged`], which is kept when serializing it again.
+    ///
+    /// Deserializing with serde accepts the same forms, but reports every error as text inside a [`CborError`]. This
+    /// function returns typed errors instead, and already rejects a message without payload or with an unsupported
+    /// algorithm, which is otherwise only found when verifying.
     pub fn from_slice(bytes: &[u8]) -> Result<Self, WrprcCwtError> {
-        Self::try_from(parse_cose_sign1(bytes)?)
-    }
-}
+        let captured: CapturedTags<Value> = cbor_deserialize(bytes).map_err(WrprcCwtError::Cbor)?;
+        let tagged = CwtTagged::try_from(captured).map_err(WrprcCwtError::Tag)?;
 
-impl<T> UnverifiedWrprcCwt<T> {
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
-    }
-}
+        tagged.try_map(|value| {
+            let cose = CoseSign1::from_cbor_value(value).map_err(WrprcCwtError::CoseSerialization)?;
 
-impl<T> SignedWrprcCwt<T> {
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
-        self.as_ref().clone().to_vec().map_err(WrprcCwtError::CoseSerialization)
+            UnverifiedWrprcCose::from_cose(cose)
+        })
     }
 }
 
@@ -216,39 +219,17 @@ where
     }
 }
 
-impl<T: CoseTyp> TryFrom<CoseSign1> for UnverifiedWrprcCwt<T> {
-    type Error = WrprcCwtError;
-
-    fn try_from(value: CoseSign1) -> Result<Self, Self::Error> {
-        if value.payload.is_none() {
+impl<T: CoseTyp> UnverifiedWrprcCose<T> {
+    fn from_cose(cose: CoseSign1) -> Result<Self, WrprcCwtError> {
+        if cose.payload.is_none() {
             return Err(WrprcCwtError::Cose(CoseError::MissingPayload));
         }
 
         // Check algorithm here (is checked again when verifying)
-        value.validate_algorithm().map_err(WrprcCwtError::Cose)?;
+        cose.validate_algorithm().map_err(WrprcCwtError::Cose)?;
 
-        UnverifiedCose::try_new(value).map_err(WrprcCwtError::Cose)
+        UnverifiedCose::try_new(cose).map_err(WrprcCwtError::Cose)
     }
-}
-
-fn parse_cose_sign1(bytes: &[u8]) -> Result<CoseSign1, WrprcCwtError> {
-    let value = Value::from_slice(bytes).map_err(WrprcCwtError::CoseSerialization)?;
-    let value = match value {
-        Value::Tag(tag, value) if tag == CborTag::Cwt as u64 => match *value {
-            Value::Tag(tag, value) if tag == CborTag::CoseSign1 as u64 => *value,
-            Value::Tag(tag, _) => return Err(WrprcCwtError::UnexpectedCborTag(tag)),
-            _ => {
-                return Err(WrprcCwtError::InvalidCoseSign1(
-                    "CWT tag must be followed by a COSE_Sign1 tag",
-                ));
-            }
-        },
-        Value::Tag(tag, value) if tag == CborTag::CoseSign1 as u64 => *value,
-        Value::Tag(tag, _) => return Err(WrprcCwtError::UnexpectedCborTag(tag)),
-        value => value,
-    };
-
-    CoseSign1::from_cbor_value(value).map_err(WrprcCwtError::CoseSerialization)
 }
 
 #[cfg(test)]
@@ -256,9 +237,11 @@ mod tests {
     use std::assert_matches;
 
     use chrono::TimeZone;
+    use coset::CborSerializable;
     use coset::CoseSign1Builder;
     use coset::HeaderBuilder;
     use coset::RegisteredLabelWithPrivate;
+    use coset::iana::CborTag;
     use crypto::server_keys::generate::Ca;
     use crypto::x509::BorrowingCertificate;
     use crypto::x509::CertificateVerifyError;
@@ -336,20 +319,16 @@ mod tests {
     }
 
     /// A message signed with headers that are not necessarily those of a WRPRC CWT.
-    type RawSignedCose = SignedCose<CoseSign1, ToyMessage, Header, Header>;
-
-    impl TryFrom<RawSignedCose> for UnverifiedWrprcCwt<ToyMessage> {
-        type Error = WrprcCwtError;
-
-        fn try_from(value: RawSignedCose) -> Result<Self, Self::Error> {
-            Self::try_from(value.into_inner())
-        }
-    }
-
-    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> RawSignedCose {
-        SignedCose::sign_with_headers(&ToyMessage::default(), header, Header::default(), key_pair)
-            .await
-            .unwrap()
+    async fn sign_with_header(header: Header, key_pair: &KeyPair) -> CoseSign1 {
+        SignedCose::<_, _, Header, Header>::sign_with_headers(
+            &ToyMessage::default(),
+            header,
+            Header::default(),
+            key_pair,
+        )
+        .await
+        .unwrap()
+        .into_inner()
     }
 
     /// A message with headers that are not signed, as parsing rejects it before its signature is looked at.
@@ -371,7 +350,7 @@ mod tests {
                 .await
                 .unwrap();
 
-        let encoded = signed.to_vec().unwrap();
+        let encoded = cbor_serialize(&signed).unwrap();
         let parsed = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&encoded).unwrap();
         let tagged = Value::Tag(
             CborTag::CoseSign1 as u64,
@@ -385,6 +364,7 @@ mod tests {
             .unwrap();
         UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tagged).unwrap();
         let (header, payload) = parsed
+            .message()
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
             .unwrap();
 
@@ -394,6 +374,52 @@ mod tests {
             Some(&Timestamp::WholeSeconds(issued_at.timestamp()))
         );
         assert_eq!(header.x5chain().first(), key_pair.certificate());
+    }
+
+    #[rstest]
+    #[case::untagged(&[])]
+    #[case::cose_sign1_tag(&[CborTag::CoseSign1])]
+    #[case::cwt_tag(&[CborTag::Cwt, CborTag::CoseSign1])]
+    #[tokio::test]
+    async fn wrprc_cwt_serializes_to_the_bytes_it_was_parsed_from(#[case] tags: &[CborTag]) {
+        let key_pair = Ca::generate_wrpac_mock_ca()
+            .unwrap()
+            .generate_wrpac_verifier_mock()
+            .unwrap();
+        let signed = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
+            .await
+            .unwrap();
+        let untagged = cbor_serialize(&signed).unwrap();
+        let received = tags
+            .iter()
+            .rev()
+            .fold(Value::from_slice(&untagged).unwrap(), |value, tag| {
+                Value::Tag(*tag as u64, Box::new(value))
+            })
+            .to_vec()
+            .unwrap();
+
+        let parsed = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&received).unwrap();
+
+        assert_eq!(cbor_serialize(&parsed).unwrap(), received);
+    }
+
+    #[tokio::test]
+    async fn wrprc_cwt_followed_by_other_data_is_rejected() {
+        let key_pair = Ca::generate_wrpac_mock_ca()
+            .unwrap()
+            .generate_wrpac_verifier_mock()
+            .unwrap();
+        let signed = SignedWrprcCwt::sign_with_iat(&ToyMessage::default(), &key_pair, &TimeGenerator)
+            .await
+            .unwrap();
+        let mut encoded = cbor_serialize(&signed).unwrap();
+        encoded.push(0);
+
+        assert_matches!(
+            UnverifiedWrprcCwt::<ToyMessage>::from_slice(&encoded),
+            Err(WrprcCwtError::Cbor(CborError::TrailingData))
+        );
     }
 
     const NOW: i64 = 1_700_000_000;
@@ -469,7 +495,7 @@ mod tests {
                 ]),
             )
             .build();
-        let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
+        let parsed = UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(header, &key_pair).await).unwrap();
 
         let (header, payload) = parsed
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
@@ -490,7 +516,7 @@ mod tests {
         )
         .unwrap();
         let header = valid_wrprc_protected_header(&key_pair, None);
-        let parsed = UnverifiedWrprcCwt::<ToyMessage>::try_from(sign_with_header(header, &key_pair).await).unwrap();
+        let parsed = UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(header, &key_pair).await).unwrap();
 
         let result = parsed.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None);
 
@@ -507,7 +533,7 @@ mod tests {
         let ca = Ca::generate_wrpac_mock_ca().unwrap();
         let key_pair = ca.generate_wrpac_verifier_mock().unwrap();
         let cose = sign_with_header(valid_wrprc_protected_header(&key_pair, None), &key_pair).await;
-        let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
+        let cwt = UnverifiedWrprcCose::<ToyMessage>::from_cose(cose).unwrap();
 
         let (header, payload) = cwt
             .verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None)
@@ -522,7 +548,7 @@ mod tests {
             &key_pair,
         )
         .await;
-        let cwt = UnverifiedWrprcCwt::try_from(cose).unwrap();
+        let cwt = UnverifiedWrprcCose::<ToyMessage>::from_cose(cose).unwrap();
         assert_eq!(cwt.dangerous_protected_header().header().issued_at(), None);
     }
 
@@ -538,7 +564,7 @@ mod tests {
         .to_cbor_value()
         .unwrap();
 
-        let cwt = UnverifiedWrprcCwt::try_from(
+        let cwt = UnverifiedWrprcCose::<ToyMessage>::from_cose(
             sign_with_header(valid_wrprc_protected_header(&key_pair, Some(claims)), &key_pair).await,
         )
         .unwrap();
@@ -559,7 +585,7 @@ mod tests {
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(missing_algorithm, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(missing_algorithm, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::MissingAlgorithm))
         );
 
@@ -569,7 +595,7 @@ mod tests {
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(unsupported_algorithm, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(unsupported_algorithm, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::UnsupportedAlgorithm(_)))
         );
 
@@ -579,7 +605,7 @@ mod tests {
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(missing_type, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(missing_type, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::UnexpectedTyp(WRPRC_CWT_TYPE, None)))
         );
 
@@ -589,7 +615,7 @@ mod tests {
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Bytes(key_pair.certificate().to_vec()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(incorrect_type, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(incorrect_type, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::UnexpectedTyp(WRPRC_CWT_TYPE, Some(_))))
         );
 
@@ -598,7 +624,7 @@ mod tests {
             .value(COSE_TYP_HEADER_LABEL, Value::Text(WRPRC_CWT_TYPE.to_owned()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(missing_x5chain, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(missing_x5chain, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::MissingLabel(Label::Int(
                 COSE_X5CHAIN_HEADER_LABEL
             ))))
@@ -610,7 +636,7 @@ mod tests {
             .value(COSE_X5CHAIN_HEADER_LABEL, Value::Array(Vec::new()))
             .build();
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(empty_x5chain, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(empty_x5chain, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::EmptyCertificateChain))
         );
 
@@ -622,7 +648,9 @@ mod tests {
                 Value::Array(vec![Value::Bytes(key_pair.certificate().to_vec())]),
             )
             .build();
-        let cwt = UnverifiedWrprcCwt::try_from(sign_with_header(single_certificate_array, &key_pair).await).unwrap();
+        let cwt =
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(single_certificate_array, &key_pair).await)
+                .unwrap();
         assert_eq!(
             cwt.dangerous_protected_header().x5chain().first(),
             key_pair.certificate()
@@ -634,7 +662,7 @@ mod tests {
             .build();
         let cose = unsigned_with_headers(protected, unprotected);
         assert_matches!(
-            UnverifiedWrprcCwt::<ToyMessage>::try_from(cose),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(cose),
             Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(Label::Int(
                 COSE_TYP_HEADER_LABEL
             ))))
@@ -650,10 +678,7 @@ mod tests {
         supported
             .crit
             .push(RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::Alg));
-        let cose = sign_with_header(supported, &key_pair).await;
-        UnverifiedWrprcCwt::try_from(cose.clone()).unwrap();
-        UnverifiedWrprcCwt::<ToyMessage>::try_from(cose.into_inner())
-            .expect("a critical algorithm should also be accepted when parsing a raw COSE message");
+        UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(supported, &key_pair).await).unwrap();
 
         // RFC 9052, section 3.1: a critical header parameter has to be processed, which holds for all of these.
         let claims = ClaimsSet::default().to_cbor_value().unwrap();
@@ -667,7 +692,7 @@ mod tests {
             ]
             .map(RegisteredLabelWithPrivate::Assigned),
         );
-        UnverifiedWrprcCwt::try_from(sign_with_header(processed, &key_pair).await).unwrap();
+        UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(processed, &key_pair).await).unwrap();
 
         let mut unsupported = valid_wrprc_protected_header(&key_pair, None);
         unsupported.key_id = vec![1];
@@ -675,7 +700,7 @@ mod tests {
             .crit
             .push(RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::Kid));
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(unsupported, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(unsupported, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::UnsupportedCriticalHeader(
                 RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::Kid)
             )))
@@ -685,7 +710,7 @@ mod tests {
         let unprotected = HeaderBuilder::new().add_critical(iana::HeaderParameter::Alg).build();
         let cose = unsigned_with_headers(protected, unprotected);
         assert_matches!(
-            UnverifiedWrprcCwt::<ToyMessage>::try_from(cose),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(cose),
             Err(WrprcCwtError::Cose(CoseError::UnprotectedHeaderParameter(label)))
                 if label == Label::Int(iana::HeaderParameter::Crit.to_i64())
         );
@@ -704,7 +729,7 @@ mod tests {
             .push(RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::CwtClaims));
 
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(header, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(header, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::UnsupportedCriticalHeader(
                 RegisteredLabelWithPrivate::Assigned(iana::HeaderParameter::CwtClaims)
             )))
@@ -730,22 +755,36 @@ mod tests {
             UnverifiedWrprcCwt::<ToyMessage>::from_slice(&protected_header_not_bytes),
             Err(WrprcCwtError::CoseSerialization(_))
         );
+    }
 
-        let cwt_tag_without_cose_tag = Value::Tag(
-            CborTag::Cwt as u64,
-            Box::new(Value::Array(vec![
-                Value::Bytes(Vec::new()),
-                Value::Map(Vec::new()),
-                Value::Bytes(Vec::new()),
-                Value::Bytes(vec![0; 64]),
-            ])),
-        )
-        .to_vec()
-        .unwrap();
-        assert_matches!(
-            UnverifiedWrprcCwt::<ToyMessage>::from_slice(&cwt_tag_without_cose_tag),
-            Err(WrprcCwtError::InvalidCoseSign1(_))
-        );
+    #[rstest]
+    #[case::cwt_tag_without_cose_tag(&[CborTag::Cwt], CwtTagError::MissingCoseTag(CborTag::CoseSign1 as u64))]
+    #[case::cwt_tag_around_other_cose_tag(
+        &[CborTag::Cwt, CborTag::CoseMac0],
+        CwtTagError::MissingCoseTag(CborTag::CoseSign1 as u64)
+    )]
+    #[case::other_cose_tag(&[CborTag::CoseMac0], CwtTagError::UnexpectedTag(CborTag::CoseMac0 as u64))]
+    #[case::other_cose_tag_inside_cose_sign1_tag(
+        &[CborTag::CoseSign1, CborTag::CoseMac0],
+        CwtTagError::UnexpectedTag(CborTag::CoseMac0 as u64)
+    )]
+    #[case::cose_sign1_tag_twice(
+        &[CborTag::CoseSign1, CborTag::CoseSign1],
+        CwtTagError::UnexpectedTag(CborTag::CoseSign1 as u64)
+    )]
+    fn wrprc_cwt_with_other_tags_is_rejected(#[case] tags: &[CborTag], #[case] expected: CwtTagError) {
+        let tagged = tags
+            .iter()
+            .rev()
+            .fold(Value::Array(Vec::new()), |value, tag| {
+                Value::Tag(*tag as u64, Box::new(value))
+            })
+            .to_vec()
+            .unwrap();
+
+        let error = UnverifiedWrprcCwt::<ToyMessage>::from_slice(&tagged).unwrap_err();
+
+        assert_matches!(error, WrprcCwtError::Tag(tag_error) if tag_error == expected);
     }
 
     #[tokio::test]
@@ -755,13 +794,13 @@ mod tests {
 
         let claims_not_a_map = valid_wrprc_protected_header(&key_pair, Some(Value::Array(Vec::new())));
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(sign_with_header(claims_not_a_map, &key_pair).await),
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(sign_with_header(claims_not_a_map, &key_pair).await),
             Err(WrprcCwtError::Cose(CoseError::InvalidCwtClaims(_)))
         );
 
         let invalid_iat = Value::Map(vec![(Value::from(6), Value::Text("not a date".to_owned()))]);
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(
                 sign_with_header(valid_wrprc_protected_header(&key_pair, Some(invalid_iat)), &key_pair,).await
             ),
             Err(WrprcCwtError::Cose(CoseError::InvalidCwtClaims(_)))
@@ -769,7 +808,7 @@ mod tests {
 
         let non_finite_iat = Value::Map(vec![(Value::from(6), Value::Float(f64::NAN))]);
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(
                 sign_with_header(valid_wrprc_protected_header(&key_pair, Some(non_finite_iat)), &key_pair,).await
             ),
             Err(WrprcCwtError::Cose(CoseError::InvalidIssuedAt))
@@ -809,7 +848,7 @@ mod tests {
             (Value::from(6), Value::from(1_700_000_001)),
         ]);
         assert_matches!(
-            UnverifiedWrprcCwt::try_from(
+            UnverifiedWrprcCose::<ToyMessage>::from_cose(
                 sign_with_header(valid_wrprc_protected_header(&key_pair, Some(duplicate_iat)), &key_pair,).await
             ),
             Err(WrprcCwtError::Cose(CoseError::InvalidCwtClaims(
@@ -827,7 +866,7 @@ mod tests {
             .unwrap()
             .into_inner();
         cose.payload.as_mut().unwrap()[0] ^= 1;
-        let cwt = UnverifiedWrprcCwt::<ToyMessage>::try_from(cose).unwrap();
+        let cwt = UnverifiedWrprcCose::<ToyMessage>::from_cose(cose).unwrap();
 
         assert_matches!(
             cwt.verify_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator, None,),
@@ -856,9 +895,8 @@ mod tests {
             Category::Critical
         );
         assert_eq!(
-            WrprcCwtError::InvalidCoseSign1("invalid structure").category(),
+            WrprcCwtError::Tag(CwtTagError::UnexpectedTag(42)).category(),
             Category::Critical
         );
-        assert_eq!(WrprcCwtError::UnexpectedCborTag(42).category(), Category::Critical);
     }
 }

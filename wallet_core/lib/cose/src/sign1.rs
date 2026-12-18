@@ -697,10 +697,8 @@ mod tests {
             parsed.verify_and_parse(key_pair.certificate().public_key()).unwrap(),
             toy_message()
         );
-        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, HeaderWithAlg, HeaderWithX5chain>, _>(
-            bytes.as_slice(),
-        )
-        .expect_err("the x5chain should not be in the unprotected header");
+        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, HeaderWithAlg, HeaderWithX5chain>>(bytes.as_slice())
+            .expect_err("the x5chain should not be in the unprotected header");
     }
 
     #[tokio::test]
@@ -728,10 +726,8 @@ mod tests {
             parsed.verify_and_parse(key_pair.certificate().public_key()).unwrap(),
             toy_message()
         );
-        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain<HeaderWithAlg>>, _>(
-            bytes.as_slice(),
-        )
-        .expect_err("the x5chain should not be in the protected header");
+        cbor_deserialize::<UnverifiedCose<CoseSign1, ToyMessage, HeaderWithX5chain<HeaderWithAlg>>>(bytes.as_slice())
+            .expect_err("the x5chain should not be in the protected header");
     }
 
     /// A WSCD that returns a fixed number of signatures, regardless of how many were requested. Signatures are dropped

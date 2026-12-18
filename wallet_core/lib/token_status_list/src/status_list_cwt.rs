@@ -5,6 +5,7 @@ use chrono::Utc;
 use chrono::serde::ts_seconds;
 use chrono::serde::ts_seconds_option;
 use ciborium::tag::Required;
+use cose::CborError;
 use cose::CborIndexedFields;
 use cose::CborIntMap;
 use cose::CoapContentFormat;
@@ -15,6 +16,7 @@ use cose::HeaderWithX5chain;
 use cose::SignedCose;
 use cose::TaggedCoseSign1;
 use cose::Validity;
+use cose::cbor_deserialize;
 use crypto::keys::EcdsaKey;
 use crypto::server_keys::KeyPair;
 use mdoc_derive::CborIndexedFields;
@@ -72,8 +74,8 @@ impl StatusListCwt {
     }
 
     /// Parse a tagged `COSE_Sign1` structure, without verifying it.
-    pub fn from_slice(bytes: &[u8]) -> Result<Self, ciborium::de::Error<std::io::Error>> {
-        ciborium::from_reader(bytes)
+    pub fn from_slice(bytes: &[u8]) -> Result<Self, CborError> {
+        cbor_deserialize(bytes)
     }
 }
 
@@ -661,6 +663,22 @@ mod test {
 
     fn serialize_as_tagged_bytes(cose: impl Serialize) -> Vec<u8> {
         cbor_serialize(&Required::<_, 18>(cose)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_status_list_cwt_followed_by_other_data_is_rejected_when_parsing() {
+        let keypair = Ca::generate_mock().generate_issuer_status_list_mock().unwrap();
+        let cose = SignedCose::sign_with_typ_and_certificate(&status_list_cwt_claims(), &keypair)
+            .await
+            .unwrap();
+        let mut bytes = serialize_as_tagged_bytes(cose);
+        StatusListCwt::from_slice(&bytes).expect("a status list CWT should parse");
+        bytes.push(0);
+
+        let error =
+            StatusListCwt::from_slice(&bytes).expect_err("a status list CWT followed by other data should not parse");
+
+        assert_matches!(error, CborError::TrailingData);
     }
 
     /// The `typ` header parameter is required to be `application/statuslist+cwt`.

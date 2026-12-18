@@ -16,7 +16,7 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::Duration as ChronoDuration;
 use chrono::Utc;
-use cose::wrprc_cwt::UnverifiedWrprcCwt;
+use cose::wrprc::UnverifiedWrprcCwt;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
 use crypto::x509::CertificateExtendedKeyUsage;
@@ -614,7 +614,9 @@ fn generate_and_validate_registration_certificate() -> Result<()> {
 
     let cwt = generate_registration_certificate(&wrprc_crt, &wrprc_key, &wrpac_crt, &payload_file, "cwt")?;
     let cwt = UnverifiedWrprcCwt::<ParsedRegistrationCertificate>::from_slice(&cwt)?;
-    let (_, cwt_payload) = cwt.verify_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?;
+    let (_, cwt_payload) = cwt
+        .message()
+        .verify_against_trust_anchors(&trust_anchors, &TimeGenerator, None)?;
     assert_eq!(cwt_payload.payload().sub, "NTRNL-00000002");
 
     let mut expired_payload = payload.clone();

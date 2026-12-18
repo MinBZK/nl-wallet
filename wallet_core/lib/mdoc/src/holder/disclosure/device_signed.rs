@@ -1,3 +1,4 @@
+use cose::cbor_serialize;
 use crypto::keys::CredentialEcdsaKey;
 use crypto::wscd::DisclosureWscd;
 use indexmap::IndexMap;
@@ -9,7 +10,6 @@ use crate::iso::*;
 use crate::utils::cose::SignedCose;
 use crate::utils::crypto::dh_hmac_key;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_serialize;
 
 impl DeviceSigned {
     pub async fn new_signatures<K, W>(keys_and_challenges: Vec<(K, &[u8])>, wscd: &W) -> Result<Vec<DeviceSigned>>

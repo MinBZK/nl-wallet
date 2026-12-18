@@ -6,6 +6,8 @@ use chrono::DateTime;
 use chrono::TimeZone;
 use chrono::Utc;
 use ciborium::Value;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use utils::generator::Generator;
@@ -13,8 +15,6 @@ use utils::vec_at_least::VecNonEmpty;
 use utils::vec_nonempty;
 
 use crate::iso::disclosure::DeviceResponse;
-use crate::utils::serialization::cbor_deserialize;
-use crate::utils::serialization::cbor_serialize;
 
 pub const EXAMPLE_DOC_TYPE: &str = "org.iso.18013.5.1.mDL";
 pub const EXAMPLE_NAMESPACE: &str = "org.iso.18013.5.1";

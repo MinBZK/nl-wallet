@@ -7,6 +7,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use cose::SUPPORTED_MAC0_ALGORITHMS;
 use cose::SUPPORTED_SIGN1_ALGORITHMS;
+use cose::cbor_serialize;
 use coset::iana;
 use crypto::keys::PublicKey;
 use crypto::trust_anchor::TrustAnchors;
@@ -34,7 +35,6 @@ use crate::utils::cose::ClonePayload;
 use crate::utils::crypto::cbor_digest;
 use crate::utils::crypto::dh_hmac_key;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_serialize;
 
 /// Attributes of an mdoc that was disclosed in a [`DeviceResponse`], as computed by [`DeviceResponse::verify()`].
 /// Grouped per namespace. Validity information and the attributes issuer's common_name is also included.

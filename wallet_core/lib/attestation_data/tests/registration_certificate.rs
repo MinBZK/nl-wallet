@@ -9,7 +9,8 @@ use chrono::Duration;
 use chrono::TimeZone;
 use chrono::Utc;
 use cose::CoseError;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::cbor_serialize;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::x509::DistinguishedName;
 use jwt::SignedJwt;
@@ -59,11 +60,9 @@ async fn signed_registration_certificate(
             .unwrap()
             .to_string()
             .into_bytes(),
-        EnvelopeFormat::Cwt => SignedWrprcCwt::sign_with_iat(payload, &signer, time)
-            .await
-            .unwrap()
-            .to_vec()
-            .unwrap(),
+        EnvelopeFormat::Cwt => {
+            cbor_serialize(&SignedWrprcCwt::sign_with_iat(payload, &signer, time).await.unwrap()).unwrap()
+        }
     }
 }
 

@@ -1,6 +1,8 @@
 //! Cryptographic utilities: SHA256, ECDSA, Diffie-Hellman, HKDF, and key conversion functions.
 
+use cose::CborError;
 use cose::CoseKeyConversionError;
+use cose::cbor_serialize;
 use crypto::utils::hkdf;
 use crypto::utils::sha256;
 use crypto::utils::sha256_into_vec;
@@ -18,8 +20,6 @@ use crate::Result;
 use crate::Security;
 use crate::SecurityKeyed;
 use crate::utils::cose::CoseKey;
-use crate::utils::serialization::CborError;
-use crate::utils::serialization::cbor_serialize;
 
 #[derive(thiserror::Error, Debug, ErrorCategory)]
 pub enum CryptoError {

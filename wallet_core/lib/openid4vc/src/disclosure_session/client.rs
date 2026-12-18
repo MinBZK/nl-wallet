@@ -296,7 +296,8 @@ mod tests {
     use attestation_types::pid_constants::PID_ATTESTATION_TYPE;
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use base64::prelude::*;
-    use cose::wrprc_cwt::SignedWrprcCwt;
+    use cose::cbor_serialize;
+    use cose::wrprc::SignedWrprcCwt;
     use crypto::keys::PublicKeyRef;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -854,11 +855,12 @@ mod tests {
                     .to_string()
                     .into_bytes()
             }
-            RegistrationCertificateFormat::Cwt => SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator)
-                .await
-                .unwrap()
-                .to_vec()
-                .unwrap(),
+            RegistrationCertificateFormat::Cwt => cbor_serialize(
+                &SignedWrprcCwt::sign_with_iat(&payload, &signer, &TimeGenerator)
+                    .await
+                    .unwrap(),
+            )
+            .unwrap(),
         };
         let registration_certificate = verifier_session.registration_certificate.as_mut().unwrap();
         registration_certificate.certificate = certificate;

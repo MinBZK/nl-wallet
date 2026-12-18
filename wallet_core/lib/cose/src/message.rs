@@ -3,7 +3,6 @@ use std::marker::PhantomData;
 use coset::CoseMac0;
 use coset::CoseMac0Builder;
 use coset::CoseSign1;
-use coset::CoseSign1Builder;
 use coset::Header;
 use coset::ProtectedHeader;
 use coset::iana;
@@ -276,39 +275,33 @@ where
 
 impl ClonePayload for CoseSign1 {
     fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
-        CoseSign1Builder::new()
-            .signature(self.signature.clone())
-            .protected(self.protected.header.clone())
-            .unprotected(self.unprotected.clone())
-            .payload(bytes)
-            .build()
+        Self {
+            payload: Some(bytes),
+            ..self.clone()
+        }
     }
 
     fn clone_without_payload(&self) -> Self {
-        CoseSign1Builder::new()
-            .signature(self.signature.clone())
-            .protected(self.protected.header.clone())
-            .unprotected(self.unprotected.clone())
-            .build()
+        Self {
+            payload: None,
+            ..self.clone()
+        }
     }
 }
 
 impl ClonePayload for CoseMac0 {
     fn clone_with_payload(&self, bytes: Vec<u8>) -> Self {
-        CoseMac0Builder::new()
-            .tag(self.tag.clone())
-            .protected(self.protected.header.clone())
-            .unprotected(self.unprotected.clone())
-            .payload(bytes)
-            .build()
+        Self {
+            payload: Some(bytes),
+            ..self.clone()
+        }
     }
 
     fn clone_without_payload(&self) -> Self {
-        CoseMac0Builder::new()
-            .tag(self.tag.clone())
-            .protected(self.protected.header.clone())
-            .unprotected(self.unprotected.clone())
-            .build()
+        Self {
+            payload: None,
+            ..self.clone()
+        }
     }
 }
 
