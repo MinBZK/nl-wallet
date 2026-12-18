@@ -766,6 +766,7 @@ pub mod test {
     use std::assert_matches;
 
     use attestation_types::claim_path::ClaimPath;
+    use attestation_types::claim_path::SdJwtClaimsPathPointer;
     use indexmap::IndexMap;
     use mdoc::Entry;
     use rstest::rstest;
@@ -780,6 +781,8 @@ pub mod test {
     use super::AttributesError;
     use super::AttributesHandlingError;
     use super::AttributesTraversalBehaviour;
+    use crate::decoded_claims::SelectionError;
+    use crate::decoded_claims::claim_path;
 
     #[test]
     fn prune_overlapping_array_queries() {
@@ -1025,6 +1028,18 @@ pub mod test {
 
         assert_eq!(attributes.get(&path), Ok(None));
         assert!(attributes.has_claim_path(&path));
+    }
+
+    #[rstest]
+    #[case::index_on_text(json!(["city", 0]))]
+    #[case::wildcard_on_object(json!(["house", null]))]
+    fn test_attributes_select_array_step_on_non_array(#[case] path: serde_json::Value) {
+        let attributes = setup_issuable_attributes();
+        let path: SdJwtClaimsPathPointer = serde_json::from_value(path).unwrap();
+
+        let selected = claim_path::select(&path, attributes.as_ref().get(path.claim().as_str()));
+
+        assert_matches!(selected, Err(SelectionError::TypeMismatch));
     }
 
     #[rstest]

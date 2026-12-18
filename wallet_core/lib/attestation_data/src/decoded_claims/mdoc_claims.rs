@@ -273,6 +273,13 @@ mod test {
     const NAME_SPACE: &str = "com.example.name_space";
     const OTHER_NAME_SPACE: &str = "com.example.other_name_space";
 
+    /// RFC 8943 full-date, tagging a text string.
+    const TAG_FULL_DATE: u64 = 1004;
+    /// IANA map datatype, tagging a map.
+    const TAG_MAP: u64 = 259;
+    /// IANA mathematical finite set, tagging an array.
+    const TAG_SET: u64 = 258;
+
     fn map(key: Value, value: Value) -> Value {
         Value::Map(vec![(key, value)])
     }
@@ -400,8 +407,8 @@ mod test {
     ]))]
     #[case::nested_map(map("outer".into(), map(Value::from(-1), map("inner".into(), Value::Null))))]
     #[case::map_in_array(Value::Array(vec![map("key".into(), Value::Null)]))]
-    #[case::map_in_tag(Value::Tag(1004, Box::new(map("key".into(), Value::Null))))]
-    #[case::full_date(Value::Tag(1004, Box::new("2024-03-01".into())))]
+    #[case::map_in_tag(Value::Tag(TAG_MAP, Box::new(map("key".into(), Value::Null))))]
+    #[case::full_date(Value::Tag(TAG_FULL_DATE, Box::new("2024-03-01".into())))]
     fn test_check_map_keys_valid(#[case] value: Value) {
         check_map_keys(&value).expect("map keys should be valid");
     }
@@ -413,7 +420,7 @@ mod test {
     #[case::float_key(Value::Float(1.0), UnsupportedKeyType::Float)]
     #[case::array_key(Value::Array(vec!["key".into()]), UnsupportedKeyType::Array)]
     #[case::map_key(map("key".into(), Value::Null), UnsupportedKeyType::Map)]
-    #[case::tagged_text_key(Value::Tag(0, Box::new("key".into())), UnsupportedKeyType::Tag)]
+    #[case::tagged_text_key(Value::Tag(TAG_FULL_DATE, Box::new("2024-03-01".into())), UnsupportedKeyType::Tag)]
     fn test_check_map_keys_unsupported_type(
         #[case] key: Value,
         #[case] expected_key_type: UnsupportedKeyType,
@@ -421,7 +428,7 @@ mod test {
             |value| value,
             |value| map("outer".into(), value),
             |value| Value::Array(vec![Value::Null, value]),
-            |value| Value::Tag(1004, Box::new(value)),
+            |value| Value::Tag(TAG_MAP, Box::new(value)),
         )]
         wrap: fn(Value) -> Value,
     ) {
@@ -441,7 +448,7 @@ mod test {
             |value| value,
             |value| map("outer".into(), value),
             |value| Value::Array(vec![Value::Null, value]),
-            |value| Value::Tag(1004, Box::new(value)),
+            |value| Value::Tag(TAG_MAP, Box::new(value)),
         )]
         wrap: fn(Value) -> Value,
     ) {
@@ -483,7 +490,7 @@ mod test {
     #[rstest]
     #[case::array(Value::Array(vec![]))]
     #[case::text(Value::from("key"))]
-    #[case::tagged_map(Value::Tag(0, Box::new(example_map())))]
+    #[case::tagged_map(Value::Tag(TAG_MAP, Box::new(example_map())))]
     fn test_value_entry_type_mismatch(#[case] value: Value) {
         value.entry(MapKey::Text("key")).expect_err("value should not be a map");
     }
@@ -500,7 +507,7 @@ mod test {
     #[rstest]
     #[case::map(example_map())]
     #[case::text(Value::from("key"))]
-    #[case::tagged_array(Value::Tag(0, Box::new(Value::Array(vec![]))))]
+    #[case::tagged_array(Value::Tag(TAG_SET, Box::new(Value::Array(vec![]))))]
     fn test_value_elements_type_mismatch(#[case] value: Value) {
         value.elements().expect_err("value should not be an array");
     }
