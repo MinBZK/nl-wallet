@@ -62,7 +62,7 @@ static DB_TESTCONTAINER_NAME: LazyLock<String> =
 static DB_TESTCONTAINER_IMAGE: LazyLock<String> =
     LazyLock::new(|| std::env::var("DB_TESTCONTAINER_IMAGE").unwrap_or("docker.io/library/postgres".to_string()));
 static DB_TESTCONTAINER_IMAGE_TAG: LazyLock<String> =
-    LazyLock::new(|| std::env::var("DB_TESTCONTAINER_IMAGE_TAG").unwrap_or("18.2-trixie".to_string()));
+    LazyLock::new(|| std::env::var("DB_TESTCONTAINER_IMAGE_TAG").unwrap_or("19.0-trixie".to_string()));
 
 const DB_TESTCONTAINER_CMD_ARGS: &[&str] = &[
     "postgres",
