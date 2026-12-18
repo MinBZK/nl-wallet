@@ -2,7 +2,6 @@ use attestation_types::claim_path::ClaimPath;
 use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use crypto::server_keys::KeyPair;
 use futures::FutureExt;
-use jwt::Algorithm;
 use utils::vec_at_least::VecNonEmpty;
 
 use crate::builder::SdJwtBuilder;
@@ -14,12 +13,6 @@ use crate::sd_alg::SdAlg;
 use crate::sd_jwt::SdJwtVcClaims;
 use crate::sd_jwt::UnsignedSdJwtPresentation;
 use crate::sd_jwt::VerifiedSdJwt;
-
-/// The issuer algorithms that tests accept for the issuer-signed JWT of an SD-JWT.
-pub const ACCEPTED_ISSUER_ALGORITHMS: &[Algorithm] = &[Algorithm::ES256, Algorithm::ES384];
-
-/// The algorithms that tests accept for a KB-JWT.
-pub const ACCEPTED_KB_ALGORITHMS: &[Algorithm] = &[Algorithm::ES256];
 
 pub const DIGESTS_KEY: &str = "_sd";
 pub const ARRAY_DIGEST_KEY: &str = "...";

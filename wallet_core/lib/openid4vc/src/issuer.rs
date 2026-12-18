@@ -1799,7 +1799,7 @@ mod tests {
     use p256::ecdsa::VerifyingKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
-    use sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS as SD_JWT_ACCEPTED_ISSUER_ALGORITHMS;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
     use serde_json::json;
     use thiserror::Error;
@@ -2920,7 +2920,11 @@ mod tests {
                 .map(|sd_jwt| {
                     let sd_jwt_claims = sd_jwt
                         .credential
-                        .into_verified_against_trust_anchors(&trust_anchors, SD_JWT_ACCEPTED_ISSUER_ALGORITHMS, &time)
+                        .into_verified_against_trust_anchors(
+                            &trust_anchors,
+                            SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                            &time,
+                        )
                         .expect("issued SD-JWT should verify correctly")
                         .into_claims();
 

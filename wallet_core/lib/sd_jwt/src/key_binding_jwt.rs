@@ -408,7 +408,7 @@ mod test {
         verify_example_kb_jwt(
             &kb_jwt,
             signing_key.verifying_key(),
-            crate::test::ACCEPTED_KB_ALGORITHMS,
+            crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
         )
         .unwrap();
     }
@@ -501,7 +501,7 @@ mod test {
 
         let result = jwt_str.parse::<UnverifiedKeyBindingJwt>().unwrap().into_verified(
             &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
-            crate::test::ACCEPTED_KB_ALGORITHMS,
+            crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             &now_generator,
         );
@@ -533,7 +533,7 @@ mod test {
             .unwrap()
             .into_verified(
                 &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
-                crate::test::ACCEPTED_KB_ALGORITHMS,
+                crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )
@@ -561,7 +561,7 @@ mod test {
             .unwrap()
             .into_verified(
                 &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
-                crate::test::ACCEPTED_KB_ALGORITHMS,
+                crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )

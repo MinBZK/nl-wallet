@@ -27,13 +27,12 @@ use sd_jwt::hasher::Hasher;
 use sd_jwt::hasher::Sha256Hasher;
 use sd_jwt::key_binding_jwt::KbVerificationOptions;
 use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
+use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS;
 use sd_jwt::sd_jwt::SdJwtVcClaims;
 use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt::sd_jwt::UnverifiedSdJwt;
 use sd_jwt::sd_jwt::UnverifiedSdJwtPresentation;
 use sd_jwt::sd_jwt::VerifiedSdJwt;
-use sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS;
-use sd_jwt::test::ACCEPTED_KB_ALGORITHMS;
 use sd_jwt::test::disclose_claims;
 use serde_json::Value;
 use serde_json::json;
@@ -272,7 +271,7 @@ async fn sd_jwt_without_disclosures_works() {
         .to_string()
         .parse::<UnverifiedSdJwt>()
         .unwrap()
-        .into_verified_against_trust_anchors(&trust_anchors, ACCEPTED_ISSUER_ALGORITHMS, &time)
+        .into_verified_against_trust_anchors(&trust_anchors, ALLOWED_ALGORITHMS.as_slice(), &time)
         .unwrap();
 
     assert!(verified_sd_jwt.disclosures().is_empty());
@@ -303,8 +302,8 @@ async fn sd_jwt_without_disclosures_works() {
         .unwrap()
         .into_verified_against_trust_anchors(
             &trust_anchors,
-            ACCEPTED_ISSUER_ALGORITHMS,
-            ACCEPTED_KB_ALGORITHMS,
+            ALLOWED_ALGORITHMS.as_slice(),
+            ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             &MockTimeGenerator::default(),
             &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_keypair))),
@@ -473,8 +472,8 @@ async fn test_presentation() -> Result<(), ClaimError> {
         .unwrap()
         .into_verified_against_trust_anchors(
             &ca.to_trust_anchors(),
-            ACCEPTED_ISSUER_ALGORITHMS,
-            ACCEPTED_KB_ALGORITHMS,
+            ALLOWED_ALGORITHMS.as_slice(),
+            ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             &MockTimeGenerator::default(),
             &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_keypair))),
@@ -556,8 +555,8 @@ fn test_wscd_presentation() {
     let verified_sd_jwt_presentation = unverified_sd_jwt_presentation
         .into_verified_against_trust_anchors(
             &ca.to_trust_anchors(),
-            ACCEPTED_ISSUER_ALGORITHMS,
-            ACCEPTED_KB_ALGORITHMS,
+            ALLOWED_ALGORITHMS.as_slice(),
+            ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             &MockTimeGenerator::default(),
             &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_key_pair))),

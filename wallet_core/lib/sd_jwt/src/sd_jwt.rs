@@ -814,7 +814,7 @@ where
     pub(crate) fn into_verified(self, pubkey: &impl AsPublicKeyRef) -> Result<VerifiedSdJwt<C, H>, DecoderError> {
         let issuer_signed = self
             .issuer_signed
-            .into_verified(pubkey, sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS)?)?;
+            .into_verified(pubkey, sd_jwt_validation(ALLOWED_ALGORITHMS.as_slice())?)?;
         let disclosures = Self::parse_and_verify_disclosures(&self.disclosures, issuer_signed.payload())?;
         Ok(VerifiedSdJwt {
             issuer_signed,
@@ -842,10 +842,10 @@ where
         // before parsing the disclosures
 
         use std::time::Duration;
-        let issuer_signed = self.sd_jwt.issuer_signed.into_verified(
-            issuer_pubkey,
-            sd_jwt_validation(crate::test::ACCEPTED_ISSUER_ALGORITHMS)?,
-        )?;
+        let issuer_signed = self
+            .sd_jwt
+            .issuer_signed
+            .into_verified(issuer_pubkey, sd_jwt_validation(ALLOWED_ALGORITHMS.as_slice())?)?;
 
         let kb_verification_options = KbVerificationOptions {
             expected_aud: kb_expected_aud,
@@ -855,7 +855,7 @@ where
         };
         let key_binding_jwt = self.key_binding_jwt.into_verified(
             issuer_signed.payload().cnf(),
-            crate::test::ACCEPTED_KB_ALGORITHMS,
+            ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             time,
         )?;

@@ -1549,8 +1549,8 @@ mod tests {
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::error::ClaimError;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
-    use sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS as SD_JWT_ACCEPTED_ISSUER_ALGORITHMS;
     use sd_jwt::test::conceal_and_sign;
     use sd_jwt_vc_metadata::TypeMetadata;
     use sd_jwt_vc_metadata::TypeMetadataDocuments;
@@ -3803,7 +3803,7 @@ mod tests {
                 .into_unverified()
                 .into_verified_against_trust_anchors(
                     trust_anchors,
-                    SD_JWT_ACCEPTED_ISSUER_ALGORITHMS,
+                    SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                     &MockTimeGenerator::default(),
                 )
                 .and_then(DecodedSdJwt::try_from)
@@ -4318,7 +4318,7 @@ mod tests {
                     key_identifiers_and_public_keys,
                     metadata,
                     issuer_trust_anchors,
-                    SD_JWT_ACCEPTED_ISSUER_ALGORITHMS,
+                    SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 )
                 .map(|_| ()),
             _ => panic!("illegal credential format and metadata combination"),

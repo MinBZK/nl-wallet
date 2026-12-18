@@ -746,10 +746,9 @@ mod test {
     use sd_jwt::claims::ClaimValue;
     use sd_jwt::key_binding_jwt::KbVerificationOptions;
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
-    use sd_jwt::test::ACCEPTED_ISSUER_ALGORITHMS as SD_JWT_ACCEPTED_ISSUER_ALGORITHMS;
-    use sd_jwt::test::ACCEPTED_KB_ALGORITHMS as SD_JWT_ACCEPTED_KB_ALGORITHMS;
     use sd_jwt::test::disclose_claims;
     use sd_jwt_vc_metadata::NormalizedTypeMetadata;
     use sd_jwt_vc_metadata::UncheckedTypeMetadata;
@@ -943,7 +942,7 @@ mod test {
         let verified_sd_jwt = unverified_sd_jwt
             .into_verified_against_trust_anchors(
                 &ca.to_trust_anchors(),
-                SD_JWT_ACCEPTED_ISSUER_ALGORITHMS,
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 &TimeGenerator,
             )
             .expect("the IssuerSigned sent in the preview should be valid");
@@ -993,7 +992,7 @@ mod test {
             .into_unverified()
             .into_verified_against_trust_anchors(
                 &ca.to_trust_anchors(),
-                SD_JWT_ACCEPTED_ISSUER_ALGORITHMS,
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 &TimeGenerator,
             )
             .expect("the signed SD-JWT should be valid");
@@ -1337,8 +1336,8 @@ mod test {
         presented_sd_jwt
             .into_verified_against_trust_anchors(
                 &ca.to_trust_anchors(),
-                SD_JWT_ACCEPTED_ISSUER_ALGORITHMS,
-                SD_JWT_ACCEPTED_KB_ALGORITHMS,
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &time_generator,
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_key_pair))),
