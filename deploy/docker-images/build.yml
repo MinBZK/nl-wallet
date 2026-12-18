@@ -4,20 +4,17 @@ variables:
     value: "nl-wallet-app-builder"
     description: "Prefix to use for Docker image name"
 
-# The default image to use for each job
-default:
+.build:
   image: "$HARBOR_REGISTRY/quay-proxy/buildah/stable:v1.46.1"
   tags:
     - linux
-
-.build:
   rules:
     - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
   before_script:
-    - mkdir -p ~/.docker
-    - echo $DOCKER_AUTH_CONFIG > ~/.docker/config.json
+    - echo $DOCKER_AUTH_CONFIG > $REGISTRY_AUTH_FILE
   script: sh "deploy/docker-images/build-ci.sh" "$CI_JOB_NAME"
   variables:
+    REGISTRY_AUTH_FILE: /tmp/auth.json
     STORAGE_DRIVER: vfs
     BUILDAH_FORMAT: docker
     BUILDAH_ISOLATION: chroot
@@ -53,3 +50,25 @@ ci-quality:
 # Build postgres.Dockerfile
 postgres:
   extends: .build
+
+# Sync
+sync:
+  extends: .build
+  image:
+    name: "$HARBOR_REGISTRY/quay-proxy/skopeo/stable:v1.25.1"
+    entrypoint: [""]
+  needs:
+    # Only listing end images
+    - [{job: ci-ansible, artifacts: false}]
+    - [{job: ci-android-emulator, artifacts: false}]
+    - [{job: ci-playwright, artifacts: false}]
+    - [{job: ci-quality, artifacts: false}]
+  script: |
+    for IMAGE_NAME in ci-base ci-ansible ci-rust ci-flutter ci-android ci-android-emulator ci-playwright ci-quality postgres; do
+      skopeo copy \
+        "docker://$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE_PREFIX-$IMAGE_NAME:$IMAGE_TAG" \
+        "docker://$HARBOR_BACKUP_REGISTRY/$HARBOR_PROJECT/$IMAGE_PREFIX-$IMAGE_NAME:$IMAGE_TAG"
+    done
+  allow_failure: true
+  variables:
+    GIT_STRATEGY: none

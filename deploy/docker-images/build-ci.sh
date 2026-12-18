@@ -31,16 +31,15 @@ if [[ -e $DOCKERFILE ]]; then
         --file "${DOCKERFILE}" \
         --tag "${IMAGE_NAME}:${IMAGE_TAG}" \
         "${CONTEXT}"
-    for HARBOR_REGISTRY in $HARBOR_REGISTRIES; do
-        FULL_IMAGE="${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_PREFIX}-${IMAGE_NAME}:${IMAGE_TAG}"
 
-        # Push to docker daemon of host to speed up next use
-        echo "Pushing for $HARBOR_REGISTRY to docker-daemon"
-        buildah push ${IMAGE_NAME}:${IMAGE_TAG} "docker-daemon:${FULL_IMAGE}"
+    FULL_IMAGE="${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_PREFIX}-${IMAGE_NAME}:${IMAGE_TAG}"
 
-        echo "Pushing for $HARBOR_REGISTRY to registry"
-        buildah push ${IMAGE_NAME}:${IMAGE_TAG} "docker://${FULL_IMAGE}"
-    done
+    # Push to docker daemon of host to speed up next use
+    echo "Pushing for $HARBOR_REGISTRY to docker-daemon"
+    buildah push ${IMAGE_NAME}:${IMAGE_TAG} "docker-daemon:${FULL_IMAGE}"
+
+    echo "Pushing for $HARBOR_REGISTRY to registry"
+    buildah push ${IMAGE_NAME}:${IMAGE_TAG} "docker://${FULL_IMAGE}"
 else
     echo "ERROR: ${IMAGE_NAME}.Dockerfile does not exist!"
     exit 1

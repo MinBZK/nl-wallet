@@ -53,11 +53,6 @@ tag-images-${DEPLOY_ENV}:
     chmod 0600 "${KUBECONFIG}"
     helm dependency build ${HELM_CHARTS_PATH}/${CHART_NAME}
 
-.docker-login:
-  script: |
-    mkdir -p ~/.docker
-    echo $DOCKER_AUTH_CONFIG > ~/.docker/config.json
-
 .replace-chart-app-version:
   script: |
     yq -i ".appVersion = \"${IMAGE_TAG}\"" ${HELM_CHARTS_PATH}/${CHART_NAME}/Chart.yaml
