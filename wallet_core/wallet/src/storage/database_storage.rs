@@ -64,7 +64,6 @@ use sea_orm::sea_query::Query;
 use sea_orm::sea_query::SimpleExpr;
 #[cfg(any(test, feature = "test"))]
 use sea_orm::sqlx::SqliteConnection;
-use tempfile::NamedTempFile;
 use token_status_list::verification::verifier::RevocationStatus;
 use tokio::fs;
 use tracing::warn;
@@ -83,6 +82,7 @@ use super::StorageResult;
 use super::StorageState;
 use super::StoredAttestation;
 use super::StoredAttestationMetadata;
+use super::TempFile;
 use super::WithKeyIdentifier;
 use super::attestation_copy::StoredAttestationCopy;
 use super::data::KeyedData;
@@ -228,6 +228,13 @@ impl<K> DatabaseStorage<K> {
                 self.storage_path.join(format!("{name}-{version}.{DATABASE_FILE_EXT}"))
             }
         }
+    }
+
+    fn temp_path_for_name(&self) -> TempFile {
+        let name = &self.database_name;
+        let ext = crypto::utils::random_string(8);
+        // TODO: PVW-6667 Use cache dir instead of storage dir
+        TempFile(self.storage_path.join(format!("{name}.{ext}")))
     }
 
     async fn execute_query<S>(&self, query: S) -> StorageResult<Option<QueryResult>>
@@ -572,22 +579,23 @@ where
 
         let (_, key) = self.key_for_name().await?;
 
+        let export_file = self.temp_path_for_name();
         let result = tokio::task::spawn_blocking(move || {
             let connection = rusqlite::Connection::open(database_path)?;
             connection.pragma_update(None, "key", String::from(key))?;
 
             let export_key = SqlCipherKey::new_random_with_salt();
-            let export_file = NamedTempFile::new()?;
+            let export_path = export_file.0.to_str().ok_or(StorageError::InvalidDatabaseFileName)?;
             connection.execute(
                 "ATTACH DATABASE ?1 AS export KEY ?2",
-                [export_file.path().display().to_string(), String::from(export_key)],
+                [export_path, &String::from(export_key)],
             )?;
             connection.query_row("SELECT sqlcipher_export('export')", [], |row| {
                 row.get::<_, Option<i32>>(0)
             })?;
             connection.execute("DETACH DATABASE export", [])?;
 
-            let data = std::fs::read(export_file.path())?;
+            let data = std::fs::read(&export_file)?;
             StorageResult::Ok(DatabaseExport::new(export_key, data))
         })
         .await?;
@@ -598,43 +606,45 @@ where
     }
 
     /// Prepare the database import by importing the provided database export into a temporary file.
-    /// The temporary file is then encrypted to the provided temporary `database_file`.
-    async fn prepare_import(&mut self, export: DatabaseExport, database_file: &NamedTempFile) -> StorageResult<()> {
+    async fn prepare_import(&mut self, export: DatabaseExport) -> StorageResult<TempFile> {
+        // Closing database to allow key_file_key to be used
         if let Some(open_database) = self.open_database.take() {
             open_database.database.close().await?;
         }
 
         let (_, key) = self.key_for_name().await?;
-        let database_path = database_file.path().display().to_string();
 
-        let _ = tokio::task::spawn_blocking(move || {
-            let import_file = NamedTempFile::new()?;
-            std::fs::write(import_file.path(), export.data)?;
+        let database_file = self.temp_path_for_name();
+        let import_file = self.temp_path_for_name();
+        let result = tokio::task::spawn_blocking(move || {
+            std::fs::write(&database_file, "")?;
+            std::fs::write(&import_file, export.data)?;
 
-            let connection = rusqlite::Connection::open(import_file.path())?;
+            let connection = rusqlite::Connection::open(&import_file.0)?;
             connection.pragma_update(None, "key", String::from(export.key).as_str())?;
 
+            let database_path = database_file.0.to_str().ok_or(StorageError::InvalidDatabaseFileName)?;
             connection.execute(
                 "ATTACH DATABASE ?1 AS encrypted KEY ?2",
-                [database_path, String::from(key)],
+                [database_path, &String::from(key)],
             )?;
             connection.query_row("SELECT sqlcipher_export('encrypted')", [], |row| {
                 row.get::<_, Option<i32>>(0)
             })?;
             connection.execute("DETACH DATABASE encrypted", [])?;
 
-            StorageResult::Ok(())
+            StorageResult::Ok(database_file)
         })
         .await?;
 
         self.open().await?;
 
-        Ok(())
+        result
     }
 
     /// Commit the prepared import by first retrieving all keyed data from the existing database, then switching over
     /// to the newly imported (encrypted) database, after which the keyed data is then updated in the imported database.
-    async fn commit_import(&mut self, database_file: NamedTempFile) -> StorageResult<()> {
+    async fn commit_import(&mut self, database_file: TempFile) -> StorageResult<()> {
         // Fetch all keyed data of the existing database before import
         let destination_keyed_data: Vec<(String, Json)> = keyed_data::Entity::find()
             .into_tuple()
@@ -649,7 +659,8 @@ where
             .await?;
 
         // Rename the imported database file to the name of the existing database
-        std::fs::rename(database_file.path(), self.database_path_for_name())?;
+        // A rename will be atomic, but it needs to be on the same filesystem
+        tokio::fs::rename(&database_file, self.database_path_for_name()).await?;
 
         // Update the keyed data in the imported database
         self.open().await?;
@@ -1690,11 +1701,9 @@ pub(crate) mod tests {
         let tempdir = tempfile::tempdir().unwrap();
         let mut storage = DatabaseStorage::open_file(tempdir.path().to_path_buf()).await;
 
-        let encrypted_file = NamedTempFile::new().unwrap();
-
         storage.insert_data(&initial_registration).await.unwrap();
-        storage.prepare_import(transfer, &encrypted_file).await.unwrap();
-        storage.commit_import(encrypted_file).await.unwrap();
+        let prepared_file = storage.prepare_import(transfer).await.unwrap();
+        storage.commit_import(prepared_file).await.unwrap();
         let imported_test_data: Option<TestData> = storage.fetch_data().await.unwrap();
         let imported_registration_data: Option<RegistrationData> = storage.fetch_data().await.unwrap();
 
