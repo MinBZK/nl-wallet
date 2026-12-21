@@ -345,14 +345,14 @@ pub struct AuthCodeIssued {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionCodeState {
     pub parameters: TransactionCodeParameters,
-    pub attempt_count: u8,
+    pub failed_attempt_count: u8,
 }
 
 impl TransactionCodeState {
     pub fn new(parameters: TransactionCodeParameters) -> Self {
         TransactionCodeState {
             parameters,
-            attempt_count: 0,
+            failed_attempt_count: 0,
         }
     }
 }
@@ -1104,10 +1104,10 @@ impl ProcessTokenRequestErrorSession {
             // reached. Note that this error can only occur when the grant is Pre-Authorized, but including it in the
             // match prevents having to write a panic.
             (TokenRequestError::TransactionCodeMismatch, Grant::PreAuthorizedCode(Some(tx_code_state)))
-                if tx_code_state.attempt_count < TRANSACTION_CODE_MAX_ATTEMPTS - 1 =>
+                if tx_code_state.failed_attempt_count < TRANSACTION_CODE_MAX_ATTEMPTS - 1 =>
             {
                 session.state.last_active = Utc::now();
-                tx_code_state.attempt_count += 1;
+                tx_code_state.failed_attempt_count += 1;
 
                 ProcessTokenRequestErrorSession::Retryable(session)
             }
@@ -2900,7 +2900,7 @@ mod tests {
                 }
                 ExpectedTokenRequestOutcome::RetryableError {
                     error: expected_error,
-                    tx_code_attempt_count: expected_attempt_count,
+                    tx_code_attempt_count: expected_failed_attempt_count,
                 } => {
                     let error = result.expect_err("processing Token Request should fail");
 
@@ -2913,7 +2913,7 @@ mod tests {
                         IssuanceData::AuthCodeIssued(auth_code_issued) if matches!(
                             &auth_code_issued.grant,
                             Grant::PreAuthorizedCode(Some(tx_code_state))
-                                if tx_code_state.attempt_count == expected_attempt_count
+                                if tx_code_state.failed_attempt_count == expected_failed_attempt_count
                         )
                     );
                     assert!(session.last_active > previous_last_active);
