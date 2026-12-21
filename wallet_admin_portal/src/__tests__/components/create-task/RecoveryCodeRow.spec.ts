@@ -5,12 +5,12 @@ import type { RecoveryCode, RecoveryCodeStatus } from '@/types/recovery-code.ts'
 
 enableAutoUnmount(afterEach)
 
-function mountRow(status: RecoveryCodeStatus, activeWalletCount = 2, inactiveWalletCount = 5) {
+function mountRow(status: RecoveryCodeStatus, revokableWalletCount = 2, revokedWalletCount = 5) {
   const recoveryCode: RecoveryCode = {
     code: '8172-2837-2911-23FH',
     status,
-    activeWalletCount,
-    inactiveWalletCount,
+    revokableWalletCount,
+    revokedWalletCount,
   }
   return mount(RecoveryCodeRow, {
     props: { recoveryCode, actionLabel: 'Kies deze gebruiker' },

@@ -7,14 +7,14 @@ export type RecoveryCodeStatus = 'allowed' | 'denied' | 'notKnown'
 /** The state of a recovery code as returned by the wallet_provider `/admin-portal/recovery-codes/check`. */
 export interface CheckRecoveryCodeResponse {
   status: RecoveryCodeStatus
-  activeWalletCount: number // Wallets that can still be revoked.
-  inactiveWalletCount: number // Wallets that have already been revoked.
+  revokableWalletCount: number // Wallets that can still be revoked.
+  revokedWalletCount: number // Wallets that have already been revoked.
 }
 
 /** A recovery code that identifies a user, together with the wallets registered with it. */
 export interface RecoveryCode {
   code: string
   status: RecoveryCodeStatus
-  activeWalletCount: number
-  inactiveWalletCount: number
+  revokableWalletCount: number
+  revokedWalletCount: number
 }

@@ -31,16 +31,16 @@ const emit = defineEmits<{
 const showWarning = computed(() => props.recoveryCode.status === 'notKnown')
 
 const lines = computed(() => {
-  const { status, activeWalletCount, inactiveWalletCount } = props.recoveryCode
+  const { status, revokableWalletCount, revokedWalletCount } = props.recoveryCode
   // A not known status is shown as the warning instead.
   if (status === 'notKnown') return []
   const statusLine = `Status: ${STATUS_LABELS[status]}`
   if (status === 'denied') return [statusLine]
   return [
     statusLine,
-    `Nog in te trekken wallets: ${activeWalletCount}`,
-    `Al ingetrokken wallets: ${inactiveWalletCount}`,
-    `Totaal aantal wallets: ${activeWalletCount + inactiveWalletCount}`,
+    `Nog in te trekken wallets: ${revokableWalletCount}`,
+    `Al ingetrokken wallets: ${revokedWalletCount}`,
+    `Totaal aantal wallets: ${revokableWalletCount + revokedWalletCount}`,
   ]
 })
 </script>

@@ -662,8 +662,8 @@ pub enum RecoveryCodeStatus {
 #[serde(rename_all = "camelCase")]
 pub struct CheckRecoveryCodeResponse {
     status: RecoveryCodeStatus,
-    active_wallet_count: usize,
-    inactive_wallet_count: usize,
+    revokable_wallet_count: usize,
+    revoked_wallet_count: usize,
 }
 
 impl CheckRecoveryCodeResponse {
@@ -671,12 +671,12 @@ impl CheckRecoveryCodeResponse {
         self.status
     }
 
-    pub fn active_wallet_count(&self) -> usize {
-        self.active_wallet_count
+    pub fn revokable_wallet_count(&self) -> usize {
+        self.revokable_wallet_count
     }
 
-    pub fn inactive_wallet_count(&self) -> usize {
-        self.inactive_wallet_count
+    pub fn revoked_wallet_count(&self) -> usize {
+        self.revoked_wallet_count
     }
 }
 
@@ -692,8 +692,8 @@ impl From<RecoveryCodeSummary> for CheckRecoveryCodeResponse {
 
         Self {
             status,
-            active_wallet_count: summary.revokable_wallets,
-            inactive_wallet_count: summary.revoked_wallets,
+            revokable_wallet_count: summary.revokable_wallets,
+            revoked_wallet_count: summary.revoked_wallets,
         }
     }
 }

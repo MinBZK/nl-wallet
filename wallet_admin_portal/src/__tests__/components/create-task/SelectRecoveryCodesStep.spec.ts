@@ -13,26 +13,26 @@ vi.mock('@/api/recoveryCodes.ts', () => ({
 const CODE: RecoveryCode = {
   code: '8172-2837-2911-23FH',
   status: 'allowed',
-  activeWalletCount: 2,
-  inactiveWalletCount: 5,
+  revokableWalletCount: 2,
+  revokedWalletCount: 5,
 }
 const OTHER_CODE: RecoveryCode = {
   code: '2918-0192-3021-83HS',
   status: 'allowed',
-  activeWalletCount: 1,
-  inactiveWalletCount: 3,
+  revokableWalletCount: 1,
+  revokedWalletCount: 3,
 }
 const UNKNOWN_CODE: RecoveryCode = {
   code: '8172-2837-2911-9182',
   status: 'notKnown',
-  activeWalletCount: 0,
-  inactiveWalletCount: 0,
+  revokableWalletCount: 0,
+  revokedWalletCount: 0,
 }
 const DENIED_CODE: RecoveryCode = {
   code: '8172-2837-2911-0000',
   status: 'denied',
-  activeWalletCount: 0,
-  inactiveWalletCount: 0,
+  revokableWalletCount: 0,
+  revokedWalletCount: 0,
 }
 
 enableAutoUnmount(afterEach)
@@ -45,8 +45,8 @@ beforeEach(() => {
 const BLOCKED_CODE: RecoveryCode = {
   code: '8172-2837-2911-0000',
   status: 'denied',
-  activeWalletCount: 0,
-  inactiveWalletCount: 2,
+  revokableWalletCount: 0,
+  revokedWalletCount: 2,
 }
 
 function mountStep(

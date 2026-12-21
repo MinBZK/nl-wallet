@@ -26,8 +26,8 @@ describe('recovery codes api', () => {
   it('posts the recovery code and returns its status with the wallet counts', async () => {
     const fetchMock = stubFetch(200, {
       status: 'allowed',
-      activeWalletCount: 2,
-      inactiveWalletCount: 5,
+      revokableWalletCount: 2,
+      revokedWalletCount: 5,
     })
 
     const recoveryCode = await checkRecoveryCode('code-1')
@@ -43,15 +43,15 @@ describe('recovery codes api', () => {
     expect(recoveryCode).toEqual({
       code: 'code-1',
       status: 'allowed',
-      activeWalletCount: 2,
-      inactiveWalletCount: 5,
+      revokableWalletCount: 2,
+      revokedWalletCount: 5,
     })
   })
 
   it.each(['allowed', 'denied', 'notKnown'] as const)(
     'uses the %s status from the response',
     async (status) => {
-      stubFetch(200, { status, activeWalletCount: 0, inactiveWalletCount: 0 })
+      stubFetch(200, { status, revokableWalletCount: 0, revokedWalletCount: 0 })
 
       expect(await checkRecoveryCode('code-1')).toMatchObject({ status })
     },
