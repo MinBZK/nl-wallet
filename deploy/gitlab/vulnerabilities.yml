@@ -34,6 +34,7 @@ dependency-check:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
     GRADLE_BUILDS: "wallet_app/android wallet_core/wallet/platform_support/android uiautomation"
   before_script:
+    - deploy/bin/clean-cache.sh 28 .gradle
     - mkdir -p dependency_check_data dependency_check_cli
     - for requirements in $(git ls-files '*requirements.txt'); do
         python3 -m pip install --quiet --no-deps --no-compile --target

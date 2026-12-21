@@ -13,18 +13,18 @@ import '../common/dialog/stop_to_reset_pin_dialog.dart';
 import '../common/page/generic_loading_page.dart';
 import '../common/page/terminal_page.dart';
 import '../common/sheet/error_details_sheet.dart';
-import '../common/widget/button/icon/back_icon_button.dart';
-import '../common/widget/button/icon/close_icon_button.dart';
+import '../common/widget/button/animated_visibility_back_button.dart';
+import '../common/widget/button/animated_visibility_close_button.dart';
 import '../common/widget/button/primary_button.dart';
 import '../common/widget/button/tertiary_button.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
 import '../common/widget/page_illustration.dart';
 import '../common/widget/text/title_text.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/utility/scroll_offset_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../error/error_page.dart';
 import '../forgot_pin/forgot_pin_screen.dart';
-import '../pin/bloc/pin_bloc.dart';
 import 'bloc/wallet_transfer_source_bloc.dart';
 import 'page/wallet_transfer_source_confirm_pin_page.dart';
 import 'page/wallet_transfer_source_transfer_success_page.dart';
@@ -42,46 +42,48 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
   @override
   Widget build(BuildContext context) {
     return ScrollOffsetProvider(
-      child: Scaffold(
-        appBar: WalletAppBar(
-          title: _buildTitle(context),
-          leading: _buildBackButton(context),
-          automaticallyImplyLeading: false,
-          actions: [
-            _buildCloseButton(context),
-          ],
-          progress: context.bloc.state.stepperProgress,
-        ),
-        body: BlocConsumer<WalletTransferSourceBloc, WalletTransferSourceState>(
-          listener: (context, state) {
-            context.read<ScrollOffset>().reset(); // Rest the scrollOffset used by fading title on page transitions
-            DialogHelper.dismissOpenDialogs(context); // Dismiss potentially open stop sheet on page transitions
-          },
-          builder: (context, state) {
-            final Widget page = switch (state) {
-              WalletTransferInitial() => _buildLoadingPage(context),
-              WalletTransferLoading() => _buildLoadingPage(context),
-              WalletTransferCancelling() => _buildCancellingPage(context),
-              WalletTransferIntroduction() => _buildIntroductionPage(context),
-              WalletTransferConfirmPin() => _buildConfirmPinPage(context),
-              WalletTransferTransferring() => _buildTransferringPage(context),
-              WalletTransferSuccess() => _buildSuccessPage(context),
-              WalletTransferStopped() => _buildWalletStopped(context, state),
-              WalletTransferError(:final error) => _buildErrorPage(context, error),
-              WalletTransferFailed() => _buildFailedPage(context, state),
-            };
-            return FakePagingAnimatedSwitcher(
-              animateBackwards: state.didGoBack,
-              child: PopScope(
-                key: ValueKey(state.runtimeType),
-                canPop: _canPop(context, state),
-                onPopInvokedWithResult: (didPop, result) {
-                  if (!didPop) _onPopInvoked(context, state);
-                },
-                child: page,
-              ),
-            );
-          },
+      child: PinValidationStatusProvider(
+        builder: (context) => Scaffold(
+          appBar: WalletAppBar(
+            title: _buildTitle(context),
+            leading: _buildBackButton(context),
+            automaticallyImplyLeading: false,
+            actions: [
+              _buildCloseButton(context),
+            ],
+            progress: context.bloc.state.stepperProgress,
+          ),
+          body: BlocConsumer<WalletTransferSourceBloc, WalletTransferSourceState>(
+            listener: (context, state) {
+              context.read<ScrollOffset>().reset(); // Rest the scrollOffset used by fading title on page transitions
+              DialogHelper.dismissOpenDialogs(context); // Dismiss potentially open stop sheet on page transitions
+            },
+            builder: (context, state) {
+              final Widget page = switch (state) {
+                WalletTransferInitial() => _buildLoadingPage(context),
+                WalletTransferLoading() => _buildLoadingPage(context),
+                WalletTransferCancelling() => _buildCancellingPage(context),
+                WalletTransferIntroduction() => _buildIntroductionPage(context),
+                WalletTransferConfirmPin() => _buildConfirmPinPage(context),
+                WalletTransferTransferring() => _buildTransferringPage(context),
+                WalletTransferSuccess() => _buildSuccessPage(context),
+                WalletTransferStopped() => _buildWalletStopped(context, state),
+                WalletTransferError(:final error) => _buildErrorPage(context, error),
+                WalletTransferFailed() => _buildFailedPage(context, state),
+              };
+              return FakePagingAnimatedSwitcher(
+                animateBackwards: state.didGoBack,
+                child: PopScope(
+                  key: ValueKey(state.runtimeType),
+                  canPop: _canPop(state),
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (!didPop) _onPopInvoked(context, state);
+                  },
+                  child: page,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -209,11 +211,19 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
   }
 
   Widget? _buildBackButton(BuildContext context) {
-    final canGoBack = context.watch<WalletTransferSourceBloc>().state.canGoBack;
-    if (!canGoBack) return null;
-    final isConfirmingPin = context.watch<PinBloc?>()?.state is PinValidateInProgress;
-    if (isConfirmingPin) return null;
-    return BackIconButton(onPressed: () => context.bloc.add(const WalletTransferBackPressedEvent()));
+    final state = context.watch<WalletTransferSourceBloc>().state;
+    if (!state.canGoBack) return null;
+    return AnimatedVisibilityBackButton(
+      key: ValueKey(state.runtimeType),
+      visible: !context.watch<PinValidationStatus>().isInProgress,
+      onPressed: () => _onBackPressed(context),
+    );
+  }
+
+  /// Navigate back within the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.bloc.add(const WalletTransferBackPressedEvent());
   }
 
   Widget _buildCloseButton(BuildContext context) {
@@ -223,7 +233,10 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
       case WalletTransferLoading():
       case WalletTransferIntroduction():
       case WalletTransferConfirmPin():
-        return CloseIconButton(onPressed: () => _showStopSheet(context));
+        return AnimatedVisibilityCloseButton(
+          visible: !context.watch<PinValidationStatus>().isInProgress,
+          onPressed: () => _showStopSheet(context),
+        );
       case WalletTransferTransferring():
       case WalletTransferCancelling():
       case WalletTransferSuccess():
@@ -235,6 +248,7 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
   }
 
   Future<void> _showStopSheet(BuildContext context, {WalletStopRequestReason reason = .generic}) async {
+    if (context.read<PinValidationStatus>().isInProgress) return;
     bool stopConfirmed = false;
     switch (reason) {
       case WalletStopRequestReason.generic:
@@ -264,23 +278,14 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
     );
   }
 
-  bool _canPop(BuildContext context, WalletTransferSourceState state) {
-    final isConfirmingPin = context.watch<PinBloc?>()?.state is PinValidateInProgress;
-    if (isConfirmingPin) return false;
-    switch (state) {
-      case WalletTransferInitial():
-      case WalletTransferStopped():
-      case WalletTransferError():
-      case WalletTransferFailed():
-        return true;
-      case WalletTransferIntroduction():
-      case WalletTransferLoading():
-      case WalletTransferCancelling():
-      case WalletTransferConfirmPin():
-      case WalletTransferTransferring():
-      case WalletTransferSuccess():
-        return false;
-    }
+  bool _canPop(WalletTransferSourceState state) {
+    return switch (state) {
+      WalletTransferInitial() => true,
+      WalletTransferStopped() => true,
+      WalletTransferError() => true,
+      WalletTransferFailed() => true,
+      _ => false,
+    };
   }
 
   void _onPopInvoked(BuildContext context, WalletTransferSourceState state) {
@@ -291,7 +296,7 @@ class _WalletTransferSourceScreenState extends State<WalletTransferSourceScreen>
       case WalletTransferTransferring():
         _showStopSheet(context);
       case WalletTransferConfirmPin():
-        context.bloc.add(const WalletTransferBackPressedEvent());
+        _onBackPressed(context);
       case WalletTransferSuccess():
         _navigateToSplashScreen(context);
       default:

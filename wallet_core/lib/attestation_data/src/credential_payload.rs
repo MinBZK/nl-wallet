@@ -4,10 +4,10 @@ use attestation_types::status_claim::StatusClaim;
 use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CborError;
 use cose::CoseError;
 use cose::CoseKey;
-use cose::TypedCose;
-use coset::CoseSign1;
+use cose::SignedCose;
 use crypto::keys::AsPublicKeyRef;
 use crypto::keys::EcdsaKey;
 use crypto::keys::PublicKey;
@@ -18,6 +18,7 @@ use jwt::error::JwkConversionError;
 use jwt::jwk::jwk_from_public_key;
 use mdoc::DeviceKeyInfo;
 use mdoc::DigestAlgorithm;
+use mdoc::IssuerAuth;
 use mdoc::IssuerNameSpaces;
 use mdoc::IssuerNameSpacesPreConditionError;
 use mdoc::IssuerSigned;
@@ -26,7 +27,6 @@ use mdoc::MobileSecurityObject;
 use mdoc::MobileSecurityObjectVersion;
 use mdoc::holder::Mdoc;
 use mdoc::utils::crypto::CryptoError;
-use mdoc::utils::serialization::CborError;
 use mdoc::utils::serialization::TaggedBytes;
 use p256::ecdsa::VerifyingKey;
 use sd_jwt::builder::SdJwtBuilder;
@@ -399,10 +399,13 @@ impl CredentialPayload {
         };
 
         let mso = TaggedBytes(mso);
-        let issuer_auth: TypedCose<CoseSign1, TaggedBytes<MobileSecurityObject>> =
-            TypedCose::sign_with_certificate(&mso, issuer_keypair)
-                .await
-                .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
+        // This parses the headers that were just written, while the mdoc is only serialized afterwards. An outgoing
+        // `IssuerSigned` that holds the `SignedCose` would not need this conversion.
+        let issuer_auth: IssuerAuth = SignedCose::sign_with_certificate(&mso, issuer_keypair)
+            .await
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?
+            .into_unverified()
+            .map_err(CredentialPayloadIntoSignedMdocError::SigningError)?;
         let TaggedBytes(mso) = mso;
 
         Ok((
@@ -721,7 +724,6 @@ mod test {
     use attestation_types::pid_constants::PID_MDOC_DOCTYPE;
     use chrono::TimeZone;
     use chrono::Utc;
-    use coset::iana;
     use crypto::keys::PublicKeyRef;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
@@ -735,6 +737,7 @@ mod test {
     use mdoc::MdocStatus;
     use mdoc::holder::Mdoc;
     use mdoc::utils::serialization::TaggedBytes;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
     use mdoc::verifier::ValidityRequirement;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
@@ -743,6 +746,7 @@ mod test {
     use sd_jwt::claims::ClaimValue;
     use sd_jwt::key_binding_jwt::KbVerificationOptions;
     use sd_jwt::key_binding_jwt::KeyBindingJwtBuilder;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
     use sd_jwt::test::disclose_claims;
@@ -836,13 +840,13 @@ mod test {
                 ValidityRequirement::Valid,
                 &TimeGenerator,
                 &ca.to_trust_anchors(),
-                &[iana::Algorithm::ES256],
+                MDOC_SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
             )
             .expect("the IssuerSigned sent in the preview should be valid");
 
         // The issuer certificate generated above should be included in the IssuerAuth
         assert_eq!(
-            &issuer_signed.issuer_auth.unprotected_x5chain().unwrap().into_first(),
+            issuer_signed.issuer_auth.unprotected_header().x5chain().first(),
             issuance_key.certificate()
         );
 
@@ -936,7 +940,11 @@ mod test {
 
         // The IssuerSigned should be valid
         let verified_sd_jwt = unverified_sd_jwt
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator)
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                &TimeGenerator,
+            )
             .expect("the IssuerSigned sent in the preview should be valid");
 
         // The issuer certificate generated above should be included in the IssuerAuth
@@ -982,7 +990,11 @@ mod test {
             .await
             .unwrap()
             .into_unverified()
-            .into_verified_against_trust_anchors(&ca.to_trust_anchors(), &TimeGenerator)
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                &TimeGenerator,
+            )
             .expect("the signed SD-JWT should be valid");
 
         let concealed_claims = verified_sd_jwt
@@ -1324,6 +1336,8 @@ mod test {
         presented_sd_jwt
             .into_verified_against_trust_anchors(
                 &ca.to_trust_anchors(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &time_generator,
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(issuer_key_pair))),

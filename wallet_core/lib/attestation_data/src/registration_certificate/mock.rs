@@ -1,6 +1,7 @@
 use attestation_types::credential_format::Format;
 use attestation_types::credential_kind::CredentialKind;
-use cose::wrprc_cwt::SignedWrprcCwt;
+use cose::cbor_serialize;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::BorrowingCertificate;
@@ -39,6 +40,10 @@ pub struct RegistrationCertificateFixture(pub Value);
 
 impl jwt::JwtTyp for RegistrationCertificateFixture {
     const TYP: &'static str = jwt::jades_b_b::JADES_B_B_JWT_TYP;
+}
+
+impl cose::CoseTyp for RegistrationCertificateFixture {
+    const TYP: &'static str = cose::wrprc::WRPRC_CWT_TYPE;
 }
 
 #[derive(Debug, Clone)]
@@ -271,12 +276,12 @@ impl MockRegistrationCertificateAuthority {
 
     pub fn sign_cwt(&self, payload: &RegistrationCertificateFixture) -> Vec<u8> {
         let signing_key_pair = self.ca.generate_issuer_mock().unwrap();
-        SignedWrprcCwt::sign_with_certificate(payload, &signing_key_pair, &TimeGenerator)
+        let signed = SignedWrprcCwt::sign_with_iat(payload, &signing_key_pair, &TimeGenerator)
             .now_or_never()
             .unwrap()
-            .unwrap()
-            .to_vec()
-            .unwrap()
+            .unwrap();
+
+        cbor_serialize(&signed).unwrap()
     }
 
     pub fn sign_status_list(&self, status_list: StatusList) -> StatusListJwt {

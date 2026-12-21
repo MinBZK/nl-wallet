@@ -1,4 +1,3 @@
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use chrono::DateTime;
@@ -10,13 +9,12 @@ use crypto::wscd::DisclosureWscd;
 use derive_more::Display;
 use derive_more::FromStr;
 use jwt::Algorithm;
-use jwt::JwtDecodingKey;
 use jwt::JwtTyp;
 use jwt::JwtValidation;
 use jwt::SignedJwt;
 use jwt::UnverifiedJwt;
-use jwt::ValidationWrapper;
 use jwt::VerifiedJwt;
+use jwt::confirmation::ConfirmationClaim;
 use jwt::nonce::Nonce;
 use serde::Deserialize;
 use serde::Serialize;
@@ -31,6 +29,7 @@ use crate::error::SigningError;
 use crate::hasher::Hasher;
 use crate::sd_jwt::SdJwtClaims;
 use crate::sd_jwt::VerifiedSdJwt;
+use crate::sd_jwt::first_not_allowed;
 
 // <https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-22.html#section-4.3-3.1.2.1>
 pub const KB_JWT_HEADER_TYP: &str = "kb+jwt";
@@ -67,6 +66,7 @@ impl UnverifiedKeyBindingJwt {
     /// Verifies the KB-JWT by checking the signature using the provided public key and validation options.
     ///
     /// Additionally;
+    /// - rejects an `alg` that is not in `accepted_algorithms`
     /// - enforces expected `aud`
     /// - verifies expected `nonce`
     /// - checks that `iat` is within the acceptance window (with leeway),
@@ -74,12 +74,13 @@ impl UnverifiedKeyBindingJwt {
     /// <https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-12.html#section-8.3-4.5.1>
     pub fn into_verified(
         self,
-        pubkey: &JwtDecodingKey,
+        cnf: &ConfirmationClaim,
+        accepted_algorithms: &[Algorithm],
         kb_verification_options: &KbVerificationOptions,
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<VerifiedKeyBindingJwt, KeyBindingError> {
-        let validation = kb_jwt_validation(kb_verification_options.expected_aud);
-        let verified = self.0.into_verified(pubkey, validation)?;
+        let validation = kb_jwt_validation(kb_verification_options.expected_aud, accepted_algorithms)?;
+        let verified = self.0.into_verified_with_cnf(cnf, validation)?;
 
         let payload = verified.payload();
         if payload.nonce != *kb_verification_options.expected_nonce {
@@ -106,19 +107,16 @@ impl UnverifiedKeyBindingJwt {
     }
 }
 
-fn kb_jwt_validation(expected_aud: &str) -> ValidationWrapper {
-    let mut validation = BASE_KB_JWT_VALIDATION.to_owned();
-    validation.require_aud(expected_aud);
-    validation
-        .try_into_validation()
-        .expect("should be a single algorithm family")
-}
+fn kb_jwt_validation(expected_aud: &str, accepted_algorithms: &[Algorithm]) -> Result<JwtValidation, KeyBindingError> {
+    if let Some(algorithm) = first_not_allowed(accepted_algorithms) {
+        return Err(KeyBindingError::AlgorithmNotAllowed(algorithm));
+    }
 
-static BASE_KB_JWT_VALIDATION: LazyLock<JwtValidation> = LazyLock::new(|| {
-    let mut validation = JwtValidation::default_with_algorithms([Algorithm::ES256]);
+    let mut validation = JwtValidation::default_with_algorithms(accepted_algorithms);
     validation.dont_validate_exp();
-    validation
-});
+    validation.require_aud(expected_aud);
+    Ok(validation)
+}
 
 /// Builder-style struct to ease the creation of a [`SignedKeyBindingJwt`].
 #[derive(Debug, Clone)]
@@ -224,7 +222,8 @@ mod test {
     use base64::prelude::*;
     use chrono::TimeZone;
     use chrono::Utc;
-    use crypto::keys::PublicKeyRef;
+    use crypto::keys::AsPublicKeyRef;
+    use crypto::keys::PublicKey;
     use crypto::mock_remote::DisclosureMockRemoteWscd;
     use crypto::mock_remote::MockRemoteEcdsaKey;
     use crypto::server_keys::generate::Ca;
@@ -234,6 +233,7 @@ mod test {
     use jwt::error::JwtVerifyError;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
+    use p384::pkcs8::EncodePrivateKey;
     use rstest::rstest;
     use serde_json::json;
     use utils::generator::mock::MockTimeGenerator;
@@ -255,18 +255,36 @@ mod test {
         .await
     }
 
+    fn example_kb_jwt_claims(iat: DateTime<Utc>) -> KeyBindingJwtClaims {
+        KeyBindingJwtClaims {
+            iat,
+            aud: String::from("aud"),
+            nonce: Nonce::from(String::from("abc123")),
+            sd_hash: String::from("sd_hash"),
+        }
+    }
+
     async fn example_kb_jwt_with_iat(signing_key: &SigningKey, iat: DateTime<Utc>) -> SignedJwt<KeyBindingJwtClaims> {
-        SignedJwt::sign(
-            &KeyBindingJwtClaims {
-                iat,
-                aud: String::from("aud"),
-                nonce: Nonce::from(String::from("abc123")),
-                sd_hash: String::from("sd_hash"),
+        SignedJwt::sign(&example_kb_jwt_claims(iat), signing_key).await.unwrap()
+    }
+
+    /// Verifies `kb_jwt` against the `aud` and `nonce` of [`example_kb_jwt_claims`].
+    fn verify_example_kb_jwt(
+        kb_jwt: &str,
+        public_key: &impl AsPublicKeyRef,
+        accepted_algorithms: &[Algorithm],
+    ) -> Result<VerifiedKeyBindingJwt, KeyBindingError> {
+        kb_jwt.parse::<UnverifiedKeyBindingJwt>().unwrap().into_verified(
+            &ConfirmationClaim::try_from_public_key(public_key).unwrap(),
+            accepted_algorithms,
+            &KbVerificationOptions {
+                expected_aud: "aud",
+                expected_nonce: &Nonce::from(String::from("abc123")),
+                iat_leeway: Duration::ZERO,
+                iat_acceptance_window: Duration::from_secs(3 * 24 * 60 * 60),
             },
-            signing_key,
+            &MockTimeGenerator::default(),
         )
-        .await
-        .unwrap()
     }
 
     fn header_and_payload_values_for_kb_jwt(
@@ -385,24 +403,63 @@ mod test {
     #[tokio::test]
     async fn test_parse_should_validate() {
         let signing_key = SigningKey::generate();
+        let kb_jwt = example_kb_jwt(&signing_key).await.to_string();
 
-        let kb_verification_options = KbVerificationOptions {
-            expected_aud: "aud",
-            expected_nonce: &Nonce::from("abc123".to_string()),
-            iat_leeway: Duration::ZERO,
-            iat_acceptance_window: Duration::from_secs(3 * 24 * 60 * 60),
+        verify_example_kb_jwt(
+            &kb_jwt,
+            signing_key.verifying_key(),
+            crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
+        )
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_parse_should_reject_algorithm_that_is_not_accepted() {
+        let signing_key = SigningKey::generate();
+        let kb_jwt = example_kb_jwt(&signing_key).await.to_string();
+
+        let error = verify_example_kb_jwt(&kb_jwt, signing_key.verifying_key(), &[Algorithm::ES384])
+            .expect_err("a KB-JWT signed with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            KeyBindingError::JwtVerify(JwtVerifyError::Validation(error))
+                if *error.kind() == jsonwebtoken::errors::ErrorKind::InvalidAlgorithm
+        );
+    }
+
+    #[tokio::test]
+    async fn test_parse_should_error_when_accepting_algorithm_that_is_not_allowed() {
+        let signing_key = SigningKey::generate();
+        let kb_jwt = example_kb_jwt(&signing_key).await.to_string();
+
+        let error = verify_example_kb_jwt(
+            &kb_jwt,
+            signing_key.verifying_key(),
+            &[Algorithm::ES256, Algorithm::EdDSA],
+        )
+        .expect_err("accepting an algorithm that is not allowed should be an error");
+
+        assert_matches!(error, KeyBindingError::AlgorithmNotAllowed(Algorithm::EdDSA));
+    }
+
+    #[test]
+    fn test_parse_should_accept_es384_when_accepted() {
+        let signing_key = p384::ecdsa::SigningKey::generate();
+        let encoding_key = jsonwebtoken::EncodingKey::from_ec_der(signing_key.to_pkcs8_der().unwrap().as_bytes());
+        let header = jwt::Header {
+            typ: Some(KB_JWT_HEADER_TYP.to_owned()),
+            ..jwt::Header::new(Algorithm::ES384)
         };
+        let claims = example_kb_jwt_claims(Utc::now() - Duration::from_secs(2 * 24 * 60 * 60));
+        let kb_jwt = jsonwebtoken::encode(&header, &claims, &encoding_key).unwrap();
 
-        let jwt_str = example_kb_jwt(&signing_key).await.to_string();
-        jwt_str
-            .parse::<UnverifiedKeyBindingJwt>()
-            .unwrap()
-            .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
-                &kb_verification_options,
-                &MockTimeGenerator::default(),
-            )
-            .unwrap();
+        verify_example_kb_jwt(
+            &kb_jwt,
+            &PublicKey::ESP384(*signing_key.verifying_key()),
+            &[Algorithm::ES384],
+        )
+        .expect("a KB-JWT signed with an accepted algorithm should be accepted");
     }
 
     #[rstest]
@@ -443,7 +500,8 @@ mod test {
         };
 
         let result = jwt_str.parse::<UnverifiedKeyBindingJwt>().unwrap().into_verified(
-            &PublicKeyRef::from(signing_key.verifying_key()).into(),
+            &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
+            crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             &now_generator,
         );
@@ -474,7 +532,8 @@ mod test {
             .parse::<UnverifiedKeyBindingJwt>()
             .unwrap()
             .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
+                &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
+                crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )
@@ -501,7 +560,8 @@ mod test {
             .parse::<UnverifiedKeyBindingJwt>()
             .unwrap()
             .into_verified(
-                &PublicKeyRef::from(signing_key.verifying_key()).into(),
+                &ConfirmationClaim::try_from_public_key(signing_key.verifying_key()).unwrap(),
+                crate::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
                 &kb_verification_options,
                 &MockTimeGenerator::default(),
             )

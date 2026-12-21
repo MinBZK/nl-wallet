@@ -68,6 +68,7 @@
 //! # use crypto::keys::PublicKeyRef;
 //! # use crypto::server_keys::generate::Ca;
 //! # use crypto::trust_anchor::TrustAnchors;
+//! # use jwt::Algorithm;
 //! # use jwt::confirmation::ConfirmationClaim;
 //! # use jwt::headers::HeaderWithX5c;
 //! # use jwt::nonce::Nonce;
@@ -130,6 +131,7 @@
 //! let trust_anchors = ca.to_trust_anchors();
 //! let verified = unverified.into_verified_against_trust_anchors(
 //!     &trust_anchors,
+//!     &[Algorithm::ES256, Algorithm::ES384],
 //!     &TimeGenerator::default()
 //! )?;
 //!
@@ -144,6 +146,8 @@
 //! // 6) Verifier verifies the presentation (SD-JWT via trust anchors + KB-JWT via cnf JWK) and decodes claims.
 //! let verified_presentation = signed_presentation.into_unverified().into_verified_against_trust_anchors(
 //!     &trust_anchors,
+//!     &[Algorithm::ES256, Algorithm::ES384],
+//!     &[Algorithm::ES256],
 //!     &KbVerificationOptions {
 //!         expected_aud: "https://verifier.example.com",
 //!         expected_nonce: &Nonce::from("nonce-123".to_string()),

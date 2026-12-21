@@ -8,8 +8,9 @@ use chrono::DateTime;
 use chrono::Duration;
 use chrono::TimeZone;
 use chrono::Utc;
-use cose::wrprc_cwt::SignedWrprcCwt;
-use cose::wrprc_cwt::WrprcCwtError;
+use cose::CoseError;
+use cose::cbor_serialize;
+use cose::wrprc::SignedWrprcCwt;
 use crypto::server_keys::generate::Ca;
 use crypto::x509::DistinguishedName;
 use jwt::SignedJwt;
@@ -59,11 +60,9 @@ async fn signed_registration_certificate(
             .unwrap()
             .to_string()
             .into_bytes(),
-        EnvelopeFormat::Cwt => SignedWrprcCwt::sign_with_certificate(payload, &signer, time)
-            .await
-            .unwrap()
-            .to_vec()
-            .unwrap(),
+        EnvelopeFormat::Cwt => {
+            cbor_serialize(&SignedWrprcCwt::sign_with_iat(payload, &signer, time).await.unwrap()).unwrap()
+        }
     }
 }
 
@@ -151,7 +150,7 @@ async fn verify_and_validate_registration_certificate(
             )),
             EnvelopeFormat::Cwt => assert!(matches!(
                 verified,
-                Err(RegistrationCertificateEnvelopeError::Cwt(WrprcCwtError::Expired))
+                Err(RegistrationCertificateEnvelopeError::Cwt(CoseError::Expired))
             )),
         }
         return;
@@ -165,7 +164,7 @@ async fn verify_and_validate_registration_certificate(
 
 #[rstest]
 #[tokio::test]
-async fn reject_null_registration_certificate_expiry(
+async fn null_registration_certificate_expiry_is_rejected_as_jwt_and_absent_as_cwt(
     #[values(EnvelopeFormat::Jwt, EnvelopeFormat::Cwt)] format: EnvelopeFormat,
 ) {
     let ca = Ca::generate_wrpac_mock_ca().unwrap();
@@ -179,7 +178,6 @@ async fn reject_null_registration_certificate_expiry(
 
     assert!(matches!(
         (format, result),
-        (EnvelopeFormat::Jwt, Err(RegistrationCertificateEnvelopeError::Jwt(_)))
-            | (EnvelopeFormat::Cwt, Err(RegistrationCertificateEnvelopeError::Cwt(_)))
+        (EnvelopeFormat::Jwt, Err(RegistrationCertificateEnvelopeError::Jwt(_))) | (EnvelopeFormat::Cwt, Ok(_))
     ));
 }

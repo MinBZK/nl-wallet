@@ -20,7 +20,7 @@ pub use payload::MultiLanguageStringSet;
 pub use payload::ParsedRegistrationCertificate;
 pub use payload::Subject;
 pub use payload::SupervisoryAuthority;
-pub use payload::UncheckedRegistrationCertificate;
+pub(crate) use payload::UncheckedRegistrationCertificate;
 pub use status::RegistrationCertificateStatusValidationError;
 pub use status::StatusValidatedRegistrationCertificate;
 pub use validation::BoundRegistrationCertificate;

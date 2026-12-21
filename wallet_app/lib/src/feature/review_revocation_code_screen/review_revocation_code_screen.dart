@@ -6,6 +6,7 @@ import '../../domain/usecase/revocation/get_revocation_code_usecase.dart';
 import '../../util/extension/build_context_extension.dart';
 import '../../wallet_assets.dart';
 import '../common/page/terminal_page.dart';
+import '../common/widget/button/animated_visibility_back_button.dart';
 import '../common/widget/button/icon/back_icon_button.dart';
 import '../common/widget/button/icon/close_icon_button.dart';
 import '../common/widget/button/primary_button.dart';
@@ -15,6 +16,7 @@ import '../common/widget/page_illustration.dart';
 import '../common/widget/pin_header.dart';
 import '../common/widget/text/body_text.dart';
 import '../common/widget/text/title_text.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/utility/scroll_offset_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../pin/bloc/pin_bloc.dart';
@@ -28,34 +30,39 @@ class ReviewRevocationCodeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ScrollOffsetProvider(
-      child: Scaffold(
-        appBar: WalletAppBar(
-          automaticallyImplyLeading: false,
-          leading: _buildBackButton(context),
-          actions: [
-            _buildCloseButton(context),
-          ],
-          title: TitleText(context.l10n.reviewRevocationCodeScreenTitle),
-          progress: _resolveProgress(context),
-        ),
-        body: SafeArea(
-          child: BlocBuilder<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
-            builder: (context, state) {
-              Widget content;
-              switch (state) {
-                case ReviewRevocationCodeInitial():
-                  content = _buildInitial(context);
-                case ReviewRevocationCodeProvidePin():
-                  content = _buildPin(context);
-                case ReviewRevocationCodeSuccess():
-                  content = _buildSuccess(context, state.revocationCode);
-              }
-              final animateBackwards = state is ReviewRevocationCodeInitial;
-              return FakePagingAnimatedSwitcher(
-                animateBackwards: animateBackwards,
-                child: content,
-              );
-            },
+      child: PinValidationStatusProvider(
+        builder: (context) => PopScope(
+          canPop: !context.watch<PinValidationStatus>().isInProgress,
+          child: Scaffold(
+            appBar: WalletAppBar(
+              automaticallyImplyLeading: false,
+              leading: _buildBackButton(context),
+              actions: [
+                _buildCloseButton(context),
+              ],
+              title: TitleText(context.l10n.reviewRevocationCodeScreenTitle),
+              progress: _resolveProgress(context),
+            ),
+            body: SafeArea(
+              child: BlocBuilder<ReviewRevocationCodeBloc, ReviewRevocationCodeState>(
+                builder: (context, state) {
+                  Widget content;
+                  switch (state) {
+                    case ReviewRevocationCodeInitial():
+                      content = _buildInitial(context);
+                    case ReviewRevocationCodeProvidePin():
+                      content = _buildPin(context);
+                    case ReviewRevocationCodeSuccess():
+                      content = _buildSuccess(context, state.revocationCode);
+                  }
+                  final animateBackwards = state is ReviewRevocationCodeInitial;
+                  return FakePagingAnimatedSwitcher(
+                    animateBackwards: animateBackwards,
+                    child: content,
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -125,14 +132,21 @@ class ReviewRevocationCodeScreen extends StatelessWidget {
           case ReviewRevocationCodeInitial():
             return const BackIconButton();
           case ReviewRevocationCodeProvidePin():
-            return BackIconButton(
-              onPressed: () => context.read<ReviewRevocationCodeBloc>().add(const ReviewRevocationCodeRestartFlow()),
+            return AnimatedVisibilityBackButton(
+              visible: !context.watch<PinValidationStatus>().isInProgress,
+              onPressed: () => _onBackPressed(context),
             );
           case ReviewRevocationCodeSuccess():
             return const SizedBox.shrink();
         }
       },
     );
+  }
+
+  /// Navigate back to the start of the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.read<ReviewRevocationCodeBloc>().add(const ReviewRevocationCodeRestartFlow());
   }
 
   Widget _buildCloseButton(BuildContext context) {

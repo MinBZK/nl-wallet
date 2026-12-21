@@ -16,12 +16,11 @@ use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
 use cose::CborIntMap;
-use cose::TypedCose;
+use cose::UnverifiedCose;
 use coset::CoseSign1;
 use coset::TaggedCborSerializable;
 use crypto::keys::EcdsaKey;
 use crypto::keys::PublicKey;
-use crypto::keys::PublicKeyRef;
 use crypto::server_keys::KeyPair;
 use crypto::server_keys::generate::Ca;
 use crypto::utils::random_string;
@@ -30,8 +29,7 @@ use db_test::DbSetup;
 use db_test::connection_from_url;
 use futures::future::try_join_all;
 use itertools::Itertools;
-use jwt::ESP256_ONLY_VALIDATION;
-use jwt::JwtDecodingKey;
+use jwt::DEFAULT_VALIDATION;
 use p256::ecdsa::SigningKey;
 use rstest::rstest;
 use sea_orm::ColumnTrait;
@@ -64,6 +62,7 @@ use token_status_list::status_list_token::StatusListTokenClaims;
 use tokio::task::AbortHandle;
 use tokio::time::error::Elapsed;
 use utils::date_time_seconds::DateTimeSeconds;
+use utils::generator::TimeGenerator;
 use utils::num::NonZeroU31;
 use utils::num::U31;
 use uuid::Uuid;
@@ -196,11 +195,12 @@ async fn assert_status_list_items(
     items
 }
 
-async fn assert_empty_published_list(config: &StatusListConfig<SigningKey>, list: &status_list::Model) {
-    assert_published_list(config, list, vec![]).await
+async fn assert_empty_published_list(ca: &Ca, config: &StatusListConfig<SigningKey>, list: &status_list::Model) {
+    assert_published_list(ca, config, list, vec![]).await
 }
 
 async fn assert_published_list(
+    ca: &Ca,
     config: &StatusListConfig<SigningKey>,
     list: &status_list::Model,
     revoked: impl IntoIterator<Item = usize>,
@@ -216,9 +216,11 @@ async fn assert_published_list(
         .unwrap();
     let (header, jwt_claims) = status_list_jwt
         .as_ref()
-        .parse_and_verify(
-            JwtDecodingKey::from(PublicKeyRef::from(&verifying_key)),
-            &*ESP256_ONLY_VALIDATION,
+        .parse_and_verify_against_trust_anchors(
+            &ca.to_trust_anchors(),
+            &TimeGenerator,
+            None,
+            DEFAULT_VALIDATION.to_owned(),
         )
         .unwrap();
     assert_eq!(header.inner().typ, TOKEN_STATUS_LIST_JWT_TYP);
@@ -226,9 +228,10 @@ async fn assert_published_list(
 
     // `from_tagged_slice` requires the `COSE_Sign1_Tagged` (CBOR tag 18) form
     let cwt_path = config.publish_dir.cwt_path(&external_id);
-    let status_list_cwt = TypedCose::<CoseSign1, CborIntMap<StatusListCwtClaims>>::from(
+    let status_list_cwt = UnverifiedCose::<CoseSign1, CborIntMap<StatusListCwtClaims>>::try_new(
         CoseSign1::from_tagged_slice(&tokio::fs::read(cwt_path).await.unwrap()).unwrap(),
-    );
+    )
+    .unwrap();
     let CborIntMap(cwt_claims) = status_list_cwt
         .verify_and_parse(&PublicKey::from(verifying_key))
         .unwrap();
@@ -371,7 +374,7 @@ async fn test_service_initializes_and_republishes_status_lists() {
     let db_lists = fetch_status_list(&connection, attestation_group.id).await;
     assert_eq!(db_lists.len(), 1);
     assert_status_list_items(&connection, &db_lists[0], 10, 10, 10, false).await;
-    assert_empty_published_list(&config, &db_lists[0]).await;
+    assert_empty_published_list(&ca, &config, &db_lists[0]).await;
 
     // Clean published files and start refresh job
     let path = publish_dir.path().join(format!("{}.jwt", db_lists[0].external_id));
@@ -381,7 +384,7 @@ async fn test_service_initializes_and_republishes_status_lists() {
     // Check if status lists are correctly republished
     let db_lists = fetch_status_list(&connection, attestation_group.id).await;
     assert_eq!(db_lists.len(), 1);
-    assert_empty_published_list(&config, &db_lists[0]).await;
+    assert_empty_published_list(&ca, &config, &db_lists[0]).await;
 
     // Check republish
     service.republish_all(true).await.unwrap();
@@ -570,7 +573,7 @@ async fn test_service_create_status_claims_creates_in_flight_if_needed() {
     let db_lists = fetch_status_list(&connection, type_id).await;
     assert_eq!(db_lists.len(), 2);
     assert_status_list_items(&connection, &db_lists[0], 0, 8, 8, true).await;
-    assert_empty_published_list(&config, &db_lists[0]).await;
+    assert_empty_published_list(&ca, &config, &db_lists[0]).await;
     let db_new_list_items = assert_status_list_items(&connection, &db_lists[1], 7, 8, 16, false).await;
 
     // Check if claims matches config and database
@@ -693,6 +696,7 @@ async fn test_service_revoke_attestation_batches_multiple_lists() {
         })
         .collect::<Vec<_>>();
     assert_published_list(
+        &ca,
         &config,
         &db_lists[0],
         claims.iter().filter_map(|claim| match claim {
@@ -702,6 +706,7 @@ async fn test_service_revoke_attestation_batches_multiple_lists() {
     )
     .await;
     assert_published_list(
+        &ca,
         &config,
         &db_lists[1],
         claims.into_iter().filter_map(|claim| match claim {
@@ -751,6 +756,7 @@ async fn test_service_revoke_attestation_batches_concurrently() {
     assert_eq!(db_lists.len(), 1);
 
     assert_published_list(
+        &ca,
         &config,
         &db_lists[0],
         claims_per_batch.into_iter().flat_map(|claims| {
@@ -794,7 +800,7 @@ async fn test_service_refresh_status_list_if_expired(#[case] expiry: Option<Date
     republish_list_with_expiry(&path, &config.key_pair, expiry).await;
 
     wait_for_refresh(path, || service.start_refresh_job()).await.unwrap();
-    assert_published_list(&config, &db_lists[0], []).await;
+    assert_published_list(&ca, &config, &db_lists[0], []).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -818,7 +824,7 @@ async fn test_service_refresh_status_list_if_cwt_missing() {
     tokio::fs::write(path.with_extension("lock"), []).await.unwrap();
 
     wait_for_refresh(path, || service.start_refresh_job()).await.unwrap();
-    assert_published_list(&config, &db_lists[0], []).await;
+    assert_published_list(&ca, &config, &db_lists[0], []).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -852,7 +858,7 @@ async fn test_service_republish_status_list_with_revoke_all_set() {
     service.revoke_attestation_batches(vec![batch_id]).await.unwrap();
 
     // Check if published list only contains invalid statuses
-    assert_published_list(&config, &db_lists[0], 0..8).await;
+    assert_published_list(&ca, &config, &db_lists[0], 0..8).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -884,7 +890,7 @@ async fn test_service_new_status_list_with_revoke_all_set() {
     assert_status_list_items(&connection, &db_lists[1], 2, 2, 4, false).await;
 
     // Check if published list only contains invalid statuses
-    assert_published_list(&config, &db_lists[1], 0..8).await;
+    assert_published_list(&ca, &config, &db_lists[1], 0..8).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -926,14 +932,14 @@ async fn test_service_revoke_all() {
     service.republish_all(false).await.unwrap();
 
     // Check if published lists only contains invalid statuses
-    assert_published_list(&config, &db_lists[0], 0..8).await;
-    assert_published_list(&config, &db_lists[1], 0..16).await;
+    assert_published_list(&ca, &config, &db_lists[0], 0..8).await;
+    assert_published_list(&ca, &config, &db_lists[1], 0..16).await;
 
     // Switching flag should not republish (if reset is false)
     revoke_all.0.store(false, Ordering::Relaxed);
     service.republish_all(false).await.unwrap();
 
     // Check if published lists only contains invalid statuses
-    assert_published_list(&config, &db_lists[0], 0..8).await;
-    assert_published_list(&config, &db_lists[1], 0..16).await;
+    assert_published_list(&ca, &config, &db_lists[0], 0..8).await;
+    assert_published_list(&ca, &config, &db_lists[1], 0..16).await;
 }

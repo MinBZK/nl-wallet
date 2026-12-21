@@ -10,6 +10,7 @@ use jsonwebtoken::jwk::EllipticCurve;
 use rsa::signature;
 
 use crate::InvalidNumberOfAlgorithmFamiliesError;
+use crate::UnsupportedPublicKeyError;
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
 pub enum JwtParseError {
@@ -107,6 +108,10 @@ pub enum JwtVerifyError {
     #[error("error retrieving key by kid: {0}")]
     #[category(critical)]
     PublicKeyByKid(#[source] Box<dyn std::error::Error + Send + Sync + 'static>),
+
+    #[error("cannot verify JWT with public key: {0}")]
+    #[category(critical)]
+    UnsupportedPublicKey(#[source] UnsupportedPublicKeyError),
 }
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
@@ -142,6 +147,10 @@ pub enum JwkConversionError {
     #[error("unsupported JWK EC curve: {0:?}")]
     #[category(critical)]
     UnsupportedJwkEcCurve(EllipticCurve),
+
+    #[error("public key type cannot be converted to a JWK")]
+    #[category(critical)]
+    UnsupportedPublicKey,
 
     #[error("unsupported JWK algorithm: {0:?}")]
     #[category(critical)]

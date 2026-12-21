@@ -17,7 +17,6 @@ use crypto::trust_anchor::TrustAnchors;
 use crypto::x509::CertificateExtendedKeyUsage;
 use derive_more::Constructor;
 use jwt::DEFAULT_VALIDATION;
-use jwt::JwtDecodingKey;
 use jwt::JwtTyp;
 use jwt::JwtValidation;
 use jwt::UnverifiedJwt;
@@ -73,9 +72,6 @@ pub type WiaPop = UnverifiedJwt<WiaPopClaims>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WiaVerificationError {
-    #[error("JWK conversion error: {0}")]
-    JwkConversion(#[from] JwkConversionError),
-
     #[error("JWT verify error: {0}")]
     JwtVerify(#[from] JwtX5cVerifyError),
 
@@ -214,21 +210,15 @@ impl WiaDisclosure {
             ));
         }
 
-        let wia_pubkey = verified_wia_claims
-            .cnf
-            .try_to_public_key()
-            .map_err(WiaVerificationError::JwkConversion)?;
-
         tracing::debug!("WIA status claim: {:?}", verified_wia_claims.client_status.status);
 
         let mut validation = DEFAULT_VALIDATION.to_owned();
         validation.require_aud(expected_aud);
         validation.require_iss(accepted_wallet_client_ids);
 
-        let validation = validation.into_validation(&wia_pubkey);
         let (_, wia_disclosure_claims) = self
             .1
-            .parse_and_verify(JwtDecodingKey::from(&wia_pubkey), &validation)
+            .parse_and_verify_with_cnf(&verified_wia_claims.cnf, validation)
             .map_err(JwtX5cVerifyError::JwtVerify)
             .map_err(WiaVerificationError::JwtVerify)?;
 

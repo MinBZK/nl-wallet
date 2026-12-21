@@ -23,13 +23,14 @@ import '../../common/mixin/lock_state_mixin.dart';
 import '../../common/page/generic_loading_page.dart';
 import '../../common/page/terminal_page.dart';
 import '../../common/sheet/confirm_action_sheet.dart';
-import '../../common/widget/button/icon/back_icon_button.dart';
+import '../../common/widget/button/animated_visibility_back_button.dart';
 import '../../common/widget/button/primary_button.dart';
 import '../../common/widget/button/tertiary_button.dart';
 import '../../common/widget/fake_paging_animated_switcher.dart';
 import '../../common/widget/page_illustration.dart';
 import '../../common/widget/svg_or_image.dart';
 import '../../common/widget/text/title_text.dart';
+import '../../common/widget/utility/pin_validation_status_provider.dart';
 import '../../common/widget/utility/scroll_offset_provider.dart';
 import '../../common/widget/wallet_app_bar.dart';
 import '../../dashboard/dashboard_screen.dart';
@@ -55,22 +56,24 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
   Widget build(BuildContext context) {
     return ScrollOffsetProvider(
       debugLabel: runtimeType.toString(),
-      child: Scaffold(
-        appBar: _buildAppBar(context),
-        restorationId: 'wallet_personalize_scaffold',
-        body: PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (context.bloc.state.canGoBack) {
-              context.bloc.add(WalletPersonalizeBackPressed());
-            } else if (context.bloc.state is WalletPersonalizeDigidVerified) {
-              _stopPersonalization(context);
-            } else {
-              _showExitSheet(context);
-            }
-          },
-          child: _buildPage(),
+      child: PinValidationStatusProvider(
+        builder: (context) => Scaffold(
+          appBar: _buildAppBar(context),
+          restorationId: 'wallet_personalize_scaffold',
+          body: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) return;
+              if (context.bloc.state.canGoBack) {
+                _onBackPressed(context);
+              } else if (context.bloc.state is WalletPersonalizeDigidVerified) {
+                _stopPersonalization(context);
+              } else {
+                _showExitSheet(context);
+              }
+            },
+            child: _buildPage(),
+          ),
         ),
       ),
     );
@@ -79,12 +82,17 @@ class _WalletPersonalizeScreenState extends State<WalletPersonalizeScreen> with 
   Widget? _buildBackButton(BuildContext context) {
     final state = context.watch<WalletPersonalizeBloc>().state;
     if (!state.canGoBack) return null;
-    return state.canGoBack
-        ? BackIconButton(
-            key: ValueKey(state.runtimeType),
-            onPressed: () => context.bloc.add(WalletPersonalizeBackPressed()),
-          )
-        : const SizedBox.shrink();
+    return AnimatedVisibilityBackButton(
+      key: ValueKey(state.runtimeType),
+      visible: !context.watch<PinValidationStatus>().isInProgress,
+      onPressed: () => _onBackPressed(context),
+    );
+  }
+
+  /// Navigate back within the flow.
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    context.bloc.add(WalletPersonalizeBackPressed());
   }
 
   Widget _buildPage() {

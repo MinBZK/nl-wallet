@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:mocktail/mocktail.dart' as mocktail;
 import 'package:wallet/src/data/repository/issuance/issuance_repository.dart';
 import 'package:wallet/src/data/repository/wallet/wallet_repository.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
+import 'package:wallet/src/domain/model/card/wallet_card.dart';
 import 'package:wallet/src/domain/model/flow_progress.dart';
 import 'package:wallet/src/domain/model/organization.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
@@ -30,6 +33,7 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 import '../../mocks/wallet_mocks.mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 
 class MockIssuanceBloc extends MockBloc<IssuanceEvent, IssuanceState> implements IssuanceBloc {
@@ -744,6 +748,50 @@ void main() {
       final organizationName = WalletMockData.organization.displayName;
 
       expect(find.text(l10n.issuanceStopSheetDescription(organizationName), findRichText: true), findsOneWidget);
+    });
+  });
+
+  group('pin validation', () {
+    testWidgets('should prevent navigating back while the attributes are being disclosed', (tester) async {
+      final repository = MockIssuanceRepository();
+      final completer = Completer<List<WalletCard>>();
+      when(repository.discloseForIssuance(any, any)).thenAnswer((_) => completer.future);
+      final bloc = MockIssuanceBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
+          bloc,
+          const IssuanceProvidePinForDisclosure(selectedIndices: [0]),
+        ),
+        providers: [RepositoryProvider<IssuanceRepository>.value(value: repository)],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const IssuanceBackPressed(),
+        completeValidation: () async => completer.complete([]),
+      );
+    });
+
+    testWidgets('should prevent navigating back while the cards are being retrieved', (tester) async {
+      final useCase = MockIssueCardsForReviewUseCase();
+      final completer = Completer<Result<List<WalletCard>>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockIssuanceBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const IssuanceScreen().withState<IssuanceBloc, IssuanceState>(
+          bloc,
+          IssuanceProvidePinToRetrieveCards(organization: WalletMockData.organization),
+        ),
+        providers: [RepositoryProvider<IssueCardsForReviewUseCase>.value(value: useCase)],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const IssuanceBackPressed(),
+        completeValidation: () async => completer.complete(const Result.success([])),
+      );
     });
   });
 }

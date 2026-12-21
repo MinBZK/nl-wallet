@@ -282,6 +282,14 @@
     "cardValueMapKeyPostalCode": "Postcode",
     "cardValueMapKeyVehicleCategoryCode": "Voertuigcategorie",
     "cardValueNull": "Niet opgegeven",
+    "cardValueSexDiverse": "Divers",
+    "cardValueSexFemale": "Vrouw",
+    "cardValueSexInter": "Intersekse",
+    "cardValueSexMale": "Man",
+    "cardValueSexNotApplicable": "Niet van toepassing",
+    "cardValueSexNotKnown": "Onbekend",
+    "cardValueSexOpen": "Nog niet bepaald",
+    "cardValueSexOther": "Anders",
     "cardValueTrue": "Ja",
     "cardValueUnsupported": "Kan niet worden getoond",
     "changeLanguageScreenTitle": "Kies een taal",
@@ -890,6 +898,15 @@
         }
     },
     "issuanceReviewCardsPageShowDetailsCta": "Bekijk details",
+    "issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": "Bekijk details van {card}",
+    "@issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": {
+        "placeholders": {
+            "card": {
+                "example": "Card Title",
+                "type": "String"
+            }
+        }
+    },
     "issuanceReviewCardsPageSubtitle": "{cards, plural, one {Kaart uitgegeven door {organization}.} other {Kaarten uitgegeven door {organization}.}}",
     "@issuanceReviewCardsPageSubtitle": {
         "placeholders": {

@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:wallet/l10n/generated/app_localizations.dart';
 import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/util/formatter/attribute_value_formatter.dart';
+
+import '../../test_util/test_utils.dart';
 
 const _kLocale = Locale('nl');
 
@@ -100,6 +103,58 @@ void main() {
       final l10n = AttributeValueFormatter.formatWithLocale(_kLocale, const ArrayValue([]));
 
       expect(AttributeValueFormatter.formatWithLocale(_kLocale, nested, inline: true), l10n);
+    });
+  });
+
+  group('formatAttribute', () {
+    late AppLocalizations l10n;
+
+    setUp(() async => l10n = await TestUtils.dutchLocalizations);
+
+    DataAttribute attribute(String key, AttributeValue value) =>
+        DataAttribute.untranslated(key: key, label: '', value: value);
+
+    test('should translate the ISO/IEC 5218 code when the claim is the PID sd-jwt sex claim', () {
+      final sex = attribute('sex', const NumberValue(2));
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, sex), l10n.cardValueSexFemale);
+    });
+
+    test('should translate the ISO/IEC 5218 code when the claim is an mdoc sex element', () {
+      final sex = attribute('eu.europa.ec.eudi.pid.1__sex', const NumberValue(1));
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, sex), l10n.cardValueSexMale);
+    });
+
+    test('should translate not known and not applicable when the code is 0 or 9', () {
+      final notKnown = attribute('sex', const NumberValue(0));
+      final notApplicable = attribute('sex', const NumberValue(9));
+
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, notKnown), l10n.cardValueSexNotKnown);
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, notApplicable), l10n.cardValueSexNotApplicable);
+    });
+
+    test('should translate the PID Rulebook additions when the code is 3 to 6', () {
+      final other = attribute('sex', const NumberValue(3));
+      final inter = attribute('sex', const NumberValue(4));
+      final diverse = attribute('sex', const NumberValue(5));
+      final open = attribute('sex', const NumberValue(6));
+
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, other), l10n.cardValueSexOther);
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, inter), l10n.cardValueSexInter);
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, diverse), l10n.cardValueSexDiverse);
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, open), l10n.cardValueSexOpen);
+    });
+
+    test('should show the number when the code is neither ISO/IEC 5218 nor a PID Rulebook addition', () {
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, attribute('sex', const NumberValue(7))), '7');
+    });
+
+    test('should show the value as is when the sex claim is not a number', () {
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, attribute('sex', const StringValue('V'))), 'V');
+    });
+
+    test('should show the number when the claim is not a sex claim', () {
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, attribute('sexton', const NumberValue(2))), '2');
+      expect(AttributeValueFormatter.formatAttribute(_kLocale, attribute('grade', const NumberValue(2))), '2');
     });
   });
 }

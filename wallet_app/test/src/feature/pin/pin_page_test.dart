@@ -1,7 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
+import 'package:wallet/src/feature/common/widget/button/list_button.dart';
 import 'package:wallet/src/feature/common/widget/pin_header.dart';
 import 'package:wallet/src/feature/pin/bloc/pin_bloc.dart';
 import 'package:wallet/src/feature/pin/pin_page.dart';
@@ -221,6 +223,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(WalletRoutes.pinTimeoutRoute), findsOneWidget);
+    });
+
+    group('forgot pin button', () {
+      Future<bool> pumpAndPressForgotPin(WidgetTester tester, PinState state) async {
+        var pressed = false;
+        await tester.pumpWidgetWithAppWrapper(
+          PinPage(onPinValidated: (_) {}, onForgotPinPressed: () => pressed = true).withState<PinBloc, PinState>(
+            MockPinBloc(),
+            state,
+          ),
+        );
+        await tester.tap(find.byType(ListButton), warnIfMissed: false);
+        return pressed;
+      }
+
+      double forgotPinOpacity(WidgetTester tester) => tester
+          .widget<AnimatedOpacity>(find.ancestor(of: find.byType(ListButton), matching: find.byType(AnimatedOpacity)))
+          .opacity;
+
+      testWidgets('should be pressable while entering the pin', (tester) async {
+        expect(await pumpAndPressForgotPin(tester, const PinEntryInProgress(0)), isTrue);
+        expect(forgotPinOpacity(tester), 1);
+      });
+
+      testWidgets('should be dimmed and not pressable while the pin is being validated', (tester) async {
+        expect(await pumpAndPressForgotPin(tester, const PinValidateInProgress()), isFalse);
+        expect(forgotPinOpacity(tester), lessThan(1));
+        final button = find.descendant(of: find.byType(ListButton), matching: find.byType(TextButton));
+        expect(tester.getSemantics(button), isSemantics(isButton: true, hasEnabledState: true, isEnabled: false));
+      });
     });
   });
 }

@@ -48,7 +48,9 @@ impl<'de> Deserialize<'de> for IssuerRegistration {
                 .dangerous_parse_unverified()
                 .map(|(_, payload)| payload)
                 .map_err(D::Error::custom)?,
-            RegistrationCertificateEnvelope::Cwt(cwt) => cwt.dangerous_parse_unverified().map_err(D::Error::custom)?,
+            RegistrationCertificateEnvelope::Cwt(cwt) => {
+                cwt.message().dangerous_parse_unverified().map_err(D::Error::custom)?
+            }
         };
 
         Ok(Self {

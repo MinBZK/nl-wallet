@@ -18,6 +18,7 @@ import '../common/widget/button/tertiary_button.dart';
 import '../common/widget/fake_paging_animated_switcher.dart';
 import '../common/widget/page_illustration.dart';
 import '../common/widget/text/title_text.dart';
+import '../common/widget/utility/pin_validation_status_provider.dart';
 import '../common/widget/utility/scroll_offset_provider.dart';
 import '../common/widget/wallet_app_bar.dart';
 import '../error/error_page.dart';
@@ -38,17 +39,22 @@ class ChangePinScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ScrollOffsetProvider(
-      child: Scaffold(
-        appBar: WalletAppBar(
-          title: _buildTitle(context),
-          progress: _buildFlowProgress(context),
-          leading: _buildLeading(context),
-        ),
-        key: const Key('changePinScreen'),
-        body: SafeArea(
-          child: BlocConsumer<ChangePinBloc, ChangePinState>(
-            listener: _listenerForState,
-            builder: _builderForState,
+      child: PinValidationStatusProvider(
+        builder: (context) => PopScope(
+          canPop: !context.watch<PinValidationStatus>().isInProgress,
+          child: Scaffold(
+            appBar: WalletAppBar(
+              title: _buildTitle(context),
+              progress: _buildFlowProgress(context),
+              leading: _buildLeading(context),
+            ),
+            key: const Key('changePinScreen'),
+            body: SafeArea(
+              child: BlocConsumer<ChangePinBloc, ChangePinState>(
+                listener: _listenerForState,
+                builder: _builderForState,
+              ),
+            ),
           ),
         ),
       ),
@@ -116,9 +122,11 @@ class ChangePinScreen extends StatelessWidget {
     return BlocBuilder<ChangePinBloc, ChangePinState>(
       builder: (context, state) {
         final isUpdatingOrCompleted = state is ChangePinUpdating || state is ChangePinCompleted;
+        final isValidatingPin = context.watch<PinValidationStatus>().isInProgress;
         return AnimatedVisibilityBackButton(
-          visible: !isUpdatingOrCompleted,
+          visible: !isUpdatingOrCompleted && !isValidatingPin,
           onPressed: () {
+            if (context.read<PinValidationStatus>().isInProgress) return;
             final isInitialOrCompleted = state is ChangePinInitial || state is ChangePinCompleted;
             if (isInitialOrCompleted) {
               Navigator.pop(context);

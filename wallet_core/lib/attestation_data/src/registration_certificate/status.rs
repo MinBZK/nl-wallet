@@ -2,6 +2,7 @@ use attestation_types::status_claim::StatusClaim;
 use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::SUPPORTED_SIGN1_ALGORITHMS;
 use crypto::trust_anchor::TrustAnchors;
 use serde::Deserialize;
 use token_status_list::status_list_token::StatusListFormat;
@@ -82,6 +83,7 @@ impl BoundRegistrationCertificate {
                 registration_certificate_trust_anchors,
                 StatusClaim::StatusList(self.payload().status.clone()),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 time,
             )
             .await;

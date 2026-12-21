@@ -9,7 +9,6 @@ use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
 use cose::CborError;
-use cose::CoseError;
 use cose::cbor_serialize;
 use crypto::keys::EcdsaKeySend;
 use futures::StreamExt;
@@ -48,6 +47,7 @@ use token_status_list::status_list::PackedStatusList;
 use token_status_list::status_list::StatusList;
 use token_status_list::status_list::StatusType;
 use token_status_list::status_list_cwt::StatusListCwt;
+use token_status_list::status_list_cwt::StatusListCwtSigningError;
 use token_status_list::status_list_jwt::StatusListJwt;
 use token_status_list::status_list_service::ObtainClaimError;
 use token_status_list::status_list_service::StatusListService;
@@ -169,7 +169,7 @@ pub enum StatusListServiceError {
     JwtSign(#[from] JwtSignError),
 
     #[error("could not sign CWT: {0}")]
-    CwtSign(#[source] CoseError),
+    CwtSign(#[source] StatusListCwtSigningError),
 
     #[error("could not serialize CWT: {0}")]
     CwtSerialization(#[source] CborError),

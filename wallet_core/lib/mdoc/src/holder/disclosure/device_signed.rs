@@ -1,7 +1,4 @@
-use coset::CoseMac0Builder;
-use coset::Header;
-use coset::HeaderBuilder;
-use coset::iana;
+use cose::cbor_serialize;
 use crypto::keys::CredentialEcdsaKey;
 use crypto::wscd::DisclosureWscd;
 use indexmap::IndexMap;
@@ -10,11 +7,9 @@ use p256::SecretKey;
 
 use crate::errors::Result;
 use crate::iso::*;
-use crate::utils::cose::ClonePayload;
-use crate::utils::cose::sign_coses_without_payload;
+use crate::utils::cose::SignedCose;
 use crate::utils::crypto::dh_hmac_key;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_serialize;
 
 impl DeviceSigned {
     pub async fn new_signatures<K, W>(keys_and_challenges: Vec<(K, &[u8])>, wscd: &W) -> Result<Vec<DeviceSigned>>
@@ -22,17 +17,21 @@ impl DeviceSigned {
         K: CredentialEcdsaKey,
         W: DisclosureWscd<Key = K>,
     {
-        let coses = sign_coses_without_payload(keys_and_challenges, wscd, Header::default()).await?;
+        let coses = SignedCose::sign_without_payload(keys_and_challenges, wscd).await?;
 
-        let signed = coses
+        coses
             .into_iter()
-            .map(|cose| DeviceSigned {
-                name_spaces: IndexMap::new().into(),
-                device_auth: DeviceAuth::DeviceSignature(cose.into()),
-            })
-            .collect();
+            .map(|cose| {
+                // TODO Hold the `SignedCose` in an outgoing `DeviceSigned`. `cose.into_unverified()` parses the headers
+                // that were just written, while the message is only serialized afterwards. (PVW-4132)
+                let device_signed = DeviceSigned {
+                    name_spaces: IndexMap::new().into(),
+                    device_auth: DeviceAuth::DeviceSignature(cose.into_unverified()?),
+                };
 
-        Ok(signed)
+                Ok(device_signed)
+            })
+            .collect()
     }
 
     pub fn new_mac(
@@ -49,16 +48,13 @@ impl DeviceSigned {
             32,
         )?;
 
-        let cose = CoseMac0Builder::new()
-            .payload(cbor_serialize(device_auth)?)
-            .protected(HeaderBuilder::new().algorithm(iana::Algorithm::HMAC_256_256).build())
-            .create_tag(&[], |data| ring::hmac::sign(&key, data).as_ref().into())
-            .build()
-            .clone_without_payload();
+        let cose = SignedCose::mac_without_payload(cbor_serialize(device_auth)?, &key);
 
+        // TODO Hold the `SignedCose` in an outgoing `DeviceSigned`. `cose.into_unverified()` parses the headers that
+        // were just written, while the message is only serialized afterwards. (PVW-4132)
         let device_signed = DeviceSigned {
             name_spaces: IndexMap::new().into(),
-            device_auth: DeviceAuth::DeviceMac(cose.into()),
+            device_auth: DeviceAuth::DeviceMac(cose.into_unverified()?),
         };
         Ok(device_signed)
     }
@@ -80,7 +76,8 @@ mod tests {
     use crate::examples::Example;
     use crate::examples::IsoCertTimeGenerator;
     use crate::holder::Mdoc;
-    use crate::verifier::SupportedAlgorithms;
+    use crate::verifier::SUPPORTED_DEVICE_ALGORITHMS;
+    use crate::verifier::SUPPORTED_ISSUER_ALGORITHMS;
 
     #[tokio::test]
     async fn test_mac_device_signed() {
@@ -118,7 +115,8 @@ mod tests {
                 &RevocationVerifier::new_without_caching(Arc::new(StatusListClientStub::new(
                     ca.generate_issuer_status_list_mock().unwrap(),
                 ))),
-                &SupportedAlgorithms::default(),
+                SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                SUPPORTED_DEVICE_ALGORITHMS.as_slice(),
             )
             .await
             .unwrap();

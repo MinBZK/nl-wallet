@@ -1,6 +1,6 @@
 ### iOS Building
 .build-ios-app:
-  extends: [.sentry-env, .env-k8s, .env-macos-runner, .ruby-cache]
+  extends: [.env-k8s, .env-macos-runner, .ruby-cache, .sentry-env]
   stage: build
   needs:
     - job: test-flutter
@@ -28,6 +28,9 @@
   variables:
     APP_BUILD_MODE: "release"
     APP_MOCK: "false"
+  before_script:
+    - !reference [.ruby-cache, before_script]
+    - !reference [.sentry-env, before_script]
   script:
     - set -euo pipefail
     - MATCH_PASSWORD="$(kubectl get secret nl-wallet-fastlane-match -o jsonpath='{.data.password}' | base64 --decode)"

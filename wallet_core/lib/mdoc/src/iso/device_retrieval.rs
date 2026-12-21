@@ -6,6 +6,8 @@ use std::fmt::Debug;
 use attestation_types::claim_path::MdocDataElementPath;
 use ciborium::de::Error as CiboriumError;
 use ciborium::value::Value;
+use cose::CborError;
+use cose::cbor_deserialize;
 use coset::CoseSign1;
 use indexmap::IndexMap;
 use nonempty_collections::FromNonEmptyIterator;
@@ -23,13 +25,13 @@ use utils::vec_at_least::VecNonEmpty;
 
 use crate::iso::engagement::*;
 use crate::iso::mdocs::*;
-use crate::utils::cose::TypedCose;
-use crate::utils::serialization::CborError;
+use crate::utils::cose::HeaderWithAlg;
+use crate::utils::cose::HeaderWithX5chain;
+use crate::utils::cose::UnverifiedCose;
 use crate::utils::serialization::CborSeq;
 use crate::utils::serialization::ReaderAuthenticationString;
 use crate::utils::serialization::RequiredValue;
 use crate::utils::serialization::TaggedBytes;
-use crate::utils::serialization::cbor_deserialize;
 
 /// Sent by the RP to the holder to request the disclosure of attributes out of one or more mdocs.
 /// For each mdoc out of which attributes are requested, a [`DocRequest`] is included.
@@ -97,7 +99,7 @@ pub struct DocRequest {
 /// ```cddl
 /// ReaderAuth = COSE_Sign1
 /// ```
-pub type ReaderAuth = TypedCose<CoseSign1, Value>;
+pub type ReaderAuth = UnverifiedCose<CoseSign1, Value, HeaderWithAlg, HeaderWithX5chain>;
 
 /// The data that the mdoc reader authenticates.
 ///
@@ -316,6 +318,8 @@ mod tests {
 
     use attestation_types::claim_path::MdocDataElementPath;
     use ciborium::value::Value;
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
     use rstest::rstest;
     use utils::vec_at_least::NonEmptyIterator;
     use utils::vec_at_least::VecNonEmpty;
@@ -325,8 +329,6 @@ mod tests {
     use super::DeviceRequestParseError;
     use super::ItemsRequest;
     use crate::examples::Example;
-    use crate::utils::serialization::cbor_deserialize;
-    use crate::utils::serialization::cbor_serialize;
 
     #[test]
     fn test_device_request_try_from_bytes_reports_malformed_cbor() {
@@ -401,7 +403,7 @@ mod tests {
     fn test_items_request_rejects_empty_maps(#[case] value: Value) {
         let bytes = cbor_serialize(&value).unwrap();
 
-        cbor_deserialize::<ItemsRequest, _>(bytes.as_slice()).expect_err("empty maps should be rejected");
+        cbor_deserialize::<ItemsRequest>(bytes.as_slice()).expect_err("empty maps should be rejected");
     }
 
     #[test]

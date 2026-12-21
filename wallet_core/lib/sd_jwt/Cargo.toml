@@ -18,6 +18,7 @@ test = [
     "attestation_types/test",
     "dep:futures",
     "dep:rand_core",
+    "jwt/test",
     "token_status_list/test",
     "utils/test",
 ]
@@ -42,6 +43,7 @@ futures = { workspace = true, optional = true }
 rand_core = { workspace = true, optional = true }
 
 attestation_types.path = "../attestation_types"
+cose.path = "../cose"
 crypto.path = "../crypto"
 http_utils.path = "../http_utils"
 jwt.path = "../jwt"
@@ -55,11 +57,13 @@ chrono = { workspace = true, features = ["now"] }
 derive_more = { workspace = true, features = ["as_ref", "display", "from_str", "unwrap"] }
 futures.workspace = true
 jsonwebtoken.workspace = true
+p384 = { workspace = true, features = ["pkcs8"] }
 rand_core.workspace = true
 rstest.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "macros"] }
 tokio-test.workspace = true
 
 crypto = { path = "../crypto", features = ["generate", "test"] }
+jwt = { path = "../jwt", features = ["test"] }
 token_status_list = { path = "../token_status_list", features = ["test"] }
 utils = { path = "../utils", features = ["test"] }

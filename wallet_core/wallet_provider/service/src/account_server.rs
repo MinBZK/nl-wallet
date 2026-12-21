@@ -2257,6 +2257,7 @@ mod tests {
     use utils::vec_nonempty;
     use uuid::Uuid;
     use uuid::uuid;
+    use wallet_account::ACCEPTED_SD_JWT_ISSUER_ALGORITHMS;
     use wallet_account::RevocationCode;
     use wallet_account::messages::errors::AccountRevokedData;
     use wallet_account::messages::errors::IncorrectPinData;
@@ -2327,7 +2328,11 @@ mod tests {
         let issuer_ca = Ca::generate_issuer_mock_ca().unwrap();
         recovery_code_sd_jwt(&issuer_ca)
             .1
-            .into_verified_against_trust_anchors(&issuer_ca.to_trust_anchors(), &MockTimeGenerator::default())
+            .into_verified_against_trust_anchors(
+                &issuer_ca.to_trust_anchors(),
+                ACCEPTED_SD_JWT_ISSUER_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
             .unwrap()
     }
 
@@ -2711,7 +2716,7 @@ mod tests {
             .expect("should return instruction result");
 
         let new_certificate = new_certificate_result
-            .parse_and_verify_with_sub(&PublicKeyRef::from(instruction_result_signing_key.verifying_key()).into())
+            .parse_and_verify_with_sub(instruction_result_signing_key.verifying_key())
             .expect("Could not parse and verify instruction result")
             .1
             .result;
@@ -3356,7 +3361,7 @@ mod tests {
         .expect("should return unit instruction result");
 
         instruction_result
-            .parse_and_verify_with_sub(&PublicKeyRef::from(instruction_result_signing_key.verifying_key()).into())
+            .parse_and_verify_with_sub(instruction_result_signing_key.verifying_key())
             .expect("Could not parse and verify instruction result");
     }
 
@@ -3475,7 +3480,7 @@ mod tests {
             .expect("should return instruction result");
 
         instruction_result
-            .parse_and_verify_with_sub(&PublicKeyRef::from(instruction_result_signing_key.verifying_key()).into())
+            .parse_and_verify_with_sub(instruction_result_signing_key.verifying_key())
             .expect("Could not parse and verify instruction result");
 
         user_state.repositories = WalletUserTestRepo {
@@ -3657,7 +3662,7 @@ mod tests {
             .expect("should return instruction result for old pin");
 
         instruction_result
-            .parse_and_verify_with_sub(&PublicKeyRef::from(instruction_result_signing_key.verifying_key()).into())
+            .parse_and_verify_with_sub(instruction_result_signing_key.verifying_key())
             .expect("Could not parse and verify instruction result");
 
         // Check that checking the PIN with the new certificate now fails

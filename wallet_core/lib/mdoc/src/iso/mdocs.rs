@@ -14,6 +14,7 @@ use chrono::SecondsFormat;
 use chrono::Utc;
 use ciborium::tag;
 use ciborium::value::Value;
+use cose::CborError;
 use crypto::utils::random_bytes;
 use indexmap::IndexMap;
 use itertools::Itertools;
@@ -30,7 +31,6 @@ use utils::vec_at_least::VecNonEmpty;
 use crate::utils::cose::CoseKey;
 use crate::utils::crypto::CryptoError;
 use crate::utils::crypto::cbor_digest;
-use crate::utils::serialization::CborError;
 use crate::utils::serialization::TaggedBytes;
 
 /// Name of a namespace within an mdoc.

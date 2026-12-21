@@ -18,6 +18,7 @@ use super::IssuanceDiscovery;
 use super::IssuanceDiscoveryParameters;
 use super::IssuanceFlow;
 use super::IssuanceSession;
+use super::IssuerAlgorithms;
 use super::WalletIssuanceError;
 use super::credential::CredentialWithMetadata;
 use super::issuer_registration::IssuerRegistration;
@@ -162,6 +163,7 @@ impl IssuanceSession for MockIssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         _trust_anchors: AcceptIssuanceTrustAnchors<'a>,
+        _accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         _wscd: &W,
         _time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError> {

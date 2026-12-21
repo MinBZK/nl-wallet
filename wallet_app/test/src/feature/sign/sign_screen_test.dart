@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
+import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/sign/accept_sign_agreement_usecase.dart';
 import 'package:wallet/src/feature/common/widget/centered_loading_indicator.dart';
 import 'package:wallet/src/feature/error/error_page.dart';
@@ -20,6 +23,7 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 import '../pin/pin_page_test.dart';
 
@@ -245,6 +249,27 @@ void main() {
         ),
       );
       expect(find.byType(SignStoppedPage), findsOneWidget);
+    });
+  });
+
+  group('pin validation', () {
+    testWidgets('should prevent navigating back while the agreement is being signed', (tester) async {
+      provideDummy<Result<String?>>(const Result.success(null));
+      final useCase = MockAcceptSignAgreementUseCase();
+      final completer = Completer<Result<String?>>();
+      when(useCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockSignBloc();
+      await tester.pumpWidgetWithAppWrapper(
+        const SignScreen().withState<SignBloc, SignState>(bloc, const SignConfirmPin()),
+        providers: [RepositoryProvider<AcceptSignAgreementUseCase>.value(value: useCase)],
+      );
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const SignBackPressed(),
+        completeValidation: () async => completer.complete(const Result.success(null)),
+      );
     });
   });
 }

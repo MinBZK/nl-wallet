@@ -10,6 +10,9 @@ use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::status_claim::StatusClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::SUPPORTED_SIGN1_ALGORITHMS;
+#[cfg(any(test, feature = "test"))]
+use crypto::keys::AsPublicKeyRef;
 use crypto::keys::CredentialEcdsaKey;
 use crypto::keys::EcdsaKey;
 use crypto::keys::PublicKey;
@@ -22,12 +25,9 @@ use derive_more::Display;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use jwt::Algorithm;
-#[cfg(any(test, feature = "test"))]
-use jwt::JwtDecodingKey;
 use jwt::JwtTyp;
 use jwt::JwtValidation;
 use jwt::UnverifiedJwt;
-use jwt::ValidationWrapper;
 use jwt::VerifiedJwt;
 use jwt::confirmation::ConfirmationClaim;
 use jwt::error::JwkConversionError;
@@ -49,6 +49,7 @@ use utils::generator::Generator;
 use utils::vec_at_least::IntoNonEmptyIterator;
 use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
+use utils::vec_nonempty;
 
 use crate::claims::ClaimDisclosability;
 use crate::claims::ClaimType;
@@ -173,13 +174,14 @@ impl UnverifiedSdJwt {
     pub fn into_verified_against_trust_anchors(
         self,
         trust_anchors: &TrustAnchors,
+        accepted_issuer_algorithms: &[Algorithm],
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<VerifiedSdJwt, DecoderError> {
         let issuer_signed = self.issuer_signed.into_verified_against_trust_anchors(
             trust_anchors,
             time,
             Some(CertificateExtendedKeyUsage::Mdl),
-            SD_JWT_VALIDATION.to_owned().into(),
+            sd_jwt_validation(accepted_issuer_algorithms)?,
         )?;
 
         let disclosures = Self::parse_and_verify_disclosures(&self.disclosures, issuer_signed.payload())?;
@@ -565,9 +567,12 @@ impl UnverifiedSdJwtPresentation {
     /// 1) validating the issuer-signed JWT against `trust_anchors`,
     /// 2) validating the KB-JWT against the public key from the `cnf` claim in the verified issuer-signed JWT,
     /// 3) parsing/verifying disclosures.
+    #[expect(clippy::too_many_arguments, reason = "verification needs all of these inputs")]
     pub async fn into_verified_against_trust_anchors<C>(
         self,
         trust_anchors: &TrustAnchors,
+        accepted_issuer_algorithms: &[Algorithm],
+        accepted_kb_algorithms: &[Algorithm],
         kb_verification_options: &KbVerificationOptions<'_>,
         time: &impl Generator<DateTime<Utc>>,
         revocation_verifier: &RevocationVerifier<C>,
@@ -581,11 +586,12 @@ impl UnverifiedSdJwtPresentation {
             trust_anchors,
             time,
             Some(CertificateExtendedKeyUsage::Mdl),
-            SD_JWT_VALIDATION.to_owned().into(),
+            sd_jwt_validation(accepted_issuer_algorithms)?,
         )?;
 
         let key_binding_jwt = self.key_binding_jwt.into_verified(
-            &(&issuer_signed.payload().cnf().try_to_public_key()?).into(),
+            issuer_signed.payload().cnf(),
+            accepted_kb_algorithms,
             kb_verification_options,
             time,
         )?;
@@ -598,7 +604,13 @@ impl UnverifiedSdJwtPresentation {
         let revocation_status = match &issuer_signed.payload().status {
             Some(status_claim) => {
                 let revocation_status = revocation_verifier
-                    .verify(trust_anchors, status_claim.clone(), StatusListFormat::Jwt, time)
+                    .verify(
+                        trust_anchors,
+                        status_claim.clone(),
+                        StatusListFormat::Jwt,
+                        SUPPORTED_SIGN1_ALGORITHMS,
+                        time,
+                    )
                     .await;
                 Some(revocation_status)
             }
@@ -766,15 +778,31 @@ impl UnsignedSdJwtPresentation {
     }
 }
 
-static SD_JWT_VALIDATION: LazyLock<ValidationWrapper> = LazyLock::new(|| {
-    let mut validation = JwtValidation::default_with_algorithms([Algorithm::ES256]);
+/// The algorithms that an SD-JWT and its KB-JWT may be signed with. RFC 9901 (7.1, step 2.1) leaves this choice to the
+/// application. We deliberately exclude RSA, and the `jwt` crate does not support Brainpool. ES384 is also allowed for
+/// KB-JWTs, even though this crate only creates them with ES256.
+pub static ALLOWED_ALGORITHMS: LazyLock<VecNonEmpty<Algorithm>> =
+    LazyLock::new(|| vec_nonempty![Algorithm::ES256, Algorithm::ES384]);
+
+/// Returns the first of `accepted_algorithms` that is not in [`ALLOWED_ALGORITHMS`], if any.
+pub(crate) fn first_not_allowed(accepted_algorithms: &[Algorithm]) -> Option<Algorithm> {
+    accepted_algorithms
+        .iter()
+        .find(|algorithm| !ALLOWED_ALGORITHMS.as_slice().contains(algorithm))
+        .copied()
+}
+
+fn sd_jwt_validation(accepted_algorithms: &[Algorithm]) -> Result<JwtValidation, DecoderError> {
+    if let Some(algorithm) = first_not_allowed(accepted_algorithms) {
+        return Err(DecoderError::IssuerAlgorithmNotAllowed(algorithm));
+    }
+
+    let mut validation = JwtValidation::default_with_algorithms(accepted_algorithms);
     validation.validate_nbf();
     validation.set_leeway(Duration::default());
     validation.dangerous_dont_validate_aud();
-    validation
-        .try_into_validation()
-        .expect("should only be defined with one family")
-});
+    Ok(validation)
+}
 
 #[cfg(any(test, feature = "test"))]
 impl<C, H, E> UnverifiedSdJwt<C, H>
@@ -783,8 +811,10 @@ where
     H: TryFrom<jwt::Header, Error = E>,
     E: std::error::Error + Send + Sync + 'static,
 {
-    pub(crate) fn into_verified(self, pubkey: &JwtDecodingKey) -> Result<VerifiedSdJwt<C, H>, DecoderError> {
-        let issuer_signed = self.issuer_signed.into_verified(pubkey, &*SD_JWT_VALIDATION)?;
+    pub(crate) fn into_verified(self, pubkey: &impl AsPublicKeyRef) -> Result<VerifiedSdJwt<C, H>, DecoderError> {
+        let issuer_signed = self
+            .issuer_signed
+            .into_verified(pubkey, sd_jwt_validation(ALLOWED_ALGORITHMS.as_slice())?)?;
         let disclosures = Self::parse_and_verify_disclosures(&self.disclosures, issuer_signed.payload())?;
         Ok(VerifiedSdJwt {
             issuer_signed,
@@ -802,7 +832,7 @@ where
 {
     pub(crate) fn into_verified(
         self,
-        issuer_pubkey: &JwtDecodingKey,
+        issuer_pubkey: &impl AsPublicKeyRef,
         kb_expected_aud: &str,
         kb_expected_nonce: &jwt::nonce::Nonce,
         kb_iat_acceptance_window: std::time::Duration,
@@ -815,7 +845,7 @@ where
         let issuer_signed = self
             .sd_jwt
             .issuer_signed
-            .into_verified(issuer_pubkey, &*SD_JWT_VALIDATION)?;
+            .into_verified(issuer_pubkey, sd_jwt_validation(ALLOWED_ALGORITHMS.as_slice())?)?;
 
         let kb_verification_options = KbVerificationOptions {
             expected_aud: kb_expected_aud,
@@ -824,7 +854,8 @@ where
             iat_acceptance_window: kb_iat_acceptance_window,
         };
         let key_binding_jwt = self.key_binding_jwt.into_verified(
-            &(&issuer_signed.payload().cnf().try_to_public_key()?).into(),
+            issuer_signed.payload().cnf(),
+            ALLOWED_ALGORITHMS.as_slice(),
             &kb_verification_options,
             time,
         )?;
@@ -912,6 +943,7 @@ mod test {
     use crypto::server_keys::generate::Ca;
     use futures::FutureExt;
     use itertools::Itertools;
+    use jsonwebtoken::EncodingKey;
     use jsonwebtoken::errors::ErrorKind;
     use jsonwebtoken::jwk::AlgorithmParameters;
     use jsonwebtoken::jwk::EllipticCurve;
@@ -921,9 +953,11 @@ mod test {
     use jwt::Header;
     use jwt::confirmation::ConfirmationClaim;
     use jwt::error::JwtVerifyError;
+    use jwt::error::JwtX5cVerifyError;
     use jwt::nonce::Nonce;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
+    use p384::pkcs8::EncodePrivateKey;
     use rstest::rstest;
     use serde_json::Value;
     use serde_json::json;
@@ -955,7 +989,7 @@ mod test {
         let sd_jwt = encoded
             .parse::<UnverifiedSdJwt<SdJwtExampleClaims, Header>>()
             .unwrap()
-            .into_verified(&JwtDecodingKey::from(&examples_sd_jwt_public_key()))
+            .into_verified(&examples_sd_jwt_public_key())
             .unwrap();
         assert_eq!(sd_jwt.disclosures.len(), expected_disclosures);
     }
@@ -965,7 +999,7 @@ mod test {
         let sd_jwt = SD_JWT_VC
             .parse::<UnverifiedSdJwt<SdJwtVcClaims, Header>>()
             .unwrap()
-            .into_verified(&JwtDecodingKey::from(&examples_sd_jwt_public_key()))
+            .into_verified(&examples_sd_jwt_public_key())
             .unwrap();
         assert_eq!(sd_jwt.disclosures.len(), 21);
     }
@@ -983,7 +1017,7 @@ mod test {
             .parse::<UnverifiedSdJwtPresentation<SdJwtVcClaims, Header>>()
             .unwrap()
             .into_verified(
-                &(&examples_sd_jwt_public_key()).into(),
+                &examples_sd_jwt_public_key(),
                 WITH_KB_SD_JWT_AUD,
                 &Nonce::from(WITH_KB_SD_JWT_NONCE.to_string()),
                 Duration::from_secs(10 * 60),
@@ -1028,7 +1062,7 @@ mod test {
         let err = sd_jwt
             .parse::<UnverifiedSdJwt<SdJwtVcClaims, Header>>()
             .unwrap()
-            .into_verified(&issuer_keypair.certificate().public_key().into())
+            .into_verified(&issuer_keypair.certificate().public_key())
             .expect_err("should fail");
 
         assert_matches!(
@@ -1038,11 +1072,68 @@ mod test {
     }
 
     #[test]
+    fn issuer_jwt_signed_with_es384_is_accepted() {
+        let signing_key = p384::ecdsa::SigningKey::generate();
+        let encoding_key = EncodingKey::from_ec_der(signing_key.to_pkcs8_der().unwrap().as_bytes());
+
+        let holder_key = SigningKey::generate();
+        let claims = SdJwtVcClaims::pid_example(
+            &PublicKeyRef::from(holder_key.verifying_key()),
+            &MockTimeGenerator::default(),
+        );
+
+        SdJwtBuilder::new(claims)
+            .finish_with_encoding_key(Algorithm::ES384, &encoding_key)
+            .into_verified(&PublicKey::ESP384(*signing_key.verifying_key()))
+            .expect("an SD-JWT signed with ES384 should be accepted");
+    }
+
+    #[test]
+    fn issuer_jwt_signed_with_algorithm_that_is_not_accepted_is_rejected() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let issuer_keypair = ca.generate_issuer_mock().unwrap();
+        let holder_key = SigningKey::generate();
+
+        let error = SignedSdJwt::pid_example(&issuer_keypair, &PublicKeyRef::from(holder_key.verifying_key()))
+            .into_unverified()
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                &[Algorithm::ES384],
+                &MockTimeGenerator::default(),
+            )
+            .expect_err("an SD-JWT signed with an algorithm that is not accepted should be rejected");
+
+        assert_matches!(
+            error,
+            DecoderError::JwtX5cVerification(JwtX5cVerifyError::JwtVerify(JwtVerifyError::Validation(error)))
+                if *error.kind() == ErrorKind::InvalidAlgorithm
+        );
+    }
+
+    #[test]
+    fn accepting_an_issuer_algorithm_that_is_not_allowed_is_an_error() {
+        let ca = Ca::generate_issuer_mock_ca().unwrap();
+        let issuer_keypair = ca.generate_issuer_mock().unwrap();
+        let holder_key = SigningKey::generate();
+
+        let error = SignedSdJwt::pid_example(&issuer_keypair, &PublicKeyRef::from(holder_key.verifying_key()))
+            .into_unverified()
+            .into_verified_against_trust_anchors(
+                &ca.to_trust_anchors(),
+                &[Algorithm::ES256, Algorithm::EdDSA],
+                &MockTimeGenerator::default(),
+            )
+            .expect_err("accepting an algorithm that is not allowed should be an error");
+
+        assert_matches!(error, DecoderError::IssuerAlgorithmNotAllowed(Algorithm::EdDSA));
+    }
+
+    #[test]
     fn round_trip_ser_des() {
         let sd_jwt = SIMPLE_STRUCTURED_SD_JWT
             .parse::<UnverifiedSdJwt<SdJwtExampleClaims, Header>>()
             .unwrap()
-            .into_verified(&JwtDecodingKey::from(&examples_sd_jwt_public_key()))
+            .into_verified(&examples_sd_jwt_public_key())
             .unwrap();
 
         let VerifiedSdJwt {
@@ -1066,7 +1157,7 @@ mod test {
         let result = INVALID_DISCLOSURE_SD_JWT
             .parse::<UnverifiedSdJwt<SdJwtExampleClaims, Header>>()
             .unwrap()
-            .into_verified(&JwtDecodingKey::from(&examples_sd_jwt_public_key()));
+            .into_verified(&examples_sd_jwt_public_key());
 
         assert_matches!(result, Err(DecoderError::JsonDeserialization(_)));
     }

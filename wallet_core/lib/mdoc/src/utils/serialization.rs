@@ -6,7 +6,8 @@ use std::borrow::Cow;
 use base64::prelude::*;
 use ciborium::tag;
 use ciborium::value::Value;
-use error_category::ErrorCategory;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use serde::Deserialize;
 use serde::Serialize;
 use serde::de;
@@ -22,28 +23,6 @@ use serde_with::SerializeAs;
 use crate::iso::*;
 
 const CBOR_TAG_ENC_CBOR: u64 = 24;
-
-#[derive(thiserror::Error, Debug, ErrorCategory)]
-#[category(pd)] // might leak PII
-pub enum CborError {
-    #[error("deserialization failed: {0}")]
-    Deserialization(#[from] ciborium::de::Error<std::io::Error>),
-    #[error("serialization failed: {0}")]
-    Serialization(#[from] ciborium::ser::Error<std::io::Error>),
-}
-
-/// Wrapper for [`ciborium::de::from_reader`] returning our own error type.
-pub fn cbor_deserialize<T: DeserializeOwned, R: std::io::Read>(reader: R) -> Result<T, CborError> {
-    let deserialized = ciborium::de::from_reader(reader)?;
-    Ok(deserialized)
-}
-
-/// Wrapper for [`ciborium::ser::into_writer`] returning our own error type.
-pub fn cbor_serialize<T: Serialize>(o: &T) -> Result<Vec<u8>, CborError> {
-    let mut bts: Vec<u8> = Vec::new();
-    ciborium::ser::into_writer(o, &mut bts)?;
-    Ok(bts)
-}
 
 fn cbor_value_type(value: &Value) -> &'static str {
     match value {
@@ -335,6 +314,7 @@ mod tests {
     use ciborium::value::Value::Bytes;
     use ciborium::value::Value::Null;
     use ciborium::value::Value::Text;
+    use cose::CborError;
     use hex_literal::hex;
     use rstest::rstest;
 

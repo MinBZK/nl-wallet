@@ -23,6 +23,7 @@ import '../pin_timeout/pin_timeout_screen.dart';
 import 'bloc/pin_bloc.dart';
 import 'widget/pin_field.dart';
 import 'widget/pin_keyboard.dart';
+import 'widget/pin_validation_status_reporter.dart';
 
 /// If the user has less then [kNonFinalRoundMLeftoverAttemptsMentionThreshold] attempts left
 /// to enter the correct pin, we switch to showing the counter inside the warning dialog.
@@ -90,9 +91,11 @@ class PinPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<PinBloc, PinState>(
-      listener: _listenerForState,
-      child: _buildBody(),
+    return PinValidationStatusReporter(
+      child: BlocListener<PinBloc, PinState>(
+        listener: _listenerForState,
+        child: _buildBody(),
+      ),
     );
   }
 
@@ -272,14 +275,26 @@ class PinPage extends StatelessWidget {
     );
   }
 
+  /// The button is dimmed (like the keyboard) and ignored while the PIN is being validated, so the user can't leave while
+  /// waiting for the result.
   Widget _buildForgotCodeButton(BuildContext context) {
-    return ListButton(
-      mainAxisAlignment: context.isLandscape ? MainAxisAlignment.start : MainAxisAlignment.center,
-      icon: const Icon(Icons.help_outline_rounded),
-      onPressed: onForgotPinPressed ?? () => ForgotPinScreen.show(context),
-      iconPosition: IconPosition.start,
-      text: Text.rich(context.l10n.pinScreenForgotPinCta.toTextSpan(context)),
-      dividerSide: DividerSide.top,
+    return BlocBuilder<PinBloc, PinState>(
+      buildWhen: (previous, current) => (previous is PinValidateInProgress) != (current is PinValidateInProgress),
+      builder: (context, state) {
+        final isValidating = state is PinValidateInProgress;
+        return AnimatedOpacity(
+          duration: kDefaultAnimationDuration,
+          opacity: isValidating ? 0.3 : 1,
+          child: ListButton(
+            mainAxisAlignment: context.isLandscape ? MainAxisAlignment.start : MainAxisAlignment.center,
+            icon: const Icon(Icons.help_outline_rounded),
+            onPressed: isValidating ? null : onForgotPinPressed ?? () => ForgotPinScreen.show(context),
+            iconPosition: IconPosition.start,
+            text: Text.rich(context.l10n.pinScreenForgotPinCta.toTextSpan(context)),
+            dividerSide: DividerSide.top,
+          ),
+        );
+      },
     );
   }
 

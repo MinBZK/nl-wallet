@@ -3,6 +3,8 @@ use std::sync::Arc;
 use attestation_data::registration_certificate::RegistrationCertificateEnvelope;
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use crypto::server_keys::generate::Ca;
 use mdoc::CipherSuiteIdentifier;
 use mdoc::DeviceAuth;
@@ -13,8 +15,7 @@ use mdoc::Engagement;
 use mdoc::EngagementVersion;
 use mdoc::SecurityKeyed;
 use mdoc::utils::cose::CoseKey;
-use mdoc::utils::serialization::cbor_deserialize;
-use mdoc::utils::serialization::cbor_serialize;
+use mdoc::utils::cose::UnverifiedCose;
 use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::Generate;
 use parking_lot::Mutex;
@@ -141,7 +142,9 @@ async fn signed_disclosure_round_trip_and_verifier_rejections() {
     let DeviceAuth::DeviceSignature(signature) = &mut documents[0].device_signed.device_auth else {
         panic!("expected device signature");
     };
-    signature.as_mut().signature[0] ^= 1;
+    let mut tampered_signature = signature.clone().into_inner();
+    tampered_signature.signature[0] ^= 1;
+    *signature = UnverifiedCose::try_new(tampered_signature).unwrap();
     tampered.documents = Some(documents.try_into().unwrap());
     received.device_response_hex = hex::encode(cbor_serialize(&tampered).unwrap());
     assert!(

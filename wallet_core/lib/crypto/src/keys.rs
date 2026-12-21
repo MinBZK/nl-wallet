@@ -26,11 +26,17 @@ pub enum PublicKeyError {
 #[nutype(derive(Debug, Clone, AsRef, TryFrom, Into, PartialEq, Eq, Hash, Serialize, Deserialize), validate(predicate = |k| k.size() >= 256))]
 struct RsaMin2048PublicKey(rsa::PublicKey);
 
+// The bp256 and bp384 crates do not provide these aliases, unlike p256 and p384.
+pub type BrainpoolP256VerifyingKey = ecdsa::VerifyingKey<bp256::BrainpoolP256r1>;
+pub type BrainpoolP384VerifyingKey = ecdsa::VerifyingKey<bp384::BrainpoolP384r1>;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PublicKey {
     // ECDSA keys, named in line with [RFC9864](https://datatracker.ietf.org/doc/rfc9864/)
     ESP256(p256::ecdsa::VerifyingKey),
     ESP384(p384::ecdsa::VerifyingKey),
+    ESB256(BrainpoolP256VerifyingKey),
+    ESB384(BrainpoolP384VerifyingKey),
 
     // RSA key
     RSA(RsaMin2048PublicKey),
@@ -41,6 +47,8 @@ pub enum PublicKeyRef<'a> {
     // ECDSA keys, named in line with [RFC9864](https://datatracker.ietf.org/doc/rfc9864/)
     ESP256(&'a p256::ecdsa::VerifyingKey),
     ESP384(&'a p384::ecdsa::VerifyingKey),
+    ESB256(&'a BrainpoolP256VerifyingKey),
+    ESB384(&'a BrainpoolP384VerifyingKey),
 
     // RSA key
     RSA(&'a RsaMin2048PublicKey),
@@ -51,6 +59,8 @@ impl<'a> From<&'a PublicKey> for PublicKeyRef<'a> {
         match key {
             PublicKey::ESP256(verifying_key) => PublicKeyRef::ESP256(verifying_key),
             PublicKey::ESP384(verifying_key) => PublicKeyRef::ESP384(verifying_key),
+            PublicKey::ESB256(verifying_key) => PublicKeyRef::ESB256(verifying_key),
+            PublicKey::ESB384(verifying_key) => PublicKeyRef::ESB384(verifying_key),
             PublicKey::RSA(rsa_public_key) => PublicKeyRef::RSA(rsa_public_key),
         }
     }
@@ -78,12 +88,20 @@ impl<'a> AsPublicKeyRef for PublicKeyRef<'a> {
     }
 }
 
+impl AsPublicKeyRef for p256::ecdsa::VerifyingKey {
+    fn as_public_key_ref<'a>(&'a self) -> PublicKeyRef<'a> {
+        self.into()
+    }
+}
+
 impl Hash for PublicKey {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
             PublicKey::ESP256(verifying_key) => verifying_key.to_sec1_bytes().hash(state),
             PublicKey::ESP384(verifying_key) => verifying_key.to_sec1_bytes().hash(state),
+            PublicKey::ESB256(verifying_key) => verifying_key.to_sec1_bytes().hash(state),
+            PublicKey::ESB384(verifying_key) => verifying_key.to_sec1_bytes().hash(state),
             PublicKey::RSA(rsa_public_key) => rsa_public_key.as_ref().hash(state),
         }
     }
@@ -110,6 +128,30 @@ impl From<p384::ecdsa::VerifyingKey> for PublicKey {
 impl<'a> From<&'a p384::ecdsa::VerifyingKey> for PublicKeyRef<'a> {
     fn from(key: &'a p384::ecdsa::VerifyingKey) -> Self {
         Self::ESP384(key)
+    }
+}
+
+impl From<BrainpoolP256VerifyingKey> for PublicKey {
+    fn from(key: BrainpoolP256VerifyingKey) -> Self {
+        Self::ESB256(key)
+    }
+}
+
+impl<'a> From<&'a BrainpoolP256VerifyingKey> for PublicKeyRef<'a> {
+    fn from(key: &'a BrainpoolP256VerifyingKey) -> Self {
+        Self::ESB256(key)
+    }
+}
+
+impl From<BrainpoolP384VerifyingKey> for PublicKey {
+    fn from(key: BrainpoolP384VerifyingKey) -> Self {
+        Self::ESB384(key)
+    }
+}
+
+impl<'a> From<&'a BrainpoolP384VerifyingKey> for PublicKeyRef<'a> {
+    fn from(key: &'a BrainpoolP384VerifyingKey) -> Self {
+        Self::ESB384(key)
     }
 }
 
@@ -265,6 +307,8 @@ mod tests {
     #[rstest]
     #[case::p256(PublicKey::ESP256(*p256::ecdsa::SigningKey::generate().verifying_key()))]
     #[case::p384(PublicKey::ESP384(*p384::ecdsa::SigningKey::generate().verifying_key()))]
+    #[case::brainpool_p256(PublicKey::ESB256(*ecdsa::SigningKey::<bp256::BrainpoolP256r1>::generate().verifying_key()))]
+    #[case::brainpool_p384(PublicKey::ESB384(*ecdsa::SigningKey::<bp384::BrainpoolP384r1>::generate().verifying_key()))]
     #[case::rsa2048(PublicKey::try_from(rsa::PrivateKey::from_pkcs8_pem(include_str!("../test/rsa2048.pem")).unwrap().to_public_key()).unwrap())]
     #[case::rsa3072(PublicKey::try_from(rsa::PrivateKey::from_pkcs8_pem(include_str!("../test/rsa3072.pem")).unwrap().to_public_key()).unwrap())]
     #[case::rsa4096(PublicKey::try_from(rsa::PrivateKey::from_pkcs8_pem(include_str!("../test/rsa4096.pem")).unwrap().to_public_key()).unwrap())]
@@ -273,12 +317,26 @@ mod tests {
         assert_eq!(hash(&key), hash(&key.clone()));
     }
 
-    #[test]
-    fn different_ecdsa_variants_are_not_equal() {
-        let p256_key = PublicKey::from(*p256::ecdsa::SigningKey::generate().verifying_key());
-        let p384_key = PublicKey::from(*p384::ecdsa::SigningKey::generate().verifying_key());
-        assert_ne!(p256_key, p384_key);
-        assert_ne!(hash(&p256_key), hash(&p384_key));
+    #[rstest]
+    #[case::p256_p384(
+        PublicKey::from(*p256::ecdsa::SigningKey::generate().verifying_key()),
+        PublicKey::from(*p384::ecdsa::SigningKey::generate().verifying_key())
+    )]
+    #[case::p256_brainpool_p256(
+        PublicKey::from(*p256::ecdsa::SigningKey::generate().verifying_key()),
+        PublicKey::from(*ecdsa::SigningKey::<bp256::BrainpoolP256r1>::generate().verifying_key())
+    )]
+    #[case::p384_brainpool_p384(
+        PublicKey::from(*p384::ecdsa::SigningKey::generate().verifying_key()),
+        PublicKey::from(*ecdsa::SigningKey::<bp384::BrainpoolP384r1>::generate().verifying_key())
+    )]
+    #[case::brainpool_p256_brainpool_p384(
+        PublicKey::from(*ecdsa::SigningKey::<bp256::BrainpoolP256r1>::generate().verifying_key()),
+        PublicKey::from(*ecdsa::SigningKey::<bp384::BrainpoolP384r1>::generate().verifying_key())
+    )]
+    fn different_ecdsa_variants_are_not_equal(#[case] key: PublicKey, #[case] other_key: PublicKey) {
+        assert_ne!(key, other_key);
+        assert_ne!(hash(&key), hash(&other_key));
     }
 
     #[test]

@@ -7,8 +7,11 @@ use sd_jwt::error::DecoderError;
 use sd_jwt::sd_jwt::UnsignedSdJwtPresentation;
 use sd_jwt::sd_jwt::VerifiedSdJwt;
 use serde_json::Value;
+use utils::vec_at_least::VecNonEmpty;
 
 use super::claim_path;
+use super::claim_path::SelectionError;
+use super::claim_path::TypeMismatch;
 
 /// All decoded claims of an SD-JWT or SD-JWT presentation, i.e. with disclosures substituted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,12 +25,14 @@ pub enum SdJwtClaimsError {
 }
 
 impl claim_path::ClaimNode for Value {
-    fn property(&self, key: &str) -> Result<Option<&Self>, ()> {
-        Ok(self.as_object().ok_or(())?.get(key))
+    type Key<'k> = &'k str;
+
+    fn entry(&self, key: &str) -> Result<Option<&Self>, TypeMismatch> {
+        Ok(self.as_object().ok_or(TypeMismatch)?.get(key))
     }
 
-    fn elements(&self) -> Option<&[Self]> {
-        self.as_array().map(Vec::as_slice)
+    fn elements(&self) -> Result<&[Self], TypeMismatch> {
+        self.as_array().map(Vec::as_slice).ok_or(TypeMismatch)
     }
 }
 
@@ -39,12 +44,19 @@ impl SdJwtClaims {
     /// Select borrowed values and their concrete paths, replacing array wildcards with indices, following
     /// [OpenID4VCI App. C.1.1].
     ///
-    /// Missing keys or indices drop only the affected branches. If no values remain, or any path
-    /// component is applied to an incompatible type, the result is empty.
-    /// Selection examines decoded JSON; it does not check selective disclosability.
+    /// A path with wildcards can select multiple values. For example, if the claim `rows` is
+    /// `[{"v": "a"}, {"v": "b"}]`, the path `["rows", null, "v"]` selects `"a"` at `["rows", 0, "v"]` and `"b"` at
+    /// `["rows", 1, "v"]`.
+    ///
+    /// Missing keys or indices drop only the affected branches. If no values remain, the result is
+    /// [`SelectionError::Missing`]. If any path component is applied to an incompatible type, the result is
+    /// [`SelectionError::TypeMismatch`]. Selection examines decoded JSON; it does not check selective disclosability.
     ///
     /// [OpenID4VCI App. C.1.1]: https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-C.1.1
-    pub fn select(&self, path: &SdJwtClaimsPathPointer) -> Vec<(SdJwtClaimsPathPointer, &Value)> {
+    pub fn select(
+        &self,
+        path: &SdJwtClaimsPathPointer,
+    ) -> Result<VecNonEmpty<(SdJwtClaimsPathPointer, &Value)>, SelectionError> {
         claim_path::select(path, self.0.get(path.claim().as_str()))
     }
 
@@ -82,6 +94,7 @@ mod test {
     use utils::vec_at_least::VecNonEmpty;
 
     use super::SdJwtClaims;
+    use super::SelectionError;
 
     fn example_claims_json() -> Value {
         json!({
@@ -152,36 +165,44 @@ mod test {
     #[rstest]
     #[case::nested_wildcards(
         json!(["rows", null, null, "v"]),
-        json!([[["rows", 0, 0, "v"], "a"], [["rows", 2, 0, "v"], "b"]])
+        Ok(json!([[["rows", 0, 0, "v"], "a"], [["rows", 2, 0, "v"], "b"]]))
     )]
-    #[case::wildcard_index_skips_short_arrays(json!(["rows", null, 1]), json!([[["rows", 0, 1], {}]]))]
-    #[case::nested_key(json!(["mixed", 0, "v"]), json!([[["mixed", 0, "v"], true]]))]
-    #[case::object_value(json!(["mixed", 0]), json!([[["mixed", 0], {"v": true}]]))]
+    #[case::wildcard_index_skips_short_arrays(json!(["rows", null, 1]), Ok(json!([[["rows", 0, 1], {}]])))]
+    #[case::nested_key(json!(["mixed", 0, "v"]), Ok(json!([[["mixed", 0, "v"], true]])))]
+    #[case::object_value(json!(["mixed", 0]), Ok(json!([[["mixed", 0], {"v": true}]])))]
     #[case::terminal_wildcard(
         json!(["mixed", null]),
-        json!([[["mixed", 0], {"v": true}], [["mixed", 1], 42]])
+        Ok(json!([[["mixed", 0], {"v": true}], [["mixed", 1], 42]]))
     )]
-    #[case::empty_array_value(json!(["rows", 1]), json!([[["rows", 1], []]]))]
-    #[case::empty_array_wildcard(json!(["rows", 1, null]), json!([]))]
-    #[case::missing_index(json!(["rows", 3]), json!([]))]
-    #[case::missing_key(json!(["missing"]), json!([]))]
-    #[case::missing_nested_key(json!(["rows", null, null, "missing"]), json!([]))]
-    #[case::null_value(json!(["nullable"]), json!([[["nullable"], null]]))]
-    #[case::key_on_array(json!(["rows", "v"]), json!([]))]
-    #[case::key_type_mismatch_discards_matches(json!(["mixed", null, "v"]), json!([]))]
-    #[case::index_on_scalar(json!(["mixed", 1, 0]), json!([]))]
-    #[case::wildcard_on_object(json!(["mixed", null, null]), json!([]))]
-    #[case::index_type_mismatch_discards_matches(json!(["mixed_arrays", null, 0]), json!([]))]
-    #[case::wildcard_type_mismatch_discards_matches(json!(["mixed_arrays", null, null]), json!([]))]
-    fn select_decoded_claims(#[case] query: Value, #[case] expected: Value) {
+    #[case::empty_array_value(json!(["rows", 1]), Ok(json!([[["rows", 1], []]])))]
+    #[case::empty_array_wildcard(json!(["rows", 1, null]), Err(SelectionError::Missing))]
+    #[case::missing_index(json!(["rows", 3]), Err(SelectionError::Missing))]
+    #[case::missing_key(json!(["missing"]), Err(SelectionError::Missing))]
+    #[case::missing_nested_key(json!(["rows", null, null, "missing"]), Err(SelectionError::Missing))]
+    #[case::null_value(json!(["nullable"]), Ok(json!([[["nullable"], null]])))]
+    #[case::key_on_array(json!(["rows", "v"]), Err(SelectionError::TypeMismatch))]
+    #[case::key_type_mismatch_discards_matches(json!(["mixed", null, "v"]), Err(SelectionError::TypeMismatch))]
+    #[case::index_on_scalar(json!(["mixed", 1, 0]), Err(SelectionError::TypeMismatch))]
+    #[case::wildcard_on_object(json!(["mixed", null, null]), Err(SelectionError::TypeMismatch))]
+    #[case::index_type_mismatch_discards_matches(
+        json!(["mixed_arrays", null, 0]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    #[case::wildcard_type_mismatch_discards_matches(
+        json!(["mixed_arrays", null, null]),
+        Err(SelectionError::TypeMismatch)
+    )]
+    fn select_decoded_claims(#[case] query: Value, #[case] expected: Result<Value, SelectionError>) {
         let claims = SdJwtClaims(claims_from_json(json!({
             "rows": [[{"v": "a"}, {}], [], [{"v": "b"}]],
             "mixed": [{"v": true}, 42],
             "mixed_arrays": [["a"], 42],
             "nullable": null,
         })));
-        let selected = claims.select(&serde_json::from_value(query).unwrap());
-        assert_eq!(serde_json::to_value(selected).unwrap(), expected);
+        let selected = claims
+            .select(&serde_json::from_value(query).unwrap())
+            .map(|selected| serde_json::to_value(selected).unwrap());
+        assert_eq!(selected, expected);
     }
 
     #[test]

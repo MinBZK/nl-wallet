@@ -41,6 +41,7 @@ pub mod mock {
 
     use crate::status_list::StatusList;
     use crate::status_list_cwt::StatusListCwt;
+    use crate::status_list_cwt::mock::mock_status_list_cwt;
     use crate::status_list_jwt::StatusListJwt;
     use crate::status_list_jwt::mock::mock_status_list_jwt;
     use crate::status_list_token::StatusListFormat;
@@ -63,11 +64,17 @@ pub mod mock {
     where
         S: EcdsaKeySend + Sync,
     {
-        async fn fetch(&self, _url: Url, _format: StatusListFormat) -> Result<StatusListToken, StatusListClientError> {
-            let (_, _, status_list_token) =
-                mock_status_list_jwt(&self.0, Some(Utc::now().add(Days::new(1)).timestamp()), None).await;
+        async fn fetch(&self, _url: Url, format: StatusListFormat) -> Result<StatusListToken, StatusListClientError> {
+            let expires = Utc::now().add(Days::new(1));
+            let status_list_token = match format {
+                StatusListFormat::Jwt => mock_status_list_jwt(&self.0, Some(expires.timestamp()), None)
+                    .await
+                    .2
+                    .into(),
+                StatusListFormat::Cwt => mock_status_list_cwt(&self.0, expires).await.0.into(),
+            };
 
-            Ok(status_list_token.into())
+            Ok(status_list_token)
         }
     }
 
@@ -96,6 +103,7 @@ pub mod mock {
                 .expect("could not find keypair for url for signing status list token");
 
             let claims = StatusListToken::builder(url, StatusList::new(10).pack())
+                .exp(Some(Utc::now().add(Days::new(1))))
                 .ttl(Some(Duration::from_secs(3600)))
                 .build(&TimeGenerator);
             let status_list_token = match format {

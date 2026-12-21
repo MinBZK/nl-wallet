@@ -219,7 +219,7 @@ impl StoredAttestationCopy {
             }
             (StoredAttestation::SdJwt(sd_jwt), RequestedClaimPaths::SdJwt(paths)) => {
                 let claims = SdJwtClaims::from_decoded_claims(sd_jwt.decoded_claims().clone());
-                paths.iter().all(|path| !claims.select(path).is_empty())
+                paths.iter().all(|path| claims.select(path).is_ok())
             }
             (StoredAttestation::MsoMdoc(_), RequestedClaimPaths::SdJwt(_))
             | (StoredAttestation::SdJwt(_), RequestedClaimPaths::MsoMdoc(_)) => false,

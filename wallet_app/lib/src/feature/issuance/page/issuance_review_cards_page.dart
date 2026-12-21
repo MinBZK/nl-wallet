@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/model/card/wallet_card.dart';
 import '../../../theme/wallet_theme.dart';
 import '../../../util/extension/build_context_extension.dart';
+import '../../../util/extension/localized_text_extension.dart';
 import '../../../util/extension/string_extension.dart';
 import '../../../wallet_constants.dart';
 import '../../card/preview/card_preview_screen.dart';
@@ -105,7 +106,13 @@ class IssuanceReviewCardsPage extends StatelessWidget {
     final checkDetailsButton = TertiaryButton(
       onPressed: () => CardPreviewScreen.show(context, card: card),
       mainAxisAlignment: MainAxisAlignment.start,
-      text: Text.rich(context.l10n.issuanceReviewCardsPageShowDetailsCta.toTextSpan(context)),
+      text: Text.rich(
+        TextSpan(
+          text: context.l10n.issuanceReviewCardsPageShowDetailsCta,
+          semanticsLabel: context.l10n.issuanceReviewCardsPageShowDetailsCtaSemanticsLabel(_cardName(context, card)),
+          locale: context.activeLocale,
+        ),
+      ),
       icon: const Icon(Icons.info_outline_rounded),
     );
 
@@ -144,6 +151,12 @@ class IssuanceReviewCardsPage extends StatelessWidget {
       ),
     );
   }
+
+  /// Title and summary together, because cards of the same type share a title.
+  String _cardName(BuildContext context, WalletCard card) => [
+    card.title.l10nValue(context),
+    card.summary.l10nValue(context),
+  ].where((it) => it.isNotEmpty).join(', ');
 
   Widget _buildHeaderSection(BuildContext context) {
     final title = resolveTitle(context, renewedCards: renewedCards, offeredCards: offeredCards);

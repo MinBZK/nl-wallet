@@ -1,9 +1,14 @@
-import 'dart:ui';
+import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
+import 'package:wallet/src/data/repository/pid/pid_repository.dart';
+import 'package:wallet/src/domain/model/attribute/attribute.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
+import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/pid/commit_issued_pid_usecase.dart';
 import 'package:wallet/src/domain/usecase/pid/issue_pid_for_review_usecase.dart';
 import 'package:wallet/src/feature/common/dialog/stop_digid_login_dialog.dart';
@@ -15,6 +20,7 @@ import '../../../wallet_app_test_widget.dart';
 import '../../mocks/wallet_mock_data.dart';
 import '../../mocks/wallet_mocks.dart';
 import '../../test_util/golden_utils.dart';
+import '../../test_util/pin_validation_test_utils.dart';
 import '../../test_util/test_utils.dart';
 
 class MockRenewPidBloc extends MockBloc<RenewPidEvent, RenewPidState> implements RenewPidBloc {}
@@ -22,6 +28,14 @@ class MockRenewPidBloc extends MockBloc<RenewPidEvent, RenewPidState> implements
 void main() {
   final sampleAttributes = WalletMockData.card.attributes;
   final sampleCards = [WalletMockData.card, WalletMockData.altCard];
+
+  late MockIssuePidForReviewUseCase issuePidUseCase;
+  late MockCommitIssuedPidUseCase commitPidUseCase;
+
+  setUp(() {
+    issuePidUseCase = MockIssuePidForReviewUseCase();
+    commitPidUseCase = MockCommitIssuedPidUseCase();
+  });
 
   group('goldens', () {
     testGoldens('ltc66 RenewPidInitial light', (tester) async {
@@ -278,6 +292,57 @@ void main() {
       // Verify RenewPidStopSheet is present
       expect(find.byType(RenewPidStopSheet), findsOneWidget);
       await screenMatchesGolden('stop_renew_pid_sheet.light');
+    });
+  });
+
+  group('pin validation', () {
+    Future<void> pumpScreen(WidgetTester tester, MockRenewPidBloc bloc, RenewPidState state) {
+      return tester.pumpWidgetWithAppWrapper(
+        const RenewPidScreen().withState<RenewPidBloc, RenewPidState>(bloc, state),
+        providers: [
+          RepositoryProvider<IssuePidForReviewUseCase>.value(value: issuePidUseCase),
+          RepositoryProvider<CommitIssuedPidUseCase>.value(value: commitPidUseCase),
+        ],
+      );
+    }
+
+    final incorrectPin = CheckPinError(CheckPinResultIncorrect(attemptsLeftInRound: 3), sourceError: 'test');
+
+    // Completes the validation with an incorrect PIN and dismisses the resulting error dialog
+    Future<void> Function() completeWithError(WidgetTester tester, VoidCallback complete) => () async {
+      complete();
+      await tester.pumpAndSettle();
+      final l10n = await TestUtils.englishLocalizations;
+      await tester.tap(find.text(l10n.pinErrorDialogCloseCta, findRichText: true));
+    };
+
+    testWidgets('should prevent navigating back while the pid is being retrieved', (tester) async {
+      final completer = Completer<Result<List<Attribute>>>();
+      when(issuePidUseCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockRenewPidBloc();
+      await pumpScreen(tester, bloc, const RenewPidConfirmPinToRetrieve());
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const RenewPidBackPressed(),
+        completeValidation: completeWithError(tester, () => completer.complete(Result.error(incorrectPin))),
+      );
+    });
+
+    testWidgets('should prevent navigating back while the pid is being added', (tester) async {
+      provideDummy<Result<TransferState>>(const Result.success(TransferState.unavailable));
+      final completer = Completer<Result<TransferState>>();
+      when(commitPidUseCase.invoke(any)).thenAnswer((_) => completer.future);
+      final bloc = MockRenewPidBloc();
+      await pumpScreen(tester, bloc, RenewPidConfirmPin(sampleAttributes));
+
+      await verifyCanNotLeaveFlowDuringPinValidation(
+        tester,
+        bloc: bloc,
+        backEvent: const RenewPidBackPressed(),
+        completeValidation: completeWithError(tester, () => completer.complete(Result.error(incorrectPin))),
+      );
     });
   });
 }

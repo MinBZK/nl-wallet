@@ -7,6 +7,7 @@ use attestation_types::status_claim::StatusClaim;
 use attestation_types::status_claim::StatusListClaim;
 use chrono::DateTime;
 use chrono::Utc;
+use coset::iana;
 use crypto::trust_anchor::TrustAnchors;
 use moka::Expiry;
 use moka::future::Cache;
@@ -135,12 +136,13 @@ where
         issuer_trust_anchors: &TrustAnchors,
         status_claim: StatusClaim,
         format: StatusListFormat,
+        accepted_cwt_algorithms: &[iana::Algorithm],
         time: &impl Generator<DateTime<Utc>>,
     ) -> RevocationStatus {
         let StatusClaim::StatusList(StatusListClaim { uri, idx }) = status_claim;
 
         let result = self
-            .fetch_status_list_claims(uri, format, issuer_trust_anchors, time)
+            .fetch_status_list_claims(uri, format, issuer_trust_anchors, accepted_cwt_algorithms, time)
             .await;
 
         match result {
@@ -176,6 +178,7 @@ where
         url: Url,
         format: StatusListFormat,
         issuer_trust_anchors: &TrustAnchors,
+        accepted_cwt_algorithms: &[iana::Algorithm],
         time: &impl Generator<DateTime<Utc>>,
     ) -> Result<StatusListTokenClaims, StatusListVerificationError> {
         let key = CacheKey { url, format };
@@ -187,7 +190,7 @@ where
                 .get_with(key.clone(), async {
                     let token = self.client.fetch(key.url.clone(), key.format).await.map_err(Arc::new)?;
                     let fetched_at = Instant::now();
-                    let claims = token.parse_and_verify(issuer_trust_anchors, &key.url, time);
+                    let claims = token.parse_and_verify(issuer_trust_anchors, &key.url, accepted_cwt_algorithms, time);
                     let cache_validity = claims.as_ref().ok().map(|claims| CacheValidity {
                         exp: claims.exp,
                         ttl: claims.ttl,
@@ -209,7 +212,7 @@ where
             }
             let claims = cached
                 .token
-                .parse_and_verify(issuer_trust_anchors, &key.url, time)
+                .parse_and_verify(issuer_trust_anchors, &key.url, accepted_cwt_algorithms, time)
                 .map_err(Arc::new)?;
 
             // An earlier caller may not have trusted this token, leaving its TTL unknown when it was cached.
@@ -261,6 +264,7 @@ mod test {
     use chrono::DateTime;
     use chrono::Days;
     use chrono::Utc;
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::server_keys::generate::Ca;
     use crypto::trust_anchor::TrustAnchors;
     use crypto::x509::CertificateConfiguration;
@@ -307,6 +311,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -322,6 +327,7 @@ mod test {
                     idx: 3,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -337,6 +343,7 @@ mod test {
                     idx: u32::MAX,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -352,6 +359,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -367,13 +375,15 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
             .unwrap();
         assert_eq!(RevocationStatus::Corrupted, status);
 
-        // Corrupted when the JWT is expired
+        // Corrupted when the token is expired at the given time. A CWT is used, as jsonwebtoken checks the `exp` of a
+        // JWT against the system clock instead.
         let status = verifier
             .verify(
                 &ca.to_trust_anchors(),
@@ -381,7 +391,8 @@ mod test {
                     uri: "https://example.com/statuslists/1".parse().unwrap(),
                     idx: 1,
                 }),
-                StatusListFormat::Jwt,
+                StatusListFormat::Cwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::new(Utc::now().add(Days::new(2))),
             )
             .now_or_never()
@@ -410,6 +421,7 @@ mod test {
                     idx: 1,
                 }),
                 StatusListFormat::Jwt,
+                SUPPORTED_SIGN1_ALGORITHMS,
                 &MockTimeGenerator::default(),
             )
             .now_or_never()
@@ -422,7 +434,9 @@ mod test {
         let ca = Ca::generate_mock();
         let keypair = ca.generate_issuer_status_list_mock().unwrap();
         let (_, _, jwt) = mock_status_list_jwt(&keypair, None, None).now_or_never().unwrap();
-        let (cwt, _) = mock_status_list_cwt(&keypair, None).now_or_never().unwrap();
+        let (cwt, _) = mock_status_list_cwt(&keypair, Utc::now() + Days::new(1))
+            .now_or_never()
+            .unwrap();
 
         let uri: Url = "https://example.com/statuslists/1".parse().unwrap();
         let mut client = MockStatusListClient::new();
@@ -458,6 +472,7 @@ mod test {
                         idx: 1,
                     }),
                     format,
+                    SUPPORTED_SIGN1_ALGORITHMS,
                     &MockTimeGenerator::default(),
                 )
                 .now_or_never()
@@ -510,39 +525,35 @@ mod test {
         // Every trust-anchor set shares the fetched token, but no caller reuses a verification result.
         for (trust_anchors, expected) in cases.iter().chain(&cases) {
             let status = verifier
-                .verify(trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(*expected, status);
         }
     }
 
-    #[rstest]
-    #[case::token_expiry(true)]
-    #[case::signer_expiry(false)]
-    fn test_verify_cached_token_with_each_callers_time(#[case] token_expiry: bool) {
-        let now = Utc::now();
-        let expires = now + TEN_MINUTES;
-        let ca = Ca::generate_mock();
-        let keypair = ca
-            .generate_key_pair(
-                DistinguishedName::create_mock("status list signer"),
-                CertificateConfiguration {
-                    not_after: (!token_expiry).then_some(expires),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-        let (_, _, token) = mock_status_list_jwt(&keypair, token_expiry.then_some(expires.timestamp()), None)
-            .now_or_never()
-            .unwrap();
+    /// Verify a cached token several times, where only the caller's verification time changes: the token is rejected
+    /// after `expires`, and accepted again before it, while the cache's monotonic TTL has not elapsed.
+    fn assert_cached_token_follows_callers_time(
+        ca: &Ca,
+        token: StatusListToken,
+        format: StatusListFormat,
+        now: DateTime<Utc>,
+        expires: DateTime<Utc>,
+    ) {
         let uri: Url = "https://example.com/statuslists/1".parse().unwrap();
         let mut client = MockStatusListClient::new();
         client
             .expect_fetch()
-            .with(eq(uri.clone()), eq(StatusListFormat::Jwt))
+            .with(eq(uri.clone()), eq(format))
             .times(1)
-            .returning(move |_, _| Ok(token.clone().into()));
+            .returning(move |_, _| Ok(token.clone()));
         let verifier = RevocationVerifier::new(
             Arc::new(client),
             10,
@@ -552,7 +563,6 @@ mod test {
         );
         let status_claim = StatusList(StatusListClaim { uri, idx: 1 });
 
-        // Only the caller's verification time changes; the cache's monotonic TTL has not elapsed.
         for (time, expected) in [
             (now, RevocationStatus::Valid),
             (expires + Duration::from_secs(61), RevocationStatus::Corrupted),
@@ -562,13 +572,64 @@ mod test {
                 .verify(
                     &ca.to_trust_anchors(),
                     status_claim.clone(),
-                    StatusListFormat::Jwt,
+                    format,
+                    SUPPORTED_SIGN1_ALGORITHMS,
                     &MockTimeGenerator::new(time),
                 )
                 .now_or_never()
                 .unwrap();
             assert_eq!(expected, status);
         }
+    }
+
+    /// A CWT is used, as jsonwebtoken checks the `exp` of a JWT against the system clock instead of the caller's time.
+    #[test]
+    fn test_verify_cached_token_expiry_with_each_callers_time() {
+        let now = Utc::now();
+        let expires = now + TEN_MINUTES;
+        let ca = Ca::generate_mock();
+        let keypair = ca
+            .generate_key_pair(
+                DistinguishedName::create_mock("status list signer"),
+                CertificateConfiguration::default(),
+            )
+            .unwrap();
+        let (token, _) = mock_status_list_cwt(&keypair, expires).now_or_never().unwrap();
+
+        assert_cached_token_follows_callers_time(&ca, token.into(), StatusListFormat::Cwt, now, expires);
+    }
+
+    #[rstest]
+    fn test_verify_cached_token_signer_expiry_with_each_callers_time(
+        #[values(StatusListFormat::Jwt, StatusListFormat::Cwt)] format: StatusListFormat,
+    ) {
+        let now = Utc::now();
+        let expires = now + TEN_MINUTES;
+        let ca = Ca::generate_mock();
+        let keypair = ca
+            .generate_key_pair(
+                DistinguishedName::create_mock("status list signer"),
+                CertificateConfiguration {
+                    not_after: Some(expires),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        // A status list CWT requires `exp`, which is set well after the signer expires.
+        let token: StatusListToken = match format {
+            StatusListFormat::Jwt => mock_status_list_jwt(&keypair, None, None)
+                .now_or_never()
+                .unwrap()
+                .2
+                .into(),
+            StatusListFormat::Cwt => mock_status_list_cwt(&keypair, now + Days::new(1))
+                .now_or_never()
+                .unwrap()
+                .0
+                .into(),
+        };
+
+        assert_cached_token_follows_callers_time(&ca, token, format, now, expires);
     }
 
     #[test]
@@ -590,7 +651,13 @@ mod test {
 
         for trust_anchors in [TrustAnchors::empty(), Ca::generate_mock().to_trust_anchors()] {
             let status = verifier
-                .verify(&trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    &trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(RevocationStatus::Undetermined, status);
@@ -619,7 +686,13 @@ mod test {
             (ca.to_trust_anchors(), RevocationStatus::Valid),
         ] {
             let status = verifier
-                .verify(&trust_anchors, status_claim.clone(), StatusListFormat::Jwt, &time)
+                .verify(
+                    &trust_anchors,
+                    status_claim.clone(),
+                    StatusListFormat::Jwt,
+                    SUPPORTED_SIGN1_ALGORITHMS,
+                    &time,
+                )
                 .now_or_never()
                 .unwrap();
             assert_eq!(expected, status);

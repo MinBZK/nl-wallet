@@ -10,6 +10,8 @@
 use std::fmt::Display;
 
 use cose::CborIntMap;
+use cose::cbor_deserialize;
+use cose::cbor_serialize;
 use mdoc::holder::disclosure::SessionEncryption;
 use mdoc::holder::disclosure::SessionEncryptionError;
 use mdoc::holder::disclosure::SessionRole;
@@ -28,8 +30,6 @@ use mdoc::iso::engagement::SecurityKeyed;
 use mdoc::iso::engagement::SessionTranscript;
 use mdoc::utils::cose::CoseKey;
 use mdoc::utils::serialization::TaggedBytes;
-use mdoc::utils::serialization::cbor_deserialize;
-use mdoc::utils::serialization::cbor_serialize;
 use p256::SecretKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;
@@ -263,6 +263,8 @@ fn map_session_encryption_error(error: SessionEncryptionError) -> CloseProximity
 #[cfg(test)]
 mod tests {
     use cose::CborIntMap;
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
     use mdoc::holder::disclosure::SessionEncryption;
     use mdoc::holder::disclosure::SessionRole;
     use mdoc::holder::disclosure::SessionStatus;
@@ -272,8 +274,6 @@ mod tests {
     use mdoc::iso::engagement::SessionTranscript;
     use mdoc::utils::cose::CoseKey;
     use mdoc::utils::serialization::TaggedBytes;
-    use mdoc::utils::serialization::cbor_deserialize;
-    use mdoc::utils::serialization::cbor_serialize;
     use p256::ecdsa::VerifyingKey;
     use p256::elliptic_curve::sec1::ToSec1Point;
 
@@ -296,7 +296,7 @@ mod tests {
     }
 
     fn session_transcript_bytes(encoded_reader_key: &[u8]) -> Vec<u8> {
-        let reader_key: CoseKey = mdoc::utils::serialization::cbor_deserialize(encoded_reader_key).unwrap();
+        let reader_key: CoseKey = cose::cbor_deserialize(encoded_reader_key).unwrap();
         let session_transcript = SessionTranscript::new_qr(reader_key, None);
         cbor_serialize(&session_transcript).unwrap()
     }
@@ -344,9 +344,7 @@ mod tests {
         let e_device_key = secret_key(1);
         let e_reader_key = secret_key(2);
         let encoded_reader_key = encoded_cose_key(&e_reader_key);
-        let e_reader_key_bytes = TaggedBytes(
-            mdoc::utils::serialization::cbor_deserialize::<CoseKey, _>(encoded_reader_key.as_slice()).unwrap(),
-        );
+        let e_reader_key_bytes = TaggedBytes(cose::cbor_deserialize::<CoseKey>(encoded_reader_key.as_slice()).unwrap());
         let session_transcript_bytes = session_transcript_bytes(&encoded_reader_key);
         let session_transcript = SessionTranscript::try_from_bytes(&session_transcript_bytes).unwrap();
         let reader_session = SessionEncryption::new(
@@ -370,9 +368,7 @@ mod tests {
         let e_device_key = secret_key(1);
         let e_reader_key = secret_key(2);
         let encoded_reader_key = encoded_cose_key(&e_reader_key);
-        let e_reader_key_bytes = TaggedBytes(
-            mdoc::utils::serialization::cbor_deserialize::<CoseKey, _>(encoded_reader_key.as_slice()).unwrap(),
-        );
+        let e_reader_key_bytes = TaggedBytes(cose::cbor_deserialize::<CoseKey>(encoded_reader_key.as_slice()).unwrap());
         let session_transcript_bytes = session_transcript_bytes(&encoded_reader_key);
         let session_transcript = SessionTranscript::try_from_bytes(&session_transcript_bytes).unwrap();
 

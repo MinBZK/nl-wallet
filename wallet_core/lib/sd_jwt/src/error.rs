@@ -7,6 +7,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use crypto::keys::PublicKey;
 use itertools::Itertools;
+use jwt::Algorithm;
 use jwt::error::JwkConversionError;
 use jwt::error::JwtParseError;
 use jwt::error::JwtSignError;
@@ -122,6 +123,9 @@ pub enum DecoderError {
     #[error("failed to verify SD-JWT with x5c: {0}")]
     JwtX5cVerification(#[from] JwtX5cVerifyError),
 
+    #[error("accepted issuer algorithm is not allowed: {0:?}")]
+    IssuerAlgorithmNotAllowed(Algorithm),
+
     #[error("invalid KB-JWT: {0}")]
     KeyBinding(#[from] KeyBindingError),
 }
@@ -156,6 +160,9 @@ pub enum KeyBindingError {
         leeway: Duration,
         current_time: DateTime<Utc>,
     },
+
+    #[error("accepted KB-JWT algorithm is not allowed: {0:?}")]
+    AlgorithmNotAllowed(Algorithm),
 
     #[error("jwt verify error: {0}")]
     JwtVerify(#[from] JwtVerifyError),

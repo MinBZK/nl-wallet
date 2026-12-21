@@ -7,6 +7,8 @@
         # No cache for downloaded modules as these jobs download from Nexus
         - .gradle/wrapper
       policy: $CACHE_POLICY
+  before_script:
+    - deploy/bin/clean-cache.sh 28 .gradle
   variables:
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
     GRADLE_OPTS: -Dorg.gradle.caching=true
@@ -39,6 +41,7 @@ scheduled-automation-tests-trigger:
   extends: [.env-k8s, .automation-cache]
   stage: qa
   before_script:
+    - !reference [.automation-cache, before_script]
     - BROWSERSTACK_USER=$(kubectl get secret nl-wallet-browserstack -o jsonpath='{.data.user}' | base64 --decode)
     - export BROWSERSTACK_USER
     - BROWSERSTACK_KEY=$(kubectl get secret nl-wallet-browserstack -o jsonpath='{.data.key}' | base64 --decode)
@@ -55,7 +58,7 @@ scheduled-automation-tests-trigger:
 
 .extract-reader-wrpac-credentials:
   extends: .env-k8s
-  before_script: &extract-reader-wrpac-credentials-script
+  before_script:
     - AMSTERDAM_WRPAC_KEY_DER=$(kubectl get secret nl-wallet-demo-rp-verification-server-verifier-usecases-mijn-amsterdam -o jsonpath='{.data.private_key}' | base64 --decode)
     - AMSTERDAM_WRPAC_CRT_DER=$(kubectl get secret nl-wallet-demo-rp-verification-server-verifier-usecases-mijn-amsterdam -o jsonpath='{.data.certificate}' | base64 --decode)
     - echo "$AMSTERDAM_WRPAC_KEY_DER" | base64 -d | openssl pkey -inform DER -outform PEM > /tmp/amsterdam.wrpac.key.pem
@@ -92,7 +95,7 @@ scheduled-automation-tests-trigger:
   extends: .env-k8s
   before_script:
     - !reference [.extract-xyz-bank-registration-certificate, before_script]
-    - *extract-reader-wrpac-credentials-script
+    - !reference [.extract-reader-wrpac-credentials, before_script]
     - MACOS_KEYCHAIN_PASSWORD="$(kubectl get secret nl-wallet-macmini -o jsonpath='{.data.password}' | base64 --decode)"
     - security unlock-keychain -p "${MACOS_KEYCHAIN_PASSWORD}" ~/Library/Keychains/login.keychain-db
     - security set-keychain-settings ~/Library/Keychains/login.keychain-db

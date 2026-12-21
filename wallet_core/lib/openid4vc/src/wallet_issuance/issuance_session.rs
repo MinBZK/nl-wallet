@@ -12,6 +12,7 @@ use attestation_types::claim_path::SdJwtClaimsPathPointer;
 use attestation_types::credential_format::Format;
 use chrono::DateTime;
 use chrono::Utc;
+use coset::iana;
 use crypto::keys::PublicKey;
 use crypto::trust_anchor::TrustAnchors;
 use derive_more::Debug;
@@ -74,8 +75,8 @@ use wscd::wia::WiaClient;
 use super::AcceptIssuanceTrustAnchors;
 use super::Attempt;
 use super::IssuanceSession;
+use super::IssuerAlgorithms;
 use super::OfferedCredentialMetadata;
-use super::SUPPORTED_MDOC_ISSUER_ALGORITHMS;
 use super::WalletIssuanceError;
 use super::authorization::AttestedRequest;
 use super::authorization::AuthorizationChallenge;
@@ -901,12 +902,14 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
         Ok(metadata_per_config_id)
     }
 
+    #[expect(clippy::too_many_arguments, reason = "internal method")]
     async fn fetch_credential<'a, G>(
         &self,
         offered_credential: &OfferedCredential,
         key_result: IssuanceKeyResult,
         dpop_nonce: Option<DpopNonce>,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
+        accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         time: &G,
     ) -> Result<CredentialWithMetadata, WalletIssuanceError>
     where
@@ -1031,6 +1034,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                         key_ids_and_public_keys,
                         metadata,
                         trust_anchors.issuer_trust_anchors,
+                        accepted_issuer_algorithms.sd_jwt,
                     )?;
 
                     // Only the first copy's integrity digest is verified here; [`verify_payloads_consistency`] ensures
@@ -1061,6 +1065,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                         key_ids_and_public_keys,
                         metadata,
                         trust_anchors.issuer_trust_anchors,
+                        accepted_issuer_algorithms.sd_jwt,
                     )?;
 
                     (
@@ -1071,8 +1076,11 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                     )
                 }
                 (Format::MsoMdoc, OfferedCredentialMetadata::CredentialMetadata(credential_metadata)) => {
-                    let (mdocs, credential_payloads) =
-                        credentials.into_issued_mdocs(key_ids_and_public_keys, trust_anchors.issuer_trust_anchors)?;
+                    let (mdocs, credential_payloads) = credentials.into_issued_mdocs(
+                        key_ids_and_public_keys,
+                        trust_anchors.issuer_trust_anchors,
+                        accepted_issuer_algorithms.mso_mdoc,
+                    )?;
 
                     (
                         IssuedCredentialCopies::Mdoc(mdocs),
@@ -1119,6 +1127,7 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
+        accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>
@@ -1181,7 +1190,14 @@ impl<H: VcMessageClient> IssuanceSession for HttpIssuanceSession<H> {
                 .zip(key_results)
                 .zip(dpop_nonces)
                 .map(|((offered_credential, key_result), dpop_nonce)| {
-                    self.fetch_credential(offered_credential, key_result, dpop_nonce, trust_anchors, time)
+                    self.fetch_credential(
+                        offered_credential,
+                        key_result,
+                        dpop_nonce,
+                        trust_anchors,
+                        accepted_issuer_algorithms,
+                        time,
+                    )
                 }),
         )
         .await?;
@@ -1201,6 +1217,7 @@ impl Credentials {
         self,
         key_identifiers_and_public_keys: VecNonEmpty<(String, PublicKey)>,
         issuer_trust_anchors: &TrustAnchors,
+        accepted_issuer_algorithms: &[iana::Algorithm],
     ) -> Result<(VecNonEmpty<MdocCopy>, VecNonEmpty<CredentialPayload>), WalletIssuanceError> {
         let Self::MsoMdoc(mdoc_credentials) = self else {
             return Err(WalletIssuanceError::UnexpectedCredentialResponseType {
@@ -1238,7 +1255,7 @@ impl Credentials {
                     issuer_signed,
                     &TimeGenerator,
                     issuer_trust_anchors,
-                    SUPPORTED_MDOC_ISSUER_ALGORITHMS,
+                    accepted_issuer_algorithms,
                 )
                 .map_err(WalletIssuanceError::MdocVerification)?;
 
@@ -1262,6 +1279,7 @@ impl Credentials {
         key_identifiers_and_public_keys: VecNonEmpty<(String, PublicKey)>,
         metadata: &OfferedCredentialMetadata,
         issuer_trust_anchors: &TrustAnchors,
+        accepted_issuer_algorithms: &[jwt::Algorithm],
     ) -> Result<(VecNonEmpty<SdJwtCopy>, VecNonEmpty<CredentialPayload>), WalletIssuanceError> {
         let Self::SdJwt(sd_jwt_credentials) = self else {
             return Err(WalletIssuanceError::UnexpectedCredentialResponseType {
@@ -1279,7 +1297,11 @@ impl Credentials {
                 } = sd_jwt_credential;
 
                 let sd_jwt = unverified_sd_jwt
-                    .into_verified_against_trust_anchors(issuer_trust_anchors, &TimeGenerator)
+                    .into_verified_against_trust_anchors(
+                        issuer_trust_anchors,
+                        accepted_issuer_algorithms,
+                        &TimeGenerator,
+                    )
                     .and_then(DecodedSdJwt::try_from)
                     .map_err(WalletIssuanceError::SdJwtVerification)?;
 
@@ -1491,7 +1513,7 @@ mod tests {
     use attestation_types::status_claim::StatusListClaim;
     use base64::prelude::*;
     use chrono::Utc;
-    use cose::TypedCose;
+    use cose::SignedCose;
     use crypto::server_keys::KeyPair;
     use crypto::server_keys::generate::Ca;
     use derive_more::Constructor;
@@ -1513,6 +1535,7 @@ mod tests {
     use mdoc::IssuerSigned;
     use mdoc::MdocStatus;
     use mdoc::utils::serialization::TaggedBytes;
+    use mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS as MDOC_SUPPORTED_ISSUER_ALGORITHMS;
     use mime::APPLICATION_JSON;
     use mockall::predicate::eq;
     use oauth::errors::ErrorResponse;
@@ -1526,6 +1549,7 @@ mod tests {
     use rstest::rstest;
     use sd_jwt::builder::SignedSdJwt;
     use sd_jwt::error::ClaimError;
+    use sd_jwt::sd_jwt::ALLOWED_ALGORITHMS as SD_JWT_ALLOWED_ALGORITHMS;
     use sd_jwt::sd_jwt::SdJwtVcClaims;
     use sd_jwt::test::conceal_and_sign;
     use sd_jwt_vc_metadata::TypeMetadata;
@@ -3094,6 +3118,7 @@ mod tests {
             .accept_issuance(
                 max_copy_count,
                 AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+                IssuerAlgorithms::all_supported(),
                 &wscd,
                 &MockTimeGenerator::default(),
             )
@@ -3149,9 +3174,11 @@ mod tests {
                     certificate: None,
                 }));
                 let mso_tagged = TaggedBytes(mso);
-                let issuer_auth = TypedCose::sign_with_certificate(&mso_tagged, &signer.issuer_key)
+                let issuer_auth = SignedCose::sign_with_certificate(&mso_tagged, &signer.issuer_key)
                     .now_or_never()
                     .unwrap()
+                    .unwrap()
+                    .into_unverified()
                     .unwrap();
 
                 let issuer_signed = IssuerSigned {
@@ -3175,6 +3202,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MIN,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3217,6 +3245,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3314,6 +3343,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &single_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3354,6 +3384,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &duplicate_wscd,
             &MockTimeGenerator::default(),
         )
@@ -3404,6 +3435,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3445,6 +3477,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3486,6 +3519,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3529,6 +3563,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3574,6 +3609,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3619,6 +3655,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3680,6 +3717,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -3720,7 +3758,7 @@ mod tests {
                                 issuer_signed,
                                 &MockTimeGenerator::default(),
                                 &trust_anchors,
-                                SUPPORTED_MDOC_ISSUER_ALGORITHMS,
+                                MDOC_SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
                             )
                             .unwrap(),
                         }
@@ -3763,7 +3801,11 @@ mod tests {
             key_identifier: String::from("key_identifier"),
             sd_jwt: sd_jwt
                 .into_unverified()
-                .into_verified_against_trust_anchors(trust_anchors, &MockTimeGenerator::default())
+                .into_verified_against_trust_anchors(
+                    trust_anchors,
+                    SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                    &MockTimeGenerator::default(),
+                )
                 .and_then(DecodedSdJwt::try_from)
                 .unwrap(),
         }
@@ -4060,6 +4102,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4103,6 +4146,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&signer.issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4164,6 +4208,7 @@ mod tests {
         .accept_issuance(
             NonZeroU8::MAX,
             AcceptIssuanceTrustAnchors::new(&issuer_trust_anchors, &wptl_trust_anchors),
+            IssuerAlgorithms::all_supported(),
             &wscd,
             &MockTimeGenerator::default(),
         )
@@ -4262,10 +4307,19 @@ mod tests {
     ) -> Result<(), WalletIssuanceError> {
         match (&credentials, metadata) {
             (Credentials::MsoMdoc(_), OfferedCredentialMetadata::CredentialMetadata(_)) => credentials
-                .into_issued_mdocs(key_identifiers_and_public_keys, issuer_trust_anchors)
+                .into_issued_mdocs(
+                    key_identifiers_and_public_keys,
+                    issuer_trust_anchors,
+                    MDOC_SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+                )
                 .map(|_| ()),
             (Credentials::SdJwt(_), metadata) => credentials
-                .into_issued_sd_jwts(key_identifiers_and_public_keys, metadata, issuer_trust_anchors)
+                .into_issued_sd_jwts(
+                    key_identifiers_and_public_keys,
+                    metadata,
+                    issuer_trust_anchors,
+                    SD_JWT_ALLOWED_ALGORITHMS.as_slice(),
+                )
                 .map(|_| ()),
             _ => panic!("illegal credential format and metadata combination"),
         }

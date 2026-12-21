@@ -1,4 +1,5 @@
 use coset::Label;
+use coset::RegisteredLabelWithPrivate;
 use coset::iana;
 use crypto::x509::CertificateParseError;
 use crypto::x509::CertificateVerifyError;
@@ -26,9 +27,37 @@ pub enum CoseError {
     #[category(pd)]
     UnsupportedAlgorithm(coset::Algorithm),
 
+    #[error("unsupported critical COSE header parameter: {0:?}")]
+    #[category(pd)]
+    UnsupportedCriticalHeader(RegisteredLabelWithPrivate<iana::HeaderParameter>),
+
+    #[error("COSE header parameter {0:?} is not allowed in the unprotected header")]
+    #[category(pd)]
+    UnprotectedHeaderParameter(Label),
+
+    #[error("COSE header parameter {0:?} is in both the protected and the unprotected header")]
+    #[category(pd)]
+    DuplicateHeaderParameter(Label),
+
     #[error("unexpected type: expected {0}, found {1:?}")]
     #[category(pd)]
     UnexpectedTyp(&'static str, Option<Box<ciborium::Value>>),
+
+    #[error("invalid CWT Claims header parameter: {0}")]
+    #[category(critical)]
+    InvalidCwtClaims(#[source] coset::CoseError),
+
+    #[error("iat claim of CWT Claims header parameter is not a finite NumericDate")]
+    #[category(critical)]
+    InvalidIssuedAt,
+
+    #[error("CWT has expired")]
+    #[category(critical)]
+    Expired,
+
+    #[error("CWT is not yet valid")]
+    #[category(critical)]
+    NotYetValid,
 
     #[error("mismatch between COSE algorithm and public key: {0:?}")]
     #[category(pd)]
@@ -41,6 +70,14 @@ pub enum CoseError {
     #[error("ESP384 signature verification failed: {0}")]
     #[category(pd)]
     Esp384SignatureVerificationFailed(#[source] p384::ecdsa::Error),
+
+    #[error("ESB256 signature verification failed: {0}")]
+    #[category(pd)]
+    Esb256SignatureVerificationFailed(#[source] ecdsa::Error),
+
+    #[error("ESB384 signature verification failed: {0}")]
+    #[category(pd)]
+    Esb384SignatureVerificationFailed(#[source] ecdsa::Error),
 
     #[error("RSA PKCS1v15 signature verification failed: {0}")]
     #[category(pd)]
@@ -98,6 +135,9 @@ mod tests {
         for error in [
             CoseError::MissingLabel(Label::Text("personal data".to_owned())),
             CoseError::UnsupportedAlgorithm(coset::Algorithm::Text("personal data".to_owned())),
+            CoseError::UnprotectedHeaderParameter(Label::Text("personal data".to_owned())),
+            CoseError::DuplicateHeaderParameter(Label::Text("personal data".to_owned())),
+            CoseError::UnsupportedCriticalHeader(RegisteredLabelWithPrivate::Text("personal data".to_owned())),
             CoseError::UnexpectedTyp(
                 "application/statuslist+cwt",
                 Some(Box::new(ciborium::Value::Text("application/statuslist+jwt".to_owned()))),
@@ -111,6 +151,8 @@ mod tests {
     fn structural_errors_without_input_values_are_critical() {
         assert_eq!(CoseError::MissingPayload.category(), Category::Critical);
         assert_eq!(CoseError::MissingAlgorithm.category(), Category::Critical);
+        assert_eq!(CoseError::Expired.category(), Category::Critical);
+        assert_eq!(CoseError::NotYetValid.category(), Category::Critical);
         assert_eq!(
             CoseError::IncorrectSignatureCount {
                 expected: 2,

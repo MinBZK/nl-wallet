@@ -5,6 +5,7 @@ use std::time::Duration;
 use attestation_types::credential_format::Format;
 use chrono::DateTime;
 use chrono::Utc;
+use cose::CborError;
 use jwt::error::JwtParseError;
 use url::Url;
 use utils::generator::Generator;
@@ -49,7 +50,7 @@ pub enum StatusListTokenParseError {
     Jwt(#[source] JwtParseError),
 
     #[error("could not parse status list token CWT: {0}")]
-    Cwt(#[source] ciborium::de::Error<std::io::Error>),
+    Cwt(#[source] CborError),
 }
 
 impl From<StatusListJwt> for StatusListToken {
@@ -156,11 +157,9 @@ impl StatusListTokenBuilder {
 
 #[cfg(feature = "verification")]
 pub mod verification {
-    use std::ops::Add;
-
     use chrono::DateTime;
-    use chrono::Duration;
     use chrono::Utc;
+    use coset::iana;
     use crypto::trust_anchor::TrustAnchors;
     use url::Url;
     use utils::generator::Generator;
@@ -170,34 +169,22 @@ pub mod verification {
     use crate::status_list_token::StatusListToken;
     use crate::status_list_token::StatusListTokenClaims;
 
-    const EXP_LEEWAY: Duration = Duration::seconds(60);
-
     #[derive(Debug, thiserror::Error)]
     pub enum StatusListTokenClaimsVerificationError {
-        #[error("status list token is expired")]
-        Expired,
-
         #[error("status list token subject claim ('{sub}') does not match url claim of Reference Token ('{url}')")]
         UnexpectedSubject { sub: Box<Url>, url: Box<Url> },
     }
 
     impl StatusListTokenClaims {
-        /// Check the claims of a verified Status List Token in either format, as required by step 4 of
+        /// Check that the `sub` claim of a verified Status List Token in either format is the `uri` of the Referenced
+        /// Token, as required by step 4 of
         /// <https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html#section-8.3>.
-        pub fn verify(
-            &self,
-            url: &Url,
-            time: &impl Generator<DateTime<Utc>>,
-        ) -> Result<(), StatusListTokenClaimsVerificationError> {
+        pub fn verify_subject(&self, url: &Url) -> Result<(), StatusListTokenClaimsVerificationError> {
             if *url != self.sub {
                 return Err(StatusListTokenClaimsVerificationError::UnexpectedSubject {
                     sub: Box::new(self.sub.clone()),
                     url: Box::new(url.to_owned()),
                 });
-            }
-
-            if self.exp.is_some_and(|exp| exp.add(EXP_LEEWAY) < time.generate()) {
-                return Err(StatusListTokenClaimsVerificationError::Expired);
             }
 
             Ok(())
@@ -218,6 +205,7 @@ pub mod verification {
             &self,
             trust_anchors: &TrustAnchors,
             url: &Url,
+            accepted_cwt_algorithms: &[iana::Algorithm],
             time: &impl Generator<DateTime<Utc>>,
         ) -> Result<StatusListTokenClaims, StatusListTokenVerificationError> {
             match self {
@@ -225,7 +213,7 @@ pub mod verification {
                     .parse_and_verify(trust_anchors, url, time)
                     .map_err(StatusListTokenVerificationError::Jwt),
                 Self::Cwt(cwt) => cwt
-                    .parse_and_verify(trust_anchors, url, time)
+                    .parse_and_verify(trust_anchors, url, accepted_cwt_algorithms, time)
                     .map_err(StatusListTokenVerificationError::Cwt),
             }
         }
@@ -234,6 +222,9 @@ pub mod verification {
 
 #[cfg(all(test, feature = "verification"))]
 mod verification_test {
+    use chrono::Days;
+    use chrono::Utc;
+    use cose::SUPPORTED_SIGN1_ALGORITHMS;
     use crypto::server_keys::generate::Ca;
     use rstest::rstest;
     use utils::generator::mock::MockTimeGenerator;
@@ -256,13 +247,18 @@ mod verification_test {
                 (claims.sub, jwt.into())
             }
             StatusListFormat::Cwt => {
-                let (cwt, claims) = mock_status_list_cwt(&keypair, None).await;
+                let (cwt, claims) = mock_status_list_cwt(&keypair, Utc::now() + Days::new(1)).await;
                 (claims.sub, cwt.into())
             }
         };
 
         let claims = token
-            .parse_and_verify(&ca.to_trust_anchors(), &sub, &MockTimeGenerator::default())
+            .parse_and_verify(
+                &ca.to_trust_anchors(),
+                &sub,
+                SUPPORTED_SIGN1_ALGORITHMS,
+                &MockTimeGenerator::default(),
+            )
             .unwrap();
 
         assert_eq!(claims.sub, sub);

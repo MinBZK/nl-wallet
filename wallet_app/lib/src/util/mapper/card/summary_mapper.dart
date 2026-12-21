@@ -24,7 +24,7 @@ class CardSummaryMapper extends Mapper<WalletCard, LocalizedText> {
           final attribute = input.attributes.firstWhereOrNull((attribute) => attribute.svgId == svgId);
           if (attribute == null) return '';
           // Return the localized value, on a single line since it is rendered on the card front
-          return AttributeValueFormatter.formatWithLocale(locale, attribute.value, inline: true);
+          return AttributeValueFormatter.formatAttribute(locale, attribute, inline: true);
         },
       );
 

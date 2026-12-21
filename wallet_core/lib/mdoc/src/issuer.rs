@@ -10,11 +10,13 @@ use crate::iso::*;
 impl IssuerSigned {
     #[cfg(any(test, feature = "test"))]
     pub async fn resign(&mut self, key: &KeyPair<impl EcdsaKey>) -> Result<()> {
-        use crate::utils::cose::TypedCose;
+        use crate::utils::cose::SignedCose;
 
         let mso = self.issuer_auth.dangerous_parse_unverified()?.0;
 
-        self.issuer_auth = TypedCose::sign(&mso.into(), self.issuer_auth.as_ref().unprotected.clone(), key).await?;
+        self.issuer_auth = SignedCose::sign_with_certificate(&mso.into(), key)
+            .await?
+            .into_unverified()?;
 
         Ok(())
     }

@@ -9,12 +9,13 @@ import '../../../util/extension/build_context_extension.dart';
 import '../../../util/extension/navigator_state_extension.dart';
 import '../../../wallet_assets.dart';
 import '../../common/page/terminal_page.dart';
-import '../../common/widget/button/icon/back_icon_button.dart';
-import '../../common/widget/button/icon/close_icon_button.dart';
+import '../../common/widget/button/animated_visibility_back_button.dart';
+import '../../common/widget/button/animated_visibility_close_button.dart';
 import '../../common/widget/button/primary_button.dart';
 import '../../common/widget/fake_paging_animated_switcher.dart';
 import '../../common/widget/page_illustration.dart';
 import '../../common/widget/pin_header.dart';
+import '../../common/widget/utility/pin_validation_status_provider.dart';
 import '../../common/widget/wallet_app_bar.dart';
 import '../../pin/bloc/pin_bloc.dart';
 import '../../pin/pin_page.dart';
@@ -36,27 +37,38 @@ class DeleteCardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: WalletAppBar(
-        leading: _canGoBack(context) ? const BackIconButton() : null,
-        automaticallyImplyLeading: false,
-        fadeInTitleOnScroll: false,
-        actions: [
-          CloseIconButton(onPressed: () => _onClose(context)),
-        ],
-        progress: _resolveProgress(context),
-      ),
-      body: SafeArea(
-        child: BlocBuilder<DeleteCardBloc, DeleteCardState>(
-          builder: (context, state) {
-            final Widget content = switch (state) {
-              DeleteCardInitial() => const SizedBox.shrink(),
-              DeleteCardProvidePin(:final attestationId) => _buildPin(context, attestationId),
-              DeleteCardSuccess(:final cardTitle) => _buildSuccess(context, cardTitle),
-            };
-            if (state is DeleteCardInitial || state is DeleteCardProvidePin) return content;
-            return FakePagingAnimatedSwitcher(child: content);
-          },
+    return PinValidationStatusProvider(
+      builder: (context) => PopScope(
+        canPop: !context.watch<PinValidationStatus>().isInProgress,
+        child: Scaffold(
+          appBar: WalletAppBar(
+            leading: AnimatedVisibilityBackButton(
+              visible: _canGoBack(context) && !context.watch<PinValidationStatus>().isInProgress,
+              onPressed: () => _onBackPressed(context),
+            ),
+            automaticallyImplyLeading: false,
+            fadeInTitleOnScroll: false,
+            actions: [
+              AnimatedVisibilityCloseButton(
+                visible: !context.watch<PinValidationStatus>().isInProgress,
+                onPressed: () => _onClose(context),
+              ),
+            ],
+            progress: _resolveProgress(context),
+          ),
+          body: SafeArea(
+            child: BlocBuilder<DeleteCardBloc, DeleteCardState>(
+              builder: (context, state) {
+                final Widget content = switch (state) {
+                  DeleteCardInitial() => const SizedBox.shrink(),
+                  DeleteCardProvidePin(:final attestationId) => _buildPin(context, attestationId),
+                  DeleteCardSuccess(:final cardTitle) => _buildSuccess(context, cardTitle),
+                };
+                if (state is DeleteCardInitial || state is DeleteCardProvidePin) return content;
+                return FakePagingAnimatedSwitcher(child: content);
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -88,7 +100,13 @@ class DeleteCardScreen extends StatelessWidget {
     );
   }
 
+  void _onBackPressed(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
+    Navigator.pop(context);
+  }
+
   void _onClose(BuildContext context) {
+    if (context.read<PinValidationStatus>().isInProgress) return;
     final state = context.bloc.state;
     if (state is DeleteCardSuccess) {
       Navigator.of(context).resetToDashboard();

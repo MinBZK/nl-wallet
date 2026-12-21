@@ -75,13 +75,6 @@ use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::registration_certificate::RegistrationCertificateError;
 
-const SUPPORTED_MDOC_ISSUER_ALGORITHMS: &[iana::Algorithm] = &[
-    iana::Algorithm::ES256,
-    iana::Algorithm::ES384,
-    iana::Algorithm::ESP256,
-    iana::Algorithm::ESP384,
-];
-
 /// Outcome of one request. Each endpoint specifies which challenges the wallet can answer.
 /// A challenge carries the data needed to build the next proof.
 #[derive(Debug)]
@@ -580,6 +573,25 @@ pub struct AcceptIssuanceTrustAnchors<'a> {
     pub wptl_trust_anchors: &'a TrustAnchors,
 }
 
+/// The issuer signature algorithms that the wallet accepts, per credential format.
+#[derive(Debug, Clone, Copy, Constructor)]
+pub struct IssuerAlgorithms<'a> {
+    pub mso_mdoc: &'a [iana::Algorithm],
+    pub sd_jwt: &'a [jwt::Algorithm],
+}
+
+#[cfg(any(test, feature = "test"))]
+impl IssuerAlgorithms<'static> {
+    /// Accept every issuer algorithm that the `mdoc` crate supports, and the SD-JWT issuer algorithms that tests
+    /// accept.
+    pub fn all_supported() -> Self {
+        Self {
+            mso_mdoc: mdoc::verifier::SUPPORTED_ISSUER_ALGORITHMS.as_slice(),
+            sd_jwt: sd_jwt::sd_jwt::ALLOWED_ALGORITHMS.as_slice(),
+        }
+    }
+}
+
 /// Represents an active credential issuance session.
 pub trait IssuanceSession {
     /// Accept all of the credentials the issuer offered. Cap the amount of copies of each credential the issuer offers
@@ -588,6 +600,7 @@ pub trait IssuanceSession {
         &mut self,
         max_copy_count: NonZeroU8,
         trust_anchors: AcceptIssuanceTrustAnchors<'a>,
+        accepted_issuer_algorithms: IssuerAlgorithms<'a>,
         wscd: &W,
         time: &G,
     ) -> Result<VecNonEmpty<CredentialWithMetadata>, WalletIssuanceError>

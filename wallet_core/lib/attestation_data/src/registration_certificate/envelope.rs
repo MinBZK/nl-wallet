@@ -5,8 +5,11 @@ use base64::engine::general_purpose::URL_SAFE_PAD_INDIFFERENT;
 use base64::prelude::*;
 use chrono::DateTime;
 use chrono::Utc;
-use cose::wrprc_cwt::UnverifiedWrprcCwt;
-use cose::wrprc_cwt::WrprcCwtError;
+use cose::CborError;
+use cose::CoseError;
+use cose::cbor_serialize;
+use cose::wrprc::UnverifiedWrprcCwt;
+use cose::wrprc::WrprcCwtError;
 use crypto::trust_anchor::TrustAnchors;
 use jwt::UnverifiedJwt;
 use jwt::error::JwtParseError;
@@ -53,7 +56,7 @@ pub enum RegistrationCertificateEnvelopeError {
     #[error("could not verify registration certificate JWT: {0}")]
     Jwt(#[source] JwtX5cVerifyError),
     #[error("could not verify registration certificate CWT: {0}")]
-    Cwt(#[source] WrprcCwtError),
+    Cwt(#[source] CoseError),
 }
 
 /// A registration certificate in JWT or CWT form, with an encoded, unparsed payload.
@@ -113,7 +116,7 @@ impl TryFrom<String> for RegistrationCertificateEnvelope {
 }
 
 impl TryFrom<&RegistrationCertificateEnvelope> for String {
-    type Error = WrprcCwtError;
+    type Error = CborError;
 
     fn try_from(envelope: &RegistrationCertificateEnvelope) -> Result<Self, Self::Error> {
         Ok(BASE64_URL_SAFE_NO_PAD.encode(envelope.to_vec()?))
@@ -125,10 +128,10 @@ impl RegistrationCertificateEnvelope {
         Ok(Self::Jwt(str::from_utf8(bytes)?.parse()?))
     }
 
-    pub fn to_vec(&self) -> Result<Vec<u8>, WrprcCwtError> {
+    pub fn to_vec(&self) -> Result<Vec<u8>, CborError> {
         match self {
             Self::Jwt(jwt) => Ok(jwt.serialization().as_bytes().to_vec()),
-            Self::Cwt(cwt) => cwt.to_vec(),
+            Self::Cwt(cwt) => cbor_serialize(cwt),
         }
     }
 }
@@ -151,17 +154,20 @@ pub fn verify_registration_certificate_envelope(
     trust_anchors: &TrustAnchors,
     time: &impl Generator<DateTime<Utc>>,
 ) -> Result<VerifiedRegistrationCertificateEnvelope, RegistrationCertificateEnvelopeError> {
-    let payload = match registration_certificate.clone() {
+    let payload = match registration_certificate {
         RegistrationCertificateEnvelope::Jwt(unverified) => {
             let (_, payload) = unverified
                 .parse_and_verify_jades_b_b(trust_anchors, time, None)
                 .map_err(RegistrationCertificateEnvelopeError::Jwt)?;
             payload
         }
-        RegistrationCertificateEnvelope::Cwt(unverified) => (*unverified)
-            .into_verified_against_trust_anchors(trust_anchors, time, None)
-            .map_err(RegistrationCertificateEnvelopeError::Cwt)?
-            .into_payload(),
+        RegistrationCertificateEnvelope::Cwt(unverified) => {
+            let (_, payload) = unverified
+                .message()
+                .verify_against_trust_anchors(trust_anchors, time, None)
+                .map_err(RegistrationCertificateEnvelopeError::Cwt)?;
+            payload
+        }
     };
 
     Ok(VerifiedRegistrationCertificateEnvelope { payload })
@@ -173,10 +179,10 @@ mod tests {
 
     use base64::prelude::*;
     use ciborium::value::Value;
+    use cose::cbor_deserialize;
+    use cose::cbor_serialize;
     use indexmap::IndexMap;
     use mdoc::ItemsRequest;
-    use mdoc::utils::serialization::cbor_deserialize;
-    use mdoc::utils::serialization::cbor_serialize;
     use rstest::rstest;
     use utils::generator::TimeGenerator;
     use utils::vec_at_least::IntoNonEmptyIterator;
@@ -210,10 +216,13 @@ mod tests {
     fn parse_items_request_registration_certificate(#[case] tags: &[u8]) {
         let authority = MockRegistrationCertificateAuthority::new();
         let certificate = authority.sign_cwt(&RegistrationCertificateFixture(valid_payload_json()));
-        let encoded_certificate = [tags, certificate.as_slice()].concat();
+        let tagged_certificate = [tags, certificate.as_slice()].concat();
         let request = items_request(Some(IndexMap::from_iter([
             ("unknownBefore".to_string(), Value::Bool(true)),
-            (REQUEST_INFO_WRPRC_KEY.to_string(), Value::Bytes(encoded_certificate)),
+            (
+                REQUEST_INFO_WRPRC_KEY.to_string(),
+                Value::Bytes(tagged_certificate.clone()),
+            ),
             ("unknownAfter".to_string(), Value::Text("preserve me".to_string())),
         ])));
         let encoded_request = cbor_serialize(&request).unwrap();
@@ -222,7 +231,7 @@ mod tests {
         let envelope = RegistrationCertificateEnvelope::from_request_info(&request).unwrap();
 
         assert_matches!(&envelope, RegistrationCertificateEnvelope::Cwt(_));
-        assert_eq!(envelope.to_vec().unwrap(), certificate);
+        assert_eq!(envelope.to_vec().unwrap(), tagged_certificate);
         // Preserve the original CWT tags, unknown fields, and map order used by reader authentication.
         assert_eq!(cbor_serialize(&request).unwrap(), encoded_request);
 
@@ -306,13 +315,14 @@ mod tests {
         } else {
             &[]
         };
-        let data = BASE64_URL_SAFE.encode([tags, certificate.as_slice()].concat());
+        let tagged_certificate = [tags, certificate.as_slice()].concat();
+        let data = BASE64_URL_SAFE.encode(&tagged_certificate);
         assert!(data.ends_with('='));
 
         let envelope = RegistrationCertificateEnvelope::try_from(data).unwrap();
 
         assert_matches!(&envelope, RegistrationCertificateEnvelope::Cwt(_));
-        assert_eq!(envelope.to_vec().unwrap(), certificate);
+        assert_eq!(envelope.to_vec().unwrap(), tagged_certificate);
     }
 
     // This test guards against accidentally applying OpenID4VP's extra base64url encoding to CP.

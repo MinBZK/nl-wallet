@@ -72,8 +72,20 @@ impl<S> KeyPair<S> {
         &self.private_key
     }
 
+    pub fn into_private_key(self) -> S {
+        self.private_key
+    }
+
     pub fn certificate(&self) -> &BorrowingCertificate {
         &self.certificate
+    }
+
+    pub fn into_certificate(self) -> BorrowingCertificate {
+        self.certificate
+    }
+
+    pub fn into_components(self) -> (S, BorrowingCertificate) {
+        (self.private_key, self.certificate)
     }
 }
 

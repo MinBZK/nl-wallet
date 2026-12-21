@@ -286,6 +286,14 @@
     "cardValueMapKeyPostalCode": "Postal code",
     "cardValueMapKeyVehicleCategoryCode": "Vehicle category",
     "cardValueNull": "Not provided",
+    "cardValueSexDiverse": "Diverse",
+    "cardValueSexFemale": "Female",
+    "cardValueSexInter": "Intersex",
+    "cardValueSexMale": "Male",
+    "cardValueSexNotApplicable": "Not applicable",
+    "cardValueSexNotKnown": "Unknown",
+    "cardValueSexOpen": "Not yet decided",
+    "cardValueSexOther": "Other",
     "cardValueTrue": "Yes",
     "cardValueUnsupported": "Cannot be displayed",
     "changeLanguageScreenTitle": "Select a language",
@@ -894,6 +902,15 @@
         }
     },
     "issuanceReviewCardsPageShowDetailsCta": "Check details",
+    "issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": "Check details of {card}",
+    "@issuanceReviewCardsPageShowDetailsCtaSemanticsLabel": {
+        "placeholders": {
+            "card": {
+                "example": "Card Title",
+                "type": "String"
+            }
+        }
+    },
     "issuanceReviewCardsPageSubtitle": "{cards, plural, one {Card issued by {organization}.} other {Cards issued by {organization}.}}",
     "@issuanceReviewCardsPageSubtitle": {
         "placeholders": {
