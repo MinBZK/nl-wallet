@@ -585,11 +585,36 @@ to issue (this grant carries no PKCE). The wallet then obtains a <code class="do
 the issuer’s <a class="reference external" href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#name-nonce-endpoint">nonce endpoint</a> and exchanges proofs of possession for
 attestations at the <code class="docutils literal notranslate"><span class="pre">/credential</span></code> endpoint.</p>
 <p>In our codebase, this flow is implemented by the <code class="docutils literal notranslate"><span class="pre">issuance_server</span></code> (the
-disclosure-based-issuance service); see <a class="reference internal" href="disclosure-based-issuance.html"><span class="doc std std-doc">Disclosure-based Issuance</span></a> for the
-end-to-end picture, including how the disclosed attributes are turned into
+disclosure-based-issuance service) and the <code class="docutils literal notranslate"><span class="pre">pacf_issuance_server</span></code>; see
+<a class="reference internal" href="disclosure-based-issuance.html"><span class="doc std std-doc">Disclosure-based Issuance</span></a> for the end-to-end picture of the
+<code class="docutils literal notranslate"><span class="pre">issuance_server</span></code>, including how the disclosed attributes are turned into
 attestations via the <em>attestation server</em>. The <code class="docutils literal notranslate"><span class="pre">pid_issuer</span></code> does not accept the
 pre-authorized code grant — it only accepts the authorization code flow
 described below.</p>
+<section id="transaction-code">
+<h3>Transaction Code<a class="headerlink" href="#transaction-code" title="Link to this heading"></a></h3>
+<p>As the Pre-Authorized Code Flow is susceptible to a replay attack by design,
+OpenID4VCI allows for and recommends use of a so-called Transaction Code when
+using this flow. This Transaction Code is created by the Credential Issuer and
+communicated to the Wallet user out-of-band.</p>
+<p>When creating a Pre-Authorized session, the Issuer can take the following
+parameters for this Transaction Code:</p>
+<ul class="simple">
+<li><p>The code itself, which is made up of either displayable ASCII characters or
+ASCII-only digits.</p></li>
+<li><p>Whether the code has a static length, in order to guide the Transaction Code
+entry screen in a Wallet’s user interface.</p></li>
+<li><p>A per-language description with a global fallback. The Issuer will use a
+Wallet’s <code class="docutils literal notranslate"><span class="pre">Accept-Language</span></code> header to select the appropriate description when
+that Wallet fetches the Credential Offer contents over HTTP.</p></li>
+</ul>
+<p>Note that both parsing of the <code class="docutils literal notranslate"><span class="pre">Accept-Language</span></code> and header and matching against
+the languages of available descriptions is currently extremely naive. The Issuer
+simply takes the full contents of the header and matches it against the
+languages of the configured descriptions, applying only minimal language
+normalization using the <code class="docutils literal notranslate"><span class="pre">language_tags</span></code> crate.</p>
+<p>To accommodate end-user typing mistakes, the Wallet may send an incorrect
+<code class="docutils literal notranslate"><span class="pre">tx_code</span></code> up to 3 times in total, after which the session is terminated.</p>
 <pre  class="mermaid">
         sequenceDiagram
     autonumber
@@ -603,8 +628,8 @@ described below.</p>
 
     CI--&gt;&gt;OS: openid-credential-offer://?credential_offer_uri=&lt;url&gt;&lt;br/&gt;(e.g. via QR code or universal link)
     OS-&gt;&gt;Wallet: open with offer URL
-    Wallet-&gt;&gt;CI: GET &lt;credential_offer_uri&gt;
-    CI-&gt;&gt;Wallet: Credential Offer&lt;br/&gt;{ credential_issuer, credential_configuration_ids,&lt;br/&gt;  grants: { pre-authorized_code:&lt;br/&gt;    { pre-authorized_code, ... } } }
+    Wallet-&gt;&gt;CI: GET &lt;credential_offer_uri&gt;&lt;br/&gt;(Accept-Language)
+    CI-&gt;&gt;Wallet: Credential Offer&lt;br/&gt;{ credential_issuer, credential_configuration_ids,&lt;br/&gt;  grants: { pre-authorized_code:&lt;br/&gt;    { pre-authorized_code, tx_code?, ... } } }
 
     Note over OS,AS: Discovery
 
@@ -616,7 +641,7 @@ described below.</p>
 
     Note over OS,AS: Token exchange
 
-    Wallet-&gt;&gt;AS: POST Token Request&lt;br/&gt;(grant_type=...:pre-authorized_code,&lt;br/&gt;pre-authorized_code, WIA)
+    Wallet-&gt;&gt;AS: POST Token Request&lt;br/&gt;(grant_type=...:pre-authorized_code,&lt;br/&gt;pre-authorized_code, WIA, tx_code?)
     AS-&gt;&gt;Wallet: Token Response (access_token)
 
     Note over OS,AS: Issuance phase
@@ -630,6 +655,7 @@ described below.</p>
         CI-&gt;&gt;Wallet: Credential Response (attestation copies)
     end
     </pre></section>
+</section>
 <section id="authorization-code-flow-haip">
 <h2>Authorization code flow (HAIP)<a class="headerlink" href="#authorization-code-flow-haip" title="Link to this heading"></a></h2>
 <p>The <a class="reference external" href="https://openid.github.io/OpenID4VC-HAIP/openid4vc-high-assurance-interoperability-profile-1_0-wg-draft.html">HAIP profile</a> mandates the regular Authorization Code Flow with a number
@@ -777,17 +803,22 @@ front-channel browser redirect</strong> (where the only way back to the wallet i
 <td><p><code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code> (RFC 6749 §5.2)</p></td>
 <td><p>“QR code no longer valid” screen</p></td>
 </tr>
-<tr class="row-odd"><td><p>Issuance session expired mid-issuance</p></td>
+<tr class="row-odd"><td><p>Incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/token</span></code> call</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">invalid_tx_code</span></code> (OpenID4VCI 1.1)</p></td>
+<td><p>Not yet implemented.</p></td>
+</tr>
+<tr class="row-even"><td><p>Issuance session expired mid-issuance</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/credential</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">invalid_token</span></code> (RFC 6750, 401)</p></td>
 <td><p>“session expired” screen</p></td>
 </tr>
-<tr class="row-even"><td><p>State-bridge entry expired, within leeway</p></td>
+<tr class="row-odd"><td><p>State-bridge entry expired, within leeway</p></td>
 <td><p>browser</p></td>
 <td><p>OAuth <code class="docutils literal notranslate"><span class="pre">invalid_request</span></code> redirect</p></td>
 <td><p>redirect-uri error</p></td>
 </tr>
-<tr class="row-odd"><td><p>State-bridge entry deleted (after leeway)</p></td>
+<tr class="row-even"><td><p>State-bridge entry deleted (after leeway)</p></td>
 <td><p>browser</p></td>
 <td><p>plain-text 400</p></td>
 <td><p><strong>dead-end</strong> — nothing reaches wallet</p></td>
@@ -795,11 +826,16 @@ front-channel browser redirect</strong> (where the only way back to the wallet i
 </tbody>
 </table>
 <ul class="simple">
-<li><p><strong>Pre-authorized code, reused or expired</strong> (<code class="docutils literal notranslate"><span class="pre">issuance_server</span></code>). The wallet
-POSTs the code to <code class="docutils literal notranslate"><span class="pre">/token</span></code> but the session is gone or already <code class="docutils literal notranslate"><span class="pre">Done</span></code>. This
-maps to the spec’s <code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code>; the wallet recognises a pre-authorized
-<code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code> and shows a “QR code no longer valid” screen. It is a plain
-API call, so the error reaches the wallet cleanly.</p></li>
+<li><p><strong>Pre-authorized code, reused or expired</strong> (<code class="docutils literal notranslate"><span class="pre">issuance_server</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pacf_issuance_server</span></code>). The wallet POSTs the code to <code class="docutils literal notranslate"><span class="pre">/token</span></code> but the session
+is gone or already <code class="docutils literal notranslate"><span class="pre">Done</span></code>. This maps to the spec’s <code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code>; the wallet
+recognises a pre-authorized <code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code> and shows a “QR code no longer
+valid” screen. It is a plain API call, so the error reaches the wallet
+cleanly.</p></li>
+<li><p><strong>Incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code></strong> (<code class="docutils literal notranslate"><span class="pre">pacf_issuance_server</span></code>). The wallet POSTs the code to
+<code class="docutils literal notranslate"><span class="pre">/token</span></code> with an incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code>, which causes the Wallet to prompt the
+user to retry entering the Transaction Code. Note that this is not yet
+implemented.</p></li>
 <li><p><strong>Issuance session expired mid-issuance</strong> (both flows). The holder dwells on
 the PIN screen past the inactivity timeout and the session is cleaned up. The
 next <code class="docutils literal notranslate"><span class="pre">/credential</span></code> call presents an access token whose session no longer

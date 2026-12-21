@@ -34,6 +34,11 @@
 - The wallet and verifiers now accept mdocs whose issuer signature is made with
   a Brainpool key (brainpoolP256r1 or brainpoolP384r1). X.509 certificates,
   certificate chains and CRLs signed with Brainpool keys are accepted too.
+- The Issuer supports Transaction Codes as specified by OpenID4VCI, which
+  includes tweaks specified by the 1.1 draft of the specification. Credential
+  issuers can specify parameters for a Transaction Code at the Issuer's private
+  API when creating the session, which will check the received Token Request for
+  that specific `tx_code`.
 
 ## Upgrading
 
