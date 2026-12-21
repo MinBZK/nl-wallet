@@ -75,6 +75,8 @@ create-deployment-pub:
       artifacts: false
     - job: build-admin-portal-image
       artifacts: false
+    - job: sync-service-images
+      artifacts: false
   variables:
     PARENT_PIPELINE_ID: $CI_PIPELINE_ID
 

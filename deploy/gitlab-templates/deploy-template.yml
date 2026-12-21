@@ -13,19 +13,33 @@ tag-images-${DEPLOY_ENV}:
     - set -euo pipefail
     - |
       mapfile -t BUILD_IMAGES < deploy/build-images.txt
+      mapfile -t CI_IMAGES < deploy/ci-images.txt
 
       errors=()
+
+      tag_image() {
+        local registry="$1"
+        local basic_auth="$2"
+        local image="$3"
+        local version="$4"
+
+        base="https://${registry}/api/v2.0/projects/${HARBOR_PROJECT}/repositories/${image}/artifacts"
+        curl -sS -o /dev/null --user "$basic_auth" -XDELETE "$base/${DEPLOY_ENV}/tags/${DEPLOY_ENV}"
+        if ! curl -fsS --user "$basic_auth" -H "Content-Type: application/json" -d '{"name": "${DEPLOY_ENV}"}' "$base/${version}/tags"; then
+          errors+=("Could not create tag $image:$DEPLOY_ENV on $registry")
+        fi
+      }
 
       tag_images() {
         local registry="$1"
         local basic_auth="$2:$(base64 -d <<< "$3")"
 
         for image in "${BUILD_IMAGES[@]}"; do
-          base="https://${registry}/api/v2.0/projects/${HARBOR_PROJECT}/repositories/${image}/artifacts"
-          curl -sS -o /dev/null --user "$basic_auth" -XDELETE "$base/${DEPLOY_ENV}/tags/${DEPLOY_ENV}"
-          if ! curl -fsS --user "$basic_auth" -H "Content-Type: application/json" -d '{"name": "${DEPLOY_ENV}"}' "$base/${DEPLOY_IMAGE_VERSION}/tags"; then
-            errors+=("Could not create tag $image:$DEPLOY_ENV on $registry")
-          fi
+          tag_image "$registry" "$basic_auth" "$image" "$DEPLOY_IMAGE_VERSION"
+        done
+
+        for image in "${CI_IMAGES[@]}"; do
+          tag_image "$registry" "$basic_auth" "$image" "$BUILD_TAG"
         done
       }
 
@@ -52,11 +66,6 @@ tag-images-${DEPLOY_ENV}:
   script: |
     chmod 0600 "${KUBECONFIG}"
     helm dependency build ${HELM_CHARTS_PATH}/${CHART_NAME}
-
-.docker-login:
-  script: |
-    mkdir -p ~/.docker
-    echo $DOCKER_AUTH_CONFIG > ~/.docker/config.json
 
 .replace-chart-app-version:
   script: |
