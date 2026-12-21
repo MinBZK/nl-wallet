@@ -1214,7 +1214,7 @@ impl Grant {
                 // Note that this compares the exact received bytes in `tx_code` against the configured code and does
                 // not perform any sort of Unicode normalization. It is the responsibility of the credential issuer to
                 // choose a Transaction Code whose encoding is unambiguous.
-                if tx_code_state.parameters.code() != tx_code {
+                if tx_code_state.parameters.code.as_ref() != tx_code {
                     return Err(TokenRequestError::TransactionCodeMismatch);
                 }
             }

@@ -149,6 +149,15 @@ pub enum TransactionCode {
     Text { code: TextCode },
 }
 
+impl AsRef<str> for TransactionCode {
+    fn as_ref(&self) -> &str {
+        match &self {
+            TransactionCode::Numeric { code: transaction_code } => transaction_code.as_ref(),
+            TransactionCode::Text { code: transaction_code } => transaction_code.as_ref(),
+        }
+    }
+}
+
 /// This informs the `PreAuthorizingIssuer` if a provided transaction code should be presumed to be part of a type of
 /// transaction code that always has the same length. This information is then encoded in the Credential Offer in order
 /// to aid the Wallet's UI.
@@ -214,13 +223,6 @@ impl TransactionCodeParameters {
             input_mode: Some(input_mode),
             length,
             description: Some(description.clone().into()),
-        }
-    }
-
-    pub fn code(&self) -> &str {
-        match &self.code {
-            TransactionCode::Numeric { code: transaction_code } => transaction_code.as_ref(),
-            TransactionCode::Text { code: transaction_code } => transaction_code.as_ref(),
         }
     }
 }
@@ -452,7 +454,7 @@ mod tests {
             TransactionCodeLength::Static => Some(5.try_into().unwrap()),
         };
 
-        assert_eq!(parameters.code(), expected_code);
+        assert_eq!(parameters.code.as_ref(), expected_code);
 
         // Using an optional language tag, the `TransactionCodeParameters` can provide a `PreAuthTransactionCode` that
         // can be included in a `CredentialOffer`.
