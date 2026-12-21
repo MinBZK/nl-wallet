@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroU8;
 
+use derive_more::Debug;
 use itertools::Itertools;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
@@ -196,6 +197,7 @@ pub struct GrantPreAuthorizedCode {
     pub pre_authorized_code: AuthorizationCode,
 
     /// Object indicating that a Transaction Code is required if present, even if empty.
+    #[debug(skip)]
     pub tx_code: Option<PreAuthTransactionCode>,
 
     /// Optional string that the Wallet can use to identify the Authorization Server to use with this grant type when
