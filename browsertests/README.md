@@ -130,7 +130,7 @@ known portal defects; re-enable each one as its issue is fixed.
 Invoke Playwright directly for more control (keep the env var):
 
 ```bash
-DEMO_INDEX_URL="http://localhost:3005/" pnx playwright test --config=config/local.config.js \
+DEMO_INDEX_URL="http://localhost:3005/" npx playwright test --config=config/local.config.js \
   --headed          # watch the browser
   # --ui            # interactive UI mode
   # --debug         # step through with the inspector
