@@ -15,7 +15,7 @@ test.describe("Admin portal tasks", () => {
 
       await expect(adminPortal.recoveryCodeStepError).toHaveText(NOT_FOUND_MESSAGE)
       await expect(adminPortal.recoveryCodeSearchInput).toHaveAttribute("aria-invalid", "true")
-      await expect(adminPortal.foundUser).toBeHidden()
+      await expect(adminPortal.userSearchResult).toBeHidden()
       await accessibilityCheck()
     })
 
@@ -28,7 +28,7 @@ test.describe("Admin portal tasks", () => {
       await openAndStartUnblockUserTask(adminPortal)
 
       await adminPortal.searchRecoveryCode(firstCode)
-      await expect(adminPortal.foundUser).toContainText("Status: Geblokkeerd in de deny list")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker is al geblokkeerd")
       await accessibilityCheck()
       await adminPortal.chooseUserButton(firstCode).click()
       await adminPortal.addRecoveryCode(secondCode)
@@ -103,7 +103,7 @@ test.describe("Admin portal tasks", () => {
 
       await openAndStartUnblockUserTask(adminPortal)
       await adminPortal.searchRecoveryCode(blockedRecoveryCode)
-      await expect(adminPortal.foundUser).toContainText("Status: Geblokkeerd in de deny list")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker is al geblokkeerd")
     })
 
     test("A user stays on the block list when the task is withdrawn", async ({
@@ -116,7 +116,7 @@ test.describe("Admin portal tasks", () => {
 
       await openAndStartUnblockUserTask(adminPortal)
       await adminPortal.searchRecoveryCode(blockedRecoveryCode)
-      await expect(adminPortal.foundUser).toContainText("Status: Geblokkeerd in de deny list")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker is al geblokkeerd")
     })
 
     test("The backend refuses a task for a user who was unblocked after being chosen", async ({
