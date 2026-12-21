@@ -52,6 +52,12 @@ parameters for this Transaction Code:
   Wallet's `Accept-Language` header to select the appropriate description when
   that Wallet fetches the Credential Offer contents over HTTP.
 
+Note that both parsing of the `Accept-Language` and header and matching against
+the languages of available descriptions is currently extremely naive. The Issuer
+simply takes the full contents of the header and matches it against the
+languages of the configured descriptions, applying only minimal language
+normalization using the `language_tags` crate.
+
 To accommodate end-user typing mistakes, the Wallet may send an incorrect
 `tx_code` up to 3 times in total, after which the session is terminated.
 

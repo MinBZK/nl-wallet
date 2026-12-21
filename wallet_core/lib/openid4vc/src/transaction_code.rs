@@ -211,7 +211,10 @@ impl TransactionCodeParameters {
     /// header is absent or if the requested language is not present, the `fallback_description` will be used instead.
     ///
     /// Note that this matching is extremely naive, as it will only do exactly matching on the provided [`LanguageTag`].
-    /// This is an intentional limitation, as the Issuer is currently not production-grade.
+    /// That means that, for example, if a user requests `nl` and the issuer has a description with `nl-NL` configured,
+    /// this description will not be returned. This is an intentional limitation, as the Issuer is currently not
+    /// production-grade and fully spec-compliant matching of available language and a `Accept-Language` header requires
+    /// a lot of added complexity.
     pub fn to_pre_auth_transaction_code(&self, language: Option<&LanguageTag>) -> PreAuthTransactionCode {
         let (input_mode, code_length) = match &self.code {
             TransactionCode::Numeric { code: transaction_code } => {
