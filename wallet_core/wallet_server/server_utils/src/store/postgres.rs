@@ -133,6 +133,13 @@ where
             .transpose()
     }
 
+    /// Write the session state to storage. When `is_new` is `false`, only an `INSERT` is performed, resulting in an
+    /// error on a conflicting primary key. If it is set to `true`, conflict resolution is applied by doing an
+    /// `UPDATE` on the relevant columns.
+    ///
+    /// Note that this naive implementation results in the last update always winning. For a production-grade server,
+    /// a better method of conflict resolution will need to be applied to prevent race conditions between instances of
+    /// the server.
     async fn write(&self, session: SessionState<T>, is_new: bool) -> Result<(), SessionStoreError> {
         // Needed for potential SessionStoreError::DuplicateToken.
         let session_token = session.token.clone();
