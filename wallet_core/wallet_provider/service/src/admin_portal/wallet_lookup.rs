@@ -139,7 +139,6 @@ impl<R, T, U> AdminPortalService<R, T, U> {
             .await
             .map_err(GetRecoveryCodeSummaryError::Storage)?;
 
-        // This is determined for display purposes, "Active" here means "not Revoked".
         let revokable_wallets = wallet_states
             .iter()
             .filter(|state| !matches!(state, WalletUserState::Revoked))
