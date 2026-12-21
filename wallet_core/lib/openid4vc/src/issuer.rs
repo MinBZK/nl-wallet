@@ -191,8 +191,12 @@ pub enum TokenRequestError {
     #[error("the Token Request should include a \"tx_code\" for this session")]
     MissingTransactionCode,
 
-    #[error("the \"tx_code\" provided is incorrect")]
-    TransactionCodeMismatch,
+    #[error("the provided \"tx_code\" is incorrect, {}", if *.can_retry {
+        "retrying with another code is allowed"
+    } else {
+        "attempt limit reached"
+    })]
+    TransactionCodeMismatch { can_retry: bool },
 
     #[error("error verifying WIA and WIA PoP: {0}")]
     Wia(#[source] WiaError),
@@ -225,6 +229,15 @@ pub enum TokenRequestError {
 
     #[error("credential configuration not offered: {0}")]
     CredentialConfigNotOffered(CredentialConfigurationId),
+}
+
+impl TokenRequestError {
+    fn can_retry(&self) -> bool {
+        match self {
+            Self::TransactionCodeMismatch { can_retry } => *can_retry,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -1091,27 +1104,28 @@ enum ProcessTokenRequestErrorSession {
 }
 
 impl ProcessTokenRequestErrorSession {
-    /// Decide if an error that occurred within an [`AuthCodeIssued`] is retryable or not and construct a
-    /// [`ProcessTokenRequestErrorSession`] accordingly. Only a Transaction Code mismatch is retryable (that is unless
-    /// the maximum number of attempts has been reached), a missing or unexpected code is considered an error on the
-    /// Wallet's part and terminates the session.
+    /// Construct a [`ProcessTokenRequestErrorSession`] based on whether the error that occurred within an
+    /// [`AuthCodeIssued`] is retryable. Only a Transaction Code mismatch is retryable (that is unless the maximum
+    /// number of attempts has been reached). A missing or unexpected code is considered an error on the Wallet's part
+    /// and terminates the session.
     ///
     /// A retryable error will also cause the `last_active` timestamp on the session to be updated, which would normally
     /// occur automatically when the state transitions.
     fn new(mut session: Session<AuthCodeIssued>, error: &TokenRequestError) -> Self {
-        match (error, &mut session.state.data.grant) {
-            // Let the Wallet retry sending the transaction code only if the maximum number of attempts has not yet been
-            // reached. Note that this error can only occur when the grant is Pre-Authorized, but including it in the
-            // match prevents having to write a panic.
-            (TokenRequestError::TransactionCodeMismatch, Grant::PreAuthorizedCode(Some(tx_code_state)))
-                if tx_code_state.failed_attempt_count < TRANSACTION_CODE_MAX_ATTEMPTS - 1 =>
-            {
-                session.state.last_active = Utc::now();
-                tx_code_state.failed_attempt_count += 1;
+        if error.can_retry() {
+            session.state.last_active = Utc::now();
 
-                ProcessTokenRequestErrorSession::Retryable(session)
+            // Update the failed attempt count when the grant is Pre-Authorized, the received `tx_code` was incorrect
+            // and the user can retry sending another `tx_code` in the Token Request.
+            if let Grant::PreAuthorizedCode(Some(tx_code_state)) = &mut session.state.data.grant
+                && matches!(error, TokenRequestError::TransactionCodeMismatch { .. })
+            {
+                tx_code_state.failed_attempt_count += 1;
             }
-            _ => ProcessTokenRequestErrorSession::NonRetryable(session.transition_fail(error)),
+
+            ProcessTokenRequestErrorSession::Retryable(session)
+        } else {
+            ProcessTokenRequestErrorSession::NonRetryable(session.transition_fail(error))
         }
     }
 }
@@ -1215,7 +1229,11 @@ impl Grant {
                 // not perform any sort of Unicode normalization. It is the responsibility of the credential issuer to
                 // choose a Transaction Code whose encoding is unambiguous.
                 if tx_code_state.parameters.code.as_ref() != tx_code {
-                    return Err(TokenRequestError::TransactionCodeMismatch);
+                    // Indicate to the Wallet that it can retry sending the transaction code only if the maximum number
+                    // of attempts has not yet been reached.
+                    let can_retry = tx_code_state.failed_attempt_count < TRANSACTION_CODE_MAX_ATTEMPTS - 1;
+
+                    return Err(TokenRequestError::TransactionCodeMismatch { can_retry });
                 }
             }
         };
@@ -2216,31 +2234,44 @@ mod tests {
         })
     }
 
+    fn mock_pre_authorized_tx_code_grant(failed_attempt_count: u8) -> Grant {
+        Grant::PreAuthorizedCode(Some(TransactionCodeState {
+            parameters: TransactionCodeParameters::new_mock(),
+            failed_attempt_count,
+        }))
+    }
+
     #[rstest]
-    #[case::pre_authorized_correct_tx_code(
-        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
+    #[case::pre_authorized_correct_tx_code(mock_pre_authorized_tx_code_grant(0), Some("12345"), Ok(()))]
+    #[case::pre_authorized_correct_tx_code_max_attempts(
+        mock_pre_authorized_tx_code_grant(2),
         Some("12345"),
         Ok(())
     )]
     #[case::pre_authorized_missing_tx_code(
-        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
+        mock_pre_authorized_tx_code_grant(0),
         None,
         Err(TokenRequestError::MissingTransactionCode)
     )]
     #[case::pre_authorized_tx_code_mismatch(
-        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
+        mock_pre_authorized_tx_code_grant(0),
         Some("54321"),
-        Err(TokenRequestError::TransactionCodeMismatch)
+        Err(TokenRequestError::TransactionCodeMismatch { can_retry: true })
+    )]
+    #[case::pre_authorized_tx_code_mismatch_max_attempts(
+        mock_pre_authorized_tx_code_grant(2),
+        Some("54321"),
+        Err(TokenRequestError::TransactionCodeMismatch { can_retry: false })
     )]
     #[case::pre_authorized_tx_code_too_short(
-        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
+        mock_pre_authorized_tx_code_grant(0),
         Some("1234"),
-        Err(TokenRequestError::TransactionCodeMismatch)
+        Err(TokenRequestError::TransactionCodeMismatch { can_retry: true })
     )]
     #[case::pre_authorized_tx_code_too_long(
-        Grant::PreAuthorizedCode(Some(TransactionCodeState::new(TransactionCodeParameters::new_mock()))),
+        mock_pre_authorized_tx_code_grant(0),
         Some("123456"),
-        Err(TokenRequestError::TransactionCodeMismatch)
+        Err(TokenRequestError::TransactionCodeMismatch { can_retry: true })
     )]
     #[case::pre_authorized_no_tx_code(Grant::PreAuthorizedCode(None), None, Ok(()))]
     #[case::pre_authorized_no_tx_code_token_request_tx_code(
@@ -2262,8 +2293,8 @@ mod tests {
         let result = grant.verify_tx_code(tx_code);
 
         assert_eq!(
-            result.map_err(|error| std::mem::discriminant(&error)),
-            expected.map_err(|error| std::mem::discriminant(&error))
+            result.map_err(|error| (std::mem::discriminant(&error), error.can_retry())),
+            expected.map_err(|error| (std::mem::discriminant(&error), error.can_retry()))
         );
     }
 
@@ -2785,7 +2816,7 @@ mod tests {
             (
                 Some(tx_code),
                 ExpectedTokenRequestOutcome::RetryableError {
-                    error: TokenRequestError::TransactionCodeMismatch,
+                    error: TokenRequestError::TransactionCodeMismatch { can_retry: true },
                     tx_code_attempt_count: attempt_count,
                 },
             )
@@ -2818,7 +2849,9 @@ mod tests {
         retryable_tx_code_mismatches("54321", TRANSACTION_CODE_MAX_ATTEMPTS - 1)
             .chain([(
                 Some("54321"),
-                ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch),
+                ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch {
+                    can_retry: false
+                }),
             )])
             .collect()
     )]
@@ -2828,7 +2861,9 @@ mod tests {
             .chain([
                 (
                     Some("54321"),
-                    ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch),
+                    ExpectedTokenRequestOutcome::NonRetryableError(TokenRequestError::TransactionCodeMismatch {
+                        can_retry: false
+                    }),
                 ),
                 (
                     Some("12345"),
@@ -2905,6 +2940,7 @@ mod tests {
                     let error = result.expect_err("processing Token Request should fail");
 
                     assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&expected_error));
+                    assert_eq!(error.can_retry(), expected_error.can_retry());
 
                     // When the returned error is retryable, check that both `attempt_count` and `last_active` were
                     // updated on the session.
@@ -2922,6 +2958,7 @@ mod tests {
                     let error = result.expect_err("processing Token Request should fail");
 
                     assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&expected_error));
+                    assert_eq!(error.can_retry(), expected_error.can_retry());
                     assert_matches!(
                         &session.data,
                         IssuanceData::Done(Done {

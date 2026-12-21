@@ -267,11 +267,12 @@ impl ErrorWithCode for TokenRequestError {
         match self {
             Self::IssuanceError(IssuanceError::SessionStore(_)) => VciTokenErrorCode::ServerError,
 
-            // A missing session (cleaned up) or a session in a terminal/wrong state (already used or
-            // expired) both mean the authorization grant presented at `/token` is no longer valid.
-            // Per RFC 6749 section 5.2 that is exactly `invalid_grant` ("invalid, expired, revoked ...").
+            // A missing session (cleaned up), a session in a terminal/wrong state (already used or expired) or a
+            // session where the maximum `tx_code` attempt count has been reach all mean the authorization grant
+            // presented at `/token` is no longer valid. Per RFC 6749 section 5.2 that is exactly `invalid_grant`
+            // ("invalid, expired, revoked ...").
             //
-            // In the pre-authorized-code flow `invalid_grant` can *only* result from these two cases
+            // In the pre-authorized-code flow `invalid_grant` can *only* result from these three cases
             // (there are no PKCE / client_id / scope / redirect_uri checks that also yield it), so the
             // wallet can unambiguously map a pre-authorized `invalid_grant` onto a specific error without
             // relying on a non-standard error code.
@@ -298,7 +299,13 @@ impl ErrorWithCode for TokenRequestError {
 
             Self::UnexpectedTransactionCode | Self::MissingTransactionCode => VciTokenErrorCode::InvalidRequest,
 
-            Self::TransactionCodeMismatch => VciTokenErrorCode::InvalidTxCode,
+            // According to the OpenId4VCI 1.1 draft, an incorrect Transaction Code should result in an
+            // `invalid_tx_code` response, unless the maximum number of attempts has been reached. This informs the
+            // Wallet on whether to present the user with another dialog for entering the code.
+            //
+            // Source: <https://openid.github.io/OpenID4VCI/openid-4-verifiable-credential-issuance-1_1-wg-draft.html#section-14.7.3-4>
+            Self::TransactionCodeMismatch { can_retry: true } => VciTokenErrorCode::InvalidTxCode,
+            Self::TransactionCodeMismatch { can_retry: false } => VciTokenErrorCode::InvalidGrant,
 
             Self::AuthorizationDetailsUnsupported => VciTokenErrorCode::InvalidRequest,
 

@@ -686,10 +686,10 @@ impl OfferedCredential {
 /// Detects if an issuance error that occurred during a token request is a PreAuthorizedCodeExpired error.
 ///
 /// In the pre-authorized-code flow, an `invalid_grant` response at the token endpoint can only mean the code is no
-/// longer valid: the session is missing (cleaned up), expired or already used. No PKCE / client_id / scope /
-/// redirect_uri check that also yields `invalid_grant` applies to this grant type, so the translation is unambiguous
-/// and lets the wallet render a dedicated "QR code no longer valid" screen (without the issuer having to return a
-/// non-standard, non-spec-compliant error code).
+/// longer valid: the session is missing (cleaned up), expired (e.g. because the maximum `tx_code` attempt count was
+/// reached) or already used. No PKCE / client_id / scope / redirect_uri check that also yields `invalid_grant` applies
+/// to this grant type, so the translation is unambiguous and lets the wallet render a dedicated "QR code no longer
+/// valid" screen (without the issuer having to return a non-standard, non-spec-compliant error code).
 ///
 /// The authorization-code flow is deliberately left untranslated: there `invalid_grant` is *also* returned for
 /// PKCE verification, client_id mismatch, scope and redirect_uri failures, so it is not a reliable "code no longer
