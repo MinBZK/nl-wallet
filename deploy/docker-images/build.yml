@@ -63,6 +63,7 @@ sync:
     - [{job: ci-android-emulator, artifacts: false}]
     - [{job: ci-playwright, artifacts: false}]
     - [{job: ci-quality, artifacts: false}]
+    - [{job: postgres, artifacts: false}]
   script: |
     mapfile -t CI_IMAGES < deploy/ci-images.txt
     for IMAGE in "${CI_IMAGES[@]}"; do
