@@ -183,6 +183,14 @@ Run full CI:
     - <<: *mr-rule
       changes: [browsertests/**/*]
 
+.default-or-mr-browser-tests-manual:
+  rules:
+    - !reference [.default-or-full-merge-request-manual, rules]
+    - <<: *mr-rule
+      changes: [browsertests/**/*]
+      when: manual
+      allow_failure: true
+
 .merge-request-ui-automation:
   rules:
     - !reference [.merge-request-full, rules]

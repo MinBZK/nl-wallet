@@ -14,8 +14,7 @@ browsertests-format-lint:
   image: "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/nl-wallet-app-builder-ci-playwright:${BUILD_TAG}"
   extends: .env-k8s
   stage: qa
-  rules:
-    - !reference [.default-branch, rules]
+  rules: !reference [.default-or-mr-browser-tests-manual, rules]
   needs:
     - job: build-env-ont
       artifacts: true
