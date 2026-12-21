@@ -157,7 +157,6 @@ retrieve-performance-test-results-ont:
   before_script:
     - python3 -m venv venv
     - source venv/bin/activate
-    - pip3 install --no-cache-dir --upgrade pip
     - pip3 install --no-cache-dir -r deploy/qa-util/requirements.txt
   script:
     - START_TIME=$(grep START_TIME perf-test-timeframe.txt | cut -d'=' -f2-)

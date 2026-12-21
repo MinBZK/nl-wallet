@@ -115,6 +115,7 @@ variables:
   rules:
     - if: $SCHEDULED == "performance" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $SCHEDULED == "performance" && $CI_PIPELINE_SOURCE == "parent_pipeline"
+    - if: $SCHEDULED == "performance" && $CI_PIPELINE_SOURCE == "web"
 
 .on-mock-build:
   rules:
