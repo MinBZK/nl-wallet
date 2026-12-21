@@ -2,7 +2,7 @@
   "name": "revocaton-portal-browsertests",
   "description": "Browsertest for the revocation portal",
   "scripts": {
-    "test:ci": "pnx playwright test --config=config/ci.config.js",
-    "test:local": "pnx playwright test --config=config/local.config.js"
+    "test:ci": "npx playwright test --config=config/ci.config.js",
+    "test:local": "npx playwright test --config=config/local.config.js"
   }
 }
