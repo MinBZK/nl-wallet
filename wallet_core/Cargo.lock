@@ -5913,7 +5913,6 @@ dependencies = [
  "tracing-test",
  "trait-variant",
  "ts-rs",
- "unicode-segmentation",
  "url",
  "utils",
  "uuid",

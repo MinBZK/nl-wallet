@@ -240,7 +240,8 @@ pub struct PreAuthTransactionCode {
     ///
     /// Note that OpenID4VCI does not specify if this length is meant to be in bytes, Unicode scalar values or Unicode
     /// grapheme clusters. As the Wallet is to use this value in order to inform rendering of the UI, the most logical
-    /// choice would be Unicode grapheme clusters. The Issuer uses that as the source for this value.
+    /// choice would be Unicode grapheme clusters. The Issuer implementation is more strict and restricts a textual
+    /// transaction code to displayable ASCII characters.
     ///
     /// Also note that this intentionally sets an upper bound of 255 to this value, which is not part of the OpenID4VCI
     /// spec. This is to limit the value to a sane number when the Wallet deserializes it.

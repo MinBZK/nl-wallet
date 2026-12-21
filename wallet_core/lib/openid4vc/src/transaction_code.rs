@@ -22,7 +22,6 @@ pub mod string {
     use derive_more::Into;
     use serde_with::DeserializeFromStr;
     use serde_with::SerializeDisplay;
-    use unicode_segmentation::UnicodeSegmentation;
 
     /// The maximum character length of the `description` field in the `tx_code` section of a Credential Offer, as
     /// defined by OpenID4VCI. Note that the specification is ambiguous on whether this length is in bytes, Unicode
@@ -60,12 +59,17 @@ pub mod string {
     }
 
     #[derive(Debug, thiserror::Error)]
-    #[error("transaction code should be between 1 and 255 grapheme clusters in length, received: {0}")]
-    pub struct TextCodeLengthError(pub usize);
+    pub enum TextCodeError {
+        #[error("textual transaction code should be between 1 and 255 bytes in length, received: {0}")]
+        Length(usize),
 
-    /// Wraps a string that is guaranteed to be composed of 1 to 255 Unicode grapheme clusters, which is to be used as a
-    /// textual Transaction Code. As a convenience, it also includes the string grapheme cluster length, which is
-    /// evaluated during construction.
+        #[error("textual transaction code contains at least one character that is not displayable ASCII")]
+        NonAsciiOrNotDisplayable,
+    }
+
+    /// Wraps a string that is guaranteed to be composed of 1 to 255 displayable ASCII characters, which is to be used
+    /// as a textual Transaction Code. As a convenience, it also includes the character length, which is evaluated
+    /// during construction.
     #[derive(Clone, AsRef, Display, SerializeDisplay, DeserializeFromStr)]
     #[display("{code}")]
     pub struct TextCode {
@@ -76,11 +80,14 @@ pub mod string {
     }
 
     impl TextCode {
-        pub fn try_new(code: String) -> Result<Self, TextCodeLengthError> {
-            let grapheme_length = code.graphemes(true).count();
-            let length = u8::try_from(grapheme_length)
+        pub fn try_new(code: String) -> Result<Self, TextCodeError> {
+            if code.chars().any(|char| !char.is_ascii_graphic()) {
+                return Err(TextCodeError::NonAsciiOrNotDisplayable);
+            }
+
+            let length = u8::try_from(code.len())
                 .and_then(NonZeroU8::try_from)
-                .map_err(|_| TextCodeLengthError(grapheme_length))?;
+                .map_err(|_| TextCodeError::Length(code.len()))?;
 
             Ok(Self { code, length })
         }
@@ -91,7 +98,7 @@ pub mod string {
     }
 
     impl FromStr for TextCode {
-        type Err = TextCodeLengthError;
+        type Err = TextCodeError;
 
         fn from_str(s: &str) -> Result<Self, Self::Err> {
             Self::try_new(s.to_string())
@@ -100,35 +107,40 @@ pub mod string {
 
     #[derive(Debug, thiserror::Error)]
     pub enum NumericCodeError {
-        #[error("unexpected numeric transaction code length: {0}")]
-        Length(#[source] TextCodeLengthError),
+        #[error("numeric transaction code should be between 1 and 255 bytes in length, received: {0}")]
+        Length(usize),
 
         #[error("numeric transaction code contains at least one non-numeric character")]
         NotNumeric,
     }
 
-    /// Wraps a string that is guaranteed to be composed of 1 to 255 Unicode grapheme clusters and only contain
-    /// numerical ASCII characters, which is to be used as a numeric Transaction Code. As a convenience, it also
-    /// includes the string grapheme cluster length, which is evaluated during construction.
+    /// Wraps a string that is guaranteed to be composed of 1 to 255 numerical ASCII characters, which is to be used as
+    /// a numeric Transaction Code. As a convenience, it also includes the character length, which is evaluated during
+    /// construction.
     #[derive(Clone, AsRef, Display, SerializeDisplay, DeserializeFromStr)]
-    #[as_ref(str)]
-    pub struct NumericCode(TextCode);
+    #[display("{code}")]
+    pub struct NumericCode {
+        #[as_ref(str)]
+        code: String,
+
+        length: NonZeroU8,
+    }
 
     impl NumericCode {
         pub fn try_new(code: String) -> Result<Self, NumericCodeError> {
-            let text_code = TextCode::try_new(code).map_err(NumericCodeError::Length)?;
-
-            if text_code.as_ref().chars().any(|char| !char.is_ascii_digit()) {
+            if code.chars().any(|char| !char.is_ascii_digit()) {
                 return Err(NumericCodeError::NotNumeric);
             }
 
-            Ok(Self(text_code))
+            let length = u8::try_from(code.len())
+                .and_then(NonZeroU8::try_from)
+                .map_err(|_| NumericCodeError::Length(code.len()))?;
+
+            Ok(Self { code, length })
         }
 
         pub fn length(&self) -> NonZeroU8 {
-            let Self(text_code) = self;
-
-            text_code.length()
+            self.length
         }
     }
 
@@ -268,7 +280,7 @@ mod tests {
     use super::string::NumericCode;
     use super::string::NumericCodeError;
     use super::string::TextCode;
-    use super::string::TextCodeLengthError;
+    use super::string::TextCodeError;
     use crate::credential_offer::PreAuthTransactionCodeInputMode;
 
     #[rstest]
@@ -300,11 +312,8 @@ mod tests {
 
     #[rstest]
     #[case::single("x", 1)]
-    #[case::ascii_at_limit("x".repeat(255), 255)]
-    #[case::combining_accent_at_limit("e\u{301}".repeat(255), 255)]
-    #[case::multi_byte_at_limit("薬".repeat(255), 255)]
-    #[case::cat_at_limit("🐈".repeat(255), 255)]
-    #[case::black_cat_at_limit("🐈\u{200D}⬛".repeat(255), 255)]
+    #[case::all_x_at_limit("x".repeat(255), 255)]
+    #[case::long_text("thequickbrownfoxjumpsoverthelazydog", 35)]
     fn test_text_code_ok(#[case] input: String, #[case] expected_length: u8) {
         let expected_length = expected_length.try_into().unwrap();
 
@@ -319,20 +328,34 @@ mod tests {
     }
 
     #[rstest]
+    #[case::space(" ")]
+    #[case::lf("\n")]
+    #[case::escape("\x1b")]
+    #[case::e_accent("é")]
+    #[case::multi_byte("迷惑")]
+    #[case::cat("🐈")]
+    #[case::herd_of_cats("🐈🐈‍⬛🐈🐈‍⬛🐈")]
+    fn test_text_code_non_ascii_or_not_displayable_error(#[case] input: String) {
+        let constructor_error = TextCode::try_new(input.clone())
+            .err()
+            .expect("text code should not be valid");
+        let parse_error = input.parse::<TextCode>().err().expect("text code should not be valid");
+
+        assert_matches!(constructor_error, TextCodeError::NonAsciiOrNotDisplayable);
+        assert_matches!(parse_error, TextCodeError::NonAsciiOrNotDisplayable);
+    }
+
+    #[rstest]
     #[case::empty("", 0)]
-    #[case::ascii_over_limit("x".repeat(256), 256)]
-    #[case::combining_accent_over_limit("e\u{301}".repeat(256), 256)]
-    #[case::multi_byte_over_limit("薬".repeat(256), 256)]
-    #[case::cat_over_limit("🐈".repeat(256), 256)]
-    #[case::black_cat_over_limit("🐈\u{200D}⬛".repeat(256), 256)]
+    #[case::over_limit("x".repeat(256), 256)]
     fn test_text_code_length_error(#[case] input: String, #[case] expected_size: usize) {
         let constructor_error = TextCode::try_new(input.clone())
             .err()
             .expect("text code should not be valid");
         let parse_error = input.parse::<TextCode>().err().expect("text code should not be valid");
 
-        assert_matches!(constructor_error, TextCodeLengthError(size) if size == expected_size);
-        assert_matches!(parse_error, TextCodeLengthError(size) if size == expected_size);
+        assert_matches!(constructor_error, TextCodeError::Length(size) if size == expected_size);
+        assert_matches!(parse_error, TextCodeError::Length(size) if size == expected_size);
     }
 
     #[rstest]
@@ -350,20 +373,6 @@ mod tests {
 
         assert_eq!(parse_numeric_code.as_ref(), &input);
         assert_eq!(parse_numeric_code.length(), expected_length);
-    }
-
-    #[test]
-    fn test_numeric_code_length_error() {
-        let constructor_error = NumericCode::try_new("".to_string())
-            .err()
-            .expect("numeric code should not be valid");
-        let parse_error = ""
-            .parse::<NumericCode>()
-            .err()
-            .expect("numeric code should not be valid");
-
-        assert_matches!(constructor_error, NumericCodeError::Length(TextCodeLengthError(_)));
-        assert_matches!(parse_error, NumericCodeError::Length(TextCodeLengthError(_)));
     }
 
     #[rstest]
@@ -386,6 +395,22 @@ mod tests {
 
         assert_matches!(constructor_error, NumericCodeError::NotNumeric);
         assert_matches!(parse_error, NumericCodeError::NotNumeric);
+    }
+
+    #[rstest]
+    #[case::empty("", 0)]
+    #[case::over_limit("1".repeat(256), 256)]
+    fn test_numeric_code_length_error(#[case] input: String, #[case] expected_size: usize) {
+        let constructor_error = NumericCode::try_new(input.clone())
+            .err()
+            .expect("numeric code should not be valid");
+        let parse_error = input
+            .parse::<NumericCode>()
+            .err()
+            .expect("numeric code should not be valid");
+
+        assert_matches!(constructor_error, NumericCodeError::Length(size) if size == expected_size);
+        assert_matches!(parse_error, NumericCodeError::Length(size) if size == expected_size);
     }
 
     #[test]
@@ -432,7 +457,7 @@ mod tests {
             /// numeric_code
             None,
             /// text_code
-            Some("🐈🐈‍⬛🐈🐈‍⬛🐈")
+            Some("acode")
         )]
         text_code: Option<&str>,
     ) {

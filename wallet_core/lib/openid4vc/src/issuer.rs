@@ -1225,9 +1225,6 @@ impl Grant {
             Grant::PreAuthorizedCode(Some(tx_code_state)) => {
                 let tx_code = tx_code.ok_or(TokenRequestError::MissingTransactionCode)?;
 
-                // Note that this compares the exact received bytes in `tx_code` against the configured code and does
-                // not perform any sort of Unicode normalization. It is the responsibility of the credential issuer to
-                // choose a Transaction Code whose encoding is unambiguous.
                 if tx_code_state.parameters.code.as_ref() != tx_code {
                     // Indicate to the Wallet that it can retry sending the transaction code only if the maximum number
                     // of attempts has not yet been reached.

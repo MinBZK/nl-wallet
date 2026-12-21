@@ -44,7 +44,8 @@ communicated to the Wallet user out-of-band.
 When creating a Pre-Authorized session, the Issuer can take the following
 parameters for this Transaction Code:
 
-- The code itself, which is either Unicode text or ASCII-only digits.
+- The code itself, which is made up of either displayable ASCII characters or
+  ASCII-only digits.
 - Whether the code has a static length, in order to guide the Transaction Code
   entry screen in a Wallet's user interface.
 - A per-language description with a global fallback. The Issuer will use a
