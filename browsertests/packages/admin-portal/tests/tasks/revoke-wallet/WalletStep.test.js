@@ -42,7 +42,7 @@ test.describe("Admin portal tasks", () => {
         await openAndStartRevokeWalletTask(adminPortal)
 
         await adminPortal.searchWallet(ACTIVE_WALLET)
-        await expect(adminPortal.foundWallet).toContainText("Status: Actief")
+        await expect(adminPortal.foundWallet).toContainText("Status: Wallet kan worden ingetrokken")
         await accessibilityCheck()
 
         await adminPortal.chooseWalletButton(ACTIVE_WALLET).click()
@@ -77,7 +77,7 @@ test.describe("Admin portal tasks", () => {
         await openAndStartRevokeWalletTask(adminPortal)
 
         await adminPortal.searchWallet(REVOKED_WALLET)
-        await expect(adminPortal.foundWallet).toContainText("Status: Ingetrokken")
+        await expect(adminPortal.foundWallet).toContainText("Status: Wallet is al ingetrokken")
         await expect(adminPortal.chooseWalletButton(REVOKED_WALLET)).toBeHidden()
         await expect(adminPortal.walletListHeading).toHaveText("Nog geen wallets gekozen")
         await accessibilityCheck()
