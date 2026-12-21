@@ -4,7 +4,6 @@ use derive_more::Debug;
 use language_tags::LanguageTag;
 use serde::Deserialize;
 use serde::Serialize;
-use serde_with::DisplayFromStr;
 use serde_with::MapPreventDuplicates;
 use serde_with::serde_as;
 
@@ -21,6 +20,8 @@ pub mod string {
     use derive_more::AsRef;
     use derive_more::Display;
     use derive_more::Into;
+    use serde_with::DeserializeFromStr;
+    use serde_with::SerializeDisplay;
     use unicode_segmentation::UnicodeSegmentation;
 
     /// The maximum character length of the `description` field in the `tx_code` section of a Credential Offer, as
@@ -37,7 +38,7 @@ pub mod string {
 
     /// Wraps a string that is guaranteed to be at most 300 bytes long, which is to be used in the `description` field
     /// of the `tx_code` within a Credential Offer.
-    #[derive(Debug, Clone, PartialEq, Eq, AsRef, Display, Into)]
+    #[derive(Debug, Clone, PartialEq, Eq, AsRef, Display, Into, SerializeDisplay, DeserializeFromStr)]
     pub struct Description(String);
 
     impl Description {
@@ -65,7 +66,7 @@ pub mod string {
     /// Wraps a string that is guaranteed to be composed of 1 to 255 Unicode grapheme clusters, which is to be used as a
     /// textual Transaction Code. As a convenience, it also includes the string grapheme cluster length, which is
     /// evaluated during construction.
-    #[derive(Clone, AsRef, Display)]
+    #[derive(Clone, AsRef, Display, SerializeDisplay, DeserializeFromStr)]
     #[display("{code}")]
     pub struct TextCode {
         #[as_ref(str)]
@@ -109,7 +110,7 @@ pub mod string {
     /// Wraps a string that is guaranteed to be composed of 1 to 255 Unicode grapheme clusters and only contain
     /// numerical ASCII characters, which is to be used as a numeric Transaction Code. As a convenience, it also
     /// includes the string grapheme cluster length, which is evaluated during construction.
-    #[derive(Clone, AsRef, Display)]
+    #[derive(Clone, AsRef, Display, SerializeDisplay, DeserializeFromStr)]
     #[as_ref(str)]
     pub struct NumericCode(TextCode);
 
@@ -141,18 +142,11 @@ pub mod string {
 }
 
 /// The contents of a Transaction code, which can be either numeric or textual.
-#[serde_as]
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "code_type", rename_all = "snake_case")]
 pub enum TransactionCode {
-    Numeric {
-        #[serde_as(as = "DisplayFromStr")]
-        code: NumericCode,
-    },
-    Text {
-        #[serde_as(as = "DisplayFromStr")]
-        code: TextCode,
-    },
+    Numeric { code: NumericCode },
+    Text { code: TextCode },
 }
 
 /// This informs the `PreAuthorizingIssuer` if a provided transaction code should be presumed to be part of a type of
@@ -183,10 +177,9 @@ pub struct TransactionCodeParameters {
     pub length_type: TransactionCodeLength,
 
     #[serde(default)]
-    #[serde_as(as = "MapPreventDuplicates<_, DisplayFromStr>")]
+    #[serde_as(as = "MapPreventDuplicates<_, _>")]
     pub descriptions: HashMap<LanguageTag, Description>,
 
-    #[serde_as(as = "DisplayFromStr")]
     pub fallback_description: Description,
 }
 
