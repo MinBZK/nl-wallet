@@ -16,7 +16,7 @@ importers:
         specifier: ^9.39.5
         version: 9.39.5
       '@playwright/test':
-        specifier: ^1.66.0
+        specifier: 1.66.0
         version: 1.66.0
       allure-playwright:
         specifier: ^3.13.0

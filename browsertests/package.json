@@ -4,7 +4,7 @@
   "private": true,
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "1.66.0",
     "allure-playwright": "^3.13.0",
     "eslint": "^10.11.0",
     "eslint-plugin-playwright": "^2.12.0",
