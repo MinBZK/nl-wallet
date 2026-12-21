@@ -4,8 +4,5 @@
   "scripts": {
     "test:ci": "pnx playwright test --config=config/ci.config.js",
     "test:local": "pnx playwright test --config=config/local.config.js"
-  },
-  "devDependencies": {
-    "@axe-core/playwright": "^4.10.1"
   }
 }
