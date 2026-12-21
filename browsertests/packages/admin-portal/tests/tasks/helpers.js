@@ -35,11 +35,11 @@ export const test = base.extend({
   },
 
   blockedRecoveryCode: async ({ operatorApi, creatorApi }, use) => {
-    const recoveryCode = `browsertest-${crypto.randomUUID()}`
-    const task = await creatorApi.createTask("block_user", { recoveryCodes: [recoveryCode] }, "Browsertest")
-    const approved = await operatorApi.review(task.taskId, "approve")
-    expect(approved.executionSuccessful).toBe(true)
-    await use(recoveryCode)
+    await use(await blockRecoveryCode({ operatorApi, creatorApi }))
+  },
+
+  blockedRecoveryCodes: async ({ operatorApi, creatorApi, blockedRecoveryCode }, use) => {
+    await use([blockedRecoveryCode, await blockRecoveryCode({ operatorApi, creatorApi })])
   },
 
   reviewableTask: async ({ creatorApi, blockedRecoveryCode }, use) => {
@@ -105,6 +105,14 @@ export class TaskApi {
       if (task.status === "created") await this.withdraw(taskId, "Browsertest opruimen")
     }
   }
+}
+
+async function blockRecoveryCode({ operatorApi, creatorApi }) {
+  const recoveryCode = `browsertest-${crypto.randomUUID()}`
+  const task = await creatorApi.createTask("block_user", { recoveryCodes: [recoveryCode] }, "Browsertest")
+  const approved = await operatorApi.review(task.taskId, "approve")
+  expect(approved.executionSuccessful).toBe(true)
+  return recoveryCode
 }
 
 export async function expectReviewActions(adminPortal, { visible }) {

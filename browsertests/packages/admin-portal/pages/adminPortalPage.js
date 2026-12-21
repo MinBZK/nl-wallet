@@ -71,6 +71,7 @@ export class AdminPortalPage {
     // recovery code step of the block and unblock user wizards
     this.recoveryCodeSearchInput = page.getByRole("textbox", { name: "Zoek herstelcode" })
     this.foundUser = page.getByRole("region", { name: "Gebruiker gevonden" })
+    this.recoveryCodeStepError = page.getByRole("alert")
 
     // reason field, in the wizard and in modals
     this.reasonInput = page.getByRole("textbox", { name: "Reden" })
