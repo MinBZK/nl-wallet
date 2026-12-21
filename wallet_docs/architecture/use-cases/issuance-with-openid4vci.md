@@ -27,11 +27,39 @@ the issuer's [nonce endpoint][10] and exchanges proofs of possession for
 attestations at the `/credential` endpoint.
 
 In our codebase, this flow is implemented by the `issuance_server` (the
-disclosure-based-issuance service); see [Disclosure-based Issuance][4] for the
-end-to-end picture, including how the disclosed attributes are turned into
+disclosure-based-issuance service) and the `pacf_issuance_server`; see
+[Disclosure-based Issuance][4] for the end-to-end picture of the
+`issuance_server`, including how the disclosed attributes are turned into
 attestations via the _attestation server_. The `pid_issuer` does not accept the
 pre-authorized code grant — it only accepts the authorization code flow
 described below.
+
+### Transaction Code
+
+As the Pre-Authorized Code Flow is susceptible to a replay attack by design,
+OpenID4VCI allows for and recommends use of a so-called Transaction Code when
+using this flow. This Transaction Code is created by the Credential Issuer and
+communicated to the Wallet user out-of-band.
+
+When creating a Pre-Authorized session, the Issuer can take the following
+parameters for this Transaction Code:
+
+- The code itself, which is made up of either displayable ASCII characters or
+  ASCII-only digits.
+- Whether the code has a static length, in order to guide the Transaction Code
+  entry screen in a Wallet's user interface.
+- A per-language description with a global fallback. The Issuer will use a
+  Wallet's `Accept-Language` header to select the appropriate description when
+  that Wallet fetches the Credential Offer contents over HTTP.
+
+Note that both parsing of the `Accept-Language` and header and matching against
+the languages of available descriptions is currently extremely naive. The Issuer
+simply takes the full contents of the header and matches it against the
+languages of the configured descriptions, applying only minimal language
+normalization using the `language_tags` crate.
+
+To accommodate end-user typing mistakes, the Wallet may send an incorrect
+`tx_code` up to 3 times in total, after which the session is terminated.
 
 ```{mermaid}
 sequenceDiagram
@@ -46,8 +74,8 @@ sequenceDiagram
 
     CI-->>OS: openid-credential-offer://?credential_offer_uri=<url><br/>(e.g. via QR code or universal link)
     OS->>Wallet: open with offer URL
-    Wallet->>CI: GET <credential_offer_uri>
-    CI->>Wallet: Credential Offer<br/>{ credential_issuer, credential_configuration_ids,<br/>  grants: { pre-authorized_code:<br/>    { pre-authorized_code, ... } } }
+    Wallet->>CI: GET <credential_offer_uri><br/>(Accept-Language)
+    CI->>Wallet: Credential Offer<br/>{ credential_issuer, credential_configuration_ids,<br/>  grants: { pre-authorized_code:<br/>    { pre-authorized_code, tx_code?, ... } } }
 
     Note over OS,AS: Discovery
 
@@ -59,7 +87,7 @@ sequenceDiagram
 
     Note over OS,AS: Token exchange
 
-    Wallet->>AS: POST Token Request<br/>(grant_type=...:pre-authorized_code,<br/>pre-authorized_code, WIA)
+    Wallet->>AS: POST Token Request<br/>(grant_type=...:pre-authorized_code,<br/>pre-authorized_code, WIA, tx_code?)
     AS->>Wallet: Token Response (access_token)
 
     Note over OS,AS: Issuance phase
@@ -187,18 +215,25 @@ call** (which can carry a structured error back to the wallet) or **during a
 front-channel browser redirect** (where the only way back to the wallet is the
 `redirect_uri`, which may no longer be recoverable).
 
-| Failure mode                              | Hit on        | Wire signal                      | Wallet result                         |
-| ----------------------------------------- | ------------- | -------------------------------- | ------------------------------------- |
-| Pre-authorized code reused / session gone | `/token` call | `invalid_grant` (RFC 6749 §5.2)  | "QR code no longer valid" screen      |
-| Issuance session expired mid-issuance     | `/credential` | `invalid_token` (RFC 6750, 401)  | "session expired" screen              |
-| State-bridge entry expired, within leeway | browser       | OAuth `invalid_request` redirect | redirect-uri error                    |
-| State-bridge entry deleted (after leeway) | browser       | plain-text 400                   | **dead-end** — nothing reaches wallet |
+| Failure mode                              | Hit on        | Wire signal                        | Wallet result                         |
+| ----------------------------------------- | ------------- | ---------------------------------- | ------------------------------------- |
+| Pre-authorized code reused / session gone | `/token` call | `invalid_grant` (RFC 6749 §5.2)    | "QR code no longer valid" screen      |
+| Incorrect `tx_code`                       | `/token` call | `invalid_tx_code` (OpenID4VCI 1.1) | Not yet implemented.                  |
+| Issuance session expired mid-issuance     | `/credential` | `invalid_token` (RFC 6750, 401)    | "session expired" screen              |
+| State-bridge entry expired, within leeway | browser       | OAuth `invalid_request` redirect   | redirect-uri error                    |
+| State-bridge entry deleted (after leeway) | browser       | plain-text 400                     | **dead-end** — nothing reaches wallet |
 
-- **Pre-authorized code, reused or expired** (`issuance_server`). The wallet
-  POSTs the code to `/token` but the session is gone or already `Done`. This
-  maps to the spec's `invalid_grant`; the wallet recognises a pre-authorized
-  `invalid_grant` and shows a "QR code no longer valid" screen. It is a plain
-  API call, so the error reaches the wallet cleanly.
+- **Pre-authorized code, reused or expired** (`issuance_server` and
+  `pacf_issuance_server`). The wallet POSTs the code to `/token` but the session
+  is gone or already `Done`. This maps to the spec's `invalid_grant`; the wallet
+  recognises a pre-authorized `invalid_grant` and shows a "QR code no longer
+  valid" screen. It is a plain API call, so the error reaches the wallet
+  cleanly.
+
+- **Incorrect `tx_code`** (`pacf_issuance_server`). The wallet POSTs the code to
+  `/token` with an incorrect `tx_code`, which causes the Wallet to prompt the
+  user to retry entering the Transaction Code. Note that this is not yet
+  implemented.
 
 - **Issuance session expired mid-issuance** (both flows). The holder dwells on
   the PIN screen past the inactivity timeout and the session is cleaned up. The

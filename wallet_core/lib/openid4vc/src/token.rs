@@ -65,10 +65,13 @@ impl VciTokenRequest {
         }
     }
 
-    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode) -> Self {
+    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode, tx_code: Option<String>) -> Self {
         Self {
             oauth_request: TokenRequest {
-                grant_type: TokenRequestGrantType::PreAuthorizedCode { pre_authorized_code },
+                grant_type: TokenRequestGrantType::PreAuthorizedCode {
+                    pre_authorized_code,
+                    tx_code,
+                },
                 // Not required as our implementation sends a WIA which contains the client_id in the sub
                 client_id: None,
                 redirect_uri: None,
@@ -88,6 +91,14 @@ impl VciTokenRequest {
             } => pre_authorized_code,
         }
     }
+
+    /// Retrieve the Transaction Code from this Token Request, if the grant type is Pre-Authorized.
+    pub fn tx_code(&self) -> Option<&str> {
+        match &self.oauth_request.grant_type {
+            TokenRequestGrantType::AuthorizationCode { .. } => None,
+            TokenRequestGrantType::PreAuthorizedCode { tx_code, .. } => tx_code.as_deref(),
+        }
+    }
 }
 
 #[skip_serializing_none]
@@ -97,15 +108,22 @@ impl VciTokenRequest {
 pub enum TokenRequestGrantType {
     #[serde(rename = "authorization_code")]
     AuthorizationCode { code: AuthorizationCode },
+
+    /// When the Token Request is for the Pre-Authorized Code Flow, it contains the following extension parameters, as
+    /// defined in OpenID4VCI.
+    ///
+    /// Source: <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-6.1>
     #[serde(rename = "urn:ietf:params:oauth:grant-type:pre-authorized_code")]
     PreAuthorizedCode {
+        /// The code representing the authorization to obtain Credentials of a certain type. This parameter MUST be
+        /// present if the grant_type is `urn:ietf:params:oauth:grant-type:pre-authorized_code`.
         #[serde(rename = "pre-authorized_code")]
         pre_authorized_code: AuthorizationCode,
-        // According to OpenID4VCI, a Token Request containing a pre-authorized code also must contain a `tx_code` if
-        // the inciting Credential Offer contains a `tx_code` field itself. However, as the wallet does not support the
-        // concept of a transaction code, we do not include it in the data structure here.
-        //
-        // See: <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-6.1-3.2>
+
+        /// OPTIONAL. String value containing a Transaction Code value itself. This value MUST be present if a
+        /// `tx_code` object was present in the Credential Offer (including if the object was empty). This parameter
+        /// MUST only be used if the grant_type is `urn:ietf:params:oauth:grant-type:pre-authorized_code`.
+        tx_code: Option<String>,
     },
 }
 
@@ -146,6 +164,7 @@ mod tests {
 
     use itertools::Itertools;
     use oauth::pkce::PkceS256CodeVerifier;
+    use rstest::rstest;
     use serde_json::json;
     use utils::vec_nonempty;
 
@@ -154,29 +173,59 @@ mod tests {
     use super::VciTokenRequest;
     use super::VciTokenResponse;
 
-    #[test]
-    fn token_request_serialization() {
+    #[rstest]
+    fn token_request_serialization(
+        #[values(
+            /// without_tx_code
+            None,
+            /// empty_tx_code
+            Some(""),
+            /// with_tx_code
+            Some("transaction-code"),
+        )]
+        input_tx_code: Option<&str>,
+    ) {
         #[rustfmt::skip]
-        assert_eq!(
-            serde_qs::to_string(&VciTokenRequest {
-                oauth_request: oauth::token::TokenRequest {
-                    grant_type: TokenRequestGrantType::PreAuthorizedCode {
-                        pre_authorized_code: "123".to_string().into(),
-                    },
-                    client_id: Some("myclient".to_string()),
-                    redirect_uri: Some("https://example.com".parse().unwrap()),
-                    scope: None,
-                    code_verifier: Some(PkceS256CodeVerifier::new("myverifier".to_string())),
-                },
-                authorization_details: None,
-            })
-            .unwrap(),
+        let expected_query_string = format!(
             "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Apre-authorized_code\
                 &pre-authorized_code=123\
+                {}\
                 &client_id=myclient\
                 &redirect_uri=https%3A%2F%2Fexample.com%2F\
                 &code_verifier=myverifier",
+            input_tx_code.map(|tx_code| format!("&tx_code={tx_code}")).unwrap_or_default()
         );
+
+        let token_request = VciTokenRequest {
+            oauth_request: oauth::token::TokenRequest {
+                grant_type: TokenRequestGrantType::PreAuthorizedCode {
+                    pre_authorized_code: "123".to_string().into(),
+                    tx_code: input_tx_code.map(str::to_string),
+                },
+                client_id: Some("myclient".to_string()),
+                redirect_uri: Some("https://example.com".parse().unwrap()),
+                scope: None,
+                code_verifier: Some(PkceS256CodeVerifier::new("myverifier".to_string())),
+            },
+            authorization_details: None,
+        };
+        let query_string = serde_qs::to_string(&token_request).expect("token request should serialize to query string");
+
+        assert_eq!(query_string, expected_query_string);
+
+        let deserialized_token_request = serde_qs::from_str::<VciTokenRequest>(&query_string)
+            .expect("token request should deserialize from query string");
+
+        let TokenRequestGrantType::PreAuthorizedCode {
+            pre_authorized_code,
+            tx_code,
+        } = &deserialized_token_request.oauth_request.grant_type
+        else {
+            panic!("deserialized grant type should be pre-authorized");
+        };
+
+        assert_eq!(pre_authorized_code.as_ref(), "123");
+        assert_eq!(tx_code.as_deref(), input_tx_code);
     }
 
     #[test]
@@ -248,12 +297,16 @@ mod tests {
         let token_request =
             serde_qs::from_str::<VciTokenRequest>(example).expect("deserializing VciTokenRequest should succeed");
 
-        let TokenRequestGrantType::PreAuthorizedCode { pre_authorized_code } = &token_request.oauth_request.grant_type
+        let TokenRequestGrantType::PreAuthorizedCode {
+            pre_authorized_code,
+            tx_code,
+        } = &token_request.oauth_request.grant_type
         else {
             panic!("grant type should be pre-authorized");
         };
 
         assert_eq!(pre_authorized_code.as_ref(), "SplxlOBeZQQYbYS6WxSbIA");
+        assert_eq!(tx_code.as_deref(), Some("493536"));
 
         assert!(token_request.oauth_request.client_id.is_none());
         assert!(token_request.oauth_request.redirect_uri.is_none());

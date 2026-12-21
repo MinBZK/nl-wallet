@@ -9,8 +9,10 @@ use issuer_common::IssuanceServerPreAuthorizingIssuer;
 use openid4vc::issuable_document::IssuableDocument;
 use openid4vc::pre_authorizing_issuer::CredentialOfferType;
 use openid4vc::pre_authorizing_issuer::PreAuthorizedSessionError;
+use openid4vc::transaction_code::TransactionCodeParameters;
 use serde::Deserialize;
 use serde::Serialize;
+use serde_with::skip_serializing_none;
 use url::Url;
 use utils::vec_at_least::VecNonEmpty;
 
@@ -42,9 +44,11 @@ pub fn create_offer_router(pre_authorizing_issuer: Arc<IssuanceServerPreAuthoriz
         .with_state(Arc::new(ApplicationState { pre_authorizing_issuer }))
 }
 
+#[skip_serializing_none]
 #[derive(Serialize, Deserialize)]
 pub struct OfferRequest {
     pub documents: VecNonEmpty<IssuableDocument>,
+    pub transaction_code: Option<TransactionCodeParameters>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,7 +66,11 @@ async fn offer(
     // generating an offer that is by reference.
     let credential_offer_container = state
         .pre_authorizing_issuer
-        .new_session(request.documents, CredentialOfferType::ByReference)
+        .new_session(
+            request.documents,
+            CredentialOfferType::ByReference,
+            request.transaction_code,
+        )
         .await
         .map_err(OfferError::PreAuthorizedSession)?;
 

@@ -877,7 +877,8 @@ where
     ) -> Result<HttpIssuanceSession, WalletIssuanceError> {
         let message_client = HttpVcMessageClient::new(self.http_client.clone());
 
-        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code);
+        // TODO (PVW-6576): Include a `tx_code` if the Credential Offer indicates that the Issuer expects one.
+        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code, None);
 
         // In the pre-authorized code flow, no PAR request was sent whose response might have included a
         // challenge for Attestation-Based Client Authentication. So we can either use the challenge_endpoint,
@@ -1445,9 +1446,10 @@ mod test {
         // Construct a Credential Offer based on the scenario.
         let grants = match scenario {
             IssuanceDiscoveryScenario::AuthorizationCode => Some(Grants::new_authorization(None)),
-            IssuanceDiscoveryScenario::PreAuthorizedCode => {
-                Some(Grants::new_pre_authorized("fake_pre_auth_code".to_string().into()))
-            }
+            IssuanceDiscoveryScenario::PreAuthorizedCode => Some(Grants::new_pre_authorized(
+                "fake_pre_auth_code".to_string().into(),
+                None,
+            )),
             IssuanceDiscoveryScenario::NoGrants { .. } => None,
             IssuanceDiscoveryScenario::EmptyGrants { .. } => Some(Grants::default()),
         };
@@ -1715,6 +1717,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -1774,6 +1777,7 @@ mod test {
             issuer_identifier,
             config_ids.into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let credential_kinds = HashSet::from([CredentialKindRef::new(Format::MsoMdoc, PID_ATTESTATION_TYPE)]);
@@ -2205,6 +2209,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2271,6 +2276,7 @@ mod test {
             credential_issuer,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2362,6 +2368,7 @@ mod test {
             credential_issuer,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
         let discovery = HttpIssuanceDiscovery::new(
@@ -2817,7 +2824,10 @@ mod test {
                 "another_id".to_string().into()
             ]
             .into(),
-            grants: Some(Grants::new_pre_authorized("fake_pre_auth_code".to_string().into())),
+            grants: Some(Grants::new_pre_authorized(
+                "fake_pre_auth_code".to_string().into(),
+                None,
+            )),
         };
         let offer_url = CredentialOfferContainer::new_offer(credential_offer).to_credential_offer_url();
 
@@ -2870,6 +2880,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -2916,6 +2927,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -2962,6 +2974,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3010,6 +3023,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3051,6 +3065,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_SD_JWT.clone(), CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 
@@ -3126,6 +3141,7 @@ mod test {
             issuer_identifier,
             vec_nonempty![CONFIG_ID_MDOC.clone()].into(),
             "fake_pre_auth_code".to_string().into(),
+            None,
         ))
         .to_credential_offer_url();
 

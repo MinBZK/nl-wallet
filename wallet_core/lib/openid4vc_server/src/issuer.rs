@@ -27,12 +27,15 @@ use axum_extra::headers::Header;
 use axum_extra::headers::authorization::Credentials;
 use crypto::keys::EcdsaKeySend;
 use http::header::ACCEPT;
+use http::header::ACCEPT_LANGUAGE;
 use http::header::CONTENT_TYPE;
+use http::header::VARY;
 use http::header::WWW_AUTHENTICATE;
 use http::request::Parts;
 use http_utils::mediatype::MediaType;
 use http_utils::mediatype::find_content_type_from_accept;
 use http_utils::reqwest::APPLICATION_JWT;
+use language_tags::LanguageTag;
 use oauth::authorization::PushedAuthorizationRequest;
 use oauth::authorization::PushedAuthorizationResponse;
 use oauth::dpop::DPOP_HEADER_NAME;
@@ -196,13 +199,23 @@ where
 async fn pre_authorized_credential_offer<K, L, S, N>(
     State(state): State<PreAuthorizingState<K, L, S, N>>,
     Path(code): Path<AuthorizationCode>,
-) -> Result<Json<CredentialOffer>, StatusCode>
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, StatusCode>
 where
     S: SessionStore<IssuanceData>,
 {
+    // Note that this intentionally does not parse the `Accept-Language` header as specified by RFC 3282, but instead
+    // tries to parse the entire header contents as a single language tag and forwards this to the
+    // `PreAuthorizingIssuer`. As this Issuer implementation is only meant to work with our Wallet and we know that this
+    // Wallet implementation will only ever send a single language, this extremely naive implementation suffices.
+    let accept_language = headers
+        .get(ACCEPT_LANGUAGE)
+        .and_then(|header| header.to_str().ok())
+        .and_then(|header| LanguageTag::parse(header).ok());
+
     let credential_offer = state
         .pre_authorizing_issuer
-        .credential_offer(code)
+        .credential_offer(code, accept_language.as_ref())
         .await
         .map_err(|error| match error {
             IssuanceError::UnexpectedState | IssuanceError::UnknownSession(_) => StatusCode::NOT_FOUND,
@@ -210,7 +223,7 @@ where
         })
         .inspect_err(|error| warn!("pre-authorized credential offer request failed: {error}"))?;
 
-    Ok(Json(credential_offer))
+    Ok(([(VARY, ACCEPT_LANGUAGE)], Json(credential_offer)))
 }
 
 async fn authorization_code_credential_offer<K, L, S, N, PAS, AF>(

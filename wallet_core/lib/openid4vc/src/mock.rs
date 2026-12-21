@@ -6,7 +6,6 @@ use dcql::disclosure::ExtendingVctRetriever;
 use jwe::algorithm::EcdhAlgorithm;
 use jwe::encryption::JwePublicKey;
 use oauth::issuer_identifier::IssuerIdentifier;
-use oauth::token::AuthorizationCode;
 use p256::SecretKey;
 use p256::elliptic_curve::Generate;
 pub use wscd::mock::MOCK_WALLET_CLIENT_ID;
@@ -105,10 +104,6 @@ impl IssuerEndpoints {
 
 impl VciTokenRequest {
     pub fn new_mock() -> Self {
-        Self::new_mock_with_pre_authorized_code("123".to_string().into())
-    }
-
-    pub fn new_mock_with_pre_authorized_code(pre_authorized_code: AuthorizationCode) -> Self {
-        VciTokenRequest::new_pre_authorized(pre_authorized_code)
+        VciTokenRequest::new_pre_authorized("123".to_string().into(), None)
     }
 }

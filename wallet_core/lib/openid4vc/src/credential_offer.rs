@@ -1,5 +1,7 @@
 use std::collections::HashMap;
+use std::num::NonZeroU8;
 
+use derive_more::Debug;
 use itertools::Itertools;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
@@ -8,6 +10,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use serde::de::IgnoredAny;
 use serde_with::DeserializeFromStr;
+use serde_with::NoneAsZero;
 use serde_with::SerializeDisplay;
 use serde_with::json::JsonString;
 use serde_with::serde_as;
@@ -106,11 +109,12 @@ impl CredentialOffer {
         credential_issuer: IssuerIdentifier,
         credential_configuration_ids: VecNonEmptyUnique<CredentialConfigurationId>,
         pre_authorized_code: AuthorizationCode,
+        tx_code: Option<PreAuthTransactionCode>,
     ) -> Self {
         Self {
             credential_issuer,
             credential_configuration_ids,
-            grants: Some(Grants::new_pre_authorized(pre_authorized_code)),
+            grants: Some(Grants::new_pre_authorized(pre_authorized_code, tx_code)),
         }
     }
 }
@@ -144,9 +148,9 @@ impl Grants {
         }
     }
 
-    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode) -> Self {
+    pub fn new_pre_authorized(pre_authorized_code: AuthorizationCode, tx_code: Option<PreAuthTransactionCode>) -> Self {
         Self {
-            pre_authorized_code: Some(GrantPreAuthorizedCode::new(pre_authorized_code)),
+            pre_authorized_code: Some(GrantPreAuthorizedCode::new(pre_authorized_code, tx_code)),
             ..Self::default()
         }
     }
@@ -193,6 +197,7 @@ pub struct GrantPreAuthorizedCode {
     pub pre_authorized_code: AuthorizationCode,
 
     /// Object indicating that a Transaction Code is required if present, even if empty.
+    #[debug(skip)]
     pub tx_code: Option<PreAuthTransactionCode>,
 
     /// Optional string that the Wallet can use to identify the Authorization Server to use with this grant type when
@@ -203,10 +208,10 @@ pub struct GrantPreAuthorizedCode {
 }
 
 impl GrantPreAuthorizedCode {
-    pub fn new(pre_authorized_code: AuthorizationCode) -> Self {
+    pub fn new(pre_authorized_code: AuthorizationCode, tx_code: Option<PreAuthTransactionCode>) -> Self {
         Self {
             pre_authorized_code,
-            tx_code: None,
+            tx_code,
             authorization_server: None,
         }
     }
@@ -223,6 +228,7 @@ impl GrantPreAuthorizedCode {
 /// object MAY be empty.
 ///
 /// <https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#section-4.1.1-5.2.2.2.1>
+#[serde_as]
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PreAuthTransactionCode {
@@ -231,7 +237,17 @@ pub struct PreAuthTransactionCode {
 
     /// Integer specifying the length of the Transaction Code. This helps the Wallet to render the input screen and
     /// improve the user experience.
-    pub length: Option<u8>,
+    ///
+    /// Note that OpenID4VCI does not specify if this length is meant to be in bytes, Unicode scalar values or Unicode
+    /// grapheme clusters. As the Wallet is to use this value in order to inform rendering of the UI, the most logical
+    /// choice would be Unicode grapheme clusters. The Issuer implementation is more strict and restricts a textual
+    /// transaction code to displayable ASCII characters.
+    ///
+    /// Also note that this intentionally sets an upper bound of 255 to this value, which is not part of the OpenID4VCI
+    /// spec. This is to limit the value to a sane number when the Wallet deserializes it.
+    #[serde_as(as = "NoneAsZero")]
+    #[serde(default)]
+    pub length: Option<NonZeroU8>,
 
     /// String containing guidance for the Holder of the Wallet on how to obtain the Transaction Code, e.g., describing
     /// over which communication channel it is delivered. The Wallet is RECOMMENDED to display this description next to
@@ -364,7 +380,7 @@ mod tests {
         };
 
         assert_eq!(tx_code.input_mode, Some(PreAuthTransactionCodeInputMode::Numeric));
-        assert_eq!(tx_code.length, Some(4));
+        assert_eq!(tx_code.length, Some(4.try_into().unwrap()));
         assert_eq!(
             tx_code.description.as_deref(),
             Some("Please provide the one-time code that was sent via e-mail")
@@ -448,6 +464,7 @@ mod tests {
             "https://issuer.example.com".parse().unwrap(),
             vec!["MyCredential".to_string().into()].try_into().unwrap(),
             "abc123".to_string().into(),
+            None,
         );
 
         let container = CredentialOfferContainer::new_offer(offer);
@@ -485,6 +502,7 @@ mod tests {
             "https://issuer.example.com".parse().unwrap(),
             vec!["MyCredential".to_string().into()].try_into().unwrap(),
             "abc123".to_string().into(),
+            None,
         );
         let container = CredentialOfferContainer::new_offer(offer);
 

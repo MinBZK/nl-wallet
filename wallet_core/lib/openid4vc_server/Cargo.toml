@@ -24,6 +24,7 @@ issuance = [
     "dep:crypto",
     "dep:http",
     "dep:http_utils",
+    "dep:language-tags",
     "dep:mediatype",
     "dep:oauth",
     "dep:openid4vc",
@@ -56,6 +57,7 @@ disclosure = [
 axum = { workspace = true, optional = true, features = ["form", "json"] }
 axum-extra = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
+language-tags = { workspace = true, optional = true }
 mediatype = { workspace = true, optional = true }
 serde = { workspace = true, optional = true, features = ["derive"] }
 tower-http = { workspace = true, optional = true, features = ["cors"] }
@@ -77,7 +79,6 @@ wscd = { path = "../wscd", optional = true }
 axum-server.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
-language-tags.workspace = true
 p256.workspace = true
 rand_core.workspace = true
 reqwest.workspace = true

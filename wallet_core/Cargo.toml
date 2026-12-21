@@ -230,7 +230,7 @@ serde_json = "1.0.145"
 serde_repr = "0.1.20"
 serde_qs = { version = "1.1.2", features = ["default_to_form_encoding"] }
 serde_valid = "2.0.0"
-serde_with = "3.16.1"
+serde_with = "3.21.0"
 serial_test = "3.2.0"
 subtle = "2.6.0"
 sha2 = "0.11.1"

@@ -359,7 +359,10 @@ async fn pre_authorized_usecase(
         .build()
         .map_err(anyhow::Error::from)?
         .post(pacf_issuance_server_url.join("offer"))
-        .json(&OfferRequest { documents })
+        .json(&OfferRequest {
+            documents,
+            transaction_code: None,
+        })
         .send()
         .await
         .and_then(|r| r.error_for_status())

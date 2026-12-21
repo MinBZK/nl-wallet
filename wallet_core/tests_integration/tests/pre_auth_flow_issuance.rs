@@ -38,7 +38,10 @@ async fn test_pre_authorized_code_issuance() {
         .build()
         .unwrap()
         .post(pacf_issuance_server.internal.join("offer"))
-        .json(&OfferRequest { documents })
+        .json(&OfferRequest {
+            documents,
+            transaction_code: None,
+        })
         .send()
         .await
         .unwrap()
