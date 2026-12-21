@@ -35,14 +35,14 @@
 | Name               | Description                     | Value                                     |
 | ------------------ | ------------------------------- | ----------------------------------------- |
 | `image.repository` | Repository for the Docker image | `ghcr-io-proxy/cloudnative-pg/postgresql` |
-| `image.tag`        | Tag for the Docker image        | `18.2-standard-trixie`                    |
+| `image.tag`        | Tag for the Docker image        | `19.0-standard-trixie`                    |
 
 ### PgBouncer Image configuration
 
 | Name                        | Description                               | Value                                    |
 | --------------------------- | ----------------------------------------- | ---------------------------------------- |
 | `imagePgBouncer.repository` | Repository for the PgBouncer Docker image | `ghcr-io-proxy/cloudnative-pg/pgbouncer` |
-| `imagePgBouncer.tag`        | Tag for the PgBouncer Docker image        | `1.24.0`                                 |
+| `imagePgBouncer.tag`        | Tag for the PgBouncer Docker image        | `1.26.2`                                 |
 
 ### Persistence configuration
 

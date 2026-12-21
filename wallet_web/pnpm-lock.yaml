@@ -16,7 +16,6 @@ overrides:
   minimatch@>=11.0.6 <=11.0.9: ^11.0.10
   semver@>=7.0.0 <7.8.6: 7.8.6
   vite@>=8.3.0 <8.3.7: 8.3.7
-  vite@>=8.3.0 <=8.3.2: 8.3.3
   ws@<8.23.0: ^8.23.0
 
 importers:
@@ -32,16 +31,16 @@ importers:
     devDependencies:
       '@microsoft/api-extractor':
         specifier: ^7.59.3
-        version: 7.59.3(@types/node@26.6.3)
-      '@tsconfig/node24':
-        specifier: ^24.0.5
-        version: 24.0.5
+        version: 7.59.3(@types/node@26.6.12)
+      '@tsconfig/node26':
+        specifier: ^26.0.2
+        version: 26.0.2
       '@types/node':
-        specifier: ^26.6.3
-        version: 26.6.3
+        specifier: ^26.6.12
+        version: 26.6.12
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
-        version: 6.0.9(vite@8.3.7(@types/node@26.6.3))(vue@3.5.43(typescript@6.0.3))
+        version: 6.0.9(vite@8.3.7(@types/node@26.6.12))(vue@3.5.43(typescript@6.0.3))
       '@vitest/coverage-v8':
         specifier: ^4.1.11
         version: 4.1.11(vitest@4.1.11)
@@ -95,13 +94,13 @@ importers:
         version: 6.0.3
       vite:
         specifier: 8.3.7
-        version: 8.3.7(@types/node@26.6.3)
+        version: 8.3.7(@types/node@26.6.12)
       vite-plugin-dts:
         specifier: ^5.1.1
-        version: 5.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.3))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.3))
+        version: 5.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.12))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.12))
       vitest:
         specifier: ^4.1.11
-        version: 4.1.11(@types/node@26.6.3)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.3))
+        version: 4.1.11(@types/node@26.6.12)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.12))
       vue-tsc:
         specifier: ^3.3.11
         version: 3.3.11(typescript@6.0.3)
@@ -415,8 +414,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@tsconfig/node24@24.0.5':
-    resolution: {integrity: sha512-DWC54fGPuhZgg3Ighg4Y/A/bA3ZdB5hnzAuv/MkQ/X85sVsBsMQxu8t7khutdYeiNksBbFdDyeqv1HSW2Zl8aA==}
+  '@tsconfig/node26@26.0.2':
+    resolution: {integrity: sha512-RIBSoNGQxUQ8r4hSrEzS6TrUneoKaCuX6BjL4zF3wqttGq2w06zCea4d8P1gRvM/HZyDT1FQJ8trZSyy/63oMg==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -439,8 +438,8 @@ packages:
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
-  '@types/node@26.6.3':
-    resolution: {integrity: sha512-dsqMQQoeTLqu9wynDD00q573mNzso3IdQOAfHRJqLCcmCFPoGo9A1bDpUcv/9tnKpErQWv9uKeGfl37EIS02Yg==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/whatwg-mimetype@3.0.2':
     resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
@@ -1990,23 +1989,23 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@microsoft/api-extractor-model@7.33.14(@types/node@26.6.3)':
+  '@microsoft/api-extractor-model@7.33.14(@types/node@26.6.12)':
     dependencies:
       '@microsoft/tsdoc': 0.17.1
       '@microsoft/tsdoc-config': 0.18.3
-      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.3)
+      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@types/node'
 
-  '@microsoft/api-extractor@7.59.3(@types/node@26.6.3)':
+  '@microsoft/api-extractor@7.59.3(@types/node@26.6.12)':
     dependencies:
-      '@microsoft/api-extractor-model': 7.33.14(@types/node@26.6.3)
+      '@microsoft/api-extractor-model': 7.33.14(@types/node@26.6.12)
       '@microsoft/tsdoc': 0.17.1
       '@microsoft/tsdoc-config': 0.18.3
-      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.3)
+      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.12)
       '@rushstack/rig-package': 0.7.3
-      '@rushstack/terminal': 0.24.6(@types/node@26.6.3)
-      '@rushstack/ts-command-line': 5.3.16(@types/node@26.6.3)
+      '@rushstack/terminal': 0.24.6(@types/node@26.6.12)
+      '@rushstack/ts-command-line': 5.3.16(@types/node@26.6.12)
       diff: 8.0.4
       minimatch: 11.0.10
       resolve: 1.22.12
@@ -2110,7 +2109,7 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@rushstack/node-core-library@5.25.0(@types/node@26.6.3)':
+  '@rushstack/node-core-library@5.25.0(@types/node@26.6.12)':
     dependencies:
       ajv: 8.20.0
       ajv-draft-04: 1.0.0(ajv@8.20.0)
@@ -2121,28 +2120,28 @@ snapshots:
       resolve: 1.22.12
       semver: 7.8.6
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
 
-  '@rushstack/problem-matcher@0.2.1(@types/node@26.6.3)':
+  '@rushstack/problem-matcher@0.2.1(@types/node@26.6.12)':
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
 
   '@rushstack/rig-package@0.7.3':
     dependencies:
       jju: 1.4.0
       resolve: 1.22.12
 
-  '@rushstack/terminal@0.24.6(@types/node@26.6.3)':
+  '@rushstack/terminal@0.24.6(@types/node@26.6.12)':
     dependencies:
-      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.3)
-      '@rushstack/problem-matcher': 0.2.1(@types/node@26.6.3)
+      '@rushstack/node-core-library': 5.25.0(@types/node@26.6.12)
+      '@rushstack/problem-matcher': 0.2.1(@types/node@26.6.12)
       supports-color: 8.1.1
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
 
-  '@rushstack/ts-command-line@5.3.16(@types/node@26.6.3)':
+  '@rushstack/ts-command-line@5.3.16(@types/node@26.6.12)':
     dependencies:
-      '@rushstack/terminal': 0.24.6(@types/node@26.6.3)
+      '@rushstack/terminal': 0.24.6(@types/node@26.6.12)
       '@types/argparse': 1.0.38
       argparse: 1.0.10
       string-argv: 0.3.2
@@ -2151,7 +2150,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@tsconfig/node24@24.0.5': {}
+  '@tsconfig/node26@26.0.2': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:
@@ -2173,7 +2172,7 @@ snapshots:
 
   '@types/json-schema@7.0.15': {}
 
-  '@types/node@26.6.3':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -2181,7 +2180,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
 
   '@typescript-eslint/eslint-plugin@8.71.0(@typescript-eslint/parser@8.71.0(eslint@10.11.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.11.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
@@ -2274,10 +2273,10 @@ snapshots:
       '@typescript-eslint/types': 8.71.0
       eslint-visitor-keys: 5.0.1
 
-  '@vitejs/plugin-vue@6.0.9(vite@8.3.7(@types/node@26.6.3))(vue@3.5.43(typescript@6.0.3))':
+  '@vitejs/plugin-vue@6.0.9(vite@8.3.7(@types/node@26.6.12))(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 8.3.7(@types/node@26.6.3)
+      vite: 8.3.7(@types/node@26.6.12)
       vue: 3.5.43(typescript@6.0.3)
 
   '@vitest/coverage-v8@4.1.11(vitest@4.1.11)':
@@ -2292,7 +2291,7 @@ snapshots:
       obug: 2.2.1
       std-env: 4.3.0
       tinyrainbow: 3.1.1
-      vitest: 4.1.11(@types/node@26.6.3)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.3))
+      vitest: 4.1.11(@types/node@26.6.12)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.12))
 
   '@vitest/expect@4.1.11':
     dependencies:
@@ -2303,13 +2302,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.12(vite@8.3.7(@types/node@26.6.3))':
+  '@vitest/mocker@4.1.12(vite@8.3.7(@types/node@26.6.12))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.3.7(@types/node@26.6.3)
+      vite: 8.3.7(@types/node@26.6.12)
 
   '@vitest/pretty-format@4.1.11':
     dependencies:
@@ -2504,7 +2503,7 @@ snapshots:
     dependencies:
       '@vitest/runner': 4.1.11
       allure-js-commons: 3.13.0
-      vitest: 4.1.11(@types/node@26.6.3)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.3))
+      vitest: 4.1.11(@types/node@26.6.12)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.12))
     transitivePeerDependencies:
       - allure-playwright
 
@@ -2567,7 +2566,7 @@ snapshots:
 
   buffer-image-size@0.6.4:
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
 
   cacheable@2.5.0:
     dependencies:
@@ -2894,7 +2893,7 @@ snapshots:
 
   happy-dom@21.0.4:
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
       '@types/whatwg-mimetype': 3.0.2
       '@types/ws': 8.18.2
       buffer-image-size: 0.6.4
@@ -3392,7 +3391,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unplugin-dts@1.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.3))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.3)):
+  unplugin-dts@1.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.12))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.12)):
     dependencies:
       '@rollup/pluginutils': 5.4.0
       '@volar/typescript': 2.4.28(typescript@6.0.3)
@@ -3405,10 +3404,10 @@ snapshots:
       typescript: 6.0.3
       unplugin: 2.3.11
     optionalDependencies:
-      '@microsoft/api-extractor': 7.59.3(@types/node@26.6.3)
+      '@microsoft/api-extractor': 7.59.3(@types/node@26.6.12)
       '@vue/language-core': 3.3.11
       rolldown: 1.2.19
-      vite: 8.3.7(@types/node@26.6.3)
+      vite: 8.3.7(@types/node@26.6.12)
     transitivePeerDependencies:
       - supports-color
 
@@ -3431,12 +3430,12 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  vite-plugin-dts@5.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.3))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.3)):
+  vite-plugin-dts@5.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.12))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.12)):
     dependencies:
-      unplugin-dts: 1.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.3))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.3))
+      unplugin-dts: 1.1.1(@microsoft/api-extractor@7.59.3(@types/node@26.6.12))(@vue/language-core@3.3.11)(rolldown@1.2.19)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.3.7(@types/node@26.6.12))
     optionalDependencies:
-      '@microsoft/api-extractor': 7.59.3(@types/node@26.6.3)
-      vite: 8.3.7(@types/node@26.6.3)
+      '@microsoft/api-extractor': 7.59.3(@types/node@26.6.12)
+      vite: 8.3.7(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@rspack/core'
       - '@vue/language-core'
@@ -3446,7 +3445,7 @@ snapshots:
       - typescript
       - webpack
 
-  vite@8.3.7(@types/node@26.6.3):
+  vite@8.3.7(@types/node@26.6.12):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3454,13 +3453,13 @@ snapshots:
       rolldown: 1.2.19
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
       fsevents: 2.3.3
 
-  vitest@4.1.11(@types/node@26.6.3)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.3)):
+  vitest@4.1.11(@types/node@26.6.12)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.12)):
     dependencies:
       '@vitest/expect': 4.1.11
-      '@vitest/mocker': 4.1.12(vite@8.3.7(@types/node@26.6.3))
+      '@vitest/mocker': 4.1.12(vite@8.3.7(@types/node@26.6.12))
       '@vitest/pretty-format': 4.1.11
       '@vitest/runner': 4.1.11
       '@vitest/snapshot': 4.1.11
@@ -3477,10 +3476,10 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 8.3.7(@types/node@26.6.3)
+      vite: 8.3.7(@types/node@26.6.12)
       why-is-node-running: 2.3.0
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.12
       '@vitest/coverage-v8': 4.1.11(vitest@4.1.11)
       happy-dom: 21.0.4
     transitivePeerDependencies:

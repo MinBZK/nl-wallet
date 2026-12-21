@@ -6,7 +6,7 @@ type: application
 
 version: 3.0.0
 
-appVersion: "18.2-standard-trixie"
+appVersion: "19.0-standard-trixie"
 
 dependencies:
   - name: sp-common
