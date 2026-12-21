@@ -25,7 +25,7 @@ INFO=${PURPLE}
 
 # Is this macOS?
 function is_macos() {
-  uname | grep -q Darwin
+  [[ $(uname) == "Darwin" ]]
 }
 
 # Print to stderr.
