@@ -127,7 +127,7 @@ pub const CREDENTIAL_ENDPOINT_PATH: &str = "credential";
 
 /// The maximum number of times the Wallet can send a Token Request with an incorrect `tx_code` before the entire
 /// session is invalidated.
-pub const TRANSACTION_CODE_MAX_ATTEMPTS: u8 = 3;
+const TRANSACTION_CODE_MAX_ATTEMPTS: u8 = 3;
 
 // Errors are structured as follows in this module: the handler for a token request on the one hand, and the handlers
 // for the other endpoints on the other hand, have specific error types. (There is also a general error type included
