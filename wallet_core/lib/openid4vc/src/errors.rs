@@ -268,7 +268,7 @@ impl ErrorWithCode for TokenRequestError {
             Self::IssuanceError(IssuanceError::SessionStore(_)) => VciTokenErrorCode::ServerError,
 
             // A missing session (cleaned up), a session in a terminal/wrong state (already used or expired) or a
-            // session where the maximum `tx_code` attempt count has been reach all mean the authorization grant
+            // session where the maximum `tx_code` attempt count has been reached all mean the authorization grant
             // presented at `/token` is no longer valid. Per RFC 6749 section 5.2 that is exactly `invalid_grant`
             // ("invalid, expired, revoked ...").
             //
