@@ -32,6 +32,8 @@ class KeyboardBiometricKey extends StatelessWidget {
                 onPressed: onPressed,
                 label: const SizedBox.shrink(),
                 style: context.theme.iconButtonTheme.style?.copyWith(
+                  animationDuration: Duration.zero,
+                  splashFactory: NoSplash.splashFactory,
                   shape: WidgetStateProperty.all(
                     const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                   ),

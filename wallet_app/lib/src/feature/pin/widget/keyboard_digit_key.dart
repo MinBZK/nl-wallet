@@ -23,6 +23,8 @@ class KeyboardDigitKey extends StatelessWidget {
           child: TextButton(
             onPressed: onPressed,
             style: context.theme.textButtonTheme.style?.copyWith(
+              animationDuration: Duration.zero,
+              splashFactory: NoSplash.splashFactory,
               shape: WidgetStateProperty.all(
                 const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
               ),
