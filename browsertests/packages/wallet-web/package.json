@@ -2,10 +2,7 @@
   "name": "wallet-web-browsertests",
   "description": "Browsertest for wallet-web hosted by demo Issuer and Relying Party",
   "scripts": {
-    "test:ci": "pnx playwright test --config=config/ci.config.js",
-    "test:local": "pnx playwright test --config=config/local.config.js"
-  },
-  "devDependencies": {
-    "@axe-core/playwright": "^4.10.1"
+    "test:ci": "npx playwright test --config=config/ci.config.js",
+    "test:local": "npx playwright test --config=config/local.config.js"
   }
 }
