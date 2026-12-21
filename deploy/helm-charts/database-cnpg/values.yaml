@@ -38,7 +38,7 @@ extraPodLabels: {}
 ##
 image:
   repository: ghcr-io-proxy/cloudnative-pg/postgresql
-  tag: 18.2-standard-trixie
+  tag: 19.0-standard-trixie
 
 ## @section PgBouncer Image configuration
 ## Parameters for the PgBouncer Docker image
@@ -47,7 +47,7 @@ image:
 ##
 imagePgBouncer:
   repository: ghcr-io-proxy/cloudnative-pg/pgbouncer
-  tag: 1.24.0
+  tag: 1.26.2
 
 ## @section Persistence configuration
 ## Parameters for the persistence storage

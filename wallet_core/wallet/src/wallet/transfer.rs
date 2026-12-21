@@ -9,7 +9,6 @@ use jwe::error::JweJsonEncryptionError;
 use openid4vc::disclosure_session::DisclosureClient;
 use openid4vc::wallet_issuance::IssuanceDiscovery;
 use platform_support::attested_key::AttestedKeyHolder;
-use tempfile::NamedTempFile;
 use tracing::info;
 use tracing::instrument;
 use update_policy_model::update_policy::VersionState;
@@ -38,6 +37,7 @@ use crate::pin::key::Pin;
 use crate::repository::Repository;
 use crate::storage::Storage;
 use crate::storage::StorageError;
+use crate::storage::TempFile;
 use crate::storage::TransferData;
 use crate::storage::TransferKeyData;
 use crate::transfer::database_payload::WalletDatabasePayload;
@@ -343,16 +343,15 @@ where
         let database_payload =
             WalletDatabasePayload::decrypt(&result.payload, &secret_key).map_err(TransferError::Decryption)?;
 
-        // Use temporary file to create encrypted imported database file
-        let encrypted_file = NamedTempFile::new().map_err(TransferError::TempFileCreation)?;
-        self.storage
+        let perepared_file = self
+            .storage
             .write()
             .await
-            .prepare_import(database_payload.into(), &encrypted_file)
+            .prepare_import(database_payload.into())
             .await?;
         self.complete_transfer(transfer_data.transfer_session_id.into()).await?;
 
-        let result = self.commit_and_clear_transfer_session(encrypted_file).await;
+        let result = self.commit_and_clear_transfer_session(perepared_file).await;
         // If restore fails, there is no clear way on how to move forward, so the database will be cleared.
         if let Err(err) = result {
             // Clear the database
@@ -400,8 +399,8 @@ where
         Ok(())
     }
 
-    async fn commit_and_clear_transfer_session(&mut self, encrypted_file: NamedTempFile) -> Result<(), TransferError> {
-        self.storage.write().await.commit_import(encrypted_file).await?;
+    async fn commit_and_clear_transfer_session(&mut self, prepared_file: TempFile) -> Result<(), TransferError> {
+        self.storage.write().await.commit_import(prepared_file).await?;
         // When the restore is successful, the transfer session can be cleared
         self.storage.write().await.delete_data::<TransferData>().await?;
 
@@ -1136,7 +1135,7 @@ mod tests {
         destination_wallet
             .mut_storage()
             .expect_prepare_import()
-            .returning(|_, _| Ok(()));
+            .returning(|_| Ok(TempFile::new()));
 
         destination_wallet.mut_storage().expect_open().returning(|| Ok(()));
 
@@ -1286,7 +1285,7 @@ mod tests {
         destination_wallet
             .mut_storage()
             .expect_prepare_import()
-            .returning(|_, _| Ok(()));
+            .returning(|_| Ok(TempFile::new()));
 
         destination_wallet.mut_storage().expect_open().returning(|| Ok(()));
 
@@ -1409,7 +1408,7 @@ mod tests {
         destination_wallet
             .mut_storage()
             .expect_prepare_import()
-            .returning(|_, _| Ok(()));
+            .returning(|_| Ok(TempFile::new()));
 
         destination_wallet.mut_storage().expect_open().returning(|| Ok(()));
 

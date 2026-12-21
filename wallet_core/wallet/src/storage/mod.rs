@@ -10,6 +10,8 @@ mod sql_cipher_key;
 use std::array::TryFromSliceError;
 use std::collections::HashSet;
 use std::io;
+use std::path::Path;
+use std::path::PathBuf;
 
 use attestation_data::disclosure_type::DisclosureType;
 use attestation_data::organization::Organization;
@@ -27,8 +29,8 @@ use sd_jwt_vc_metadata::TypeMetadataChainError;
 use sea_orm::DbErr;
 use serde::Deserialize;
 use serde::Serialize;
-use tempfile::NamedTempFile;
 use token_status_list::verification::verifier::RevocationStatus;
+use tokio::runtime::Handle;
 use utils::generator::Generator;
 use uuid::Uuid;
 
@@ -129,6 +131,10 @@ pub enum StorageError {
     #[category(pd)]
     Join(#[from] tokio::task::JoinError),
 
+    #[error("invalid database file name")]
+    #[category(pd)]
+    InvalidDatabaseFileName,
+
     #[error("only file storage can be exported")]
     #[category(pd)]
     OnlyFileStorageExport,
@@ -145,6 +151,45 @@ pub struct DatabaseExport {
     data: Vec<u8>,
 }
 
+/// Temporary file that is automatically deleted when dropped.
+///
+/// Drops in a spawned blocking task if running inside a Tokio runtime.
+pub struct TempFile(PathBuf);
+
+#[cfg(test)]
+impl TempFile {
+    pub fn new() -> Self {
+        let (_, path) = tempfile::NamedTempFile::new().unwrap().keep().unwrap();
+        Self(path)
+    }
+}
+
+impl AsRef<Path> for &TempFile {
+    fn as_ref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        fn remove_file(path: impl AsRef<Path>) {
+            let path = path.as_ref();
+            if let Err(err) = std::fs::remove_file(path)
+                && err.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!("Failed to remove temp file `{}`: {err}", path.display())
+            }
+        }
+
+        if Handle::try_current().is_ok() {
+            let path = std::mem::take(&mut self.0);
+            tokio::task::spawn_blocking(move || remove_file(path));
+        } else {
+            remove_file(&self.0);
+        }
+    }
+}
+
 /// This trait abstracts the persistent storage for the wallet.
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
@@ -153,8 +198,8 @@ pub trait Storage: Send {
 
     async fn open(&mut self) -> StorageResult<()>;
     async fn export(&mut self) -> StorageResult<DatabaseExport>;
-    async fn prepare_import(&mut self, export: DatabaseExport, database_file: &NamedTempFile) -> StorageResult<()>;
-    async fn commit_import(&mut self, database_file: NamedTempFile) -> StorageResult<()>;
+    async fn prepare_import(&mut self, export: DatabaseExport) -> StorageResult<TempFile>;
+    async fn commit_import(&mut self, database_file: TempFile) -> StorageResult<()>;
     async fn clear(&mut self);
 
     async fn open_if_needed(&mut self) -> StorageResult<()> {
@@ -247,4 +292,33 @@ pub trait Storage: Send {
     /// to the attestation, and deletes the attestation itself. Does nothing if no attestation with
     /// that id exists.
     async fn delete_attestation(&mut self, timestamp: DateTime<Utc>, attestation_id: Uuid) -> StorageResult<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TempFile;
+
+    #[test]
+    fn test_temp_file_without_tokio() {
+        let path = {
+            let temp_file = TempFile::new();
+            assert!(std::fs::exists(&temp_file.0).unwrap());
+            temp_file.0.clone()
+        };
+        assert!(!std::fs::exists(&path).unwrap());
+    }
+
+    #[test]
+    fn test_temp_file_with_tokio() {
+        let path = {
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(async {
+                let temp_file = TempFile::new();
+                assert!(std::fs::exists(&temp_file.0).unwrap());
+                temp_file.0.clone()
+            })
+            // tokio runtime runs all tasks when dropped
+        };
+        assert!(!std::fs::exists(&path).unwrap());
+    }
 }

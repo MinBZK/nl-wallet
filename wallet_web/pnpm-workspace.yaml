@@ -1,11 +1,7 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-minimumReleaseAgeExclude:
-  - minimatch@11.0.1 || 11.0.4 || 11.0.10
-  - glob@14.0.2 || 14.0.3
-  - path-scurry@3.0.0
-  - '@isaacs/nonrecursive-glob-match@1.0.3'
+minimumReleaseAgeExclude: []
 overrides:
   '@vitest/mocker@>=4.1.11 <4.1.12': 4.1.12
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
@@ -18,5 +14,4 @@ overrides:
   minimatch@>=11.0.6 <=11.0.9: ^11.0.10
   semver@>=7.0.0 <7.8.6: 7.8.6
   vite@>=8.3.0 <8.3.7: 8.3.7
-  vite@>=8.3.0 <=8.3.2: 8.3.3
   ws@<8.23.0: ^8.23.0

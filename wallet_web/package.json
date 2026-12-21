@@ -30,8 +30,8 @@
   },
   "devDependencies": {
     "@microsoft/api-extractor": "^7.59.3",
-    "@tsconfig/node24": "^24.0.5",
-    "@types/node": "^26.6.3",
+    "@tsconfig/node26": "^26.0.2",
+    "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vitest/coverage-v8": "^4.1.11",
     "@vue/eslint-config-prettier": "^10.2.0",
