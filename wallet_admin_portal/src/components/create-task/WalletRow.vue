@@ -13,8 +13,8 @@ import type { Wallet } from '@/types/wallet.ts'
 import type { WalletRevocationState } from '@/types/wallet-response.ts'
 
 const STATUS_LABELS: Record<WalletRevocationState, string> = {
-  revokable: 'Actief',
-  revoked: 'Ingetrokken',
+  revokable: 'Wallet kan worden ingetrokken',
+  revoked: 'Wallet is al ingetrokken',
 }
 
 defineProps<{

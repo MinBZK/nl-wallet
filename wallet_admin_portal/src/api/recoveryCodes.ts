@@ -14,7 +14,7 @@ export async function checkRecoveryCode(code: string): Promise<RecoveryCode> {
   return {
     code,
     status: response.status,
-    activeWalletCount: response.activeWalletCount,
-    inactiveWalletCount: response.inactiveWalletCount,
+    revokableWalletCount: response.revokableWalletCount,
+    revokedWalletCount: response.revokedWalletCount,
   }
 }

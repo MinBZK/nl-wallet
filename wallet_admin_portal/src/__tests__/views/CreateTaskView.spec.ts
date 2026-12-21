@@ -84,8 +84,8 @@ async function addRecoveryCode(
   vi.mocked(checkRecoveryCode).mockResolvedValueOnce({
     code,
     status,
-    activeWalletCount: 2,
-    inactiveWalletCount: 5,
+    revokableWalletCount: 2,
+    revokedWalletCount: 5,
   })
   await wrapper.get('input[type="text"]').setValue(code)
   await wrapper.get('form').trigger('submit')

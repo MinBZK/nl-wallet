@@ -63,14 +63,14 @@ impl FromAuditLogError for GetWalletRevocationStateError {
 /// recovery code is denied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecoveryCodeSummary {
-    pub active_wallets: usize,
-    pub inactive_wallets: usize,
-    pub is_denied: bool,
+    pub revokable_wallets: usize,
+    pub revoked_wallets: usize,
+    pub is_blocked: bool,
 }
 
 impl RecoveryCodeSummary {
     pub fn wallet_count(&self) -> usize {
-        self.active_wallets + self.inactive_wallets
+        self.revokable_wallets + self.revoked_wallets
     }
 }
 
@@ -139,18 +139,15 @@ impl<R, T, U> AdminPortalService<R, T, U> {
             .await
             .map_err(GetRecoveryCodeSummaryError::Storage)?;
 
-        // This is determined for display purposes, "Active" here means "not Revoked or Transferred", i.e. the wallet
-        // still has keys. This is not WalletUserState::Active. Blocked (too many wrong PINs) counts because PIN
-        // recovery can still restore it.
-        let active_wallets = wallet_states
+        let revokable_wallets = wallet_states
             .iter()
-            .filter(|state| !matches!(state, WalletUserState::Revoked | WalletUserState::Transferred))
+            .filter(|state| !matches!(state, WalletUserState::Revoked))
             .count();
 
         Ok(RecoveryCodeSummary {
-            active_wallets,
-            inactive_wallets: wallet_states.len() - active_wallets,
-            is_denied,
+            revokable_wallets,
+            revoked_wallets: wallet_states.len() - revokable_wallets,
+            is_blocked: is_denied,
         })
     }
 
@@ -353,13 +350,13 @@ mod tests {
     #[case::counts(
         vec![WalletUserState::Active, WalletUserState::Blocked, WalletUserState::Revoked, WalletUserState::Transferred],
         false,
-        RecoveryCodeSummary { active_wallets: 2, inactive_wallets: 2, is_denied: false }
+        RecoveryCodeSummary { revokable_wallets: 3, revoked_wallets: 1, is_blocked: false }
     )]
-    #[case::unknown(vec![], false, RecoveryCodeSummary { active_wallets: 0, inactive_wallets: 0, is_denied: false })]
+    #[case::unknown(vec![], false, RecoveryCodeSummary { revokable_wallets: 0, revoked_wallets: 0, is_blocked: false })]
     #[case::denied(
         vec![WalletUserState::Revoked],
         true,
-        RecoveryCodeSummary { active_wallets: 0, inactive_wallets: 1, is_denied: true }
+        RecoveryCodeSummary { revokable_wallets: 0, revoked_wallets: 1, is_blocked: true }
     )]
     #[tokio::test]
     async fn recovery_code_summary_return_lookup_result(

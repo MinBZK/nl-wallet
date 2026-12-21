@@ -13,26 +13,26 @@ vi.mock('@/api/recoveryCodes.ts', () => ({
 const CODE: RecoveryCode = {
   code: '8172-2837-2911-23FH',
   status: 'allowed',
-  activeWalletCount: 2,
-  inactiveWalletCount: 5,
+  revokableWalletCount: 2,
+  revokedWalletCount: 5,
 }
 const OTHER_CODE: RecoveryCode = {
   code: '2918-0192-3021-83HS',
   status: 'allowed',
-  activeWalletCount: 1,
-  inactiveWalletCount: 3,
+  revokableWalletCount: 1,
+  revokedWalletCount: 3,
 }
 const UNKNOWN_CODE: RecoveryCode = {
   code: '8172-2837-2911-9182',
   status: 'notKnown',
-  activeWalletCount: 0,
-  inactiveWalletCount: 0,
+  revokableWalletCount: 0,
+  revokedWalletCount: 0,
 }
 const DENIED_CODE: RecoveryCode = {
   code: '8172-2837-2911-0000',
   status: 'denied',
-  activeWalletCount: 0,
-  inactiveWalletCount: 0,
+  revokableWalletCount: 0,
+  revokedWalletCount: 0,
 }
 
 enableAutoUnmount(afterEach)
@@ -45,8 +45,8 @@ beforeEach(() => {
 const BLOCKED_CODE: RecoveryCode = {
   code: '8172-2837-2911-0000',
   status: 'denied',
-  activeWalletCount: 0,
-  inactiveWalletCount: 2,
+  revokableWalletCount: 0,
+  revokedWalletCount: 2,
 }
 
 function mountStep(
@@ -89,7 +89,7 @@ describe('SelectRecoveryCodesStep', () => {
     expect(checkRecoveryCode).toHaveBeenCalledWith(CODE.code)
     expect(wrapper.text()).toContain('Gebruiker gevonden')
     expect(wrapper.text()).toContain(CODE.code)
-    expect(wrapper.text()).toContain('Status: Actief')
+    expect(wrapper.text()).toContain('Status: Gebruiker kan worden geblokkeerd')
   })
 
   it('does not search for an empty query', async () => {
@@ -140,7 +140,8 @@ describe('SelectRecoveryCodesStep', () => {
     const wrapper = mountStep()
     await search(wrapper, UNKNOWN_CODE.code)
 
-    expect(wrapper.get('.warning').text()).toBe('Status: onbekend')
+    expect(wrapper.get('.warning').text()).toBe('Status: Gebruiker is niet gevonden')
+    expect(wrapper.text()).not.toContain('Gebruiker gevonden')
 
     await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
@@ -153,7 +154,7 @@ describe('SelectRecoveryCodesStep', () => {
     await search(wrapper, DENIED_CODE.code)
 
     expect(wrapper.text()).toContain('Gebruiker gevonden')
-    expect(wrapper.text()).toContain('Status: Geblokkeerd in de deny list')
+    expect(wrapper.text()).toContain('Status: Gebruiker is al geblokkeerd')
     expect(buttonByText(wrapper, 'Kies deze gebruiker')).toBeUndefined()
   })
 
@@ -223,8 +224,8 @@ describe('SelectRecoveryCodesStep', () => {
       await search(wrapper, BLOCKED_CODE.code)
 
       expect(wrapper.text()).toContain('Gebruiker gevonden')
-      expect(wrapper.text()).toContain('Status: Geblokkeerd in de deny list')
-      expect(wrapper.text()).not.toContain("Wallet-ID's")
+      expect(wrapper.text()).toContain('Status: Gebruiker is al geblokkeerd')
+      expect(wrapper.text()).not.toContain('Totaal aantal wallets')
 
       await buttonByText(wrapper, 'Kies deze gebruiker')!.trigger('click')
 
@@ -241,7 +242,7 @@ describe('SelectRecoveryCodesStep', () => {
 
         expect(wrapper.text()).not.toContain('Gebruiker gevonden')
         expect(wrapper.get('.error').text()).toBe(
-          'Geen gebruiker gevonden. Controleer de herstelcode. Probeer het daarna opnieuw.',
+          'Gebruiker is niet gevonden. Controleer de herstelcode. Probeer het daarna opnieuw.',
         )
       },
     )
@@ -250,7 +251,7 @@ describe('SelectRecoveryCodesStep', () => {
       const wrapper = mountStep([BLOCKED_CODE], null, TaskActionType.UnblockUser)
 
       expect(wrapper.text()).toContain('1 gebruiker in de lijst')
-      expect(wrapper.text()).toContain('Status: Geblokkeerd in de deny list')
+      expect(wrapper.text()).toContain('Status: Gebruiker is al geblokkeerd')
     })
   })
 })

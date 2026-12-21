@@ -35,7 +35,9 @@
     </form>
 
     <section v-if="foundCode" class="found" :aria-labelledby="foundTitleId">
-      <h3 :id="foundTitleId">Gebruiker gevonden</h3>
+      <h3 :id="foundTitleId">
+        {{ foundCode.status === 'notKnown' ? 'Gebruiker is niet gevonden' : 'Gebruiker gevonden' }}
+      </h3>
       <RecoveryCodeRow
         :recovery-code="foundCode"
         :action-label="canAdd(foundCode) ? 'Kies deze gebruiker' : undefined"
@@ -103,7 +105,7 @@ const isSearching = ref(false)
 
 const errorMessage = computed(() => {
   if (notFound.value)
-    return 'Geen gebruiker gevonden. Controleer de herstelcode. Probeer het daarna opnieuw.'
+    return 'Gebruiker is niet gevonden. Controleer de herstelcode. Probeer het daarna opnieuw.'
   if (searchFailed.value) return 'Zoeken is mislukt. Probeer het opnieuw.'
   return props.error
 })

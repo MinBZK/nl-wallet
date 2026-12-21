@@ -5,12 +5,12 @@ import type { RecoveryCode, RecoveryCodeStatus } from '@/types/recovery-code.ts'
 
 enableAutoUnmount(afterEach)
 
-function mountRow(status: RecoveryCodeStatus, activeWalletCount = 2, inactiveWalletCount = 5) {
+function mountRow(status: RecoveryCodeStatus, revokableWalletCount = 2, revokedWalletCount = 5) {
   const recoveryCode: RecoveryCode = {
     code: '8172-2837-2911-23FH',
     status,
-    activeWalletCount,
-    inactiveWalletCount,
+    revokableWalletCount,
+    revokedWalletCount,
   }
   return mount(RecoveryCodeRow, {
     props: { recoveryCode, actionLabel: 'Kies deze gebruiker' },
@@ -28,10 +28,10 @@ describe('RecoveryCodeRow', () => {
     expect(wrapper.get('.item-title').text()).toBe('8172-2837-2911-23FH')
     expect(wrapper.find('.warning').exists()).toBe(false)
     expect(lines(wrapper)).toEqual([
-      'Status: Actief',
-      "Actieve Wallet-ID's: 2",
-      "Wallet-ID's die niet actief zijn: 5",
-      "Totaal aantal Wallet-ID's: 7",
+      'Status: Gebruiker kan worden geblokkeerd',
+      'Nog in te trekken wallets: 2',
+      'Al ingetrokken wallets: 5',
+      'Totaal aantal wallets: 7',
     ])
   })
 
@@ -39,14 +39,14 @@ describe('RecoveryCodeRow', () => {
     const wrapper = mountRow('denied')
 
     expect(wrapper.find('.warning').exists()).toBe(false)
-    expect(lines(wrapper)).toEqual(['Status: Geblokkeerd in de deny list'])
+    expect(lines(wrapper)).toEqual(['Status: Gebruiker is al geblokkeerd'])
   })
 
   it('shows only a warning for a not known status', () => {
     const wrapper = mountRow('notKnown', 0, 0)
 
-    expect(wrapper.get('.warning').text()).toBe('Status: onbekend')
-    expect(lines(wrapper)).toEqual(['Status: onbekend'])
+    expect(wrapper.get('.warning').text()).toBe('Status: Gebruiker is niet gevonden')
+    expect(lines(wrapper)).toEqual(['Status: Gebruiker is niet gevonden'])
   })
 
   it('emits action when its action is clicked', async () => {
