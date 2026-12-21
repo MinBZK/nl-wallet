@@ -41,7 +41,7 @@ Each package exposes two scripts:
   Chromium desktop only.
 - `test:ci` — [`config/ci.config.js`](packages/wallet-web/config/ci.config.js):
   Chromium **and** WebKit × desktop/tablet/mobile viewports, plus an Allure
-  reporter. Mirrors the pipeline.
+  reporter. Mirrors the pipeline. `admin-portal` skips the mobile viewport.
 
 The base URL comes from an environment variable per package (see the table).
 
