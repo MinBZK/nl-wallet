@@ -64,11 +64,10 @@ sync:
     - [{job: ci-playwright, artifacts: false}]
     - [{job: ci-quality, artifacts: false}]
   script: |
-    for IMAGE_NAME in ci-base ci-ansible ci-rust ci-flutter ci-android ci-android-emulator ci-playwright ci-quality postgres; do
+    mapfile -t CI_IMAGES < deploy/ci-images.txt
+    for IMAGE in "${CI_IMAGES[@]}"; do
       skopeo copy \
-        "docker://$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE_PREFIX-$IMAGE_NAME:$IMAGE_TAG" \
-        "docker://$HARBOR_BACKUP_REGISTRY/$HARBOR_PROJECT/$IMAGE_PREFIX-$IMAGE_NAME:$IMAGE_TAG"
+        "docker://$HARBOR_REGISTRY/$HARBOR_PROJECT/$IMAGE:$IMAGE_TAG" \
+        "docker://$HARBOR_BACKUP_REGISTRY/$HARBOR_PROJECT/$IMAGE:$IMAGE_TAG"
     done
   allow_failure: true
-  variables:
-    GIT_STRATEGY: none
