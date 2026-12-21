@@ -17,7 +17,7 @@ test.describe("Admin portal tasks", () => {
       await openAndStartBlockUserTask(adminPortal)
 
       await adminPortal.searchRecoveryCode(UNKNOWN_RECOVERY_CODE)
-      await expect(adminPortal.foundUser).toContainText("Status: onbekend")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker is niet gevonden")
       await accessibilityCheck()
 
       await adminPortal.chooseUserButton(UNKNOWN_RECOVERY_CODE).click()
@@ -47,7 +47,7 @@ test.describe("Admin portal tasks", () => {
       await openAndStartBlockUserTask(adminPortal)
 
       await adminPortal.searchRecoveryCode(htmlCode)
-      await expect(adminPortal.foundUser).toContainText(htmlCode)
+      await expect(adminPortal.userSearchResult).toContainText(htmlCode)
 
       await adminPortal.chooseUserButton(htmlCode).click()
       await adminPortal.goToReasonStep()
@@ -68,15 +68,15 @@ test.describe("Admin portal tasks", () => {
       accessibilityCheck,
     }) => {
       await mockRecoveryCodes(page, {
-        [ALLOWED_RECOVERY_CODE]: { status: "allowed", activeWalletCount: 2, inactiveWalletCount: 1 },
+        [ALLOWED_RECOVERY_CODE]: { status: "allowed", revokableWalletCount: 2, revokedWalletCount: 1 },
       })
       await openAndStartBlockUserTask(adminPortal)
 
       await adminPortal.searchRecoveryCode(ALLOWED_RECOVERY_CODE)
-      await expect(adminPortal.foundUser).toContainText("Status: Actief")
-      await expect(adminPortal.foundUser).toContainText("Actieve Wallet-ID's: 2")
-      await expect(adminPortal.foundUser).toContainText("Wallet-ID's die niet actief zijn: 1")
-      await expect(adminPortal.foundUser).toContainText("Totaal aantal Wallet-ID's: 3")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker kan worden geblokkeerd")
+      await expect(adminPortal.userSearchResult).toContainText("Nog in te trekken wallets: 2")
+      await expect(adminPortal.userSearchResult).toContainText("Al ingetrokken wallets: 1")
+      await expect(adminPortal.userSearchResult).toContainText("Totaal aantal wallets: 3")
       await expect(adminPortal.chooseUserButton(ALLOWED_RECOVERY_CODE)).toBeVisible()
       await accessibilityCheck()
     })
@@ -89,7 +89,7 @@ test.describe("Admin portal tasks", () => {
       await openAndStartBlockUserTask(adminPortal)
 
       await adminPortal.searchRecoveryCode(blockedRecoveryCode)
-      await expect(adminPortal.foundUser).toContainText("Status: Geblokkeerd in de deny list")
+      await expect(adminPortal.userSearchResult).toContainText("Status: Gebruiker is al geblokkeerd")
       await expect(adminPortal.chooseUserButton(blockedRecoveryCode)).toBeHidden()
       await accessibilityCheck()
     })
