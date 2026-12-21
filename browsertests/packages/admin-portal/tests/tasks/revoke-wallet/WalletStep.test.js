@@ -90,7 +90,7 @@ test.describe("Admin portal tasks", () => {
         await adminPortal.searchWallet("browsertest-unknown-wallet")
 
         await expect(adminPortal.walletStepError).toHaveText(
-          "Geen wallet gevonden. Controleer het Wallet-ID. Probeer het daarna opnieuw.",
+          "Wallet is niet gevonden. Controleer het Wallet-ID. Probeer het daarna opnieuw.",
         )
         await expect(adminPortal.walletSearchInput).toHaveAttribute("aria-invalid", "true")
         await expect(adminPortal.foundWallet).toBeHidden()
