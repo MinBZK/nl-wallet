@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn test_transaction_code_parameters_serialization() {
-        // Deserializing the above example JSON should result in a valid `TransactionCodeParameters`.
+        // Deserializing the example JSON should result in a valid `TransactionCodeParameters`.
         let parameters = serde_json::from_value::<TransactionCodeParameters>(TransactionCodeParameters::example_json())
             .expect("transaction code parameters should deserialize successfully");
 
