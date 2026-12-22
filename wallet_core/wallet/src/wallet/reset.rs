@@ -200,7 +200,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: MockIssuanceSession::default(),
+                issuance_session: MockIssuanceSession::default(),
             },
         }));
 

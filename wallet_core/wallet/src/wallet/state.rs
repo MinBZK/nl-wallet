@@ -773,7 +773,7 @@ mod tests {
         Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         })
     }

@@ -201,7 +201,7 @@ pub enum WalletIssuanceSession<AS, IS> {
 #[derive(Debug, IsVariant)]
 pub enum SessionState<AS, IS> {
     AuthorizationStarted { authorization_session: AS },
-    IssuanceAuthorized { protocol_state: IS },
+    IssuanceAuthorized { issuance_session: IS },
 }
 
 impl<AS, IS> WalletIssuanceSession<AS, IS> {
@@ -492,9 +492,7 @@ where
 
                 self.session.replace(Session::Issuance(WalletIssuanceSession::new(
                     None,
-                    SessionState::IssuanceAuthorized {
-                        protocol_state: issuance_session,
-                    },
+                    SessionState::IssuanceAuthorized { issuance_session },
                 )));
 
                 Ok(IssuanceStartResult::Authorized { issuer })
@@ -564,9 +562,7 @@ where
         let issuer = issuance_session.issuer_registration().organization().clone();
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
             purpose,
-            SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            SessionState::IssuanceAuthorized { issuance_session },
         )));
 
         Ok(issuer)
@@ -840,14 +836,14 @@ where
 
         let pid_purpose = issuance_session.pid_purpose();
 
-        let Some(SessionState::IssuanceAuthorized { protocol_state }) = issuance_session.session_state_mut() else {
+        let Some(SessionState::IssuanceAuthorized { issuance_session }) = issuance_session.session_state_mut() else {
             return Err(IssuanceError::SessionState);
         };
 
         info!("Signing nonce using Wallet Provider");
 
         // Request as many copies per credential as the issuer will allow.
-        let issuance_result = protocol_state
+        let issuance_result = issuance_session
             .accept_issuance(
                 NonZeroU8::MAX,
                 config.accept_issuance_anchors(),
@@ -856,7 +852,7 @@ where
                 &TimeGenerator,
             )
             .await
-            .map_err(|error| Self::handle_accept_issuance_error(error, protocol_state));
+            .map_err(|error| Self::handle_accept_issuance_error(error, issuance_session));
 
         let issued_credentials_with_metadata = match issuance_result {
             // On a PIN timeout or block, reset the wallet during PID enrollment and lock it during PID renewal.
@@ -879,7 +875,7 @@ where
             _ => issuance_result?,
         };
 
-        let organization = protocol_state.issuer_registration().organization().clone();
+        let organization = issuance_session.issuer_registration().organization().clone();
 
         info!("Issuance succeeded; removing issuance session state");
         self.session = None;
@@ -1293,7 +1289,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: MockIssuanceSession::default(),
+                issuance_session: MockIssuanceSession::default(),
             },
         }));
 
@@ -1378,7 +1374,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
         wallet
@@ -1968,7 +1964,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2118,9 +2114,7 @@ mod tests {
             Some(NonZeroU8::MAX),
         );
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Generic {
-            session_state: SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            session_state: SessionState::IssuanceAuthorized { issuance_session },
         }));
 
         setup_mock_instruction_storage(&mut wallet);
@@ -2221,9 +2215,7 @@ mod tests {
         );
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             purpose,
-            SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            SessionState::IssuanceAuthorized { issuance_session },
         )));
 
         // Have the storage contain a PID in each of `stored_formats`, optionally with a different given name than the
@@ -2459,7 +2451,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2565,7 +2557,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2592,7 +2584,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2624,7 +2616,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Renewal,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2687,7 +2679,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2739,7 +2731,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 
@@ -2840,9 +2832,7 @@ mod tests {
         let (issuance_session, _) = mock_issuance_session([(sd_jwt, sd_jwt_issued_metadata)], Some(NonZeroU8::MAX));
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             pid_purpose,
-            SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            SessionState::IssuanceAuthorized { issuance_session },
         )));
 
         setup_mock_instruction_storage(&mut wallet);
@@ -3284,7 +3274,7 @@ mod tests {
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         }));
 

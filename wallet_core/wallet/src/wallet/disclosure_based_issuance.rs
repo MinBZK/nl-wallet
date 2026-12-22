@@ -181,9 +181,7 @@ where
 
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
             None,
-            SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            SessionState::IssuanceAuthorized { issuance_session },
         )));
 
         let attestations = self
