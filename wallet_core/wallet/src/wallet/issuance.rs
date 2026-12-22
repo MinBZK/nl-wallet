@@ -28,6 +28,7 @@ use openid4vc::wallet_issuance::IssuanceFlow;
 use openid4vc::wallet_issuance::IssuanceSession;
 use openid4vc::wallet_issuance::IssuerAlgorithms;
 use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
+use openid4vc::wallet_issuance::TransactionCodeHints;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -257,7 +258,13 @@ pub struct IssuanceResult {
 #[derive(Debug)]
 pub enum IssuanceStartResult {
     AuthorizationUrl(Url),
-    Authorized { issuer: Box<Organization> },
+    TransactionCode {
+        issuer: Box<Organization>,
+        hints: TransactionCodeHints,
+    },
+    Authorized {
+        issuer: Box<Organization>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
