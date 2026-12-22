@@ -76,6 +76,10 @@ where
 {
     type Issuance = HttpIssuanceSession<H>;
 
+    fn issuer_registration(&self) -> &IssuerRegistration {
+        &self.issuer_registration
+    }
+
     fn transaction_code_hints(&self) -> &TransactionCodeHints {
         &self.transaction_code_hints
     }

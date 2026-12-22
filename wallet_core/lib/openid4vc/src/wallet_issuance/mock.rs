@@ -165,6 +165,7 @@ impl AuthorizationSession for MockAuthorizationSession {
 mockall::mock! {
     #[derive(Debug)]
     pub TransactionCodeSession {
+        pub fn get_issuer_registration(&self) -> &IssuerRegistration;
         pub fn get_transaction_code_hints(&self) -> &TransactionCodeHints;
 
         pub fn submit_transaction_code_sync(
@@ -176,6 +177,10 @@ mockall::mock! {
 
 impl TransactionCodeSession for MockTransactionCodeSession {
     type Issuance = MockIssuanceSession;
+
+    fn issuer_registration(&self) -> &IssuerRegistration {
+        self.get_issuer_registration()
+    }
 
     fn transaction_code_hints(&self) -> &TransactionCodeHints {
         self.get_transaction_code_hints()

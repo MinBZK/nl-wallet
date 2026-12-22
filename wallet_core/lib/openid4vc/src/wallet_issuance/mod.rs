@@ -619,6 +619,7 @@ pub struct TransactionCodeHints {
 pub trait TransactionCodeSession {
     type Issuance: IssuanceSession;
 
+    fn issuer_registration(&self) -> &IssuerRegistration;
     fn transaction_code_hints(&self) -> &TransactionCodeHints;
 
     /// Submit the Transaction Code the user provided and send it to the Issuer in a Token Request.
