@@ -18,7 +18,7 @@ afterEach(() => {
 describe('root route', () => {
   it('lands on open tasks for users with show_all_tasks', async () => {
     const router = await routerForPrivileges([Privilege.ShowAllTasks])
-    expect(router.currentRoute.value.name).toBe('open-tasks')
+    expect(router.currentRoute.value.name).toBe('all-open-tasks')
   })
 
   it('lands on open tasks for users who can create tasks', async () => {
@@ -38,12 +38,12 @@ describe('root route', () => {
 
   it('prefers open tasks over my open tasks when a user holds both show_all_tasks and a task creation privilege', async () => {
     const router = await routerForPrivileges([Privilege.ShowAllTasks, Privilege.BlockUser])
-    expect(router.currentRoute.value.name).toBe('open-tasks')
+    expect(router.currentRoute.value.name).toBe('all-open-tasks')
   })
 
   it('lands on open tasks regardless of the order privileges are listed in', async () => {
     const router = await routerForPrivileges([Privilege.BlockUser, Privilege.ShowAllTasks])
-    expect(router.currentRoute.value.name).toBe('open-tasks')
+    expect(router.currentRoute.value.name).toBe('all-open-tasks')
   })
 
   it('lands on open tasks for users with several task creation privileges', async () => {
@@ -57,6 +57,34 @@ describe('root route', () => {
 })
 
 describe('route access', () => {
+  it('shows the error page without caching a 403 from the profile endpoint', async () => {
+    vi.resetModules()
+    const fetch = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: false, status: 403 })
+    vi.stubGlobal('fetch', fetch)
+    const { default: router } = await import('../router')
+
+    await router.push('/history')
+
+    expect(router.currentRoute.value.name).toBe('error')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/admin-portal/api/me', undefined)
+
+    fetch.mockResolvedValueOnce(
+      Response.json({ displayName: 'Test User', privileges: [Privilege.ShowAllTasks] }),
+    )
+    await router.push({ name: 'home' })
+    expect(router.currentRoute.value.name).toBe('all-open-tasks')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    { privileges: [Privilege.BlockUser], path: '/all-tasks' },
+    { privileges: [], path: '/all-tasks' },
+    { privileges: [Privilege.ShowAllTasks], path: '/tasks' },
+  ])('denies direct access to $path for $privileges', async ({ privileges, path }) => {
+    const router = await routerForPrivileges(privileges, path)
+    expect(router.currentRoute.value.name).toBe('forbidden')
+  })
+
   it('allows a restricted route for users who may open it', async () => {
     const router = await routerForPrivileges([Privilege.BlockUser], '/my-tasks')
     expect(router.currentRoute.value.name).toBe('my-open-tasks')

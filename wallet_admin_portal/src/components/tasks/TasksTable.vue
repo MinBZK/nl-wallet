@@ -20,7 +20,13 @@
               <td>{{ formatCreatedBy(task) }}</td>
             </template>
             <td>
-              <RouterLink :to="{ name: 'task-details', params: { id: task.id } }" class="details">
+              <RouterLink
+                :to="{
+                  name: 'task-details',
+                  params: { id: task.id },
+                }"
+                class="details"
+              >
                 {{ actionLabel }}
               </RouterLink>
             </td>
@@ -41,7 +47,7 @@ import { formatCreatedBy } from '@/utils/taskFormatters.ts'
 import EmptyState from '../ui/EmptyState.vue'
 import TasksTableHeader from './TasksTableHeader.vue'
 
-const { actionLabel = 'BEKIJK DETAILS' } = defineProps<{
+const { actionLabel = 'BEKIJK\nDETAILS' } = defineProps<{
   variant: 'open' | 'history'
   tasks: (Task | TaskHistoryEntry)[]
   emptyTitle: string
@@ -49,13 +55,15 @@ const { actionLabel = 'BEKIJK DETAILS' } = defineProps<{
   actionLabel?: string
 }>()
 
+const ACTION_COLUMN = { label: '', ariaLabel: 'Volgende stap', width: '8.125rem' }
+
 const OPEN_COLUMNS = [
   { label: 'TAAK-ID' },
   { label: 'ACTIE' },
   { label: 'DOEL' },
   { label: 'AANGEMAAKT OP' },
   { label: 'AANGEMAAKT DOOR' },
-  { label: 'VOLGENDE STAP', width: '8.125rem' },
+  ACTION_COLUMN,
 ]
 
 const HISTORY_COLUMNS = [
@@ -67,7 +75,7 @@ const HISTORY_COLUMNS = [
   { label: 'AFGEROND OP' },
   { label: 'AFGEROND DOOR' },
   { label: 'AANGEMAAKT DOOR' },
-  { label: 'VOLGENDE STAP', width: '8.125rem' },
+  ACTION_COLUMN,
 ]
 </script>
 
@@ -98,6 +106,7 @@ tbody td {
 }
 
 .details {
+  white-space: pre-line;
   color: var(--color-primary);
   font-weight: 700;
   text-decoration: none;

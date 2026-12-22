@@ -33,14 +33,47 @@ describe('App', () => {
 
   it('redirects the root route to the open tasks view', async () => {
     const wrapper = await mountAt('/')
-    expect(router.currentRoute.value.name).toBe('open-tasks')
-    expect(wrapper.text()).toContain('Te beoordelen')
+    expect(router.currentRoute.value.name).toBe('all-open-tasks')
+    expect(wrapper.text()).toContain('Alle openstaande taken')
   })
 
   it('renders the open tasks view without a footer', async () => {
-    const wrapper = await mountAt('/tasks')
-    expect(wrapper.text()).toContain('Te beoordelen')
+    const wrapper = await mountAt('/all-tasks')
+    expect(wrapper.text()).toContain('Alle openstaande taken')
     expect(wrapper.get('#page-footer-target').element.childNodes).toHaveLength(0)
+  })
+
+  it('opens another user’s pending task from the teamleader sidebar in read-only mode', async () => {
+    const wrapper = await mountAt('/history')
+    const task = {
+      taskId: 'task-1',
+      taskType: 'revoke_wallet',
+      taskParameters: { walletIds: ['wallet-1'] },
+      taskReason: 'Controle',
+      createdBy: 'Jane Doe',
+      createdAt: '2026-08-01T10:00:00Z',
+      status: 'created',
+      isOwnTask: false,
+    }
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url) => {
+      if (url === '/admin-portal/tasks?view=all_open') return Response.json([task])
+      if (url === '/admin-portal/tasks/task-1') return Response.json(task)
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    await wrapper.get('nav a[href="/all-tasks"]').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('tbody').text()).toContain('Jane Doe'))
+    const details = wrapper.get('tbody a')
+    expect(details.text()).toBe('BEKIJK\nDETAILS')
+    await details.trigger('click')
+
+    await vi.waitFor(() => expect(wrapper.get('#page-footer-target').text()).toBe('Sluiten'))
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/task-1')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/admin-portal/tasks?view=all_open',
+      '/admin-portal/tasks/task-1',
+    ])
   })
 
   it('renders the task history view without a footer', async () => {

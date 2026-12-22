@@ -3,7 +3,13 @@ import { clearCsrfToken, getCsrfToken, postJsonWithCsrfToken } from '@/api/csrf.
 import { UnauthorizedError } from '@/api/request.ts'
 import router from '@/router'
 
-vi.mock('@/router', () => ({ default: { push: vi.fn<(path: string) => void>() } }))
+vi.mock('@/router', () => ({
+  default: {
+    currentRoute: { value: {} },
+    push: vi.fn<typeof router.push>(),
+    replace: vi.fn<typeof router.replace>(),
+  },
+}))
 
 function stubFetch(status: number, body?: unknown) {
   const fetchMock = vi.fn<(input: string | URL | Request, init?: RequestInit) => Promise<unknown>>(
@@ -116,16 +122,19 @@ describe('postJsonWithCsrfToken', () => {
     ])
   })
 
-  it('does not post when the token cannot be fetched', async () => {
-    const fetchMock = stubFetch(500)
+  it.each([403, 500])('stays on the form when fetching the token returns %i', async (status) => {
+    const fetchMock = stubFetch(status)
 
-    await expect(postJsonWithCsrfToken('/tasks', {})).rejects.toThrow('500')
+    await expect(postJsonWithCsrfToken('/tasks', {})).rejects.toMatchObject({ status })
+    expect(router.replace).not.toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it.each([401, 403])('clears the stored token on a %i response', async (status) => {
     stubFetchWithToken(status)
     await expect(postJsonWithCsrfToken('/tasks', {})).rejects.toMatchObject({ status })
+    expect(router.replace).not.toHaveBeenCalled()
+    expect(vi.mocked(router.push).mock.calls).toEqual(status === 401 ? [['/login']] : [])
 
     const fetchMock = stubFetchWithToken(200, {})
     await postJsonWithCsrfToken('/tasks', {})

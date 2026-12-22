@@ -40,7 +40,7 @@ test.describe("Admin portal tasks", () => {
     })
 
     await test.step("The task is in 'my open tasks', not in 'open tasks' or the history", async () => {
-      await adminPortal.showTaskList(adminPortal.navOpenTasks)
+      await adminPortal.showTaskList(adminPortal.navReviewableTasks)
       await expect(adminPortal.taskRow(taskId)).toBeHidden()
 
       await adminPortal.showTaskList(adminPortal.navHistory)
@@ -81,7 +81,7 @@ test.describe("Admin portal tasks", () => {
 
   // The open lists sort by creation date and the history by completion (e.g. withdrawnAt) date.
   for (const [listName, navLink, view, status, sortDate] of [
-    ["open tasks", (portal) => portal.navOpenTasks, "reviewable", "created", "createdAt"],
+    ["open tasks", (portal) => portal.navReviewableTasks, "reviewable", "created", "createdAt"],
     ["my open tasks", (portal) => portal.navMyTasks, "open", "created", "createdAt"],
     ["task history", (portal) => portal.navHistory, "history", "withdrawn", "withdrawnAt"],
   ]) {

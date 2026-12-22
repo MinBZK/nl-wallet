@@ -17,6 +17,6 @@ export function canAccess(meta: RouteMeta | undefined, user: UserProfile): boole
 export function navItemsFor(user: UserProfile): NavItem[] {
   return routes.flatMap(({ name, meta }) => {
     if (name == null || !meta?.navItem || !canAccess(meta, user)) return []
-    return [{ name, title: meta.title, icon: meta.navItem.icon }]
+    return [{ name, title: meta.navItem.title ?? meta.title, icon: meta.navItem.icon }]
   })
 }

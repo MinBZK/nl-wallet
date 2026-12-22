@@ -8,9 +8,15 @@ import { dateTimeFormatter } from '@/utils/dateFormatters.ts'
 import { formatCreatedBy } from '@/utils/taskFormatters.ts'
 import { taskPayloadRows, taskTargetSummary } from '@/utils/taskPayloadRows.ts'
 import { postJsonWithCsrfToken } from '@/api/csrf.ts'
-import { request } from '@/api/request.ts'
+import { requestPageData } from '@/api/request.ts'
 
-type TaskListView = 'open' | 'history' | 'reviewable'
+/**
+ * `history` lists completed tasks the current user created or reviewed.
+ * `all_completed` lists everyone's completed tasks and requires `show_all_tasks`.
+ */
+type TaskHistoryView = 'history' | 'all_completed'
+export type OpenTasksViewKind = 'reviewable' | 'all_open'
+type TaskListView = 'open' | OpenTasksViewKind | TaskHistoryView
 
 const VERDICT_BY_STATUS: Record<TaskStatus, string> = {
   created: '—',
@@ -60,7 +66,7 @@ function sortNewestFirst<T>(items: T[], dateOf: (item: T) => Date): T[] {
 }
 
 function fetchTasks(view: TaskListView): Promise<TaskResponse[]> {
-  return request<TaskResponse[]>(`/tasks?view=${view}`)
+  return requestPageData<TaskResponse[]>(`/tasks?view=${view}`)
 }
 
 /** Creates a task for [payload] with [reason]; the creator is the logged in user. */
@@ -70,12 +76,9 @@ export async function createTask(payload: TaskPayload, reason: string): Promise<
   )
 }
 
-/**
- * Backs the "Te beoordelen" grid.
- * Returns all open tasks that the logged in user is allowed to review, most recently created first.
- */
-export async function fetchOpenTasks(): Promise<Task[]> {
-  const tasks = (await fetchTasks('reviewable')).map(toTask)
+/** Returns the requested open tasks, most recently created first. */
+export async function fetchOpenTasks(view: OpenTasksViewKind): Promise<Task[]> {
+  const tasks = (await fetchTasks(view)).map(toTask)
   return sortNewestFirst(tasks, (task) => task.createdAt)
 }
 
@@ -91,11 +94,10 @@ export async function fetchMyOpenTasks(): Promise<Task[]> {
 
 /**
  * Backs the "Taakgeschiedenis" grid.
- * Returns completed tasks (approved, rejected or withdrawn) that the logged in user created or reviewed,
- * most recently completed first.
+ * Returns completed tasks from the requested history view, most recently completed first.
  */
-export async function fetchTaskHistory(): Promise<TaskHistoryEntry[]> {
-  const entries = (await fetchTasks('history')).map(toHistoryEntry)
+export async function fetchTaskHistory(view: TaskHistoryView): Promise<TaskHistoryEntry[]> {
+  const entries = (await fetchTasks(view)).map(toHistoryEntry)
   return sortNewestFirst(entries, (entry) => entry.completedAt)
 }
 
@@ -104,7 +106,7 @@ export async function fetchTaskHistory(): Promise<TaskHistoryEntry[]> {
  * Throws if the task does not exist or the logged in user is not allowed to see it.
  */
 export async function fetchTaskDetail(id: string): Promise<TaskDetail> {
-  const task = await request<TaskResponse>(`/tasks/${encodeURIComponent(id)}`)
+  const task = await requestPageData<TaskResponse>(`/tasks/${encodeURIComponent(id)}`)
 
   const { summaryRows, selectionRows } = taskPayloadRows(task)
 

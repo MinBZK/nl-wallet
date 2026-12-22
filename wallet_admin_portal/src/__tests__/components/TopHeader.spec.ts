@@ -1,12 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
+import { Privilege } from '@/types/privilege.ts'
 import TopHeader from '../../components/TopHeader.vue'
 import router from '../../router'
 import { mockAuthenticatedUser } from '../mockAuth'
 import { usePageHeader } from '@/composables/pageHeader.ts'
 
 beforeEach(() => {
-  mockAuthenticatedUser()
+  mockAuthenticatedUser({ displayName: 'Test User', privileges: [Privilege.BlockUser] })
 })
 
 afterEach(() => {
@@ -23,7 +24,7 @@ describe('TopHeader', () => {
   it('renders the title and description from the current route meta', async () => {
     const wrapper = await mountHeader('/tasks')
 
-    expect(wrapper.get('h1').text()).toBe('Te beoordelen')
+    expect(wrapper.get('h1').text()).toBe('Taken om te beoordelen')
     expect(wrapper.get('p').text()).toBe(
       'Je ziet alleen taken die passen bij jouw rol en rechten. Dit zijn de taken waarvoor jij nu iets moet doen.',
     )
@@ -40,7 +41,7 @@ describe('TopHeader', () => {
 
   it('prefers a view-set title override over the route title', async () => {
     const wrapper = await mountHeader('/tasks')
-    expect(wrapper.get('h1').text()).toBe('Te beoordelen')
+    expect(wrapper.get('h1').text()).toBe('Taken om te beoordelen')
 
     usePageHeader().setPageTitle('Updated title')
     await wrapper.vm.$nextTick()

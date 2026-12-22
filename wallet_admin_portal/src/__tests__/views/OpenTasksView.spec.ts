@@ -27,7 +27,10 @@ beforeEach(() => {
 async function mountView() {
   await router.push('/tasks')
   await router.isReady()
-  return mount(OpenTasksView, { global: { plugins: [router], stubs: { Teleport: true } } })
+  return mount(OpenTasksView, {
+    props: { view: 'reviewable' },
+    global: { plugins: [router], stubs: { Teleport: true } },
+  })
 }
 
 describe('OpenTasksView', () => {
@@ -54,6 +57,8 @@ describe('OpenTasksView', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('TST-1234567'))
 
     expect(wrapper.text()).toContain('Jane Doe')
+    expect(wrapper.get('a.details').text()).toBe('BEOORDEEL')
+    expect(wrapper.get('a.details').attributes('href')).toBe(`/tasks/${task.id}`)
   })
 
   it('shows the empty state when there are no open tasks', async () => {

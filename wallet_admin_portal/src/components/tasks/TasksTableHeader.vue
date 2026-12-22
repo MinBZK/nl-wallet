@@ -5,6 +5,7 @@
         v-for="column in columns"
         :key="column.label"
         scope="col"
+        :aria-label="column.ariaLabel"
         :style="column.width ? { width: column.width } : undefined"
       >
         {{ column.label }}
@@ -15,7 +16,7 @@
 
 <script setup lang="ts">
 defineProps<{
-  columns: { label: string; width?: string }[]
+  columns: { label: string; ariaLabel?: string; width?: string }[]
 }>()
 </script>
 
