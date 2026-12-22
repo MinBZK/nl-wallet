@@ -201,8 +201,7 @@ fn convert_and_enrich_error(error: WalletIssuanceError, organization: &Organizat
         WalletIssuanceError::MissingCredentialOfferQuery
         | WalletIssuanceError::CredentialOfferDeserialization(_)
         | WalletIssuanceError::CredentialOfferUnknownGrants(_)
-        | WalletIssuanceError::GrantTypeNotSupported(_)
-        | WalletIssuanceError::CredentialOfferTxCodeUnsupported => {
+        | WalletIssuanceError::GrantTypeNotSupported(_) => {
             DisclosureBasedIssuanceError::Issuance(IssuanceError::IssuerServer {
                 error,
                 organization: Box::new(organization.clone()),
@@ -395,7 +394,8 @@ mod tests {
     }
 
     /// Prepares a registered and unlocked wallet with an active disclosure session of an attestation in
-    /// `requested_format`, for which the verifier redirects to a credential offer that results in `pre_authorized_flow`.
+    /// `requested_format`, for which the verifier redirects to a credential offer that results in
+    /// `pre_authorized_flow`.
     async fn wallet_for_disclosure_based_issuance(
         requested_format: Format,
         pre_authorized_flow: PreAuthorizedIssuanceFlow<MockTransactionCodeSession, MockIssuanceSession>,

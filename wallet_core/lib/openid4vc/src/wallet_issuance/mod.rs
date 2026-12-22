@@ -400,10 +400,6 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     GrantTypeNotSupported(GrantType),
 
-    #[error("a Credential Offer containing a Pre-Authorized code with a Transaction Code is unsupported")]
-    #[category(expected)]
-    CredentialOfferTxCodeUnsupported,
-
     #[error("the Credential Offer did not resolve to using the Authorization Code flow")]
     #[category(expected)]
     CredentialOfferNoAuthorizationCode,
@@ -591,7 +587,7 @@ pub trait AuthorizationSession {
 }
 
 /// Indicates whether the Transaction Code is restricted to only ASCII digits or not.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransactionCodeInputMode {
     Numeric,
     Text,

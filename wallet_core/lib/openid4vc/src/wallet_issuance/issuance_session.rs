@@ -165,7 +165,7 @@ pub trait VcMessageClient {
     ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError>;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct HttpVcMessageClient {
     http_client: HttpClient,
 }
@@ -1670,6 +1670,46 @@ mod tests {
     impl<H> HttpIssuanceSession<H> {
         pub fn batch_size(&self) -> NonZeroU8 {
             self.session_state.batch_size
+        }
+    }
+
+    /// Forward all calls to an Arc-ed `VcMessageClient`, as `MockVcMessageClient` does not implement `Clone`.
+    impl<T> VcMessageClient for Arc<T>
+    where
+        T: VcMessageClient,
+    {
+        async fn request_token(
+            &self,
+            url: Url,
+            token_request: &VciTokenRequest,
+            dpop_header: &Dpop,
+            wia: &WiaDisclosure,
+        ) -> Result<AuthorizationServerResponse<(VciTokenResponse, Option<DpopNonce>)>, WalletIssuanceError> {
+            (**self).request_token(url, token_request, dpop_header, wia).await
+        }
+
+        async fn request_challenge(&self, url: Url) -> Result<Nonce, WalletIssuanceError> {
+            (**self).request_challenge(url).await
+        }
+
+        async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
+            (**self).request_type_metadata(url).await
+        }
+
+        async fn request_nonce(&self, url: Url) -> Result<(NonceResponse, Option<DpopNonce>), WalletIssuanceError> {
+            (**self).request_nonce(url).await
+        }
+
+        async fn request_credential<'a>(
+            &self,
+            url: Url,
+            credential_request: CredentialRequestBody<'a>,
+            dpop_header: &Dpop,
+            access_token: &AccessToken,
+        ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError> {
+            (**self)
+                .request_credential(url, credential_request, dpop_header, access_token)
+                .await
         }
     }
 
