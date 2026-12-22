@@ -9,13 +9,13 @@ packer {
 
 variable "vm_base_name" {
   type = string
-  # macos-tahoe-xcode:27.2
-  default = "ghcr.io/cirruslabs/macos-tahoe-xcode@sha256:f8315a2f627daf64ab2c4e11d29a4d267953902a16151ee28fcdd7185927c317"
+  # macos-golden-gate-xcode:27.3
+  default = "ghcr.io/cirruslabs/macos-golden-gate-xcode@sha256:94b7a957fc748b3e0a8c70a13f51bd81500cd7114b08669525b50446275fc896"
 }
 
 variable "vm_name" {
   type = string
-  default = "tahoe-wallet:0.4.3"
+  default = "golden-gate-wallet:0.5.0"
 }
 
 source "tart-cli" "tart" {
