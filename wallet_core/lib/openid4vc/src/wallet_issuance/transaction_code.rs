@@ -300,11 +300,7 @@ mod tests {
                 Position::First | Position::Middle => {
                     let error = result.expect_err("submitting a wrong Transaction Code should fail");
 
-                    assert_matches!(
-                        error,
-                        WalletIssuanceError::VciTokenRequest(response)
-                            if response.error == RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode)
-                    );
+                    assert_matches!(error, WalletIssuanceError::InvalidTransactionCode);
                 }
                 Position::Last | Position::Only => {
                     let _issuance_session = result.expect("submitting the correct Transaction Code should succeed");

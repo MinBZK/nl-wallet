@@ -154,6 +154,10 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     PreAuthorizedCodeExpired,
 
+    #[error("the provided \"tx_code\" is incorrect")]
+    #[category(expected)]
+    InvalidTransactionCode,
+
     #[error("could not retrieve type metadata from issuer: {0:?}")]
     #[category(expected)]
     TypeMetadataHttp(#[source] reqwest::Error),

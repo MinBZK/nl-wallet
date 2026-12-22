@@ -705,11 +705,11 @@ fn map_pre_authorized_token_error(error: WalletIssuanceError, token_request: &Vc
     );
 
     match &error {
-        WalletIssuanceError::VciTokenRequest(response)
-            if is_pre_authorized && response.error == RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) =>
-        {
-            WalletIssuanceError::PreAuthorizedCodeExpired
-        }
+        WalletIssuanceError::VciTokenRequest(response) if is_pre_authorized => match response.error {
+            RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) => WalletIssuanceError::PreAuthorizedCodeExpired,
+            RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode) => WalletIssuanceError::InvalidTransactionCode,
+            RemoteErrorCode::Known(_) | RemoteErrorCode::Unknown(_) => error,
+        },
         _ => error,
     }
 }
@@ -1721,8 +1721,16 @@ mod tests {
         }))
     }
 
+    fn invalid_tx_code_error() -> WalletIssuanceError {
+        WalletIssuanceError::VciTokenRequest(Box::new(ErrorResponse {
+            error: RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode),
+            error_description: None,
+            error_uri: None,
+        }))
+    }
+
     #[test]
-    fn map_pre_authorized_token_error_translates_only_pre_authorized_invalid_grant() {
+    fn map_pre_authorized_token_error_translates_only_for_pre_authorized_flow() {
         use oauth::token::AuthorizationCode;
         let pre_authorized = VciTokenRequest::new_pre_authorized(AuthorizationCode::from("the-code".to_string()), None);
         let authorization_code = VciTokenRequest::new_authorization_code(
@@ -1741,6 +1749,18 @@ mod tests {
         // not be translated.
         assert_matches!(
             map_pre_authorized_token_error(invalid_grant_error(), &authorization_code),
+            WalletIssuanceError::VciTokenRequest(_)
+        );
+
+        // The `invalid_tx_code` error should also be translated only in the Pre-Authorized flow.
+        assert_matches!(
+            map_pre_authorized_token_error(invalid_tx_code_error(), &pre_authorized),
+            WalletIssuanceError::InvalidTransactionCode
+        );
+
+        // In the Authorization Code flow `invalid_tx_code` should not be translated.
+        assert_matches!(
+            map_pre_authorized_token_error(invalid_tx_code_error(), &authorization_code),
             WalletIssuanceError::VciTokenRequest(_)
         );
 
