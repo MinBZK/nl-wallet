@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:wallet/src/data/repository/wallet/wallet_repository.dart';
+import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/biometrics.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
@@ -11,6 +14,8 @@ import 'package:wallet/src/domain/usecase/pin/unlock_wallet_with_pin_usecase.dar
 import 'package:wallet/src/domain/usecase/wallet/observe_wallet_locked_usecase.dart';
 import 'package:wallet/src/feature/biometric_settings/biometric_settings_screen.dart';
 import 'package:wallet/src/feature/biometric_settings/bloc/biometric_settings_bloc.dart';
+import 'package:wallet/src/feature/common/screen/confirm_with_pin_screen.dart';
+import 'package:wallet/src/feature/error/error_screen.dart';
 import 'package:wallet/src/util/manager/biometric_unlock_manager.dart';
 
 import '../../../wallet_app_test_widget.dart';
@@ -132,34 +137,7 @@ void main() {
 
     await tester.pumpWidgetWithAppWrapper(
       const BiometricSettingScreen(),
-      providers: [
-        RepositoryProvider<BiometricSettingsBloc>(create: (c) => bloc),
-        RepositoryProvider<WalletRepository>(
-          create: (c) {
-            final mock = MockWalletRepository();
-            when(mock.isLockedStream).thenAnswer((_) => Stream.value(false));
-            return mock;
-          },
-        ),
-        RepositoryProvider<IsWalletInitializedUseCase>(
-          create: (c) {
-            final mock = MockIsWalletInitializedUseCase();
-            when(mock.invoke()).thenAnswer((_) async => true);
-            return mock;
-          },
-        ),
-        RepositoryProvider<IsBiometricLoginEnabledUseCase>(
-          create: (c) {
-            final mock = MockIsBiometricLoginEnabledUseCase();
-            when(mock.invoke()).thenAnswer((_) async => true);
-            return mock;
-          },
-        ),
-        RepositoryProvider<BiometricUnlockManager>(create: (c) => MockBiometricUnlockManager()),
-        RepositoryProvider<UnlockWalletWithPinUseCase>(create: (c) => mockUnlockUseCase),
-        RepositoryProvider<CheckPinUseCase>(create: (c) => mockUnlockUseCase),
-        RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-      ],
+      providers: _pinConfirmationProviders(bloc, mockUnlockUseCase),
     );
 
     await screenMatchesGolden('confirm_pin.light');
@@ -169,42 +147,14 @@ void main() {
     final bloc = MockBiometricSettingsBloc()..supportedBiometrics = Biometrics.fingerprint;
     final mockUnlockUseCase = MockUnlockWalletWithPinUseCase();
 
-    whenListen(
-      bloc,
-      Stream<BiometricSettingsState>.value(const BiometricSettingsConfirmPin()),
-      initialState: const BiometricSettingsLoaded(biometricLoginEnabled: false),
-    );
+    final states = StreamController<BiometricSettingsState>();
+    addTearDown(states.close);
+    whenListen(bloc, states.stream, initialState: const BiometricSettingsLoaded(biometricLoginEnabled: false));
+    states.add(const BiometricSettingsConfirmPin());
 
     await tester.pumpWidgetWithAppWrapper(
       const BiometricSettingScreen(),
-      providers: [
-        RepositoryProvider<BiometricSettingsBloc>(create: (c) => bloc),
-        RepositoryProvider<WalletRepository>(
-          create: (c) {
-            final mock = MockWalletRepository();
-            when(mock.isLockedStream).thenAnswer((_) => Stream.value(false));
-            return mock;
-          },
-        ),
-        RepositoryProvider<IsWalletInitializedUseCase>(
-          create: (c) {
-            final mock = MockIsWalletInitializedUseCase();
-            when(mock.invoke()).thenAnswer((_) async => true);
-            return mock;
-          },
-        ),
-        RepositoryProvider<IsBiometricLoginEnabledUseCase>(
-          create: (c) {
-            final mock = MockIsBiometricLoginEnabledUseCase();
-            when(mock.invoke()).thenAnswer((_) async => true);
-            return mock;
-          },
-        ),
-        RepositoryProvider<BiometricUnlockManager>(create: (c) => MockBiometricUnlockManager()),
-        RepositoryProvider<UnlockWalletWithPinUseCase>(create: (c) => mockUnlockUseCase),
-        RepositoryProvider<CheckPinUseCase>(create: (c) => mockUnlockUseCase),
-        RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
-      ],
+      providers: _pinConfirmationProviders(bloc, mockUnlockUseCase),
     );
 
     /// Enter a pin to enable biometrics
@@ -216,7 +166,74 @@ void main() {
     await tester.tap(find.byKey(const Key('keyboardDigitKey#3')));
 
     await tester.pumpAndSettle();
+    states.add(const BiometricSettingsEnabled());
+    await tester.pumpAndSettle();
 
     await screenMatchesGolden('pin_confirmed.light');
   });
+
+  group('widgets', () {
+    testWidgets('should close the pin screen and show an error when enabling fails after pin confirmation', (
+      tester,
+    ) async {
+      final bloc = MockBiometricSettingsBloc()..supportedBiometrics = Biometrics.fingerprint;
+      final mockUnlockUseCase = MockUnlockWalletWithPinUseCase();
+
+      final states = StreamController<BiometricSettingsState>();
+      addTearDown(states.close);
+      whenListen(bloc, states.stream, initialState: const BiometricSettingsLoaded(biometricLoginEnabled: false));
+      states.add(const BiometricSettingsConfirmPin());
+
+      await tester.pumpWidgetWithAppWrapper(
+        const BiometricSettingScreen(),
+        providers: _pinConfirmationProviders(bloc, mockUnlockUseCase),
+      );
+
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#1')));
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#1')));
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#1')));
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#3')));
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#3')));
+      await tester.tap(find.byKey(const Key('keyboardDigitKey#3')));
+
+      await tester.pumpAndSettle();
+      states.add(const BiometricSettingsEnableFailed(error: GenericError('failed', sourceError: 'test')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConfirmWithPinScreen), findsNothing);
+      expect(find.byType(ErrorScreen), findsOneWidget);
+    });
+  });
 }
+
+List<RepositoryProvider> _pinConfirmationProviders(
+  BiometricSettingsBloc bloc,
+  UnlockWalletWithPinUseCase unlockUseCase,
+) => [
+  RepositoryProvider<BiometricSettingsBloc>(create: (c) => bloc),
+  RepositoryProvider<WalletRepository>(
+    create: (c) {
+      final mock = MockWalletRepository();
+      when(mock.isLockedStream).thenAnswer((_) => Stream.value(false));
+      return mock;
+    },
+  ),
+  RepositoryProvider<IsWalletInitializedUseCase>(
+    create: (c) {
+      final mock = MockIsWalletInitializedUseCase();
+      when(mock.invoke()).thenAnswer((_) async => true);
+      return mock;
+    },
+  ),
+  RepositoryProvider<IsBiometricLoginEnabledUseCase>(
+    create: (c) {
+      final mock = MockIsBiometricLoginEnabledUseCase();
+      when(mock.invoke()).thenAnswer((_) async => true);
+      return mock;
+    },
+  ),
+  RepositoryProvider<BiometricUnlockManager>(create: (c) => MockBiometricUnlockManager()),
+  RepositoryProvider<UnlockWalletWithPinUseCase>(create: (c) => unlockUseCase),
+  RepositoryProvider<CheckPinUseCase>(create: (c) => unlockUseCase),
+  RepositoryProvider<ObserveWalletLockedUseCase>(create: (_) => MockObserveWalletLockedUseCase()),
+];

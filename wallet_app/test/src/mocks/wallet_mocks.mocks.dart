@@ -88,7 +88,7 @@ import 'package:wallet/src/domain/model/wallet_state.dart' as _i44;
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart' as _i132;
 import 'package:wallet/src/domain/usecase/biometrics/biometric_authentication_result.dart' as _i161;
 import 'package:wallet/src/domain/usecase/biometrics/biometrics.dart' as _i107;
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart' as _i106;
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart' as _i106;
 import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart' as _i117;
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart' as _i128;
 import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart' as _i160;
@@ -6043,10 +6043,10 @@ class MockFetchTourVideosUseCase extends _i1.Mock implements _i104.FetchTourVide
   ) as _i11.Future<_i78.Result<T>>);
 }
 
-/// A class which mocks [GetAvailableBiometricsUseCase].
+/// A class which mocks [GetEnrolledBiometricsUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGetAvailableBiometricsUseCase extends _i1.Mock implements _i106.GetAvailableBiometricsUseCase {
+class MockGetEnrolledBiometricsUseCase extends _i1.Mock implements _i106.GetEnrolledBiometricsUseCase {
   @override
   _i11.Future<_i107.Biometrics> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),

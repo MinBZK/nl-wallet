@@ -2,8 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:fimber/fimber.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../domain/model/result/application_error.dart';
 import '../../../domain/usecase/biometrics/biometric_authentication_result.dart';
-import '../../../domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import '../../../domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import '../../../domain/usecase/biometrics/get_supported_biometrics_usecase.dart';
 import '../../../domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import '../../../domain/usecase/biometrics/request_biometrics_usecase.dart';
@@ -14,7 +15,7 @@ part 'biometric_settings_state.dart';
 
 class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettingsState> {
   final GetSupportedBiometricsUseCase getSupportedBiometricsUseCase;
-  final GetAvailableBiometricsUseCase getAvailableBiometricsUseCase;
+  final GetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   final SetBiometricsUseCase setBiometricsUseCase;
   final IsBiometricLoginEnabledUseCase isBiometricLoginEnabledUseCase;
   final RequestBiometricsUseCase requestBiometricsUsecase;
@@ -26,7 +27,7 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
 
   BiometricSettingsBloc(
     this.getSupportedBiometricsUseCase,
-    this.getAvailableBiometricsUseCase,
+    this.getEnrolledBiometricsUseCase,
     this.setBiometricsUseCase,
     this.isBiometricLoginEnabledUseCase,
     this.requestBiometricsUsecase,
@@ -105,16 +106,25 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
     BiometricUnlockEnabledWithPin event,
     Emitter<BiometricSettingsState> emit,
   ) async {
-    final availability = await getAvailableBiometricsUseCase.invoke();
-    if (availability == Biometrics.none) {
+    final enrolledBiometrics = await getEnrolledBiometricsUseCase.invoke();
+    if (enrolledBiometrics == Biometrics.none) {
       Fimber.e('Biometrics can only be enabled if the device supports it.');
-      emit(const BiometricSettingsError());
+      const error = GenericError('No enrolled biometrics', sourceError: 'bloc');
+      emit(const BiometricSettingsEnableFailed(error: error));
+      emit(const BiometricSettingsLoaded(biometricLoginEnabled: false));
       return;
     }
     final result = await setBiometricsUseCase.invoke(enable: true);
     await result.process(
-      onSuccess: (_) => emit(const BiometricSettingsLoaded(biometricLoginEnabled: true)),
-      onError: (error) => Fimber.e('Failed to enable biometric unlock', ex: error),
+      onSuccess: (_) {
+        emit(const BiometricSettingsEnabled());
+        emit(const BiometricSettingsLoaded(biometricLoginEnabled: true));
+      },
+      onError: (error) {
+        Fimber.e('Failed to enable biometric unlock', ex: error);
+        emit(BiometricSettingsEnableFailed(error: error));
+        emit(const BiometricSettingsLoaded(biometricLoginEnabled: false));
+      },
     );
   }
 }

@@ -61,6 +61,8 @@ class BiometricSettingScreen extends StatelessWidget {
           'BiometricSettingsSetupRequired should never be rendered',
         );
         assert(state is! BiometricSettingsLockedOut, 'BiometricSettingsLockedOut should never be rendered');
+        assert(state is! BiometricSettingsEnabled, 'BiometricSettingsEnabled should never be rendered');
+        assert(state is! BiometricSettingsEnableFailed, 'BiometricSettingsEnableFailed should never be rendered');
         return switch (state) {
           BiometricSettingsLoaded() => _buildLoaded(context, state),
           BiometricSettingsError() => _buildError(context, state),
@@ -75,6 +77,8 @@ class BiometricSettingScreen extends StatelessWidget {
       BiometricSettingsConfirmPin() => true,
       BiometricSettingsSetupRequired() => true,
       BiometricSettingsLockedOut() => true,
+      BiometricSettingsEnabled() => true,
+      BiometricSettingsEnableFailed() => true,
       _ => false,
     };
   }
@@ -89,6 +93,11 @@ class BiometricSettingScreen extends StatelessWidget {
       await BiometricsSetupRequiredDialog.show(context, bloc.supportedBiometrics);
     } else if (state is BiometricSettingsLockedOut) {
       await LockedOutDialog.show(context);
+    } else if (state is BiometricSettingsEnabled) {
+      _showEnabledSuccess(context);
+    } else if (state is BiometricSettingsEnableFailed) {
+      Navigator.pop(context); // Close the pin confirmation screen
+      ErrorScreen.show(context, state.error);
     }
   }
 
@@ -97,6 +106,8 @@ class BiometricSettingScreen extends StatelessWidget {
       BiometricSettingsConfirmPin() => false,
       BiometricSettingsSetupRequired() => false,
       BiometricSettingsLockedOut() => false,
+      BiometricSettingsEnabled() => false,
+      BiometricSettingsEnableFailed() => false,
       _ => true,
     };
   }
@@ -169,38 +180,37 @@ class BiometricSettingScreen extends StatelessWidget {
 
   Future<void> _onRequestConfirmPin(BuildContext context) async {
     final bloc = context.bloc;
-    final supportedBiometricsText = bloc.supportedBiometrics.prettyPrint(context);
-    final illustration = switch (bloc.supportedBiometrics) {
+    return ConfirmWithPinScreen.show(
+      context,
+      (_) => bloc.add(const BiometricUnlockEnabledWithPin()),
+    );
+  }
+
+  void _showEnabledSuccess(BuildContext context) {
+    final supportedBiometrics = context.bloc.supportedBiometrics;
+    final illustration = switch (supportedBiometrics) {
       Biometrics.face => WalletAssets.svg_biometrics_face,
       Biometrics.fingerprint => WalletAssets.svg_biometrics_finger,
       _ => Platform.isIOS ? WalletAssets.svg_biometrics_face : WalletAssets.svg_biometrics_finger,
     };
-    return ConfirmWithPinScreen.show(
+    TerminalScreen.show(
       context,
-      (_) {
-        // Pin validated! Confirm settings update.
-        bloc.add(const BiometricUnlockEnabledWithPin());
-        // Replace pin confirmation screen with a success screen
-        TerminalScreen.show(
-          context,
-          replaceCurrentRoute: true,
-          config: TerminalScreenConfig(
-            title: context.l10n.biometricSettingsScreenSuccessTitle,
-            description: context.l10n.biometricSettingsScreenSuccessDescription(supportedBiometricsText),
-            illustration: illustration,
-            secondaryButton: TertiaryButton(
-              text: Text.rich(context.l10n.biometricSettingsScreenSuccessToSettingsCta.toTextSpan(context)),
-              onPressed: () {
-                Navigator.popUntil(
-                  context,
-                  ModalRoute.withName(WalletRoutes.settingsRoute),
-                );
-              },
-            ),
-            preferVerticalButtonLayout: false,
-          ),
-        );
-      },
+      replaceCurrentRoute: true,
+      config: TerminalScreenConfig(
+        title: context.l10n.biometricSettingsScreenSuccessTitle,
+        description: context.l10n.biometricSettingsScreenSuccessDescription(supportedBiometrics.prettyPrint(context)),
+        illustration: illustration,
+        secondaryButton: TertiaryButton(
+          text: Text.rich(context.l10n.biometricSettingsScreenSuccessToSettingsCta.toTextSpan(context)),
+          onPressed: () {
+            Navigator.popUntil(
+              context,
+              ModalRoute.withName(WalletRoutes.settingsRoute),
+            );
+          },
+        ),
+        preferVerticalButtonLayout: false,
+      ),
     );
   }
 }

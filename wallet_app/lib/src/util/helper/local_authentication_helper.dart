@@ -26,8 +26,8 @@ class LocalAuthenticationHelper {
     TargetPlatform targetPlatform,
     AppLocalizations l10n,
   ) async {
-    final availableBiometrics = await localAuthentication.getAvailableBiometrics();
-    final biometrics = availableBiometrics.toBiometrics(targetPlatform: targetPlatform);
+    final enrolledBiometrics = await localAuthentication.getAvailableBiometrics();
+    final biometrics = enrolledBiometrics.toBiometrics(targetPlatform: targetPlatform);
     return [
       AndroidAuthMessages(
         signInHint: switch (biometrics) {

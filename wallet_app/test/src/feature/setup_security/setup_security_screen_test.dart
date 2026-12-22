@@ -7,7 +7,7 @@ import 'package:wallet/src/data/repository/wallet/wallet_repository.dart';
 import 'package:wallet/src/domain/model/pin/pin_validation_error.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/pin/unlock_wallet_with_pin_usecase.dart';
 import 'package:wallet/src/feature/common/dialog/biometrics_setup_required_dialog.dart';

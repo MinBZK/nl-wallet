@@ -19,7 +19,7 @@ import 'package:wallet/src/domain/model/help/help_subcategory.dart';
 import 'package:wallet/src/domain/model/permission/permission_check_result.dart';
 import 'package:wallet/src/domain/model/tour/tour_video.dart';
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart';
@@ -239,7 +239,7 @@ List<SingleChildWidget> _getUseCaseProviders() {
     RepositoryProvider<CreateWalletUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<DecodeQrUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<FetchTourVideosUseCase>(create: _createFetchTourVideosUseCaseMock),
-    RepositoryProvider<GetAvailableBiometricsUseCase>(create: (c) => Mocks.create()),
+    RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<GetHelpCategoriesUseCase>(create: (c) => GetHelpCategoriesUseCaseImpl(c.read())),
     RepositoryProvider<GetHelpTopicBlocksUseCase>(create: (c) => GetHelpTopicBlocksUseCaseImpl(c.read())),
     RepositoryProvider<GetMostRecentWalletEventUseCase>(create: (c) => Mocks.create()),

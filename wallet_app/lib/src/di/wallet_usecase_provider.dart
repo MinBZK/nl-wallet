@@ -5,9 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/usecase/app/check_is_app_initialized_usecase.dart';
 import '../domain/usecase/app/impl/check_is_app_initialized_usecase_impl.dart';
-import '../domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import '../domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import '../domain/usecase/biometrics/get_supported_biometrics_usecase.dart';
-import '../domain/usecase/biometrics/impl/get_available_biometrics_usecase_impl.dart';
+import '../domain/usecase/biometrics/impl/get_enrolled_biometrics_usecase_impl.dart';
 import '../domain/usecase/biometrics/impl/get_supported_biometrics_usecase_impl.dart';
 import '../domain/usecase/biometrics/impl/is_biometric_login_enabled_usecase_impl.dart';
 import '../domain/usecase/biometrics/impl/request_biometrics_usecase_impl.dart';
@@ -382,8 +382,8 @@ class WalletUseCaseProvider extends StatelessWidget {
   ];
 
   List<RepositoryProvider> _buildBiometricUseCases(BuildContext context) => [
-    RepositoryProvider<GetAvailableBiometricsUseCase>(
-      create: (context) => GetAvailableBiometricsUseCaseImpl(
+    RepositoryProvider<GetEnrolledBiometricsUseCase>(
+      create: (context) => GetEnrolledBiometricsUseCaseImpl(
         LocalAuthentication(),
         context.theme.platform,
       ),
@@ -392,7 +392,10 @@ class WalletUseCaseProvider extends StatelessWidget {
       create: (context) => SetBiometricsUseCaseImpl(LocalAuthentication(), context.read()),
     ),
     RepositoryProvider<GetSupportedBiometricsUseCase>(
-      create: (context) => GetSupportedBiometricsUseCaseImpl(LocalAuthentication()),
+      create: (context) => GetSupportedBiometricsUseCaseImpl(
+        LocalAuthentication(),
+        context.theme.platform,
+      ),
     ),
     RepositoryProvider<IsBiometricLoginEnabledUseCase>(
       create: (context) => IsBiometricLoginEnabledUseCaseImpl(

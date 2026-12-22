@@ -5,7 +5,7 @@ import 'package:wallet/src/domain/model/pin/pin_validation_error.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/biometrics/biometric_authentication_result.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/feature/setup_security/bloc/setup_security_bloc.dart';
 import 'package:wallet/src/wallet_constants.dart';
 
@@ -14,14 +14,14 @@ import '../../../mocks/wallet_mocks.dart';
 void main() {
   late MockCheckIsValidPinUseCase checkIsValidPinUseCase;
   late MockCreateWalletUseCase createWalletUseCase;
-  late MockGetAvailableBiometricsUseCase getAvailableBiometricsUseCase;
+  late MockGetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   late MockSetBiometricsUseCase setBiometricsUseCase;
   late MockRequestBiometricsUseCase requestBiometricsUseCase;
 
   setUp(() {
     checkIsValidPinUseCase = MockCheckIsValidPinUseCase();
     createWalletUseCase = MockCreateWalletUseCase();
-    getAvailableBiometricsUseCase = MockGetAvailableBiometricsUseCase();
+    getEnrolledBiometricsUseCase = MockGetEnrolledBiometricsUseCase();
     setBiometricsUseCase = MockSetBiometricsUseCase();
     requestBiometricsUseCase = MockRequestBiometricsUseCase();
   });
@@ -29,7 +29,7 @@ void main() {
   SetupSecurityBloc buildBloc() => SetupSecurityBloc(
     checkIsValidPinUseCase,
     createWalletUseCase,
-    getAvailableBiometricsUseCase,
+    getEnrolledBiometricsUseCase,
     setBiometricsUseCase,
     requestBiometricsUseCase,
   );
@@ -78,7 +78,7 @@ void main() {
   blocTest(
     'ltc51 should transition states when confirming a valid pin and the device does not support biometrics',
     setUp: () async {
-      when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.none);
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.none);
     },
     build: buildBloc,
     act: (bloc) {
@@ -190,7 +190,7 @@ void main() {
   blocTest(
     'ltc51 should transition states when confirming a valid pin and the device supports biometrics',
     setUp: () async {
-      when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
     },
     build: buildBloc,
     act: (bloc) {
@@ -209,7 +209,7 @@ void main() {
   blocTest(
     'ltc51 should invoke the set biometrics usecase when enabling biometrics',
     setUp: () async {
-      when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
       when(
         requestBiometricsUseCase.invoke(),
       ).thenAnswer((_) async => const Result.success(BiometricAuthenticationResult.success));
@@ -251,7 +251,7 @@ void main() {
     blocTest(
       'ltc51 should not enable biometrics when biometric authentication results in ${result.name}',
       setUp: () async {
-        when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.face);
+        when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.face);
         when(requestBiometricsUseCase.invoke()).thenAnswer((_) async => Result.success(result));
       },
       build: buildBloc,
@@ -275,7 +275,7 @@ void main() {
   blocTest(
     'ltc51 should not invoke the set biometrics usecase when skipping biometric setup',
     setUp: () async {
-      when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.some);
     },
     build: buildBloc,
     act: (bloc) async {

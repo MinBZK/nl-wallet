@@ -41,7 +41,7 @@ import 'package:wallet/src/domain/app_event/app_event_listener.dart';
 import 'package:wallet/src/domain/model/configuration/flutter_app_configuration.dart';
 import 'package:wallet/src/domain/model/pid/pid_attestation.dart';
 import 'package:wallet/src/domain/usecase/app/check_is_app_initialized_usecase.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart';
@@ -220,7 +220,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<DeleteWalletCardUseCase>()])
 @GenerateNiceMocks([MockSpec<DiscloseForIssuanceUseCase>()])
 @GenerateNiceMocks([MockSpec<FetchTourVideosUseCase>()])
-@GenerateNiceMocks([MockSpec<GetAvailableBiometricsUseCase>()])
+@GenerateNiceMocks([MockSpec<GetEnrolledBiometricsUseCase>()])
 @GenerateNiceMocks([MockSpec<GetHelpCategoriesUseCase>()])
 @GenerateNiceMocks([MockSpec<GetHelpTopicBlocksUseCase>()])
 @GenerateNiceMocks([MockSpec<GetMostRecentWalletEventUseCase>()])
@@ -382,7 +382,7 @@ class Mocks {
     sl.registerFactory<DeleteWalletCardUseCase>(MockDeleteWalletCardUseCase.new);
     sl.registerFactory<DiscloseForIssuanceUseCase>(MockDiscloseForIssuanceUseCase.new);
     sl.registerFactory<FetchTourVideosUseCase>(MockFetchTourVideosUseCase.new);
-    sl.registerFactory<GetAvailableBiometricsUseCase>(MockGetAvailableBiometricsUseCase.new);
+    sl.registerFactory<GetEnrolledBiometricsUseCase>(MockGetEnrolledBiometricsUseCase.new);
     sl.registerFactory<GetHelpCategoriesUseCase>(MockGetHelpCategoriesUseCase.new);
     sl.registerFactory<GetHelpTopicBlocksUseCase>(MockGetHelpTopicBlocksUseCase.new);
     sl.registerFactory<GetMostRecentWalletEventUseCase>(MockGetMostRecentWalletEventUseCase.new);

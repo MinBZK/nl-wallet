@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/feature/splash/bloc/splash_bloc.dart';
 import 'package:wallet/src/feature/splash/splash_screen.dart';
 import 'package:wallet/src/navigation/wallet_routes.dart';
@@ -23,7 +23,7 @@ void main() {
           SplashInitial(),
         ),
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await screenMatchesGolden('initial.light');
@@ -37,7 +37,7 @@ void main() {
         ),
         brightness: Brightness.dark,
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await screenMatchesGolden('initial.dark');
@@ -52,7 +52,7 @@ void main() {
           const SplashLoaded(.onboarding),
         ),
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await tester.pumpAndSettle();
@@ -67,7 +67,7 @@ void main() {
           const SplashLoaded(.pidRetrieval),
         ),
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
           const SplashLoaded(.dashboard),
         ),
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await tester.pumpAndSettle();
@@ -99,7 +99,7 @@ void main() {
           const SplashLoaded(.recoverSession),
         ),
         providers: [
-          RepositoryProvider<GetAvailableBiometricsUseCase>(create: (context) => MockGetAvailableBiometricsUseCase()),
+          RepositoryProvider<GetEnrolledBiometricsUseCase>(create: (context) => MockGetEnrolledBiometricsUseCase()),
         ],
       );
       await tester.pumpAndSettle();

@@ -4,7 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
 import 'package:wallet/src/domain/model/result/result.dart';
 import 'package:wallet/src/domain/usecase/biometrics/biometric_authentication_result.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/get_supported_biometrics_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/is_biometric_login_enabled_usecase.dart';
 import 'package:wallet/src/domain/usecase/biometrics/request_biometrics_usecase.dart';
@@ -15,14 +15,14 @@ import '../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late GetSupportedBiometricsUseCase getSupportedBiometricsUseCase;
-  late GetAvailableBiometricsUseCase getAvailableBiometricsUseCase;
+  late GetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   late SetBiometricsUseCase setBiometricsUseCase;
   late IsBiometricLoginEnabledUseCase isBiometricLoginEnabledUseCase;
   late RequestBiometricsUseCase requestBiometricsUsecase;
 
   setUp(() {
     getSupportedBiometricsUseCase = MockGetSupportedBiometricsUseCase();
-    getAvailableBiometricsUseCase = MockGetAvailableBiometricsUseCase();
+    getEnrolledBiometricsUseCase = MockGetEnrolledBiometricsUseCase();
     setBiometricsUseCase = MockSetBiometricsUseCase();
     isBiometricLoginEnabledUseCase = MockIsBiometricLoginEnabledUseCase();
     requestBiometricsUsecase = MockRequestBiometricsUseCase();
@@ -32,7 +32,7 @@ void main() {
     'should have the initial state',
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -44,7 +44,7 @@ void main() {
     'should emit the BiometricSettingsLoaded state',
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -65,7 +65,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -84,7 +84,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -117,7 +117,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -135,6 +135,7 @@ void main() {
       const BiometricSettingsLoaded(biometricLoginEnabled: false),
       const BiometricSettingsLoaded(biometricLoginEnabled: true /* we update the ui immediately */),
       const BiometricSettingsConfirmPin(),
+      const BiometricSettingsEnabled(),
       const BiometricSettingsLoaded(biometricLoginEnabled: true /* successful confirm so enabled stays true */),
     ],
     verify: (bloc) {
@@ -153,7 +154,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -185,7 +186,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -215,7 +216,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -244,7 +245,7 @@ void main() {
     },
     build: () => BiometricSettingsBloc(
       getSupportedBiometricsUseCase,
-      getAvailableBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
       requestBiometricsUsecase,
@@ -260,6 +261,50 @@ void main() {
       const BiometricSettingsLoaded(biometricLoginEnabled: true /* eager enable */),
       const BiometricSettingsSetupRequired(),
       const BiometricSettingsLoaded(biometricLoginEnabled: false /* fall back to truth */),
+    ],
+  );
+
+  blocTest(
+    'should emit enable failed when biometrics are no longer available after confirmation with pin',
+    setUp: () {
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.none);
+    },
+    build: () => BiometricSettingsBloc(
+      getSupportedBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
+      setBiometricsUseCase,
+      isBiometricLoginEnabledUseCase,
+      requestBiometricsUsecase,
+    ),
+    act: (bloc) => bloc.add(const BiometricUnlockEnabledWithPin()),
+    expect: () => [
+      isA<BiometricSettingsEnableFailed>().having((it) => it.error, 'error', isA<GenericError>()),
+      const BiometricSettingsLoaded(biometricLoginEnabled: false),
+    ],
+    verify: (bloc) {
+      verifyNever(setBiometricsUseCase.invoke(enable: true));
+    },
+  );
+
+  blocTest(
+    'should emit enable failed when enabling biometrics fails after confirmation with pin',
+    setUp: () {
+      when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => Biometrics.fingerprint);
+      when(setBiometricsUseCase.invoke(enable: true)).thenAnswer(
+        (_) async => const Result.error(GenericError('failed', sourceError: 'test')),
+      );
+    },
+    build: () => BiometricSettingsBloc(
+      getSupportedBiometricsUseCase,
+      getEnrolledBiometricsUseCase,
+      setBiometricsUseCase,
+      isBiometricLoginEnabledUseCase,
+      requestBiometricsUsecase,
+    ),
+    act: (bloc) => bloc.add(const BiometricUnlockEnabledWithPin()),
+    expect: () => [
+      const BiometricSettingsEnableFailed(error: GenericError('failed', sourceError: 'test')),
+      const BiometricSettingsLoaded(biometricLoginEnabled: false),
     ],
   );
 }
