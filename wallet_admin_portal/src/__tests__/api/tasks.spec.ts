@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import router from '@/router'
 import { clearCsrfToken } from '@/api/csrf.ts'
 import {
   approveTask,
@@ -66,7 +67,9 @@ const CSRF_TOKEN = 'csrf-token'
  * for task lists, and `other` for all remaining requests.
  */
 function stubFetch(
-  lists: Partial<Record<'open' | 'history' | 'reviewable', TaskResponse[]>>,
+  lists: Partial<
+    Record<'open' | 'history' | 'all_completed' | 'all_open' | 'reviewable', TaskResponse[]>
+  >,
   other?: TaskResponse,
 ) {
   const fetchMock = vi.fn<(input: string | URL | Request, init?: RequestInit) => Promise<unknown>>(
@@ -97,6 +100,46 @@ afterEach(() => {
 })
 
 describe('tasks api', () => {
+  it.each([
+    { page: 'list', load: () => fetchTaskHistory('all_completed') },
+    { page: 'details', load: () => fetchTaskDetail(createdTask.taskId) },
+  ])('navigates to the forbidden page on a denied $page request', async ({ load }) => {
+    const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    await expect(load()).rejects.toMatchObject({ status: 403 })
+    expect(replace).toHaveBeenCalledExactlyOnceWith({ name: 'forbidden' })
+    replace.mockRestore()
+  })
+
+  it('does not redirect when a 403 arrives after navigating away', async () => {
+    const originalRoute = router.currentRoute.value
+    const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }))
+
+    try {
+      router.currentRoute.value = {
+        ...originalRoute,
+        name: 'open-tasks',
+        path: '/tasks',
+        fullPath: '/tasks',
+      }
+      const pending = fetchOpenTasks('reviewable')
+      router.currentRoute.value = {
+        ...originalRoute,
+        name: 'my-open-tasks',
+        path: '/my-tasks',
+        fullPath: '/my-tasks',
+      }
+
+      await expect(pending).rejects.toMatchObject({ status: 403 })
+      expect(replace).not.toHaveBeenCalled()
+    } finally {
+      router.currentRoute.value = originalRoute
+      replace.mockRestore()
+    }
+  })
+
   describe('lists', () => {
     it('fetches my open tasks from the open view and maps them', async () => {
       const fetchMock = stubFetch({ open: [createdTask] })
@@ -120,7 +163,7 @@ describe('tasks api', () => {
     it('fetches the tasks to review from the reviewable view', async () => {
       const fetchMock = stubFetch({ reviewable: [reviewableTask] })
 
-      const tasks = await fetchOpenTasks()
+      const tasks = await fetchOpenTasks('reviewable')
 
       expect(lastRequest(fetchMock).url).toBe('/admin-portal/tasks?view=reviewable')
       expect(tasks.map((task) => task.id)).toEqual([reviewableTask.taskId])
@@ -144,7 +187,7 @@ describe('tasks api', () => {
           ],
         })
 
-        const tasks = await fetchOpenTasks()
+        const tasks = await fetchOpenTasks('reviewable')
 
         expect(tasks.map((task) => task.targetSummary)).toEqual(['2 gebruikers', '1 gebruiker'])
       },
@@ -158,15 +201,36 @@ describe('tasks api', () => {
         ],
       })
 
-      const tasks = await fetchOpenTasks()
+      const tasks = await fetchOpenTasks('reviewable')
 
       expect(tasks.map((task) => task.targetSummary)).toEqual(['Alle wallets', '—'])
+    })
+
+    it('loads all completed tasks in completion order, including tasks completed by other users', async () => {
+      const rejectedTask: TaskResponse = {
+        ...approvedTask,
+        taskId: 'rejected',
+        status: 'rejected',
+        reviewedAt: '2026-08-04T12:00:00Z',
+        reviewedBy: 'Another reviewer',
+      }
+      const fetchMock = stubFetch({ all_completed: [approvedTask, rejectedTask, withdrawnTask] })
+
+      const history = await fetchTaskHistory('all_completed')
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(lastRequest(fetchMock).url).toBe('/admin-portal/tasks?view=all_completed')
+      expect(history.map(({ verdict, completedBy }) => [verdict, completedBy])).toEqual([
+        ['Afgewezen', 'Another reviewer'],
+        ['Ingetrokken', 'Test User'],
+        ['Goedgekeurd', 'Test User'],
+      ])
     })
 
     it('fetches the history from the history view and maps status to verdict and completion details', async () => {
       const fetchMock = stubFetch({ history: [approvedTask, withdrawnTask] })
 
-      const history = await fetchTaskHistory()
+      const history = await fetchTaskHistory('history')
       // Looks entries up by id, as their order depends on creation dates.
       const entryFor = (task: TaskResponse) => history.find((entry) => entry.id === task.taskId)
 
@@ -189,7 +253,7 @@ describe('tasks api', () => {
     it('maps a rejected task, which is not executed', async () => {
       stubFetch({ history: [{ ...approvedTask, status: 'rejected' }] })
 
-      const [entry] = await fetchTaskHistory()
+      const [entry] = await fetchTaskHistory('history')
 
       expect(entry).toMatchObject({ verdict: 'Afgewezen', result: '—' })
       expect(entry?.executedAt).toBeUndefined()
@@ -202,7 +266,7 @@ describe('tasks api', () => {
         ],
       })
 
-      const [entry] = await fetchTaskHistory()
+      const [entry] = await fetchTaskHistory('history')
 
       expect(entry?.executedAt).toEqual(new Date('2026-08-02T12:01:00Z'))
     })
@@ -212,7 +276,7 @@ describe('tasks api', () => {
         history: [{ ...approvedTask, executionSuccessful: true }],
       })
 
-      const [entry] = await fetchTaskHistory()
+      const [entry] = await fetchTaskHistory('history')
 
       expect(entry).toMatchObject({ verdict: 'Goedgekeurd', result: 'Succesvol' })
     })
@@ -222,19 +286,24 @@ describe('tasks api', () => {
         history: [{ ...approvedTask, executionSuccessful: false }],
       })
 
-      const [entry] = await fetchTaskHistory()
+      const [entry] = await fetchTaskHistory('history')
 
       expect(entry).toMatchObject({ verdict: 'Goedgekeurd', result: 'Mislukt' })
     })
 
-    it('sorts the tasks to review by creation date, most recent first', async () => {
-      const newer = { ...reviewableTask, taskId: 'newer', createdAt: '2026-08-05T10:00:00Z' }
-      stubFetch({ reviewable: [reviewableTask, newer] })
+    it.each(['reviewable', 'all_open'] as const)(
+      'loads %s by creation date, most recent first',
+      async (view) => {
+        const newer = { ...reviewableTask, taskId: 'newer', createdAt: '2026-08-05T10:00:00Z' }
+        const fetchMock = stubFetch({ [view]: [reviewableTask, newer] })
 
-      const tasks = await fetchOpenTasks()
+        const tasks = await fetchOpenTasks(view)
 
-      expect(tasks.map((task) => task.id)).toEqual(['newer', reviewableTask.taskId])
-    })
+        expect(lastRequest(fetchMock).url).toBe(`/admin-portal/tasks?view=${view}`)
+
+        expect(tasks.map((task) => task.id)).toEqual(['newer', reviewableTask.taskId])
+      },
+    )
 
     it('sorts my open tasks by creation date, most recent first', async () => {
       const newer = { ...createdTask, taskId: 'newer', createdAt: '2026-08-05T10:00:00Z' }
@@ -261,7 +330,7 @@ describe('tasks api', () => {
       }
       stubFetch({ history: [completedEarlier, completedLater] })
 
-      const history = await fetchTaskHistory()
+      const history = await fetchTaskHistory('history')
 
       expect(history.map((entry) => entry.id)).toEqual(['completed-later', 'completed-earlier'])
     })

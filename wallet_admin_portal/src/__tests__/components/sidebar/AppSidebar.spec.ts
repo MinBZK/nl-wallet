@@ -50,7 +50,18 @@ describe('AppSidebar', () => {
     mockLoggedInUser([Privilege.ShowAllTasks])
     const wrapper = await mountSidebar()
 
-    expect(navItemTexts(wrapper)).toEqual(['Te beoordelen', 'Taakgeschiedenis'])
+    expect(navItemTexts(wrapper)).toEqual(['Alle openstaande taken', 'Taakgeschiedenis'])
+  })
+
+  it('shows both queues for users with overview and operator privileges', async () => {
+    mockLoggedInUser([Privilege.ShowAllTasks, Privilege.BlockUser])
+    const wrapper = await mountSidebar()
+    expect(navItemTexts(wrapper)).toEqual([
+      'Alle openstaande taken',
+      'Te beoordelen',
+      'Door mij aangemaakt',
+      'Taakgeschiedenis',
+    ])
   })
 
   it('hides both task links when the user has no relevant privileges', async () => {

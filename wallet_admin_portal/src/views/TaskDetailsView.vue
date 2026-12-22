@@ -3,7 +3,7 @@
   <template v-else-if="task">
     <div class="layout">
       <div class="content">
-        <TaskWarningBanner v-if="task.isOwnTask && !task.log">
+        <TaskWarningBanner v-if="availableAction === 'withdraw'">
           Je hebt deze taak zelf aangemaakt. Je kunt deze taak wel intrekken, maar niet zelf
           goedkeuren of afwijzen.
         </TaskWarningBanner>
@@ -34,21 +34,21 @@
     </div>
 
     <Teleport defer to="#page-footer-target">
-      <TaskDetailsFooter v-if="task.log" @close="goBackOrHome()" />
       <TaskDetailsFooter
-        v-else-if="task.isOwnTask"
+        v-if="availableAction === 'withdraw'"
         :action-label="'Trek taak in'"
         @close="goBackOrHome()"
         @action="showWithdrawModal = true"
       />
       <TaskDetailsFooter
-        v-else
+        v-else-if="availableAction === 'review'"
         approve-label="Keur goed"
         reject-label="Wijs af"
         @close="goBackOrHome()"
         @approve="showApproveModal = true"
         @reject="showRejectModal = true"
       />
+      <TaskDetailsFooter v-else @close="goBackOrHome()" />
     </Teleport>
 
     <WithdrawTaskModal
@@ -93,6 +93,7 @@ import { computed, onBeforeUnmount, ref, watch, watchEffect, type Ref } from 'vu
 import { useRoute } from 'vue-router'
 import { usePageHeader } from '@/composables/pageHeader.ts'
 import { useNavigation } from '@/composables/navigation.ts'
+import { useAuth } from '@/composables/authentication.ts'
 import { useAsyncData } from '@/composables/asyncData.ts'
 import { approveTask, fetchTaskDetail, rejectTask, withdrawTask } from '@/api/tasks.ts'
 import ErrorState from '@/components/ui/ErrorState.vue'
@@ -109,12 +110,20 @@ import LoadingState from '@/components/LoadingState.vue'
 import { TaskActionType } from '@/types/task-action'
 
 const route = useRoute()
+const { loggedInUser } = useAuth()
 const { setPageTitle, resetPageHeader } = usePageHeader()
 const { goBackOrHome } = useNavigation()
 
 const id = computed(() => route.params.id as string)
 
 const { data: task, loading, load } = useAsyncData(() => fetchTaskDetail(id.value))
+
+const availableAction = computed(() => {
+  const detail = task.value
+  if (!detail || detail.log) return null
+  if (detail.isOwnTask) return 'withdraw'
+  return loggedInUser.value?.privileges.includes(detail.action) ? 'review' : null
+})
 
 const showWithdrawModal = ref(false)
 const showApproveModal = ref(false)
@@ -125,6 +134,7 @@ const actionFailed = ref(false)
 watchEffect(() => setPageTitle(`Taakdetails: ${id.value}`))
 onBeforeUnmount(resetPageHeader)
 watch(id, load)
+watch(availableAction, closeModals)
 
 function closeModals() {
   showWithdrawModal.value = false

@@ -26,7 +26,8 @@ export class AdminPortalPage {
     this.logoutButton = page.getByRole("button", { name: "Uitloggen" })
 
     // sidebar navigation
-    this.navOpenTasks = page.getByRole("link", { name: "Te beoordelen" })
+    this.navAllTasks = page.getByRole("link", { name: "Alle openstaande taken" })
+    this.navReviewableTasks = page.getByRole("link", { name: "Te beoordelen" })
     this.navMyTasks = page.getByRole("link", { name: "Door mij aangemaakt" })
     this.navHistory = page.getByRole("link", { name: "Taakgeschiedenis" })
     this.navItems = page.locator(".nav-item")

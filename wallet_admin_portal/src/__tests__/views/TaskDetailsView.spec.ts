@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TaskDetailsView from '../../views/TaskDetailsView.vue'
 import router from '../../router'
 import { approveTask, fetchTaskDetail, rejectTask, withdrawTask } from '@/api/tasks.ts'
+import { Privilege } from '@/types/privilege.ts'
 import { TaskActionType } from '@/types/task-action.ts'
 import type { TaskDetail } from '@/types/task-detail.ts'
 import type { TaskHistoryEntry } from '@/types/task-history-entry.ts'
@@ -54,12 +55,12 @@ beforeEach(() => {
   vi.mocked(approveTask).mockClear()
   vi.mocked(rejectTask).mockClear()
   vi.mocked(withdrawTask).mockClear()
-  mockLoggedInUser([])
+  mockLoggedInUser([Privilege.RevokeWallet])
 })
 
 async function mountAt(id: string) {
   await router.push('/tasks')
-  await router.push(`/tasks/${id}`)
+  await router.push({ name: 'task-details', params: { id } })
   await router.isReady()
   return mount(TaskDetailsView, {
     global: { plugins: [router], stubs: { Teleport: true } },
@@ -115,7 +116,7 @@ describe('TaskDetailsView', () => {
     expect(wrapper.text()).not.toContain('Suspicious activity')
   })
 
-  it('shows the review buttons for a task created by someone else', async () => {
+  it('shows permitted review buttons', async () => {
     vi.mocked(fetchTaskDetail).mockResolvedValueOnce(baseDetail)
 
     const wrapper = await mountAt(baseDetail.id)
@@ -125,6 +126,23 @@ describe('TaskDetailsView', () => {
     expect(buttonByText(wrapper, 'Wijs af')).toBeDefined()
     expect(buttonByText(wrapper, 'Trek taak in')).toBeUndefined()
   })
+
+  it.each([Privilege.ShowAllTasks, Privilege.BlockUser])(
+    'shows read-only details when the only privilege is %s',
+    async (privilege) => {
+      mockLoggedInUser([privilege])
+      vi.mocked(fetchTaskDetail).mockResolvedValueOnce(baseDetail)
+
+      const wrapper = await mountAt(baseDetail.id)
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Overzicht'))
+
+      expect(buttonByText(wrapper, 'Sluiten')).toBeDefined()
+      expect(buttonByText(wrapper, 'Keur goed')).toBeUndefined()
+      expect(buttonByText(wrapper, 'Wijs af')).toBeUndefined()
+      expect(buttonByText(wrapper, 'Trek taak in')).toBeUndefined()
+      expect(wrapper.text()).not.toContain('Je hebt deze taak zelf aangemaakt')
+    },
+  )
 
   it('approves the task and navigates back on confirm', async () => {
     vi.mocked(fetchTaskDetail).mockResolvedValueOnce(baseDetail)

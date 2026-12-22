@@ -4,10 +4,17 @@ import TaskHistoryView from '../../views/TaskHistoryView.vue'
 import router from '../../router'
 import { fetchTaskHistory } from '@/api/tasks.ts'
 import { TaskActionType } from '@/types/task-action.ts'
+import { Privilege } from '@/types/privilege.ts'
+import { loggedInUser, mockGetAuthState, mockLoggedInUser } from '../mockUseAuth'
 import type { TaskHistoryEntry } from '@/types/task-history-entry.ts'
 
+vi.mock('@/composables/authentication.ts', () => ({
+  useAuth: () => ({ loggedInUser }),
+  getAuthState: () => mockGetAuthState(),
+}))
+
 vi.mock('@/api/tasks.ts', () => ({
-  fetchTaskHistory: vi.fn<() => Promise<TaskHistoryEntry[]>>(() => Promise.resolve([])),
+  fetchTaskHistory: vi.fn<typeof fetchTaskHistory>(() => Promise.resolve([])),
 }))
 
 const historyTask: TaskHistoryEntry = {
@@ -25,6 +32,7 @@ const historyTask: TaskHistoryEntry = {
 }
 
 beforeEach(() => {
+  mockLoggedInUser([])
   vi.mocked(fetchTaskHistory).mockReset()
 })
 
@@ -35,6 +43,17 @@ async function mountView() {
 }
 
 describe('TaskHistoryView', () => {
+  it.each([
+    { privileges: [], view: 'history' },
+    { privileges: [Privilege.BlockUser], view: 'history' },
+    { privileges: [Privilege.ShowAllTasks], view: 'all_completed' },
+    { privileges: [Privilege.BlockUser, Privilege.ShowAllTasks], view: 'all_completed' },
+  ])('requests $view for privileges $privileges', async ({ privileges, view }) => {
+    mockLoggedInUser(privileges)
+    await mountView()
+    expect(fetchTaskHistory).toHaveBeenCalledExactlyOnceWith(view)
+  })
+
   it('shows a loading state while the history is being fetched', async () => {
     let resolveTasks!: (tasks: TaskHistoryEntry[]) => void
     vi.mocked(fetchTaskHistory).mockReturnValueOnce(

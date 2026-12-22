@@ -47,15 +47,16 @@ describe('TasksTable', () => {
       'DOEL',
       'AANGEMAAKT OP',
       'AANGEMAAKT DOOR',
-      'VOLGENDE STAP',
+      '',
     ])
+    expect(wrapper.get('thead th:last-child').attributes('aria-label')).toBe('Volgende stap')
     expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toEqual([
       'RW-1234567',
       'Wallet(s) intrekken',
       '1 Wallet',
       '01-08-2026',
       'Fleur Bakker',
-      'BEKIJK DETAILS',
+      'BEKIJK\nDETAILS',
     ])
   })
 
@@ -81,8 +82,9 @@ describe('TasksTable', () => {
       'AFGEROND OP',
       'AFGEROND DOOR',
       'AANGEMAAKT DOOR',
-      'VOLGENDE STAP',
+      '',
     ])
+    expect(wrapper.get('thead th:last-child').attributes('aria-label')).toBe('Volgende stap')
     expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toEqual([
       'RW-1234567',
       'Wallet(s) intrekken',
@@ -92,7 +94,7 @@ describe('TasksTable', () => {
       '02-08-2026',
       'Sanne de Groot',
       'Fleur Bakker',
-      'BEKIJK DETAILS',
+      'BEKIJK\nDETAILS',
     ])
   })
 

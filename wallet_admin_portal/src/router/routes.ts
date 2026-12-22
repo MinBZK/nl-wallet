@@ -8,9 +8,9 @@ import TaskHistoryView from '@/views/TaskHistoryView.vue'
 import CreateTaskView from '@/views/CreateTaskView.vue'
 import TaskDetailsView from '@/views/TaskDetailsView.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import checklistIcon from '@/assets/icons/checklist.svg'
-import accountBoxIcon from '@/assets/icons/account_box.svg'
-import historyIcon from '@/assets/icons/history.svg'
+import taskListIcon from '@/assets/icons/task-list.svg'
+import accountIcon from '@/assets/icons/account.svg'
+import activityIcon from '@/assets/icons/activity.svg'
 import type { UserProfile } from '@/composables/authentication.ts'
 import { Privilege } from '@/types/privilege.ts'
 
@@ -22,7 +22,7 @@ declare module 'vue-router' {
     /** Omits the page header (title and description) for views that carry their own. */
     hideHeader?: boolean
     /** When supplied it shows the route in the sidebar, in declaration order. */
-    navItem?: { icon: string }
+    navItem?: { icon: string; title?: string }
     /** Restricts the route to matching users; omitted means every authenticated user. */
     canAccess?: (user: UserProfile) => boolean
   }
@@ -58,15 +58,29 @@ export const routes: RouteRecordRaw[] = [
     meta: { fullscreen: true, title: '', description: '' },
   },
   {
+    path: '/all-tasks',
+    name: 'all-open-tasks',
+    component: OpenTasksView,
+    props: { view: 'all_open' },
+    meta: {
+      title: 'Alle openstaande taken',
+      description:
+        'Je ziet alle taken binnen je team die nog beoordeeld moeten worden. Je kunt ze zelf niet beoordelen.',
+      navItem: { icon: taskListIcon },
+      canAccess: (user) => user.privileges.includes(Privilege.ShowAllTasks),
+    },
+  },
+  {
     path: '/tasks',
     name: 'open-tasks',
     component: OpenTasksView,
+    props: { view: 'reviewable' },
     meta: {
-      title: 'Te beoordelen',
+      title: 'Taken om te beoordelen',
       description:
         'Je ziet alleen taken die passen bij jouw rol en rechten. Dit zijn de taken waarvoor jij nu iets moet doen.',
-      navItem: { icon: checklistIcon },
-      canAccess: (user) => user.canCreateTask || user.privileges.includes(Privilege.ShowAllTasks),
+      navItem: { icon: taskListIcon, title: 'Te beoordelen' },
+      canAccess: (user) => user.canCreateTask,
     },
   },
   {
@@ -77,7 +91,7 @@ export const routes: RouteRecordRaw[] = [
       title: 'Door mij aangemaakt',
       description:
         'Dit zijn jouw open taken. Een andere gebruiker met rechten moet deze taak uitvoeren.',
-      navItem: { icon: accountBoxIcon },
+      navItem: { icon: accountIcon },
       canAccess: (user) => user.canCreateTask,
     },
   },
@@ -88,7 +102,7 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Taakgeschiedenis',
       description: 'Bekijk gesloten taken en het oordeel.',
-      navItem: { icon: historyIcon },
+      navItem: { icon: activityIcon },
     },
   },
   {

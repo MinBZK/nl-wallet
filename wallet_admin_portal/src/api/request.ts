@@ -42,6 +42,26 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /**
+ * Use instead of {@link request} when a 403 means the user cannot access
+ * the entire page. Redirects to the forbidden page in that case.
+ */
+export async function requestPageData<T>(path: string): Promise<T> {
+  const page = router.currentRoute.value
+  try {
+    return await request<T>(path)
+  } catch (error) {
+    if (
+      error instanceof HttpError &&
+      error.status === HTTP_FORBIDDEN &&
+      router.currentRoute.value === page
+    ) {
+      await router.replace({ name: 'forbidden' })
+    }
+    throw error
+  }
+}
+
+/**
  * POSTs [body] as JSON to `${BASE_PATH}${path}`, with any extra [headers], and parses the response as JSON;
  * see {@link request}.
  */
