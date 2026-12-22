@@ -402,7 +402,7 @@ pub async fn continue_issuance_with_redirect_uri(uri: String) -> anyhow::Result<
 
     let mut wallet = wallet().write().await;
 
-    let issuance_continue_result = wallet.continue_issuance(url).await?;
+    let issuance_continue_result = wallet.continue_issuance_with_redirect_uri(url).await?;
 
     Ok(issuance_continue_result.into())
 }

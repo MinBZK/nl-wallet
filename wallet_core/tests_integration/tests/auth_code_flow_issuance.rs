@@ -178,7 +178,7 @@ async fn test_acf_demo_issuer_wallet_issuance() {
 
     let redirect_uri = fake_consent_auth(authorization_url).await;
     let issuer = wallet
-        .continue_issuance(redirect_uri)
+        .continue_issuance_with_redirect_uri(redirect_uri)
         .await
         .expect("should continue issuance after consent");
 
@@ -244,7 +244,7 @@ async fn test_acf_demo_issuer_loyalty_wallet_issuance() {
     // For Immediate usecases, /authorize skips the consent page and redirects straight to the wallet.
     let redirect_uri = fake_direct_auth(authorization_url).await;
     wallet
-        .continue_issuance(redirect_uri)
+        .continue_issuance_with_redirect_uri(redirect_uri)
         .await
         .expect("should continue issuance after immediate authorization");
 
@@ -298,7 +298,7 @@ pub async fn fake_direct_auth(authorization_url: Url) -> Url {
 
 /// Drive the acf demo issuer's consent flow the way a browser would: follow the wallet's authorize URL
 /// to the consent page, submit consent, and return the wallet-facing redirect (carrying the
-/// issuer-minted code + the wallet's `state`) that [`Wallet::continue_issuance`] expects.
+/// issuer-minted code + the wallet's `state`) that [`Wallet::continue_issuance_with_redirect_uri`] expects.
 pub async fn fake_consent_auth(authorization_url: Url) -> Url {
     let (client, consent_url) = setup_auth_redirect(authorization_url).await;
 

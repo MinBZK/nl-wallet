@@ -34,7 +34,7 @@ pub async fn setup_auth_redirect(authorization_url: Url) -> (Client, Url) {
 
 /// Drive the pid issuer's login ACF flow the way a browser would: follow the wallet's authorize URL
 /// to the login page, submit bsn, and return the wallet-facing redirect (carrying the
-/// issuer-minted code + the wallet's `state`) that [`Wallet::continue_issuance`] expects.
+/// issuer-minted code + the wallet's `state`) that [`Wallet::continue_issuance_with_redirect_uri`] expects.
 pub async fn fake_pid_auth(authorization_url: Url, bsn: String) -> Url {
     let (client, login_url) = setup_auth_redirect(authorization_url).await;
 

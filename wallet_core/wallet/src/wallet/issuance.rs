@@ -529,7 +529,10 @@ where
 
     #[instrument(skip_all)]
     #[sentry_capture_error]
-    pub async fn continue_issuance(&mut self, redirect_uri: Url) -> Result<Organization, IssuanceError>
+    pub async fn continue_issuance_with_redirect_uri(
+        &mut self,
+        redirect_uri: Url,
+    ) -> Result<Organization, IssuanceError>
     where
         UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
     {
@@ -1466,7 +1469,7 @@ mod tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_continue_issuance(
+    async fn test_continue_issuance_with_redirect_uri(
         #[values(None, Some(PidIssuancePurpose::Enrollment), Some(PidIssuancePurpose::Renewal))] pid_purpose: Option<
             PidIssuancePurpose,
         >,
@@ -1476,7 +1479,7 @@ mod tests {
 
         // Continuing issuance should result in the issuer, without contacting the storage (no expectations).
         let issuer = wallet
-            .continue_issuance(redirect_uri)
+            .continue_issuance_with_redirect_uri(redirect_uri)
             .await
             .expect("Could not continue PID issuance");
 
@@ -1495,7 +1498,7 @@ mod tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_continue_issuance_user_cancelled(
+    async fn test_continue_issuance_with_redirect_uri_user_cancelled(
         #[values(None, Some(PidIssuancePurpose::Enrollment), Some(PidIssuancePurpose::Renewal))] pid_purpose: Option<
             PidIssuancePurpose,
         >,
@@ -1516,7 +1519,7 @@ mod tests {
 
         let denied_redirect = Url::parse(&(REDIRECT_URI.to_string() + "?error=access_denied&state=whatever")).unwrap();
         let error = wallet
-            .continue_issuance(denied_redirect)
+            .continue_issuance_with_redirect_uri(denied_redirect)
             .await
             .expect_err("Continuing issuance should have resulted in error");
 
@@ -1524,7 +1527,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_continue_pid_issuance_delete_persisted_session_error_keeps_session() {
+    async fn test_continue_issuance_with_redirect_uri_delete_persisted_session_error_keeps_session() {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::Pid {
@@ -1539,7 +1542,7 @@ mod tests {
             .return_once(|| Err(StorageError::NotOpened));
 
         let error = wallet
-            .continue_issuance(Url::parse(REDIRECT_URI).unwrap())
+            .continue_issuance_with_redirect_uri(Url::parse(REDIRECT_URI).unwrap())
             .await
             .expect_err("Continuing PID issuance should have resulted in error");
 
@@ -1554,7 +1557,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_continue_issuance_error_locked() {
+    async fn test_continue_issuance_with_redirect_uri_error_locked() {
         // Prepare a registered and locked wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
@@ -1562,7 +1565,7 @@ mod tests {
 
         // Continuing PID issuance on a locked wallet should result in an error.
         let error = wallet
-            .continue_issuance(Url::parse(REDIRECT_URI).unwrap())
+            .continue_issuance_with_redirect_uri(Url::parse(REDIRECT_URI).unwrap())
             .await
             .expect_err("Continuing PID issuance should have resulted in error");
 
@@ -1573,13 +1576,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_continue_issuance_error_unregistered() {
+    async fn test_continue_issuance_with_redirect_uri_error_unregistered() {
         // Prepare an unregistered wallet.
         let mut wallet = TestWalletMockStorage::new_unregistered(WalletDeviceVendor::Apple).await;
 
         // Continuing PID issuance on an unregistered wallet should result in an error.
         let error = wallet
-            .continue_issuance(Url::parse(REDIRECT_URI).unwrap())
+            .continue_issuance_with_redirect_uri(Url::parse(REDIRECT_URI).unwrap())
             .await
             .expect_err("Continuing PID issuance should have resulted in error");
 
@@ -1590,13 +1593,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_continue_issuance_error_session_state() {
+    async fn test_continue_issuance_with_redirect_uri_error_session_state() {
         // Prepare a registered wallet.
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
         // Continuing PID issuance on a wallet with no active OAuth session should result in an error.
         let error = wallet
-            .continue_issuance(Url::parse(REDIRECT_URI).unwrap())
+            .continue_issuance_with_redirect_uri(Url::parse(REDIRECT_URI).unwrap())
             .await
             .expect_err("Continuing PID issuance should have resulted in error");
 
@@ -1629,7 +1632,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_continue_issuance_error_pid_issuer() {
+    async fn test_continue_issuance_with_redirect_uri_error_pid_issuer() {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
         let redirect_uri = Url::parse(REDIRECT_URI).unwrap();
 
@@ -1650,7 +1653,7 @@ mod tests {
 
         // Continuing PID issuance on a wallet should forward this error.
         let error = wallet
-            .continue_issuance(redirect_uri)
+            .continue_issuance_with_redirect_uri(redirect_uri)
             .await
             .expect_err("Continuing PID issuance should have resulted in error");
 

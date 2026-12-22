@@ -232,7 +232,7 @@ async fn test_revoke_wallets_by_recovery_code() {
     let redirect_uri = fake_auth::fake_pid_auth(redirect_uri, MOCK_PERSON.bsn.clone()).await;
 
     let _continue_result = wallet
-        .continue_issuance(redirect_uri)
+        .continue_issuance_with_redirect_uri(redirect_uri)
         .await
         .expect("Could not continue pid issuance");
     let _attestations = wallet
