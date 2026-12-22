@@ -9,7 +9,7 @@ import '../../../domain/model/flow_progress.dart';
 import '../../../domain/model/pin/pin_validation_error.dart';
 import '../../../domain/model/result/application_error.dart';
 import '../../../domain/usecase/biometrics/biometric_authentication_result.dart';
-import '../../../domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import '../../../domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import '../../../domain/usecase/biometrics/request_biometrics_usecase.dart';
 import '../../../domain/usecase/biometrics/set_biometrics_usecase.dart';
 import '../../../domain/usecase/pin/check_is_valid_pin_usecase.dart';
@@ -27,7 +27,7 @@ const int _kMaxConfirmAttempts = 1;
 class SetupSecurityBloc extends Bloc<SetupSecurityEvent, SetupSecurityState> {
   final CheckIsValidPinUseCase checkIsValidPinUseCase;
   final CreateWalletUseCase createWalletUseCase;
-  final GetAvailableBiometricsUseCase supportsBiometricsUsecase;
+  final GetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   final SetBiometricsUseCase setBiometricsUseCase;
   final RequestBiometricsUseCase requestBiometricsUseCase;
 
@@ -38,7 +38,7 @@ class SetupSecurityBloc extends Bloc<SetupSecurityEvent, SetupSecurityState> {
   SetupSecurityBloc(
     this.checkIsValidPinUseCase,
     this.createWalletUseCase,
-    this.supportsBiometricsUsecase,
+    this.getEnrolledBiometricsUseCase,
     this.setBiometricsUseCase,
     this.requestBiometricsUseCase,
   ) : super(const SetupSecuritySelectPinInProgress(0)) {
@@ -110,7 +110,7 @@ class SetupSecurityBloc extends Bloc<SetupSecurityEvent, SetupSecurityState> {
     final result = await createWalletUseCase.invoke(pin);
     await result.process(
       onSuccess: (_) async {
-        final biometrics = await supportsBiometricsUsecase.invoke();
+        final biometrics = await getEnrolledBiometricsUseCase.invoke();
         switch (biometrics) {
           case Biometrics.none:
             emit(const SetupSecurityCompleted());

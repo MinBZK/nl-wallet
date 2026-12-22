@@ -13,7 +13,7 @@ import 'package:wallet_mock/mock.dart' as mock;
 
 import 'environment.dart';
 import 'src/di/wallet_dependency_provider.dart';
-import 'src/domain/usecase/biometrics/impl/get_available_biometrics_usecase_impl.dart';
+import 'src/domain/usecase/biometrics/impl/get_enrolled_biometrics_usecase_impl.dart';
 import 'src/feature/common/widget/flutter_app_configuration_provider.dart';
 import 'src/feature/common/widget/privacy_cover.dart';
 import 'src/feature/configuration/config_expiry_checker.dart';
@@ -104,7 +104,7 @@ FutureOr<void> mainImpl() async {
 
   // Make sure nr. of onboarding steps is readily available
   await OnboardingHelper.init(
-    GetAvailableBiometricsUseCaseImpl(
+    GetEnrolledBiometricsUseCaseImpl(
       LocalAuthentication(),
       Platform.isAndroid ? TargetPlatform.android : TargetPlatform.iOS,
     ),

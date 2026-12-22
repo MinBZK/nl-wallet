@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import '../../domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 
 // The amount of steps in the onboarding flow *without* the biometrics step
 const _kDefaultNrOfSteps = 11;
@@ -24,7 +24,7 @@ class OnboardingHelper {
   static int? _totalSteps;
 
   // Initialize the OnboardingHelper, which will resolve the amount of onboarding steps based on the availability of biometrics
-  static Future<void> init(GetAvailableBiometricsUseCase usecase) async {
+  static Future<void> init(GetEnrolledBiometricsUseCase usecase) async {
     final biometrics = await usecase.invoke();
     switch (biometrics) {
       case Biometrics.face:

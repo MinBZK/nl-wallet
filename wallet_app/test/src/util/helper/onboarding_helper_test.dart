@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
-import 'package:wallet/src/domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import 'package:wallet/src/domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import 'package:wallet/src/util/helper/onboarding_helper.dart';
 
 import '../../mocks/wallet_mocks.dart';
 
 void main() {
-  Future<GetAvailableBiometricsUseCase> buildBiometricsUseCase(Biometrics biometricsResult) async {
+  Future<GetEnrolledBiometricsUseCase> buildBiometricsUseCase(Biometrics biometricsResult) async {
     // Configure the (mock) usecase
-    final getAvailableBiometricsUseCase = MockGetAvailableBiometricsUseCase();
-    when(getAvailableBiometricsUseCase.invoke()).thenAnswer((_) async => biometricsResult);
-    return getAvailableBiometricsUseCase;
+    final getEnrolledBiometricsUseCase = MockGetEnrolledBiometricsUseCase();
+    when(getEnrolledBiometricsUseCase.invoke()).thenAnswer((_) async => biometricsResult);
+    return getEnrolledBiometricsUseCase;
   }
 
   // Reset value for each test

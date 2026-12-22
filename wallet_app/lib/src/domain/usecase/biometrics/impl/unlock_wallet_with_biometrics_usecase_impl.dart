@@ -39,9 +39,9 @@ class UnlockWalletWithBiometricsUseCaseImpl extends UnlockWalletWithBiometricsUs
       if (!canCheckBiometrics) {
         return Result.error(HardwareUnsupportedError(sourceError: Exception('Can not check biometrics')));
       }
-      final availableBiometrics = await _localAuthentication.getAvailableBiometrics();
-      if (availableBiometrics.isEmpty) {
-        return Result.error(HardwareUnsupportedError(sourceError: Exception('No available biometrics')));
+      final enrolledBiometrics = await _localAuthentication.getAvailableBiometrics();
+      if (enrolledBiometrics.isEmpty) {
+        return Result.error(HardwareUnsupportedError(sourceError: Exception('No enrolled biometrics')));
       }
 
       final l10n = lookupAppLocalizations(_localeProvider.activeLocale);

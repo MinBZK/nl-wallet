@@ -2,39 +2,40 @@ part of 'biometric_settings_bloc.dart';
 
 sealed class BiometricSettingsState extends Equatable {
   const BiometricSettingsState();
+
+  @override
+  List<Object?> get props => [];
 }
 
-class BiometricSettingsInitial extends BiometricSettingsState {
-  @override
-  List<Object> get props => [];
-}
+class BiometricSettingsInitial extends BiometricSettingsState {}
 
 class BiometricSettingsError extends BiometricSettingsState {
   const BiometricSettingsError();
-
-  @override
-  List<Object> get props => [];
 }
 
 class BiometricSettingsConfirmPin extends BiometricSettingsState {
   const BiometricSettingsConfirmPin();
-
-  @override
-  List<Object> get props => [];
 }
 
 class BiometricSettingsSetupRequired extends BiometricSettingsState {
   const BiometricSettingsSetupRequired();
-
-  @override
-  List<Object> get props => [];
 }
 
 class BiometricSettingsLockedOut extends BiometricSettingsState {
   const BiometricSettingsLockedOut();
+}
+
+class BiometricSettingsEnabled extends BiometricSettingsState {
+  const BiometricSettingsEnabled();
+}
+
+class BiometricSettingsEnableFailed extends BiometricSettingsState {
+  final ApplicationError error;
+
+  const BiometricSettingsEnableFailed({required this.error});
 
   @override
-  List<Object> get props => [];
+  List<Object> get props => [error];
 }
 
 class BiometricSettingsLoaded extends BiometricSettingsState {

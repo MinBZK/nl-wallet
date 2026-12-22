@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/service/announcement_service.dart';
 import '../../domain/model/result/application_error.dart';
-import '../../domain/usecase/biometrics/get_available_biometrics_usecase.dart';
+import '../../domain/usecase/biometrics/get_enrolled_biometrics_usecase.dart';
 import '../../navigation/wallet_routes.dart';
 import '../../util/extension/biometrics_extension.dart';
 import '../../util/extension/build_context_extension.dart';
