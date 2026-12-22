@@ -29,6 +29,7 @@ use openid4vc::wallet_issuance::IssuanceSession;
 use openid4vc::wallet_issuance::IssuerAlgorithms;
 use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
 use openid4vc::wallet_issuance::TransactionCodeHints;
+use openid4vc::wallet_issuance::TransactionCodeSession;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use openid4vc::wallet_issuance::authorization::OAuthError;
 use openid4vc::wallet_issuance::credential::CredentialWithMetadata;
@@ -178,13 +179,13 @@ pub enum IssuanceError {
 }
 
 #[derive(Debug)]
-pub enum WalletIssuanceSession<AS, IS> {
+pub enum WalletIssuanceSession<AS, TCS, IS> {
     Pid {
         purpose: PidIssuancePurpose,
-        session_state: SessionState<AS, IS>,
+        session_state: SessionState<AS, TCS, IS>,
     },
     Generic {
-        session_state: SessionState<AS, IS>,
+        session_state: SessionState<AS, TCS, IS>,
     },
     /// A PID has been received for review, but not yet committed.
     PidReceived {
@@ -199,13 +200,21 @@ pub enum WalletIssuanceSession<AS, IS> {
 }
 
 #[derive(Debug, IsVariant)]
-pub enum SessionState<AS, IS> {
-    AuthorizationStarted { authorization_session: AS },
-    IssuanceAuthorized { issuance_session: IS },
+pub enum SessionState<AS, TCS, IS> {
+    AuthorizationStarted {
+        authorization_session: AS,
+    },
+    #[expect(dead_code)]
+    IssuancePreAuthorized {
+        transaction_code_session: TCS,
+    },
+    IssuanceAuthorized {
+        issuance_session: IS,
+    },
 }
 
-impl<AS, IS> WalletIssuanceSession<AS, IS> {
-    pub fn new(pid_purpose: Option<PidIssuancePurpose>, session_state: SessionState<AS, IS>) -> Self {
+impl<AS, TCS, IS> WalletIssuanceSession<AS, TCS, IS> {
+    pub fn new(pid_purpose: Option<PidIssuancePurpose>, session_state: SessionState<AS, TCS, IS>) -> Self {
         match pid_purpose {
             Some(purpose) => WalletIssuanceSession::Pid { purpose, session_state },
             None => WalletIssuanceSession::Generic { session_state },
@@ -222,7 +231,7 @@ impl<AS, IS> WalletIssuanceSession<AS, IS> {
     }
 
     /// Returns the state of the issuance protocol, or `None` if the credentials have already been received.
-    pub fn session_state(&self) -> Option<&SessionState<AS, IS>> {
+    pub fn session_state(&self) -> Option<&SessionState<AS, TCS, IS>> {
         match self {
             WalletIssuanceSession::Pid { session_state, .. } | WalletIssuanceSession::Generic { session_state } => {
                 Some(session_state)
@@ -231,7 +240,7 @@ impl<AS, IS> WalletIssuanceSession<AS, IS> {
         }
     }
 
-    fn session_state_mut(&mut self) -> Option<&mut SessionState<AS, IS>> {
+    fn session_state_mut(&mut self) -> Option<&mut SessionState<AS, TCS, IS>> {
         match self {
             WalletIssuanceSession::Pid { session_state, .. } | WalletIssuanceSession::Generic { session_state } => {
                 Some(session_state)
@@ -240,7 +249,7 @@ impl<AS, IS> WalletIssuanceSession<AS, IS> {
         }
     }
 
-    fn into_session_state(self) -> Option<SessionState<AS, IS>> {
+    fn into_session_state(self) -> Option<SessionState<AS, TCS, IS>> {
         match self {
             WalletIssuanceSession::Pid { session_state, .. } | WalletIssuanceSession::Generic { session_state } => {
                 Some(session_state)
@@ -498,10 +507,22 @@ where
                 Ok(IssuanceStartResult::Authorized { issuer })
             }
             IssuanceFlow::PreAuthorizedCode {
-                flow: PreAuthorizedIssuanceFlow::TransactionCode { .. },
+                flow:
+                    PreAuthorizedIssuanceFlow::TransactionCode {
+                        transaction_code_session,
+                    },
             } => {
-                // TODO (PVW-6576): Implement requesting the user for a Transaction Code.
-                todo!()
+                let issuer = Box::new(transaction_code_session.issuer_registration().organization().clone());
+                let hints = transaction_code_session.transaction_code_hints().clone();
+
+                self.session.replace(Session::Issuance(WalletIssuanceSession::new(
+                    None,
+                    SessionState::IssuancePreAuthorized {
+                        transaction_code_session,
+                    },
+                )));
+
+                Ok(IssuanceStartResult::TransactionCode { issuer, hints })
             }
         }
     }
@@ -1068,11 +1089,13 @@ mod tests {
     use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::wallet_issuance::IssuanceFlow;
     use openid4vc::wallet_issuance::OfferedCredentialMetadata;
+    use openid4vc::wallet_issuance::TransactionCodeInputMode;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
     use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSessionData;
     use openid4vc::wallet_issuance::mock::MockIssuanceSession;
+    use openid4vc::wallet_issuance::mock::MockTransactionCodeSession;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
@@ -1810,6 +1833,58 @@ mod tests {
         assert_matches!(
             issuance_session.session_state(),
             Some(SessionState::IssuanceAuthorized { .. })
+        );
+        assert_eq!(issuance_session.pid_purpose(), None);
+    }
+
+    #[tokio::test]
+    async fn test_start_issuance_from_offer_pre_authorized_code_transaction_code() {
+        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
+
+        wallet
+            .issuance_discovery
+            .expect_start_sync()
+            .withf(|selection| matches!(selection, CredentialSelection::All))
+            .return_once(move |_| {
+                let mut transaction_code_session = MockTransactionCodeSession::new();
+                transaction_code_session
+                    .expect_get_issuer_registration()
+                    .return_const(IssuerRegistration::new_mock());
+                transaction_code_session
+                    .expect_get_transaction_code_hints()
+                    .return_const(TransactionCodeHints {
+                        input_mode: TransactionCodeInputMode::Text,
+                        length: NonZeroU8::new(6),
+                        description: Some("description".to_string()),
+                    });
+
+                Ok(IssuanceFlow::PreAuthorizedCode {
+                    flow: PreAuthorizedIssuanceFlow::TransactionCode {
+                        transaction_code_session,
+                    },
+                })
+            });
+
+        let result = wallet
+            .start_issuance_from_offer(Url::parse(OFFER_URI).unwrap(), DEFAULT_UI_LANGUAGE.clone())
+            .await
+            .expect("starting issuance from offer with Transaction Code should succeed");
+
+        assert_matches!(
+            result,
+            IssuanceStartResult::TransactionCode { issuer, hints }
+                if &*issuer == IssuerRegistration::new_mock().organization()
+                    && hints.input_mode == TransactionCodeInputMode::Text
+                    && hints.length == NonZeroU8::new(6)
+                    && hints.description.as_deref() == Some("description")
+        );
+
+        let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+            panic!("wallet should have an issuance session");
+        };
+        assert_matches!(
+            issuance_session.session_state(),
+            Some(SessionState::IssuancePreAuthorized { .. })
         );
         assert_eq!(issuance_session.pid_purpose(), None);
     }

@@ -137,8 +137,8 @@ impl<A, G> WalletRegistration<A, G> {
 }
 
 #[derive(Debug)]
-enum Session<AS, IS, DCS> {
-    Issuance(WalletIssuanceSession<AS, IS>),
+enum Session<AS, TCS, IS, DCS> {
+    Issuance(WalletIssuanceSession<AS, TCS, IS>),
     Disclosure(WalletDisclosureSession<DCS>),
     CloseProximityDisclosure(CloseProximityDisclosureSession),
     PinRecovery(PinRecoverySession<AS, IS>),
@@ -169,6 +169,13 @@ where
     const KEY: &'static str = "pin_recovery_oauth_session";
 }
 
+type WalletSession<CID, DCC> = Session<
+    <CID as IssuanceDiscovery>::Authorization,
+    <CID as IssuanceDiscovery>::TransactionCode,
+    <CID as IssuanceDiscovery>::Issuance,
+    <DCC as DisclosureClient>::Session,
+>;
+
 pub struct Wallet<
     CR = WalletConfigurationRepository,           // Repository<WalletConfiguration>
     UR = UpdatePolicyRepository,                  // Repository<VersionState>
@@ -195,7 +202,7 @@ pub struct Wallet<
     close_proximity_disclosure: PhantomData<CPC>,
     crl_verifier: WalletCertificateCrlVerifier,
     status_list_client: Arc<SLC>,
-    session: Option<Session<CID::Authorization, CID::Issuance, DCC::Session>>,
+    session: Option<WalletSession<CID, DCC>>,
     lock: WalletLock,
     attestations_callback: Arc<Mutex<Option<AttestationsCallback>>>,
     recent_history_callback: Option<RecentHistoryCallback>,

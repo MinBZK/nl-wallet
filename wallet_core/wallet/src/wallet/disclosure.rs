@@ -1050,8 +1050,6 @@ mod tests {
     use openid4vc::errors::PostAuthResponseErrorCode;
     use openid4vc::verifier::SessionType;
     use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
-    use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
-    use openid4vc::wallet_issuance::mock::MockIssuanceSession;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
@@ -1106,6 +1104,7 @@ mod tests {
     use crate::wallet::state::CancelSessionError;
     use crate::wallet::state::CheckPreconditionsError;
     use crate::wallet::test::ISSUER_KEY;
+    use crate::wallet::test::MockSession;
     use crate::wallet::test::example_pid_address_payload_and_metadata;
     use crate::wallet::test::example_pid_payload_and_metadata;
     use crate::wallet::test::example_pid_stored_attestation_copy;
@@ -1179,12 +1178,7 @@ mod tests {
         organization
     }
 
-    fn setup_wallet_disclosure_session_missing_attributes(
-        requested_format: Format,
-    ) -> (
-        Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession>,
-        Organization,
-    ) {
+    fn setup_wallet_disclosure_session_missing_attributes(requested_format: Format) -> (MockSession, Organization) {
         let (disclosure_session, organization) =
             setup_disclosure_session(default_pid_credential_requests(requested_format));
 
@@ -1197,12 +1191,7 @@ mod tests {
         (session, organization)
     }
 
-    fn setup_wallet_disclosure_session(
-        requested_format: Format,
-    ) -> (
-        Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession>,
-        Organization,
-    ) {
+    fn setup_wallet_disclosure_session(requested_format: Format) -> (MockSession, Organization) {
         let credential_requests = default_pid_credential_requests(requested_format);
 
         // Remove any of the attributes not requested from the attestation.

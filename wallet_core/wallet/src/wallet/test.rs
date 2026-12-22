@@ -48,6 +48,8 @@ use mdoc::holder::Mdoc;
 #[cfg(test)]
 use mockall::predicate::eq;
 use openid4vc::disclosure_session::mock::MockDisclosureClient;
+#[cfg(test)]
+use openid4vc::disclosure_session::mock::MockDisclosureSession;
 use openid4vc::metadata::issuer_metadata::CredentialMetadata;
 use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
 use openid4vc::wallet_issuance::OfferedCredentialMetadata;
@@ -63,9 +65,13 @@ use openid4vc::wallet_issuance::credential::MdocCopy;
 use openid4vc::wallet_issuance::credential::SdJwtCopy;
 #[cfg(test)]
 use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
+#[cfg(test)]
+use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
 use openid4vc::wallet_issuance::mock::MockIssuanceDiscovery;
 #[cfg(test)]
 use openid4vc::wallet_issuance::mock::MockIssuanceSession;
+#[cfg(test)]
+use openid4vc::wallet_issuance::mock::MockTransactionCodeSession;
 use p256::ecdsa::SigningKey;
 use p256::ecdsa::VerifyingKey;
 use p256::elliptic_curve::Generate;
@@ -99,6 +105,8 @@ use wallet_configuration::wallet_config::CertificatePublicKey;
 use wallet_configuration::wallet_config::WalletConfiguration;
 
 use super::HistoryError;
+#[cfg(test)]
+use super::Session;
 use super::Wallet;
 use super::WalletInitError;
 use super::WalletRegistration;
@@ -139,6 +147,10 @@ use crate::wallet::init::WalletClients;
 use crate::wallet::init::WalletRepositories;
 
 pub const AUTH_URL: &str = "http://example.com/auth";
+
+#[cfg(test)]
+pub(super) type MockSession =
+    Session<MockAuthorizationSession, MockTransactionCodeSession, MockIssuanceSession, MockDisclosureSession>;
 
 /// This contains key material that is used to generate valid account server responses.
 pub struct AccountServerKeys {
