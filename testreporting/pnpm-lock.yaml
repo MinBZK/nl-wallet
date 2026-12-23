@@ -5,6 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  axios@>=1.7.6 <1.21.0: 1.21.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   dompurify@<3.5.0: 3.5.0
   fast-xml-parser@<5.12.1: ^5.12.1
@@ -339,8 +340,8 @@ packages:
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
 
-  axios@1.20.0:
-    resolution: {integrity: sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg==}
+  axios@1.21.0:
+    resolution: {integrity: sha512-YCzXMB53Q9PZBsh7yN7wtapit4WepwcHS2fP8QhGsBxSz5YtgYobV7GGlWlAJi+RxfU77GQTQi2DSLUma42EYA==}
 
   b4a@1.9.0:
     resolution: {integrity: sha512-dpfcF9fDNR6++cthXR67iyhgqWy9CBouAvIWhIntzBG6cvK/cnIPiZQjBwi/ZqjjBEDGfoNDtmB0kTjroOJ3pQ==}
@@ -1041,7 +1042,7 @@ snapshots:
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
-      axios: 1.20.0(debug@4.4.3)
+      axios: 1.21.0(debug@4.4.3)
       glob: 14.0.6
     transitivePeerDependencies:
       - bare-abort-controller
@@ -1177,7 +1178,7 @@ snapshots:
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
-      axios: 1.20.0(debug@4.4.3)
+      axios: 1.21.0(debug@4.4.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - debug
@@ -1219,7 +1220,7 @@ snapshots:
       '@allurereport/plugin-api': 3.19.1
       '@allurereport/reader-api': 3.19.1
       '@allurereport/service': 3.19.1(debug@4.4.3)
-      axios: 1.20.0(debug@4.4.3)
+      axios: 1.21.0(debug@4.4.3)
       form-data: 4.0.6
       lodash-es: 4.18.1
       p-limit: 7.3.3
@@ -1261,7 +1262,7 @@ snapshots:
     dependencies:
       '@allurereport/core-api': 3.19.1
       '@allurereport/plugin-api': 3.19.1
-      axios: 1.20.0(debug@4.4.3)
+      axios: 1.21.0(debug@4.4.3)
       open: 11.0.4
     transitivePeerDependencies:
       - bare-abort-controller
@@ -1523,7 +1524,7 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  axios@1.20.0(debug@4.4.3):
+  axios@1.21.0(debug@4.4.3):
     dependencies:
       follow-redirects: 1.16.2(debug@4.4.3)
       form-data: 4.0.6
