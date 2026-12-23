@@ -32,6 +32,7 @@ onMounted(async () => setTimeout(() => main.value && main.value.focus(), 0))
       v-if="modalState.kind === 'created'"
       :same-device-ul="modalState.sameDeviceUl"
       :cross-device-ul="modalState.crossDeviceUl"
+      :transaction-code="modalState.transactionCode"
       :sessionType="modalState.session.sessionType"
       @choice="handleChoice"
     ></created-section>

@@ -77,6 +77,13 @@
   letter-spacing: 0.5px;
 }
 
+.modal code.transaction-code {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.25rem;
+  color: var(--primary-color);
+}
+
 .modal a {
   color: var(--primary-color);
   font-weight: 700;
@@ -232,6 +239,11 @@
   justify-content: normal;
 }
 
+.modal.created main:has(div.qr):has(code.transaction-code) {
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
 .modal.created .buttons {
   display: flex;
   flex-direction: column;
@@ -341,6 +353,11 @@
   gap: 0.75rem;
 
   padding: 1.5rem 1rem;
+}
+
+.modal.created main:has(div.qr):has(code.transaction-code) + section.website {
+  padding-top: 0;
+  padding-bottom: 1rem;
 }
 
 .modal section.text {

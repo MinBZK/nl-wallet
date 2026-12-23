@@ -10,6 +10,7 @@ import { ref, inject } from "vue"
 const props = defineProps<{
   sameDeviceUl: URL
   crossDeviceUl: URL
+  transactionCode?: string
   helpBaseUrl: URL
 }>()
 
@@ -23,6 +24,7 @@ const modalState = ref<ModalState>({
   kind: "created",
   sameDeviceUl: props.sameDeviceUl,
   crossDeviceUl: props.crossDeviceUl,
+  transactionCode: props.transactionCode,
   session: {
     // TODO this statusUrl is currently unused (PVW-4365)
     statusUrl: new URL("http://status.example.com/status"),

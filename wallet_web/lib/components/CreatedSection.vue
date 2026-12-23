@@ -6,6 +6,7 @@ import QrCode from "@/components/QrCode.vue"
 defineProps<{
   sameDeviceUl: URL
   crossDeviceUl: URL
+  transactionCode?: string
   sessionType: SessionType
 }>()
 
@@ -17,6 +18,11 @@ const handleChoice = (sessionType: SessionType) => emit("choice", sessionType)
 </script>
 
 <template>
-  <device-choice v-if="sessionType === 'same_device'" :ul="sameDeviceUl" @choice="handleChoice"></device-choice>
-  <qr-code v-if="sessionType === 'cross_device'" :ul="crossDeviceUl"></qr-code>
+  <device-choice
+    v-if="sessionType === 'same_device'"
+    :ul="sameDeviceUl"
+    :transactionCode
+    @choice="handleChoice"
+  ></device-choice>
+  <qr-code v-if="sessionType === 'cross_device'" :ul="crossDeviceUl" :transactionCode></qr-code>
 </template>
