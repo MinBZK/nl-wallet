@@ -2841,11 +2841,11 @@ class WalletCoreWire implements BaseWire {
 
   void wire__crate__api__full__continue_issuance_with_transaction_code(
     int port_,
-    ffi.Pointer<wire_cst_list_prim_u_8_strict> _transaction_code,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> transaction_code,
   ) {
     return _wire__crate__api__full__continue_issuance_with_transaction_code(
       port_,
-      _transaction_code,
+      transaction_code,
     );
   }
 

@@ -717,7 +717,7 @@ void frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_redirect_
                                                                                     struct wire_cst_list_prim_u_8_strict *uri);
 
 void frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_transaction_code(int64_t port_,
-                                                                                        struct wire_cst_list_prim_u_8_strict *_transaction_code);
+                                                                                        struct wire_cst_list_prim_u_8_strict *transaction_code);
 
 void frbgen_wallet_core_wire__crate__api__full__continue_pin_recovery(int64_t port_,
                                                                       struct wire_cst_list_prim_u_8_strict *uri);
