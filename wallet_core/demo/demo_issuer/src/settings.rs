@@ -48,6 +48,8 @@ pub struct Server {
 #[serde(untagged)]
 pub enum Usecase {
     PreAuthorized {
+        #[serde(default)]
+        has_transaction_code: bool,
         data: VecNonEmpty<IssuableDocumentTemplate>,
     },
     DisclosureBased {
