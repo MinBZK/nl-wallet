@@ -218,7 +218,8 @@ front-channel browser redirect** (where the only way back to the wallet is the
 | Failure mode                              | Hit on        | Wire signal                        | Wallet result                         |
 | ----------------------------------------- | ------------- | ---------------------------------- | ------------------------------------- |
 | Pre-authorized code reused / session gone | `/token` call | `invalid_grant` (RFC 6749 §5.2)    | "QR code no longer valid" screen      |
-| Incorrect `tx_code`                       | `/token` call | `invalid_tx_code` (OpenID4VCI 1.1) | Not yet implemented.                  |
+| Incorrect `tx_code`                       | `/token` call | `invalid_tx_code` (OpenID4VCI 1.1) | User is prompted to re-enter the code |
+| Too many incorrect `tx_code` attempts     | `/token` call | `invalid_grant` (RFC 6749 §5.2)    | "QR code no longer valid" screen      |
 | Issuance session expired mid-issuance     | `/credential` | `invalid_token` (RFC 6750, 401)    | "session expired" screen              |
 | State-bridge entry expired, within leeway | browser       | OAuth `invalid_request` redirect   | redirect-uri error                    |
 | State-bridge entry deleted (after leeway) | browser       | plain-text 400                     | **dead-end** — nothing reaches wallet |
@@ -233,7 +234,7 @@ front-channel browser redirect** (where the only way back to the wallet is the
 - **Incorrect `tx_code`** (`pacf_issuance_server`). The wallet POSTs the code to
   `/token` with an incorrect `tx_code`, which causes the Wallet to prompt the
   user to retry entering the Transaction Code. Note that this is not yet
-  implemented.
+  implemented in Flutter.
 
 - **Issuance session expired mid-issuance** (both flows). The holder dwells on
   the PIN screen past the inactivity timeout and the session is cleaned up. The
