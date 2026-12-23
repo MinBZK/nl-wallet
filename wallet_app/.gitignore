@@ -26,4 +26,4 @@ build/
 coverage/
 
 # Golden test failures
-**/failures/*.png
+**/failures/**/*.png
