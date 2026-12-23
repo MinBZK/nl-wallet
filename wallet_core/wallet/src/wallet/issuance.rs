@@ -201,16 +201,9 @@ pub enum WalletIssuanceSession<AS, TCS, IS> {
 
 #[derive(Debug, IsVariant)]
 pub enum SessionState<AS, TCS, IS> {
-    AuthorizationStarted {
-        authorization_session: AS,
-    },
-    #[expect(dead_code)]
-    IssuancePreAuthorized {
-        transaction_code_session: TCS,
-    },
-    IssuanceAuthorized {
-        issuance_session: IS,
-    },
+    AuthorizationStarted { authorization_session: AS },
+    IssuancePreAuthorized { transaction_code_session: TCS },
+    IssuanceAuthorized { issuance_session: IS },
 }
 
 impl<AS, TCS, IS> WalletIssuanceSession<AS, TCS, IS> {
@@ -515,6 +508,12 @@ where
                 let issuer = Box::new(transaction_code_session.issuer_registration().organization().clone());
                 let hints = transaction_code_session.transaction_code_hints().clone();
 
+                // Since the Transaction Code is received out-of-band, it may cause the user to send the app to the
+                // background. Much like the browser step-out in the Authorization Code flow, this may cause the OS to
+                // terminate the application. However, since the session can simply be restarted by opening the
+                // Credential Offer containing the Pre-Authorized Code again, we choose not to persist the session in
+                // this case.
+
                 self.session.replace(Session::Issuance(WalletIssuanceSession::new(
                     None,
                     SessionState::IssuancePreAuthorized {
@@ -540,7 +539,7 @@ where
 
         self.check_session_preconditions()?;
 
-        info!("Checking if there is an active issuance session");
+        info!("Checking if there is an active issuance session awaiting a redirect URI");
         if !matches!(
             &self.session,
             Some(Session::Issuance(issuance_session)) if issuance_session.session_state().is_some_and(SessionState::is_authorization_started)
@@ -581,6 +580,65 @@ where
             .map_err(|e| match e {
                 WalletIssuanceError::OAuth(OAuthError::Denied) => IssuanceError::AuthorizationDenied,
                 e => IssuanceError::IssuanceSession(e),
+            })?;
+
+        let issuer = issuance_session.issuer_registration().organization().clone();
+        self.session.replace(Session::Issuance(WalletIssuanceSession::new(
+            purpose,
+            SessionState::IssuanceAuthorized { issuance_session },
+        )));
+
+        Ok(issuer)
+    }
+
+    #[instrument(skip_all)]
+    #[sentry_capture_error]
+    pub async fn continue_issuance_with_transaction_code(
+        &mut self,
+        transaction_code: String,
+    ) -> Result<Organization, IssuanceError>
+    where
+        UR: UpdateableRepository<VersionState, TlsPinningConfig, Error = UpdatePolicyError>,
+    {
+        info!("Received Transaction Code, sending Token Request to Issuer and retrieving access token");
+
+        self.check_session_preconditions()?;
+
+        info!("Checking if there is an active issuance session awaiting a Transaction Code");
+        let Some(Session::Issuance(issuance_session)) = &self.session else {
+            return Err(IssuanceError::SessionState);
+        };
+
+        let Some(SessionState::IssuancePreAuthorized {
+            transaction_code_session,
+        }) = issuance_session.session_state()
+        else {
+            return Err(IssuanceError::SessionState);
+        };
+
+        let config = self.config_repository.get();
+        let (attested_key, registration_data) = self.registration.as_key_and_registration_data().ok_or_else(|| {
+            // This should never occur, because `check_session_preconditions()` already checks that the `Wallet` is
+            // registered.
+            IssuanceError::CheckPreconditions(CheckPreconditionsError::NotRegistered)
+        })?;
+
+        let purpose = issuance_session.pid_purpose();
+
+        let issuance_session = transaction_code_session
+            .submit_transaction_code(
+                transaction_code,
+                &self.new_remote_wia_client(Arc::clone(attested_key), registration_data, &config),
+            )
+            .await
+            .map_err(|error| {
+                // Retain the session only if the Issuer reported that the Transaction Code was incorrect, allowing the
+                // user to retry submitting a different code.
+                if !matches!(error, WalletIssuanceError::InvalidTransactionCode) {
+                    self.session = None;
+                }
+
+                IssuanceError::IssuanceSession(error)
             })?;
 
         let issuer = issuance_session.issuer_registration().organization().clone();
@@ -1075,6 +1133,7 @@ mod tests {
 
     use attestation_data::attributes::Attribute;
     use attestation_data::credential_payload::CredentialPayload;
+    use attestation_data::disclosure_type::DisclosureType;
     use attestation_data::validity::ValidityWindow;
     use attestation_types::credential_format::Format;
     use attestation_types::credential_kind::CredentialKind;
@@ -1087,8 +1146,10 @@ mod tests {
     use futures::FutureExt;
     use itertools::Either;
     use itertools::Itertools;
+    use mockall::Sequence;
     use mockall::predicate::*;
     use oauth::metadata::oauth_metadata::GrantType;
+    use openid4vc::disclosure_session::mock::MockDisclosureSession;
     use openid4vc::metadata::issuer_metadata::FormatCredentialMetadata;
     use openid4vc::wallet_issuance::IssuanceFlow;
     use openid4vc::wallet_issuance::OfferedCredentialMetadata;
@@ -1134,9 +1195,12 @@ mod tests {
     use crate::storage::StoredAttestationMetadata;
     use crate::storage::WalletEvent;
     use crate::storage::WithKeyIdentifier;
+    use crate::wallet::WalletDisclosureSession;
+    use crate::wallet::disclosure::RedirectUriPurpose;
     use crate::wallet::state::CancelSessionError;
     use crate::wallet::test::AUTH_URL;
     use crate::wallet::test::ISSUER_KEY;
+    use crate::wallet::test::MockSession;
     use crate::wallet::test::create_example_credential_payload;
     use crate::wallet::test::create_example_pid_credential_payload;
     use crate::wallet::test::create_example_pid_mdoc;
@@ -1658,6 +1722,204 @@ mod tests {
             .expect_err("Continuing PID issuance should have resulted in error");
 
         assert_matches!(error, IssuanceError::IssuanceSession { .. });
+    }
+
+    async fn setup_mock_wallet_in_pre_authorized_state(
+        transaction_code_session: MockTransactionCodeSession,
+    ) -> TestWalletMockStorage {
+        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
+        wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
+            None,
+            SessionState::IssuancePreAuthorized {
+                transaction_code_session,
+            },
+        )));
+
+        wallet
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_continue_issuance_with_transaction_code(
+        #[values(
+            /// no_wrong_attempts
+            0,
+            /// two_wrong_attempts
+            2
+        )]
+        wrong_code_count: usize,
+    ) {
+        let mut transaction_code_session = MockTransactionCodeSession::new();
+        let mut transaction_code_session_sequence = Sequence::new();
+
+        // Set up the expected calls on the session, with `wrong_code_count` attempts with the wrong code first.
+        for _ in 0..wrong_code_count {
+            transaction_code_session
+                .expect_submit_transaction_code_sync()
+                .once()
+                .in_sequence(&mut transaction_code_session_sequence)
+                .withf(|transaction_code| transaction_code == "654321")
+                .return_once(|_| Err(WalletIssuanceError::InvalidTransactionCode));
+        }
+
+        transaction_code_session
+            .expect_submit_transaction_code_sync()
+            .once()
+            .in_sequence(&mut transaction_code_session_sequence)
+            .withf(|transaction_code| transaction_code == "123456")
+            .return_once(|_| {
+                let mut issuance_session = MockIssuanceSession::new();
+                issuance_session
+                    .expect_issuer()
+                    .return_const(IssuerRegistration::new_mock());
+
+                Ok(issuance_session)
+            });
+
+        let mut wallet = setup_mock_wallet_in_pre_authorized_state(transaction_code_session).await;
+
+        // Submit the Transaction Code on the `Wallet`, trying `wrong_code_count` times with the wrong code. After
+        // each attempt, the Wallet should retain the session.
+        for _ in 0..wrong_code_count {
+            let error = wallet
+                .continue_issuance_with_transaction_code("654321".to_string())
+                .await
+                .expect_err("submitting a wrong Transaction Code should fail");
+
+            assert_matches!(
+                error,
+                IssuanceError::IssuanceSession(WalletIssuanceError::InvalidTransactionCode)
+            );
+
+            let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+                panic!("wallet should have an issuance session");
+            };
+            assert_matches!(
+                issuance_session.session_state(),
+                Some(SessionState::IssuancePreAuthorized { .. })
+            );
+        }
+
+        // Finally, actually continue issuance using the correct Transaction Code.
+        let issuer = wallet
+            .continue_issuance_with_transaction_code("123456".to_string())
+            .await
+            .expect("submitting the correct Transaction Code should succeed");
+
+        assert_eq!(&issuer, IssuerRegistration::new_mock().organization());
+
+        let Some(Session::Issuance(issuance_session)) = &wallet.session else {
+            panic!("wallet should have an issuance session");
+        };
+        assert_matches!(
+            issuance_session.session_state(),
+            Some(SessionState::IssuanceAuthorized { .. })
+        );
+    }
+
+    #[tokio::test]
+    async fn test_continue_issuance_with_transaction_code_error_clears_session() {
+        let mut transaction_code_session = MockTransactionCodeSession::new();
+        transaction_code_session
+            .expect_submit_transaction_code_sync()
+            .once()
+            .return_once(|_| Err(WalletIssuanceError::PreAuthorizedCodeExpired));
+
+        let mut wallet = setup_mock_wallet_in_pre_authorized_state(transaction_code_session).await;
+
+        let error = wallet
+            .continue_issuance_with_transaction_code("123456".to_string())
+            .await
+            .expect_err("continuing issuance with an expired Pre-Authorized Code should fail");
+
+        // When an issuance error other than `WalletIssuanceError::InvalidTransactionCode` occurs, the session should no
+        // longer be present on the `Wallet`.
+        assert_matches!(
+            error,
+            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeExpired)
+        );
+        assert!(wallet.session.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_continue_issuance_with_transaction_code_error_locked() {
+        let mut wallet = setup_mock_wallet_in_pre_authorized_state(MockTransactionCodeSession::new()).await;
+
+        wallet.lock();
+
+        let error = wallet
+            .continue_issuance_with_transaction_code("123456".to_string())
+            .await
+            .expect_err("continuing issuance on a locked wallet should fail");
+
+        assert_matches!(
+            error,
+            IssuanceError::CheckPreconditions(CheckPreconditionsError::Locked)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_continue_issuance_with_transaction_code_error_unregistered() {
+        let mut wallet = TestWalletMockStorage::new_unregistered(WalletDeviceVendor::Apple).await;
+
+        let error = wallet
+            .continue_issuance_with_transaction_code("123456".to_string())
+            .await
+            .expect_err("continuing issuance on an unregistered wallet should fail");
+
+        assert_matches!(
+            error,
+            IssuanceError::CheckPreconditions(CheckPreconditionsError::NotRegistered)
+        );
+    }
+
+    #[rstest]
+    #[case::no_session(None, Option::is_none)]
+    #[case::authorization_started(
+        Some(Session::Issuance(WalletIssuanceSession::new(
+            None,
+            SessionState::AuthorizationStarted { authorization_session: MockAuthorizationSession::new() },
+        ))),
+        |session: &Option<MockSession>| matches!(
+            session,
+            Some(Session::Issuance(issuance_session))
+                if issuance_session.session_state().is_some_and(SessionState::is_authorization_started)
+        )
+    )]
+    #[case::issuance_authorized(
+        Some(Session::Issuance(WalletIssuanceSession::new(
+            None,
+            SessionState::IssuanceAuthorized { issuance_session: MockIssuanceSession::new() },
+        ))),
+        |session: &Option<MockSession>| matches!(
+            session,
+            Some(Session::Issuance(issuance_session))
+                if issuance_session.session_state().is_some_and(SessionState::is_issuance_authorized)
+        )
+    )]
+    #[case::disclosure(
+        Some(Session::Disclosure(WalletDisclosureSession::new_missing_attributes(
+            RedirectUriPurpose::Browser,
+            DisclosureType::Regular,
+            MockDisclosureSession::new(),
+        ))),
+        |session: &Option<MockSession>| matches!(session, Some(Session::Disclosure(_)))
+    )]
+    #[tokio::test]
+    async fn test_continue_issuance_with_transaction_code_error_session_state(
+        #[case] session: Option<MockSession>,
+        #[case] is_unchanged_session: fn(&Option<MockSession>) -> bool,
+    ) {
+        let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
+        wallet.session = session;
+
+        let error = wallet
+            .continue_issuance_with_transaction_code("123456".to_string())
+            .await
+            .expect_err("continuing issuance without a session awaiting a Transaction Code should fail");
+
+        assert_matches!(error, IssuanceError::SessionState);
+        assert!(is_unchanged_session(&wallet.session));
     }
 
     #[tokio::test]

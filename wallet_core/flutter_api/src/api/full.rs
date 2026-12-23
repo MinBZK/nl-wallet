@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use anyhow::anyhow;
 use flutter_api_macros::flutter_api_error;
 use flutter_rust_bridge::DartFnFuture;
 use flutter_rust_bridge::frb;
@@ -402,15 +401,18 @@ pub async fn continue_issuance_with_redirect_uri(uri: String) -> anyhow::Result<
 
     let mut wallet = wallet().write().await;
 
-    let issuance_continue_result = wallet.continue_issuance_with_redirect_uri(url).await?;
+    let organization = wallet.continue_issuance_with_redirect_uri(url).await?;
 
-    Ok(issuance_continue_result.into())
+    Ok(organization.into())
 }
 
-// TODO (PVW-6576): Implement `tx_code` support in Wallet.
 #[flutter_api_error]
-pub async fn continue_issuance_with_transaction_code(_transaction_code: String) -> anyhow::Result<Organization> {
-    Err(anyhow!("Continuing issuance using a \"tx_code\" is not yet supported."))
+pub async fn continue_issuance_with_transaction_code(transaction_code: String) -> anyhow::Result<Organization> {
+    let mut wallet = wallet().write().await;
+
+    let organization = wallet.continue_issuance_with_transaction_code(transaction_code).await?;
+
+    Ok(organization.into())
 }
 
 #[flutter_api_error]
