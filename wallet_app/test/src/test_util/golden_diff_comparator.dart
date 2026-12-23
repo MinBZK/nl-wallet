@@ -4,21 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class GoldenDiffComparator extends LocalFileComparator {
-  final String testDir;
+  final Uri testDir;
   final double tolerance;
 
   GoldenDiffComparator(
     this.testDir, {
     this.tolerance = 0.00025 /* 0.025% */,
-  }) : super(Uri.parse(testDir));
+  }) : super(testDir);
 
   @override
-  Future<void> update(Uri golden, Uint8List imageBytes) =>
-      super.update(Uri.parse(testDir + golden.toString()), imageBytes);
+  Future<void> update(Uri golden, Uint8List imageBytes) => super.update(testDir.resolveUri(golden), imageBytes);
 
   @override
-  Future<bool> compare(Uint8List imageBytes, Uri fileName) async {
-    final goldenPath = Uri.parse(testDir + fileName.toString());
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final goldenPath = testDir.resolveUri(golden);
     final ComparisonResult result = await GoldenFileComparator.compareLists(
       imageBytes,
       await getGoldenBytes(goldenPath),
@@ -34,7 +33,7 @@ class GoldenDiffComparator extends LocalFileComparator {
     }
 
     // Test didn't pass and doesn't fall within the provided tolerance level, fail test.
-    final String error = await generateFailureOutput(result, fileName, Uri.parse(testDir));
+    final String error = await generateFailureOutput(result, golden, testDir);
     throw FlutterError(error);
   }
 }
