@@ -28,6 +28,7 @@ use http_utils::urls::BaseUrl;
 use http_utils::urls::disclosure_based_issuance_base_uri;
 use indexmap::IndexMap;
 use itertools::Itertools;
+use language_tags::LanguageTag;
 use oauth::issuer_identifier::IssuerIdentifier;
 use openid4vc::credential_offer::CredentialOffer;
 use openid4vc::credential_offer::CredentialOfferContainer;
@@ -37,11 +38,17 @@ use openid4vc::openid4vp::ClientId;
 use openid4vc::openid4vp::VpRequestUri;
 use openid4vc::openid4vp::VpRequestUriMethod;
 use openid4vc::openid4vp::VpRequestUriObject;
+use openid4vc::transaction_code::TransactionCode;
+use openid4vc::transaction_code::TransactionCodeLength;
+use openid4vc::transaction_code::TransactionCodeParameters;
+use openid4vc::transaction_code::string::Description;
+use openid4vc::transaction_code::string::TextCode;
 use openid4vc::verifier::SessionType;
 use openid4vc::verifier::VerifierUrlParameters;
 use pacf_issuance_server::offer::OfferRequest;
 use pacf_issuance_server::offer::OfferResponse;
 use rand::Rng;
+use rand::RngExt;
 use server_utils::log_requests::log_request_response;
 use strum::IntoEnumIterator;
 use tower::ServiceBuilder;
@@ -183,6 +190,7 @@ struct UsecaseTemplate<'a> {
     usecase: &'a str,
     same_device_ul: Url,
     cross_device_ul: Url,
+    transaction_code: Option<&'a str>,
     help_base_url: Url,
     wallet_web_sha256: &'a str,
     base: BaseTemplate<'a>,
@@ -235,12 +243,16 @@ async fn usecase(
     };
 
     Ok(match usecase {
-        Usecase::PreAuthorized { data } => {
+        Usecase::PreAuthorized {
+            has_transaction_code,
+            data,
+        } => {
             let data = data.clone();
             pre_authorized_usecase(
                 &state.pacf_issuance_server_url,
                 &usecase_id,
                 language,
+                *has_transaction_code,
                 &data,
                 state.help_base_url.clone().into_inner(),
             )
@@ -298,6 +310,7 @@ fn authorization_code_usecase(
         usecase: usecase_id,
         same_device_ul: offer_url.clone(),
         cross_device_ul: offer_url,
+        transaction_code: None,
         help_base_url,
         wallet_web_sha256: &WALLET_WEB_JS_SHA256,
         base: BaseTemplate {
@@ -324,6 +337,7 @@ fn disclosure_based_usecase(
         usecase,
         same_device_ul: universal_links.get(&SessionType::SameDevice).unwrap().to_owned(),
         cross_device_ul: universal_links.get(&SessionType::CrossDevice).unwrap().to_owned(),
+        transaction_code: None,
         help_base_url,
         wallet_web_sha256: &WALLET_WEB_JS_SHA256,
         base: BaseTemplate {
@@ -336,10 +350,41 @@ fn disclosure_based_usecase(
     .into_response()
 }
 
+const TRANSACTION_CODE_LENGTH: usize = 6;
+const TRANSACTION_CODE_DESCRIPTION_EN: &str = "Enter the code that is shown on the website.";
+const TRANSACTION_CODE_DESCRIPTION_NL: &str = "Voer de code in die op de website getoond wordt.";
+
+/// Generate a random code of 6 uppercase ASCII letters.
+fn random_text_transaction_code(rng: &mut impl Rng) -> TextCode {
+    let code = (0..TRANSACTION_CODE_LENGTH)
+        .map(|_| rng.random_range('A'..='Z'))
+        .collect();
+
+    TextCode::try_new(code).expect("random uppercase ASCII letters should be a valid text transaction code")
+}
+
+fn transaction_code_parameters(code: TextCode) -> TransactionCodeParameters {
+    let language_tag = |tag: &str| LanguageTag::parse(tag).expect("hardcoded language tag should be valid");
+    let description =
+        |text: &str| Description::try_new(text.to_string()).expect("hardcoded description should be valid");
+
+    TransactionCodeParameters {
+        code: TransactionCode::Text { code },
+        length_type: TransactionCodeLength::Static,
+        descriptions: HashMap::from([
+            (language_tag("en"), description(TRANSACTION_CODE_DESCRIPTION_EN)),
+            (language_tag("nl"), description(TRANSACTION_CODE_DESCRIPTION_NL)),
+        ]),
+        // Use the English description as fallback.
+        fallback_description: description(TRANSACTION_CODE_DESCRIPTION_EN),
+    }
+}
+
 async fn pre_authorized_usecase(
     pacf_issuance_server_url: &BaseUrl,
     usecase: &str,
     selected_lang: Language,
+    has_transaction_code: bool,
     data: &VecNonEmpty<IssuableDocumentTemplate>,
     help_base_url: Url,
 ) -> Result<Response> {
@@ -355,13 +400,16 @@ async fn pre_authorized_usecase(
         })
         .collect::<Result<_>>()?;
 
+    let transaction_code = has_transaction_code.then(|| random_text_transaction_code(&mut rand::rng()));
+    let transaction_code_parameters = transaction_code.clone().map(transaction_code_parameters);
+
     let offer_response = default_reqwest_client_builder()
         .build()
         .map_err(anyhow::Error::from)?
         .post(pacf_issuance_server_url.join("offer"))
         .json(&OfferRequest {
             documents,
-            transaction_code: None,
+            transaction_code: transaction_code_parameters,
         })
         .send()
         .await
@@ -375,6 +423,7 @@ async fn pre_authorized_usecase(
         usecase,
         same_device_ul: offer_response.credential_offer_url.clone(),
         cross_device_ul: offer_response.credential_offer_url,
+        transaction_code: transaction_code.as_ref().map(AsRef::as_ref),
         help_base_url,
         wallet_web_sha256: &WALLET_WEB_JS_SHA256,
         base: BaseTemplate {

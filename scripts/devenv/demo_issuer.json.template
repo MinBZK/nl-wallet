@@ -25,6 +25,7 @@
       "issuer_state": "loyalty"
     },
     "museum_maandkaart": {
+      "has_transaction_code": true,
       "data": [
         {
           "format": "mso_mdoc",

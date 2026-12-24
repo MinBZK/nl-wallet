@@ -31,6 +31,34 @@ describe("StaticWalletModal", () => {
     })
   })
 
+  describe("transaction code", () => {
+    it("should show the transaction code in both the device choice and the QR code", async () => {
+      const wrapper = mount(StaticWalletModal, {
+        props: {
+          sameDeviceUl: new URL("example://app.example.com/same"),
+          crossDeviceUl: new URL("example://app.example.com/cross"),
+          transactionCode: "ABCDEF",
+          helpBaseUrl: new URL("https://example.com"),
+        },
+        global: {
+          provide: {
+            [isMobileKey as symbol]: true,
+            [translationsKey as symbol]: translations("nl"),
+          },
+        },
+      })
+      await flushPromises()
+
+      expect(wrapper.find("[data-testid=device_choice]").exists()).toBe(true)
+      expect(wrapper.find("[data-testid=transaction_code]").text()).toEqual("ABCDEF")
+
+      await wrapper.find("[data-testid=cross_device_button]").trigger("click")
+
+      expect(wrapper.find("[data-testid=qr]").exists()).toBe(true)
+      expect(wrapper.find("[data-testid=transaction_code]").text()).toEqual("ABCDEF")
+    })
+  })
+
   describe("handleChoice", () => {
     it("should update session type when choosing cross_device from created state", async () => {
       const wrapper = mount(StaticWalletModal, {
@@ -49,10 +77,12 @@ describe("StaticWalletModal", () => {
       await flushPromises()
 
       expect(wrapper.find("[data-testid=device_choice]").exists()).toBe(true)
+      expect(wrapper.find("[data-testid=transaction_code]").exists()).toBe(false)
 
       await wrapper.find("[data-testid=cross_device_button]").trigger("click")
 
       expect(wrapper.find("[data-testid=qr]").exists()).toBe(true)
+      expect(wrapper.find("[data-testid=transaction_code]").exists()).toBe(false)
     })
 
     it("should keep created state and update session type on multiple choice calls", async () => {

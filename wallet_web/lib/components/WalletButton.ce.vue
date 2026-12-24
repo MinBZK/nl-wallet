@@ -11,6 +11,7 @@ export interface Props {
   startUrl?: URL
   sameDeviceUl?: URL
   crossDeviceUl?: URL
+  transactionCode?: string
   text?: string
   lang?: Language
   helpBaseUrl?: URL
@@ -33,7 +34,12 @@ const emit = defineEmits<{
 
 const modalType: ModalType = props.usecase
   ? { strategy: "dynamic", usecase: props.usecase!, startUrl: props.startUrl! }
-  : { strategy: "static", sameDeviceUl: props.sameDeviceUl!, crossDeviceUl: props.crossDeviceUl! }
+  : {
+      strategy: "static",
+      sameDeviceUl: props.sameDeviceUl!,
+      crossDeviceUl: props.crossDeviceUl!,
+      transactionCode: props.transactionCode,
+    }
 
 const isVisible = ref(false)
 const button = ref<HTMLDivElement | null>(null)

@@ -13,7 +13,7 @@ export type Session = {
 
 export type ModalType =
   | { strategy: "dynamic"; usecase: string; startUrl: URL }
-  | { strategy: "static"; sameDeviceUl: URL; crossDeviceUl: URL }
+  | { strategy: "static"; sameDeviceUl: URL; crossDeviceUl: URL; transactionCode?: string }
 
 export type ModalState =
   | { kind: "creating" }
@@ -21,6 +21,7 @@ export type ModalState =
       kind: "created"
       sameDeviceUl: URL
       crossDeviceUl: URL
+      transactionCode?: string
       session: Session
     }
   | { kind: "loading"; session: Session }

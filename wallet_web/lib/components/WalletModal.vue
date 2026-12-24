@@ -31,6 +31,7 @@ const emit = defineEmits<{
     v-if="modalType.strategy === 'static'"
     :sameDeviceUl="modalType.sameDeviceUl"
     :crossDeviceUl="modalType.crossDeviceUl"
+    :transactionCode="modalType.transactionCode"
     :helpBaseUrl
     @close="emit('close')"
   ></static-wallet-modal>

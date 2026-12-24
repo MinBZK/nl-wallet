@@ -29,6 +29,7 @@ config = { workspace = true, features = ["json"] }
 derive_more.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
+language-tags.workspace = true
 rand.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
