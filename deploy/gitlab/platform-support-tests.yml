@@ -25,6 +25,9 @@ test-ios-platform-support-device:
       - fastlane/test_output/PlatformSupportDevice.xcresult
       - fastlane/test_output/device-coverage
     reports:
+      coverage_report:
+        path: fastlane/test_output/device-coverage/cobertura.xml
+        coverage_format: cobertura
       junit: fastlane/test_output/platform-support-device.junit
   variables:
     LC_ALL: "C.UTF-8"
@@ -63,6 +66,9 @@ test-android-platform-support-device:
       - wallet_core/wallet/platform_support/android/build/outputs/androidTest-results
       - wallet_core/wallet/platform_support/android/build/reports
     reports:
+      coverage_report:
+        path: wallet_core/wallet/platform_support/android/build/reports/coverage/**/cobertura.xml
+        coverage_format: cobertura
       junit: wallet_core/wallet/platform_support/android/build/outputs/androidTest-results/**/TEST*.xml
   variables:
     LC_ALL: "C.UTF-8"
