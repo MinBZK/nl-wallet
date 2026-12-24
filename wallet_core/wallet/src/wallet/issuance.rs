@@ -634,6 +634,13 @@ where
             .map_err(|error| {
                 // Retain the session only if the Issuer reported that the Transaction Code was incorrect, allowing the
                 // user to retry submitting a different code.
+                //
+                // Note that this functionality depends on the Issuer actually returning the `invalid_tx_code` error
+                // code. This code is not part of the OpenID4VCI 1.0 specification and was only added in version 1.1.
+                // Therefore, if the Issuer strictly keeps to version 1.0, the UI will never offer the user the chance
+                // to retry entering a Transaction Code after entering an invalid one. However, if the Issuer adheres to
+                // OpenID4VCI 1.0 yet still allows retries, the user should simply be able to start issuance again from
+                // the Credential Offer, e.g. by re-scanning the QR code.
                 if !matches!(error, WalletIssuanceError::InvalidTransactionCode) {
                     self.session = None;
                 }
