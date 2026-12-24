@@ -4,13 +4,9 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude: []
 overrides:
   axios@>=1.0.0 <1.22.0: 1.22.0
-  axios@>=1.7.6 <1.21.0: 1.21.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
-  dompurify@<3.5.0: 3.5.0
   fast-xml-parser@<5.12.1: ^5.12.1
-  follow-redirects@>=1.16.0 <=1.16.1: ^1.16.2
   glob@>=9.0.0 <14.0.6: ^14.0.6
-  handlebars@>=4.0.0 <=4.7.9: ^4.7.10
   markdown-it@>=14.1.0 <14.3.3: 14.3.3
   minimatch@<11.0.10: ^11.0.10
   semver@>=7.0.0 <7.8.6: 7.8.6

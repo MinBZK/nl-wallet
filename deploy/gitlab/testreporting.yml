@@ -53,18 +53,16 @@ publish-test-report:
     - cd testreporting
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
-    - pnpm run fetch-history || true
     - pnpm run fetch-results
     - >
-      pnpm run generate allure-results/browsertest-{wallet-web,fallback-pages,revocation-portal}.zip
-      allure-results/{e2e-android,e2e-ios,admin-portal,revocation-portal,web}.zip junit-results/android-device.zip
-      junit-results/{android,flutter,flutter-ui,ios,ios-device,rust}.xml
+      pnpm run generate allure-results/browsertest-{admin-portal,wallet-web,fallback-pages,revocation-portal}.zip
+      allure-results/{e2e-android,e2e-ios,admin-portal,revocation-portal,web}.zip
+      junit-results/{android,android-device}.zip
+      junit-results/{flutter,flutter-ui,ios-device,rust,wallet-ios-device}.xml
     - mv allure-report/index.html allure-report-$CI_COMMIT_SHORT_SHA.html
     - zip -j allure-report.zip allure-report-$CI_COMMIT_SHORT_SHA.html
   after_script:
     - deploy/bin/store-artifact.sh testreporting/allure-report.zip qt/quality-time/
-    - gzip testreporting/.allure/history.jsonl
-    - deploy/bin/store-artifact.sh testreporting/.allure/history.jsonl.gz qt/quality-time/allure-history.jsonl.gz
   artifacts:
     name: test-report
     paths:

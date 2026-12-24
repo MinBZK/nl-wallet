@@ -45,10 +45,10 @@ export class GroupedReader implements ResultsReader {
   }
 
   #originFileName(resultFile: ResultFile) {
-    if (this.#reader.readerId() == "junit") {
-      return resultFile.getOriginalFileName()
-    } else if (resultFile instanceof ZipResultFile) {
+    if (resultFile instanceof ZipResultFile) {
       return basename(resultFile.zipFileName)
+    } else if (this.#reader.readerId() == "junit") {
+      return resultFile.getOriginalFileName()
     }
   }
 }
