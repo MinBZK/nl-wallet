@@ -8,11 +8,11 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late NotificationRepository mockNotificationRepository;
-  late SetPushNotificationsSettingUseCase usecase;
+  late SetPushNotificationsSettingUseCase useCase;
 
   setUp(() {
     mockNotificationRepository = MockNotificationRepository();
-    usecase = SetPushNotificationsSettingUseCaseImpl(mockNotificationRepository);
+    useCase = SetPushNotificationsSettingUseCaseImpl(mockNotificationRepository);
   });
 
   test('should call setShowNotificationsEnabled with true', () async {
@@ -20,7 +20,7 @@ void main() {
       mockNotificationRepository.setPushNotificationsEnabled(enabled: true),
     ).thenAnswer((_) async => Future.value());
 
-    await usecase.invoke(enabled: true);
+    await useCase.invoke(enabled: true);
 
     verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: true)).called(1);
     verifyNoMoreInteractions(mockNotificationRepository);
@@ -31,7 +31,7 @@ void main() {
       mockNotificationRepository.setPushNotificationsEnabled(enabled: false),
     ).thenAnswer((_) async => Future.value());
 
-    await usecase.invoke(enabled: false);
+    await useCase.invoke(enabled: false);
 
     verify(mockNotificationRepository.setPushNotificationsEnabled(enabled: false)).called(1);
     verifyNoMoreInteractions(mockNotificationRepository);

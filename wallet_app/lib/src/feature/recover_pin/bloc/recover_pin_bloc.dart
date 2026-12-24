@@ -23,20 +23,20 @@ part 'recover_pin_event.dart';
 part 'recover_pin_state.dart';
 
 class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
-  final CreatePinRecoveryRedirectUriUseCase _createPinRecoveryRedirectUriUsecase;
+  final CreatePinRecoveryRedirectUriUseCase _createPinRecoveryRedirectUriUseCase;
   final CheckIsValidPinUseCase _checkIsValidPinUseCase;
-  final ContinuePinRecoveryUseCase _continuePinRecoveryUsecase;
-  final CancelPinRecoveryUseCase _cancelPinRecoveryUsecase;
-  final MoveToReadyStateUseCase _moveToReadyStateUsecase;
-  final CompletePinRecoveryUseCase _completePinRecoveryUsecase;
+  final ContinuePinRecoveryUseCase _continuePinRecoveryUseCase;
+  final CancelPinRecoveryUseCase _cancelPinRecoveryUseCase;
+  final MoveToReadyStateUseCase _moveToReadyStateUseCase;
+  final CompletePinRecoveryUseCase _completePinRecoveryUseCase;
 
   RecoverPinBloc(
-    this._createPinRecoveryRedirectUriUsecase,
+    this._createPinRecoveryRedirectUriUseCase,
     this._checkIsValidPinUseCase,
-    this._continuePinRecoveryUsecase,
-    this._cancelPinRecoveryUsecase,
-    this._moveToReadyStateUsecase,
-    this._completePinRecoveryUsecase, {
+    this._continuePinRecoveryUseCase,
+    this._cancelPinRecoveryUseCase,
+    this._moveToReadyStateUseCase,
+    this._completePinRecoveryUseCase, {
     required bool continueFromDigiD,
   }) : super(continueFromDigiD ? const RecoverPinAwaitingDigidAuthentication(null) : const RecoverPinInitial()) {
     on<RecoverPinLoginWithDigidClicked>(_onDigidLoginClicked);
@@ -58,7 +58,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     emit(const RecoverPinLoadingDigidUrl());
 
     // Attempt to move to ready state
-    final readyResult = await _moveToReadyStateUsecase.invoke();
+    final readyResult = await _moveToReadyStateUseCase.invoke();
     if (readyResult.value == false || readyResult.hasError) {
       final fallbackError = GenericError(
         'Wallet not in ready state',
@@ -69,7 +69,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     }
 
     // Create and emit digid redirect uri
-    final result = await _createPinRecoveryRedirectUriUsecase.invoke();
+    final result = await _createPinRecoveryRedirectUriUseCase.invoke();
     await result.process(
       onSuccess: (url) => emit(RecoverPinAwaitingDigidAuthentication(url)),
       onError: (error) async => _handleApplicationError(error, emit),
@@ -78,7 +78,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
 
   FutureOr<void> _onContinuePinRecovery(RecoverPinContinuePinRecovery event, Emitter<RecoverPinState> emit) async {
     emit(const RecoverPinVerifyingDigidAuthentication());
-    final result = await _continuePinRecoveryUsecase.invoke(event.authUrl);
+    final result = await _continuePinRecoveryUseCase.invoke(event.authUrl);
     await result.process(
       onSuccess: (_) => emit(RecoverPinDigidVerified(authUrl: event.authUrl)),
       onError: (error) async => _handleApplicationError(error, emit),
@@ -93,7 +93,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
 
   Future<void> _completePinRecovery(String pin, Emitter<RecoverPinState> emit) async {
     emit(const RecoverPinUpdatingPin());
-    final result = await _completePinRecoveryUsecase.invoke(pin);
+    final result = await _completePinRecoveryUseCase.invoke(pin);
     await result.process(
       onSuccess: (_) => emit(const RecoverPinSuccess()),
       onError: (error) async => _handleApplicationError(error, emit),
@@ -109,7 +109,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
 
   FutureOr<void> _onDigidLoginFailed(RecoverPinLoginWithDigidFailed event, Emitter<RecoverPinState> emit) async {
     if (event.cancelledByUser) {
-      await _cancelPinRecoveryUsecase.invoke(); // Cancel session in case it's ongoing
+      await _cancelPinRecoveryUseCase.invoke(); // Cancel session in case it's ongoing
       emit(const RecoverPinDigidLoginCancelled());
     } else {
       await _handleApplicationError(event.error, emit);
@@ -121,7 +121,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
   }
 
   FutureOr<void> _onStopPressed(RecoverPinStopPressed event, Emitter<RecoverPinState> emit) async {
-    await _cancelPinRecoveryUsecase.invoke();
+    await _cancelPinRecoveryUseCase.invoke();
     emit(const RecoverPinStopped());
   }
 
@@ -203,7 +203,7 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
   }
 
   Future<void> _handleApplicationError(ApplicationError error, Emitter<RecoverPinState> emit) async {
-    await _cancelPinRecoveryUsecase.invoke(); // Always attempt to cancel the session, then render the specific error
+    await _cancelPinRecoveryUseCase.invoke(); // Always attempt to cancel the session, then render the specific error
 
     switch (error) {
       case WrongIdentityError():

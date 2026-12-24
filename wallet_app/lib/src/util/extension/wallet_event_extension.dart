@@ -8,8 +8,6 @@ extension WalletEventExtensions on WalletEvent {
   bool get wasSuccess => status == EventStatus.success;
 
   bool get wasCancelled => status == EventStatus.cancelled;
-
-  bool get wasFailure => status == EventStatus.error;
 }
 
 extension WalletEventListExtensions on List<WalletEvent> {

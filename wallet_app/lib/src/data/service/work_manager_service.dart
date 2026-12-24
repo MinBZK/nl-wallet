@@ -139,13 +139,13 @@ Future<void> performRevocationCheckTask({bool initCore = true}) async {
     FlutterAppConfigurationMapper(MaintenanceWindowMapper(), PidAttestationMapper()),
   );
   final activeLocaleProvider = await _localeProvider();
-  final directNotificationsUsecase = SetDirectOsNotificationCallbackUsecaseImpl(
+  final directNotificationsUseCase = SetDirectOsNotificationCallbackUseCaseImpl(
     notificationRepository,
     activeLocaleProvider,
   );
 
   /// Setup notification callback
-  directNotificationsUsecase.invoke(
+  directNotificationsUseCase.invoke(
     (notification) => _onDirectNotification(plugin, activeLocaleProvider, notification),
   );
 

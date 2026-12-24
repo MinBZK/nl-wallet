@@ -9,11 +9,11 @@ import 'package:wallet/src/wallet_core/error/core_error.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late CancelSessionUseCase usecase;
+  late CancelSessionUseCase useCase;
   final mockWalletRepository = MockWalletRepository();
 
   setUp(() {
-    usecase = CancelSessionUseCaseImpl(mockWalletRepository);
+    useCase = CancelSessionUseCaseImpl(mockWalletRepository);
     reset(mockWalletRepository);
   });
 
@@ -21,7 +21,7 @@ void main() {
     when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
     when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     verify(mockWalletRepository.cancelSession()).called(1);
     expect(result.hasError, isFalse);
@@ -32,7 +32,7 @@ void main() {
     when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInIssuanceFlow());
     when(mockWalletRepository.cancelSession()).thenAnswer((_) async => 'https://return.url');
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     verify(mockWalletRepository.cancelSession()).called(1);
     expect(result.hasError, isFalse);
@@ -42,7 +42,7 @@ void main() {
   test('should not call cancelActiveSession when state is WalletStateReady', () async {
     when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateReady());
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     verifyNever(mockWalletRepository.cancelSession());
     expect(result.hasError, isFalse);
@@ -55,7 +55,7 @@ void main() {
       const CoreGenericError('error', data: {'return_url': 'https://error.return.url'}),
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result.hasError, isFalse);
     expect(result.value, 'https://error.return.url');
@@ -67,7 +67,7 @@ void main() {
       const CoreGenericError('error'),
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());
@@ -77,7 +77,7 @@ void main() {
     when(mockWalletRepository.getWalletState()).thenAnswer((_) async => const WalletStateInDisclosureFlow());
     when(mockWalletRepository.cancelSession()).thenThrow(Exception('random error'));
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());

@@ -36,7 +36,7 @@ void main() {
   }
 
   Future<Result<BiometricAuthenticationResult>> invoke(TargetPlatform platform) =>
-      RequestBiometricsUsecaseImpl(localAuthentication, localeProvider, platform).invoke();
+      RequestBiometricsUseCaseImpl(localAuthentication, localeProvider, platform).invoke();
 
   test('should result in success for a successful authentication', () async {
     mockAuthenticate();

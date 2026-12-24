@@ -35,7 +35,6 @@ const kNonFinalRoundMLeftoverAttemptsMentionThreshold = 3;
 typedef PinHeaderBuilder = Widget Function(
   BuildContext context,
   int? attemptsLeftInRound,
-  //ignore: avoid_positional_boolean_parameters
   bool isFinalRound,
 );
 

@@ -9,18 +9,18 @@ import 'package:wallet/src/wallet_core/error/core_error.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late ContinuePidIssuanceUseCase usecase;
+  late ContinuePidIssuanceUseCase useCase;
   final mockRepo = Mocks.create<PidRepository>() as MockPidRepository;
 
   setUp(() {
-    usecase = ContinuePidIssuanceUseCaseImpl(mockRepo);
+    useCase = ContinuePidIssuanceUseCaseImpl(mockRepo);
   });
 
   test('should return success when the repository succeeds', () async {
     const samplePidIssuanceUri = 'https://example.org';
     when(mockRepo.continuePidIssuance(samplePidIssuanceUri)).thenAnswer((_) async {});
 
-    final result = await usecase.invoke(samplePidIssuanceUri);
+    final result = await useCase.invoke(samplePidIssuanceUri);
 
     expect(result.hasError, isFalse);
     verify(mockRepo.continuePidIssuance(samplePidIssuanceUri)).called(1);
@@ -35,7 +35,7 @@ void main() {
       ),
     );
 
-    final result = await usecase.invoke(samplePidIssuanceUri);
+    final result = await useCase.invoke(samplePidIssuanceUri);
 
     expect(result.hasError, isTrue);
     expect(

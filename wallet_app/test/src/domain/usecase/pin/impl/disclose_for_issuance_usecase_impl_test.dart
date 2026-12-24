@@ -14,17 +14,17 @@ void main() {
   const selectedIndices = [1, 0, 2];
 
   late MockIssuanceRepository repository;
-  late DiscloseForIssuanceUseCase usecase;
+  late DiscloseForIssuanceUseCase useCase;
 
   setUp(() {
     repository = MockIssuanceRepository();
-    usecase = DiscloseForIssuanceUseCaseImpl(repository, selectedIndices);
+    useCase = DiscloseForIssuanceUseCaseImpl(repository, selectedIndices);
   });
 
   test('should forward the pin and selected indices to the repository', () async {
     when(repository.discloseForIssuance(any, any)).thenAnswer((_) async => []);
 
-    await usecase.invoke(pin);
+    await useCase.invoke(pin);
 
     verify(repository.discloseForIssuance(pin, selectedIndices)).called(1);
   });
@@ -33,7 +33,7 @@ void main() {
     final cards = <WalletCard>[WalletMockData.card, WalletMockData.altCard];
     when(repository.discloseForIssuance(any, any)).thenAnswer((_) async => cards);
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.hasError, isFalse);
     expect(result.value, cards);
@@ -43,7 +43,7 @@ void main() {
     final exception = Exception('Test exception');
     when(repository.discloseForIssuance(any, any)).thenThrow(exception);
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());
@@ -54,7 +54,7 @@ void main() {
     const coreError = CoreExpiredSessionError('test error', canRetry: false);
     when(repository.discloseForIssuance(any, any)).thenThrow(coreError);
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<SessionError>());
@@ -65,7 +65,7 @@ void main() {
     const error = NetworkError(hasInternet: false, sourceError: 'offline');
     when(repository.discloseForIssuance(any, any)).thenThrow(error);
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.error, error);
   });

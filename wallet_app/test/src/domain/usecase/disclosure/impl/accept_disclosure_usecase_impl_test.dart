@@ -9,16 +9,16 @@ import 'package:wallet_core/core.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late AcceptDisclosureUseCase usecase;
+  late AcceptDisclosureUseCase useCase;
   final mockRepo = Mocks.create<DisclosureRepository>() as MockDisclosureRepository;
 
   setUp(() {
-    usecase = AcceptDisclosureUseCaseImpl(mockRepo, []);
+    useCase = AcceptDisclosureUseCaseImpl(mockRepo, []);
   });
 
   test('should result in an error when acceptDisclosure throws', () async {
     when(mockRepo.acceptDisclosure(any, any)).thenAnswer((_) async => throw const CoreGenericError('expected error'));
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isTrue);
   });
@@ -27,7 +27,7 @@ void main() {
     when(mockRepo.acceptDisclosure(any, any)).thenThrow(
       const WalletInstructionError.incorrectPin(attemptsLeftInRound: 3, isFinalRound: false),
     );
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<CheckPinError>());
@@ -35,7 +35,7 @@ void main() {
 
   test('should result in ok when acceptDisclosure succeeds', () async {
     when(mockRepo.acceptDisclosure(any, any)).thenAnswer((_) async => 'https://example.org');
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isFalse);
     expect(result.value, 'https://example.org');

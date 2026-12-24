@@ -9,17 +9,17 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   final repository = MockIssuanceRepository();
-  late CommitIssuedCardsUseCase usecase;
+  late CommitIssuedCardsUseCase useCase;
 
   setUp(() {
     reset(repository);
-    usecase = CommitIssuedCardsUseCaseImpl(repository);
+    useCase = CommitIssuedCardsUseCaseImpl(repository);
   });
 
   test('should call commitIssuedCards and return success', () async {
     when(repository.commitIssuedCards()).thenAnswer((_) async {});
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     verify(repository.commitIssuedCards());
     expect(result.hasError, isFalse);
@@ -29,7 +29,7 @@ void main() {
     final exception = Exception('Test exception');
     when(repository.commitIssuedCards()).thenThrow(exception);
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());
@@ -39,7 +39,7 @@ void main() {
   test('should map a CoreError to the appropriate ApplicationError', () async {
     when(repository.commitIssuedCards()).thenThrow(const CoreExpiredSessionError('test error', canRetry: false));
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result.error, isA<SessionError>());
   });

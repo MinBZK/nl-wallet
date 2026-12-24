@@ -14,7 +14,7 @@ import '../wallet_banner.dart';
 const _kTourBanner = TourSuggestionBanner();
 
 class BannerCubit extends Cubit<List<WalletBanner>> {
-  final ObserveVersionStateUsecase _observeVersionStateUsecase;
+  final ObserveVersionStateUseCase _observeVersionStateUseCase;
   final ObserveShowTourBannerUseCase _observeShowTourBannerUseCase;
   final ObserveDashboardNotificationsUseCase _observeDashboardNotificationsUseCase;
 
@@ -22,7 +22,7 @@ class BannerCubit extends Cubit<List<WalletBanner>> {
 
   BannerCubit(
     this._observeShowTourBannerUseCase,
-    this._observeVersionStateUsecase,
+    this._observeVersionStateUseCase,
     this._observeDashboardNotificationsUseCase,
   ) : super([]) {
     _observeBannerState();
@@ -30,7 +30,7 @@ class BannerCubit extends Cubit<List<WalletBanner>> {
 
   FutureOr<void> _observeBannerState() async {
     final bannersStream = CombineLatestStream.combine3(
-      _observeVersionStateUsecase.invoke(),
+      _observeVersionStateUseCase.invoke(),
       _observeShowTourBannerUseCase.invoke(),
       _observeDashboardNotificationsUseCase.invoke(),
       (versionState, showTour, notifications) async* {

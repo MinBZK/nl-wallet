@@ -26,9 +26,6 @@ class WalletCardRepositoryImpl extends WalletCardRepository with PidFilterMixin 
   }
 
   @override
-  Future<bool> exists(String attestationId) async => await _dataSource.read(attestationId) != null;
-
-  @override
   Future<List<WalletCard>> readAll({bool filterDuplicatePids = true}) async {
     final cards = await _dataSource.readAll();
     if (!filterDuplicatePids) return cards;

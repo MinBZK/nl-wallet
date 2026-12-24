@@ -5,10 +5,10 @@ import '../../../../wallet_constants.dart';
 import '../../wallet_usecase.dart';
 import '../observe_version_state_usecase.dart';
 
-class ObserveVersionStateUsecaseImpl extends ObserveVersionStateUsecase {
+class ObserveVersionStateUseCaseImpl extends ObserveVersionStateUseCase {
   final VersionStateRepository _versionStateRepository;
 
-  ObserveVersionStateUsecaseImpl(this._versionStateRepository);
+  ObserveVersionStateUseCaseImpl(this._versionStateRepository);
 
   /// The debounce is added to make sure that all depending components stay in sync.
   @override

@@ -347,7 +347,7 @@ void main() {
           RepositoryProvider<BannerCubit>(
             create: (c) => BannerCubit(
               MockObserveShowTourBannerUseCase(),
-              MockObserveVersionStateUsecase(),
+              MockObserveVersionStateUseCase(),
               MockObserveDashboardNotificationsUseCase(),
             ),
           ),

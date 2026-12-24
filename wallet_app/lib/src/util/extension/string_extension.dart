@@ -11,9 +11,6 @@ extension StringExtension on String {
   /// Removes last character from string (if present)
   String get removeLastChar => length <= 1 ? '' : substring(0, length - 1);
 
-  /// Adds space to end of string (if not empty)
-  String get addSpaceSuffix => isNotEmpty ? '$this ' : '';
-
   LocalizedText get untranslated => {const Locale('en'): this};
 
   AttributedString toAttributedString(BuildContext context) => AttributedString(

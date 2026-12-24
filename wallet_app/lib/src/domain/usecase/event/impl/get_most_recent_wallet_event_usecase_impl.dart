@@ -4,10 +4,10 @@ import '../../../../data/repository/event/wallet_event_repository.dart';
 import '../../../model/event/wallet_event.dart';
 import '../get_most_recent_wallet_event_usecase.dart';
 
-class GetMostRecentWalletEventUsecaseImpl extends GetMostRecentWalletEventUseCase {
+class GetMostRecentWalletEventUseCaseImpl extends GetMostRecentWalletEventUseCase {
   final WalletEventRepository _walletEventRepository;
 
-  GetMostRecentWalletEventUsecaseImpl(this._walletEventRepository);
+  GetMostRecentWalletEventUseCaseImpl(this._walletEventRepository);
 
   @override
   Future<WalletEvent?> invoke() async {

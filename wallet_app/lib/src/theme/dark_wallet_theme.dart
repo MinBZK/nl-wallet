@@ -45,7 +45,6 @@ class DarkWalletTheme {
   static final textTheme = theme.textTheme;
 }
 
-// ignore: unused_element
 class _Colors {
   // Color scheme
   static const Color primary = Color(0xFFA2B7FF);

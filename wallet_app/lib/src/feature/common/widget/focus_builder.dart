@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-// ignore: avoid_positional_boolean_parameters
 typedef FocusWidgetBuilder = Widget Function(BuildContext context, bool hasFocus);
 
 /// A widget that rebuilds its child based on whether it has keyboard focus.

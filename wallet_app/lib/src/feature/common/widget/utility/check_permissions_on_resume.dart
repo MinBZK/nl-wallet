@@ -32,8 +32,8 @@ class CheckPermissionsOnResume extends StatelessWidget {
   }
 
   Future<void> _checkPermission(BuildContext context) async {
-    final usecase = checkPermissionUseCase ?? context.read<CheckPermissionUseCase>();
-    final result = await usecase.invoke(permissions);
+    final useCase = checkPermissionUseCase ?? context.read<CheckPermissionUseCase>();
+    final result = await useCase.invoke(permissions);
 
     if (!context.mounted) return;
 

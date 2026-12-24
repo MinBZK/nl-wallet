@@ -24,8 +24,8 @@ class OnboardingHelper {
   static int? _totalSteps;
 
   // Initialize the OnboardingHelper, which will resolve the amount of onboarding steps based on the availability of biometrics
-  static Future<void> init(GetEnrolledBiometricsUseCase usecase) async {
-    final biometrics = await usecase.invoke();
+  static Future<void> init(GetEnrolledBiometricsUseCase useCase) async {
+    final biometrics = await useCase.invoke();
     switch (biometrics) {
       case Biometrics.face:
       case Biometrics.fingerprint:

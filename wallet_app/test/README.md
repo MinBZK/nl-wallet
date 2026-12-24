@@ -147,7 +147,7 @@ void main() {
 }
 ```
 
-### Usecase / repository test
+### UseCase / repository test
 
 ```dart
 void main() {

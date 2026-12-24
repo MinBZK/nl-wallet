@@ -18,7 +18,7 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
   final GetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   final SetBiometricsUseCase setBiometricsUseCase;
   final IsBiometricLoginEnabledUseCase isBiometricLoginEnabledUseCase;
-  final RequestBiometricsUseCase requestBiometricsUsecase;
+  final RequestBiometricsUseCase requestBiometricsUseCase;
 
   Biometrics? _supportedBiometrics;
 
@@ -30,7 +30,7 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
     this.getEnrolledBiometricsUseCase,
     this.setBiometricsUseCase,
     this.isBiometricLoginEnabledUseCase,
-    this.requestBiometricsUsecase,
+    this.requestBiometricsUseCase,
   ) : super(BiometricSettingsInitial()) {
     on<BiometricLoadTriggered>(_onRefresh);
     on<BiometricUnlockToggled>(_onBiometricUnlockSettingToggled);
@@ -81,7 +81,7 @@ class BiometricSettingsBloc extends Bloc<BiometricSettingsEvent, BiometricSettin
     emit(const BiometricSettingsLoaded(biometricLoginEnabled: true));
 
     // Perform biometric authentication
-    final result = await requestBiometricsUsecase.invoke();
+    final result = await requestBiometricsUseCase.invoke();
     await result.process(
       onSuccess: (authResult) {
         switch (authResult) {

@@ -12,12 +12,12 @@ import '../request_biometrics_usecase.dart';
 
 const _kDefaultErrorMessage = 'Failed to authenticate with biometrics';
 
-class RequestBiometricsUsecaseImpl extends RequestBiometricsUseCase {
+class RequestBiometricsUseCaseImpl extends RequestBiometricsUseCase {
   final LocalAuthentication _localAuthentication;
   final ActiveLocaleProvider _localeProvider;
   final TargetPlatform _targetPlatform;
 
-  RequestBiometricsUsecaseImpl(this._localAuthentication, this._localeProvider, this._targetPlatform);
+  RequestBiometricsUseCaseImpl(this._localAuthentication, this._localeProvider, this._targetPlatform);
 
   @override
   Future<Result<BiometricAuthenticationResult>> invoke() async {

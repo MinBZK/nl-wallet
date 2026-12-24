@@ -206,11 +206,11 @@ void main() {
           RepositoryProvider<AppEventCoordinator>(create: (c) => MockAppEventCoordinator()),
           RepositoryProvider<NavigationService>(create: (c) => MockNavigationService()),
           RepositoryProvider<ObserveWalletLockedUseCase>(create: (c) => MockObserveWalletLockedUseCase()),
-          RepositoryProvider<ObserveVersionStateUsecase>(create: (c) => MockObserveVersionStateUsecase()),
+          RepositoryProvider<ObserveVersionStateUseCase>(create: (c) => MockObserveVersionStateUseCase()),
           RepositoryProvider<BannerCubit>(
             create: (c) => BannerCubit(
               MockObserveShowTourBannerUseCase(),
-              MockObserveVersionStateUsecase(),
+              MockObserveVersionStateUseCase(),
               MockObserveDashboardNotificationsUseCase(),
             ),
           ),
@@ -357,16 +357,16 @@ Future<void> _pumpSuccessWithVersionState(
         create: (c) => observeWalletLockedUseCase ?? MockObserveWalletLockedUseCase(),
       ),
       RepositoryProvider<NavigationService>(create: (c) => MockNavigationService()),
-      RepositoryProvider<ObserveVersionStateUsecase>(
+      RepositoryProvider<ObserveVersionStateUseCase>(
         create: (c) {
-          final mockObserveVersionStateUsecase = MockObserveVersionStateUsecase();
-          when(mockObserveVersionStateUsecase.invoke()).thenAnswer((_) => Stream.value(state));
-          return mockObserveVersionStateUsecase;
+          final mockObserveVersionStateUseCase = MockObserveVersionStateUseCase();
+          when(mockObserveVersionStateUseCase.invoke()).thenAnswer((_) => Stream.value(state));
+          return mockObserveVersionStateUseCase;
         },
       ),
       RepositoryProvider<BannerCubit>(
         create: (c) {
-          final versionStateUseCase = MockObserveVersionStateUsecase();
+          final versionStateUseCase = MockObserveVersionStateUseCase();
           when(versionStateUseCase.invoke()).thenAnswer((_) => Stream.value(state));
           final mockShowBannerUseCase = MockObserveShowTourBannerUseCase();
           when(mockShowBannerUseCase.invoke()).thenAnswer((_) => Stream.value(false));

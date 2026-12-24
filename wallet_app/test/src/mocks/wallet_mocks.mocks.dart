@@ -2228,13 +2228,6 @@ class MockWalletCardRepository extends _i1.Mock implements _i40.WalletCardReposi
   ) as _i11.Stream<List<_i8.WalletCard>>);
 
   @override
-  _i11.Future<bool> exists(String? attestationId) => (super.noSuchMethod(
-    Invocation.method(#exists, [attestationId]),
-    returnValue: _i11.Future<bool>.value(false),
-    returnValueForMissingStub: _i11.Future<bool>.value(false),
-  ) as _i11.Future<bool>);
-
-  @override
   _i11.Future<List<_i8.WalletCard>> readAll({
     bool? filterDuplicatePids = true,
   }) => (super.noSuchMethod(
@@ -7446,10 +7439,10 @@ class MockObserveTransferSessionStateUseCase extends _i1.Mock implements _i149.O
   ) as _i11.Future<_i78.Result<T>>);
 }
 
-/// A class which mocks [ObserveVersionStateUsecase].
+/// A class which mocks [ObserveVersionStateUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockObserveVersionStateUsecase extends _i1.Mock implements _i150.ObserveVersionStateUsecase {
+class MockObserveVersionStateUseCase extends _i1.Mock implements _i150.ObserveVersionStateUseCase {
   @override
   _i11.Stream<_i39.VersionState> invoke() => (super.noSuchMethod(
     Invocation.method(#invoke, []),
@@ -7954,11 +7947,11 @@ class MockSetDemoTransferEnabledUseCase extends _i1.Mock implements _i165.SetDem
   ) as _i11.Future<_i78.Result<T>>);
 }
 
-/// A class which mocks [SetDirectOsNotificationCallbackUsecase].
+/// A class which mocks [SetDirectOsNotificationCallbackUseCase].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSetDirectOsNotificationCallbackUsecase extends _i1.Mock
-    implements _i166.SetDirectOsNotificationCallbackUsecase {
+class MockSetDirectOsNotificationCallbackUseCase extends _i1.Mock
+    implements _i166.SetDirectOsNotificationCallbackUseCase {
   @override
   void invoke(dynamic Function(_i145.OsNotification)? callback) => super.noSuchMethod(
     Invocation.method(#invoke, [callback]),

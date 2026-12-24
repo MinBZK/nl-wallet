@@ -17,17 +17,17 @@ void main() {
   setUp(() => OnboardingHelper.initWithValue(0));
 
   testWidgets('should set totalSetupSteps to 12 on init when biometrics are available', (tester) async {
-    final usecaseFace = await buildBiometricsUseCase(Biometrics.face);
-    await OnboardingHelper.init(usecaseFace);
+    final useCaseFace = await buildBiometricsUseCase(Biometrics.face);
+    await OnboardingHelper.init(useCaseFace);
 
     expect(OnboardingHelper.totalSteps, 12);
 
-    final usecaseFingerprint = await buildBiometricsUseCase(Biometrics.fingerprint);
-    await OnboardingHelper.init(usecaseFingerprint);
+    final useCaseFingerprint = await buildBiometricsUseCase(Biometrics.fingerprint);
+    await OnboardingHelper.init(useCaseFingerprint);
     expect(OnboardingHelper.totalSteps, 12);
 
-    final usecaseSome = await buildBiometricsUseCase(Biometrics.some);
-    await OnboardingHelper.init(usecaseSome);
+    final useCaseSome = await buildBiometricsUseCase(Biometrics.some);
+    await OnboardingHelper.init(useCaseSome);
     expect(OnboardingHelper.totalSteps, 12);
   });
 

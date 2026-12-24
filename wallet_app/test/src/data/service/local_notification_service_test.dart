@@ -14,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late MockObserveOsNotificationsUseCase mockObserveOsNotificationsUseCase;
-  late MockSetDirectOsNotificationCallbackUsecase mockSetDirectOsNotificationCallbackUsecase;
+  late MockSetDirectOsNotificationCallbackUseCase mockSetDirectOsNotificationCallbackUseCase;
   late MockActiveLocaleProvider mockActiveLocaleProvider;
   late MockNavigationService mockNavigationService;
   late MockFlutterLocalNotificationsPlugin mockPlugin;
@@ -23,7 +23,7 @@ void main() {
 
   setUp(() {
     mockObserveOsNotificationsUseCase = MockObserveOsNotificationsUseCase();
-    mockSetDirectOsNotificationCallbackUsecase = MockSetDirectOsNotificationCallbackUsecase();
+    mockSetDirectOsNotificationCallbackUseCase = MockSetDirectOsNotificationCallbackUseCase();
     mockActiveLocaleProvider = MockActiveLocaleProvider();
     mockNavigationService = MockNavigationService();
     mockPlugin = MockFlutterLocalNotificationsPlugin();
@@ -69,7 +69,7 @@ void main() {
   test('should initialize and listen to notifications', () async {
     LocalNotificationService(
       mockObserveOsNotificationsUseCase,
-      mockSetDirectOsNotificationCallbackUsecase,
+      mockSetDirectOsNotificationCallbackUseCase,
       mockActiveLocaleProvider,
       mockNavigationService,
       factory: () => mockPlugin,
@@ -89,13 +89,13 @@ void main() {
 
     // Verify use cases invoked
     verify(mockObserveOsNotificationsUseCase.invoke()).called(1);
-    verify(mockSetDirectOsNotificationCallbackUsecase.invoke(any)).called(1);
+    verify(mockSetDirectOsNotificationCallbackUseCase.invoke(any)).called(1);
   });
 
   test('should schedule notifications when the stream emits', () async {
     LocalNotificationService(
       mockObserveOsNotificationsUseCase,
-      mockSetDirectOsNotificationCallbackUsecase,
+      mockSetDirectOsNotificationCallbackUseCase,
       mockActiveLocaleProvider,
       mockNavigationService,
       factory: () => mockPlugin,
@@ -133,13 +133,13 @@ void main() {
 
   test('should show direct notification when callback is triggered', () async {
     void Function(OsNotification)? capturedCallback;
-    when(mockSetDirectOsNotificationCallbackUsecase.invoke(any)).thenAnswer((invocation) {
+    when(mockSetDirectOsNotificationCallbackUseCase.invoke(any)).thenAnswer((invocation) {
       capturedCallback = invocation.positionalArguments.first as void Function(OsNotification);
     });
 
     LocalNotificationService(
       mockObserveOsNotificationsUseCase,
-      mockSetDirectOsNotificationCallbackUsecase,
+      mockSetDirectOsNotificationCallbackUseCase,
       mockActiveLocaleProvider,
       mockNavigationService,
       factory: () => mockPlugin,
@@ -176,13 +176,13 @@ void main() {
       when(mockActiveLocaleProvider.activeLocale).thenReturn(const Locale('en'));
 
       void Function(OsNotification)? capturedCallback;
-      when(mockSetDirectOsNotificationCallbackUsecase.invoke(any)).thenAnswer((invocation) {
+      when(mockSetDirectOsNotificationCallbackUseCase.invoke(any)).thenAnswer((invocation) {
         capturedCallback = invocation.positionalArguments.first as void Function(OsNotification);
       });
 
       LocalNotificationService(
         mockObserveOsNotificationsUseCase,
-        mockSetDirectOsNotificationCallbackUsecase,
+        mockSetDirectOsNotificationCallbackUseCase,
         mockActiveLocaleProvider,
         mockNavigationService,
         factory: () => mockPlugin,

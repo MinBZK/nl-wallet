@@ -9,8 +9,8 @@ void main() {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => false);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
-    final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
-    final result = await usecase.invoke();
+    final useCase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+    final result = await useCase.invoke();
 
     expect(result, isFalse);
   });
@@ -19,8 +19,8 @@ void main() {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(true));
-    final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
-    final result = await usecase.invoke();
+    final useCase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+    final result = await useCase.invoke();
 
     expect(result, isFalse);
   });
@@ -29,8 +29,8 @@ void main() {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => true);
     when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
-    final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
-    final result = await usecase.invoke();
+    final useCase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+    final result = await useCase.invoke();
 
     expect(result, isTrue);
   });
@@ -41,8 +41,8 @@ void main() {
       final mockWalletRepository = MockWalletRepository();
       when(mockWalletRepository.isRegistered()).thenAnswer((_) async => false);
       when(mockWalletRepository.isLockedStream).thenAnswer((_) => Stream.value(false));
-      final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
-      final result = await usecase.invoke();
+      final useCase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+      final result = await useCase.invoke();
 
       expect(result, isFalse);
     },
@@ -51,8 +51,8 @@ void main() {
   test('should throw a StateError when the check fails', () async {
     final mockWalletRepository = MockWalletRepository();
     when(mockWalletRepository.isRegistered()).thenAnswer((_) async => throw Exception());
-    final usecase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
+    final useCase = IsWalletRegisteredAndUnlockedUseCaseImpl(mockWalletRepository);
 
-    await expectLater(usecase.invoke, throwsA(isA<StateError>()));
+    await expectLater(useCase.invoke, throwsA(isA<StateError>()));
   });
 }

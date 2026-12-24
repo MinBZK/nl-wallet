@@ -50,11 +50,9 @@ class WalletAssets {
   static const svg_error_card_blocked = 'assets/non-free/svg/NL_WALLET_card_blocked.svg';
   static const svg_error_config_update = 'assets/non-free/svg/NL_WALLET_error_config_update.svg';
   static const svg_error_general = 'assets/non-free/svg/NL_WALLET_error_general.svg';
-  static const svg_error_no_card = 'assets/non-free/svg/NL_WALLET_no_card.svg';
   static const svg_error_no_internet = 'assets/non-free/svg/NL_WALLET_error_no_internet.svg';
   static const svg_error_rooted = 'assets/non-free/svg/NL_WALLET_error_rooted.svg';
   static const svg_error_server_outage = 'assets/non-free/svg/NL_WALLET_error_server_outage.svg';
-  static const svg_error_server_overload = 'assets/non-free/svg/NL_WALLET_error_server_overload.svg';
   static const svg_error_session_expired = 'assets/non-free/svg/NL_WALLET_error_session_expired.svg';
   static const svg_error_qr_invalid = 'assets/non-free/svg/NL_WALLET_qr_invalid.svg';
   static const svg_maintenance = 'assets/non-free/svg/NL_WALLET_maintenance.svg';
@@ -70,21 +68,16 @@ class WalletAssets {
   static const svg_placeholder = 'assets/non-free/svg/NL_WALLET_placeholder.svg';
   static const svg_privacy = 'assets/non-free/svg/NL_WALLET_privacy.svg';
   static const svg_security_code = 'assets/non-free/svg/NL_WALLET_security_code.svg';
-  static const svg_sharing_failed = 'assets/non-free/svg/NL_WALLET_sharing_failed.svg';
   static const svg_sharing_success = 'assets/non-free/svg/NL_WALLET_sharing_success.svg';
   static const svg_signed = 'assets/non-free/svg/NL_WALLET_signed.svg';
   static const svg_stopped = 'assets/non-free/svg/NL_WALLET_stopped.svg';
-  static const svg_terms = 'assets/non-free/svg/NL_WALLET_terms.svg'; // Not used at the moment due to PVW-4092
   static const svg_tour_icon = 'assets/non-free/svg/NL_WALLET_tour_icon.svg';
   static const svg_update_app = 'assets/non-free/svg/NL_WALLET_update_android.svg';
   static const svg_update_app_ios = 'assets/non-free/svg/NL_WALLET_update_ios.svg';
   static const svg_url_check = 'assets/non-free/svg/NL_WALLET_url_check.svg';
   static const svg_error_bluetooth = 'assets/non-free/svg/NL_WALLET_error_bluetooth.svg';
 
-  static const svg_icon_face_id = 'assets/non-free/svg/icon_face_id.svg';
-
   // IMAGES
-  static const image_tour_video_thumb_template = 'assets/non-free/images/tour_video_thumb_{index}_{languageCode}.png';
   static const image_bg_diploma = 'assets/non-free/images/bg_diploma.png';
   static const image_bg_nl_driving_license = 'assets/non-free/images/bg_nl_driving_license.png';
   static const image_bg_health_insurance = 'assets/non-free/images/bg_health_insurance.png';
@@ -92,9 +85,7 @@ class WalletAssets {
   // ILLUSTRATIONS
   static const illustration_sign_1 = 'assets/non-free/illustrations/sign_1.png';
   static const illustration_sign_2 = 'assets/non-free/illustrations/sign_2.png';
-  static const illustration_placeholder_contract = 'assets/non-free/illustrations/placeholder_contract.png';
   static const illustration_digid_failure = 'assets/non-free/illustrations/digid_failure.png';
-  static const illustration_placeholder_generic = 'assets/non-free/illustrations/placeholder_generic.png';
 
   // LOGOS
   static const logo_wallet = 'assets/non-free/logos/wallet.png';
@@ -102,8 +93,6 @@ class WalletAssets {
   static const logo_card_rijksoverheid = 'assets/non-free/logos/card_rijksoverheid.png';
   static const logo_ecommerce = 'assets/non-free/logos/ecommerce.png';
   static const logo_rijksoverheid = 'assets/non-free/logos/rijksoverheid.png';
-  static const logo_nl_driving_license = 'assets/non-free/logos/nl_driving_license.png';
-  static const logo_nl_health_insurance = 'assets/non-free/logos/nl_health_insurance.png';
   static const logo_digid = 'assets/non-free/logos/digid.png';
   static const logo_digid_large = 'assets/non-free/logos/digid_large.png';
   static const logo_rijksoverheid_label = 'assets/non-free/logos/rijksoverheid_label.png';

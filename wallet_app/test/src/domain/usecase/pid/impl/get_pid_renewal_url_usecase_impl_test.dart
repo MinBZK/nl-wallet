@@ -9,17 +9,17 @@ import '../../../../mocks/wallet_mocks.dart';
 const _kMockUrl = 'https://renewal.org';
 
 void main() {
-  late GetPidRenewalUrlUseCase usecase;
+  late GetPidRenewalUrlUseCase useCase;
   final PidRepository mockRepo = Mocks.create();
 
   setUp(() {
-    usecase = GetPidRenewalUrlUseCaseImpl(mockRepo);
+    useCase = GetPidRenewalUrlUseCaseImpl(mockRepo);
   });
 
   test('should fetch the pid renewal url through the Repository', () async {
     when(mockRepo.getPidRenewalUrl()).thenAnswer((_) async => _kMockUrl);
 
-    final url = await usecase.invoke();
+    final url = await useCase.invoke();
 
     verify(mockRepo.getPidRenewalUrl());
     expect(url.value, _kMockUrl);

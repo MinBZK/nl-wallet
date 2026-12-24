@@ -77,18 +77,6 @@ void main() {
       verify(dataSource.observeCards());
     });
 
-    test('should return true from exists if the card exists in dataSource', () async {
-      when(dataSource.read('id')).thenAnswer((_) async => WalletMockData.card);
-      expect(await repository.exists('id'), true);
-      verify(dataSource.read('id'));
-    });
-
-    test('should return false from exists if the card does not exist in dataSource', () async {
-      when(dataSource.read('id')).thenAnswer((_) async => null);
-      expect(await repository.exists('id'), false);
-      verify(dataSource.read('id'));
-    });
-
     test('should call dataSource and return cards on readAll', () async {
       final cards = [WalletMockData.card];
       when(dataSource.readAll()).thenAnswer((_) async => cards);

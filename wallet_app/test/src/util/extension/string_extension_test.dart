@@ -25,14 +25,4 @@ void main() {
       expect(''.removeLastChar, '');
     });
   });
-
-  group('addSpaceSuffix', () {
-    test('should add a space suffix to a non-empty string', () async {
-      expect('Hello world'.addSpaceSuffix, 'Hello world ');
-    });
-
-    test('should return an empty string for an empty string', () async {
-      expect(''.addSpaceSuffix, '');
-    });
-  });
 }

@@ -11,13 +11,13 @@ void main() {
   late BehaviorSubject<VersionState> mockVersionStateStream;
   late VersionStateRepository mockVersionStateRepository;
 
-  late ObserveVersionStateUsecase usecase;
+  late ObserveVersionStateUseCase useCase;
 
   setUp(() {
     mockVersionStateStream = BehaviorSubject<VersionState>();
     mockVersionStateRepository = MockVersionStateRepository();
 
-    usecase = ObserveVersionStateUsecaseImpl(
+    useCase = ObserveVersionStateUseCaseImpl(
       mockVersionStateRepository,
     );
   });
@@ -26,7 +26,7 @@ void main() {
     mockVersionStateStream.add(VersionStateNotify());
     when(mockVersionStateRepository.observeVersionState()).thenAnswer((_) => mockVersionStateStream);
 
-    final result = await usecase.invoke().first;
+    final result = await useCase.invoke().first;
 
     expect(result, VersionStateNotify());
 

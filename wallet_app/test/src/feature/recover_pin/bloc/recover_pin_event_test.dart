@@ -61,24 +61,6 @@ void main() {
     );
   });
 
-  test('should have equality for RecoverPinNewPinConfirmed', () {
-    expect(
-      const RecoverPinNewPinConfirmed(pin: '123456', authUrl: 'url'),
-      equals(const RecoverPinNewPinConfirmed(pin: '123456', authUrl: 'url')),
-      reason: 'Same pin and authUrl should be equal',
-    );
-    expect(
-      const RecoverPinNewPinConfirmed(pin: '123456', authUrl: 'url'),
-      isNot(equals(const RecoverPinNewPinConfirmed(pin: '654321', authUrl: 'url'))),
-      reason: 'Different pin should not be equal',
-    );
-    expect(
-      const RecoverPinNewPinConfirmed(pin: '123456', authUrl: 'url1'),
-      isNot(equals(const RecoverPinNewPinConfirmed(pin: '123456', authUrl: 'url2'))),
-      reason: 'Different authUrl should not be equal',
-    );
-  });
-
   test('should have equality for RecoverPinLaunchDigidUrlFailed', () {
     final err1 = const GenericError('fail1', sourceError: 'fail1');
     final err2 = const GenericError('fail2', sourceError: 'fail2');

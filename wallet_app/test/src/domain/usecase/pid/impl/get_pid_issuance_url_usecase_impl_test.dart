@@ -7,15 +7,15 @@ import 'package:wallet/src/domain/usecase/pid/impl/get_pid_issuance_url_usecase_
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late GetPidIssuanceUrlUseCase usecase;
+  late GetPidIssuanceUrlUseCase useCase;
   final PidRepository mockRepo = Mocks.create();
 
   setUp(() {
-    usecase = GetPidIssuanceUrlUseCaseImpl(mockRepo);
+    useCase = GetPidIssuanceUrlUseCaseImpl(mockRepo);
   });
 
   test('should fetch the pid issuance url through the Repository', () async {
-    final url = await usecase.invoke();
+    final url = await useCase.invoke();
     verify(mockRepo.getPidIssuanceUrl());
     expect(url.value, kMockPidIssuanceUrl);
   });

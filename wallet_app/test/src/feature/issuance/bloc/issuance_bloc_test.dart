@@ -376,7 +376,7 @@ void main() {
     build: () => createBloc(isRefreshFlow: false),
     act: (bloc) async {
       bloc.add(const IssuanceSessionStarted('https://example.org'));
-      bloc.add(const IssuanceShareRequestedAttributesDeclined());
+      bloc.add(const IssuanceStopRequested());
     },
     expect: () => [
       isA<IssuanceCheckOrganization>(),

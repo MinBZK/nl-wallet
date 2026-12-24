@@ -365,7 +365,7 @@ class WalletUseCaseProvider extends StatelessWidget {
 
   List<RepositoryProvider> _buildEventUseCases(BuildContext context) => [
     RepositoryProvider<GetMostRecentWalletEventUseCase>(
-      create: (context) => GetMostRecentWalletEventUsecaseImpl(context.read()),
+      create: (context) => GetMostRecentWalletEventUseCaseImpl(context.read()),
     ),
     RepositoryProvider<ObserveRecentWalletEventsUseCase>(
       create: (context) => ObserveRecentWalletEventsUseCaseImpl(context.read()),
@@ -404,7 +404,7 @@ class WalletUseCaseProvider extends StatelessWidget {
       ),
     ),
     RepositoryProvider<RequestBiometricsUseCase>(
-      create: (context) => RequestBiometricsUsecaseImpl(
+      create: (context) => RequestBiometricsUseCaseImpl(
         LocalAuthentication(),
         context.read(),
         context.theme.platform,
@@ -434,8 +434,8 @@ class WalletUseCaseProvider extends StatelessWidget {
     RepositoryProvider<SetPushNotificationsSettingUseCase>(
       create: (context) => SetPushNotificationsSettingUseCaseImpl(context.read()),
     ),
-    RepositoryProvider<SetDirectOsNotificationCallbackUsecase>(
-      create: (context) => SetDirectOsNotificationCallbackUsecaseImpl(context.read(), context.read()),
+    RepositoryProvider<SetDirectOsNotificationCallbackUseCase>(
+      create: (context) => SetDirectOsNotificationCallbackUseCaseImpl(context.read(), context.read()),
     ),
   ];
 
@@ -524,8 +524,8 @@ class WalletUseCaseProvider extends StatelessWidget {
     RepositoryProvider<RequestPermissionUseCase>(
       create: (context) => RequestPermissionUseCaseImpl(),
     ),
-    RepositoryProvider<ObserveVersionStateUsecase>(
-      create: (context) => ObserveVersionStateUsecaseImpl(context.read()),
+    RepositoryProvider<ObserveVersionStateUseCase>(
+      create: (context) => ObserveVersionStateUseCaseImpl(context.read()),
     ),
     RepositoryProvider<GetVersionStringUseCase>(
       create: (context) => GetVersionStringUseCaseImpl(context.read()),

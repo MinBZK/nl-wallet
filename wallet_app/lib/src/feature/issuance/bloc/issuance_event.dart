@@ -28,7 +28,7 @@ class IssuanceSessionStarted extends IssuanceEvent {
   });
 
   @override
-  List<Object?> get props => [issuanceUri, isQrCode];
+  List<Object?> get props => [issuanceUri, isQrCode, type];
 }
 
 class IssuanceSessionContinued extends IssuanceEvent {
@@ -42,10 +42,6 @@ class IssuanceSessionContinued extends IssuanceEvent {
 
 class IssuanceBackPressed extends IssuanceEvent {
   const IssuanceBackPressed();
-}
-
-class IssuanceShareRequestedAttributesDeclined extends IssuanceEvent {
-  const IssuanceShareRequestedAttributesDeclined();
 }
 
 /// The PIN was validated and the attributes were disclosed, [cards] holds the cards that were issued for review. An

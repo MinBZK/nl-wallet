@@ -7,18 +7,18 @@ import 'package:wallet/src/domain/usecase/pid/impl/commit_issued_pid_usecase_imp
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late CommitIssuedPidUseCase usecase;
+  late CommitIssuedPidUseCase useCase;
   late MockPidRepository mockRepo;
 
   setUp(() {
     mockRepo = Mocks.create<PidRepository>() as MockPidRepository;
-    usecase = CommitIssuedPidUseCaseImpl(mockRepo);
+    useCase = CommitIssuedPidUseCaseImpl(mockRepo);
   });
 
   test('should return the transfer state after committing the pid', () async {
     when(mockRepo.commitIssuedPid('123123')).thenAnswer((_) async => TransferState.available);
 
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isFalse);
     expect(result.value, TransferState.available);
@@ -28,7 +28,7 @@ void main() {
   test('should return errors from the repository as error result', () async {
     when(mockRepo.commitIssuedPid('123123')).thenAnswer((_) async => throw Exception('error'));
 
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isTrue);
   });

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet/src/domain/model/result/application_error.dart';
+import 'package:wallet/src/feature/issuance/argument/issuance_type.dart';
 import 'package:wallet/src/feature/issuance/bloc/issuance_bloc.dart';
 
 import '../../../mocks/wallet_mock_data.dart';
@@ -9,9 +10,11 @@ void main() {
     final actual = const IssuanceSessionStarted('test');
     final equal = const IssuanceSessionStarted('test');
     final diff = const IssuanceSessionStarted('other');
+    final diffType = const IssuanceSessionStarted('test', type: IssuanceType.credentialOffer);
 
     expect(actual, equals(equal));
     expect(actual, isNot(diff));
+    expect(actual, isNot(diffType));
   });
 
   test('ltc5 should have equality for IssuancePinToRetrieveCardsConfirmed', () {

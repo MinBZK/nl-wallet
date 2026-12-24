@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/single_child_widget.dart';
 
 import '../../../../../util/extension/build_context_extension.dart';
 import 'horizontal_confirm_buttons.dart';
@@ -83,26 +82,9 @@ class ConfirmButtons extends StatelessWidget {
 
 /// Children of [ConfirmButtons] should implement this interface, so that [ConfirmButtons] can figure
 /// out whether it should use the horizontal or vertical layout.
-///
-/// When you don't care about the horizontal layout you can wrap a child in [NeverFitsWidthWidget]
-/// to simply render a widget in the vertical layout.
 abstract class FitsWidthWidget implements Widget {
   /// Let the caller know if this widget comfortably fits in [availableWidth].
   /// When returning false the caller might decide to render this widget in a wider
   /// container.
   bool fitsWidth(BuildContext context, double availableWidth);
-}
-
-/// A basic implementation of [FitsWidthWidget] that reports it never fits the provided width.
-class NeverFitsWidthWidget extends SingleChildStatelessWidget implements FitsWidthWidget {
-  const NeverFitsWidthWidget({
-    required super.child,
-    super.key,
-  });
-
-  @override
-  bool fitsWidth(BuildContext context, double availableWidth) => false;
-
-  @override
-  Widget buildWithChild(BuildContext context, Widget? child) => child!;
 }

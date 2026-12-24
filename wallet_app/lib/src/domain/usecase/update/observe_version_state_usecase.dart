@@ -3,6 +3,6 @@ import '../wallet_usecase.dart';
 
 export '../../model/update/version_state.dart';
 
-abstract class ObserveVersionStateUsecase extends WalletUseCase {
+abstract class ObserveVersionStateUseCase extends WalletUseCase {
   Stream<VersionState> invoke();
 }

@@ -11,11 +11,11 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   final repository = MockIssuanceRepository();
-  late IssueCardsForReviewUseCase usecase;
+  late IssueCardsForReviewUseCase useCase;
 
   setUp(() {
     reset(repository);
-    usecase = IssueCardsForReviewUseCaseImpl(repository);
+    useCase = IssueCardsForReviewUseCaseImpl(repository);
   });
 
   test('should return the issued cards', () async {
@@ -23,7 +23,7 @@ void main() {
     final cards = <WalletCard>[WalletMockData.card, WalletMockData.altCard];
     when(repository.issueCardsForReview(any)).thenAnswer((_) async => cards);
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     verify(repository.issueCardsForReview(pin));
     expect(result.hasError, isFalse);
@@ -34,7 +34,7 @@ void main() {
     final exception = Exception('Test exception');
     when(repository.issueCardsForReview(any)).thenThrow(exception);
 
-    final result = await usecase.invoke('123456');
+    final result = await useCase.invoke('123456');
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());
@@ -44,7 +44,7 @@ void main() {
   test('should map an instruction error to a CheckPinError', () async {
     when(repository.issueCardsForReview(any)).thenThrow(const WalletInstructionError.blocked());
 
-    final result = await usecase.invoke('123456');
+    final result = await useCase.invoke('123456');
 
     expect(result.error, isA<CheckPinError>());
   });

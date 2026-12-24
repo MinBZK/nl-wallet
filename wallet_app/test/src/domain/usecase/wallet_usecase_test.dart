@@ -12,8 +12,8 @@ import '../../mocks/wallet_mocks.mocks.dart';
 void main() {
   test('should map non Core-/ApplicationErrors into a GenericError', () async {
     final sourceException = Exception('Non Core-/ApplicationError');
-    final usecase = TestUseCase();
-    final result = await usecase.tryCatch(
+    final useCase = TestUseCase();
+    final result = await useCase.tryCatch(
       () {
         return throw sourceException;
       },
