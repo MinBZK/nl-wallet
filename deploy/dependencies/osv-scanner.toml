@@ -42,3 +42,18 @@ reason = "`activesupport` is only used by fastlane, cocoapods and slather during
 id = "RUSTSEC-2026-0543"
 effectiveUntil = 2027-01-01
 reason = "`chrono` is unmaintained, but has no known vulnerability. We use it directly in many crates, and `sea-orm`, `sqlx`, `rasn` and `serde_with` depend on it. The move to `jiff` is planned in PVW-6537."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0706"
+effectiveUntil = 2027-02-01
+reason = "`git2` is only used at build time by `built`, which does not call the affected `DiffBinaryFile::data()`. The latest `built` (0.9.0) still requires `git2` 0.21."
+
+[[IgnoredVulns]]
+id = "GHSA-c3cf-rq9c-2hg9"
+effectiveUntil = 2027-02-01
+reason = "`docutils` only processes our own documentation in wallet_docs when Sphinx builds it, and never gets untrusted input. The fix in 0.23.1 requires upgrading to Sphinx 9 and `myst-parser` 5."
+
+[[IgnoredVulns]]
+id = "GHSA-v94f-35v7-v735"
+effectiveUntil = 2027-02-01
+reason = "`docutils` only processes our own documentation in wallet_docs when Sphinx builds it, and never gets untrusted input. The fix in 0.23.1 requires upgrading to Sphinx 9 and `myst-parser` 5."
