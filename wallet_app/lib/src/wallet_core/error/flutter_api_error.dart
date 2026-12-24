@@ -47,8 +47,8 @@ enum FlutterApiErrorType {
   authorizationDenied,
   @JsonValue('Revoked')
   revoked,
-  @JsonValue('PreAuthorizedCodeExpired')
-  preAuthorizedCodeExpired,
+  @JsonValue('PreAuthorizedCodeInvalid')
+  preAuthorizedCodeInvalid,
   @JsonValue('InvalidTransactionCode')
   invalidTransactionCode,
 }

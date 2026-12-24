@@ -107,8 +107,14 @@ enum FlutterApiErrorType {
     /// Authorization was denied by the user.
     AuthorizationDenied,
 
-    /// A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
-    PreAuthorizedCodeExpired,
+    /// This can be one of two cases:
+    ///
+    /// - A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
+    /// - The Issuer strictly adheres to OpenID4VCI 1.0 and the submitted `tx_code` is incorrect.
+    ///
+    /// In either case issuance should be cancelled, although the user may be able to start issuance again from the
+    /// Credential Offer.
+    PreAuthorizedCodeInvalid,
 
     /// The Transaction Code the user provided for a Pre-Authorized issuance flow is not correct. The user may be able
     /// to retry entering the code.
@@ -305,8 +311,8 @@ impl FlutterApiErrorFields for IssuanceError {
                 FlutterApiErrorType::RedirectUri
             }
 
-            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeExpired) => {
-                FlutterApiErrorType::PreAuthorizedCodeExpired
+            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeInvalid) => {
+                FlutterApiErrorType::PreAuthorizedCodeInvalid
             }
 
             IssuanceError::IssuanceSession(WalletIssuanceError::InvalidTransactionCode) => {

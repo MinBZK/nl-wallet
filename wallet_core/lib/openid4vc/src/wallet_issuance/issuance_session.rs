@@ -115,7 +115,6 @@ use crate::metadata::issuer_metadata::CredentialMetadata;
 use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::nonce::response::NonceResponse;
-use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
 use crate::wallet_issuance::encryption::CredentialMessageEncryptionParameters;
@@ -685,28 +684,29 @@ impl OfferedCredential {
     }
 }
 
-/// Detects if an issuance error that occurred during a token request is a PreAuthorizedCodeExpired error.
+/// Detects if an issuance error that occurred during a token request in the Pre-Authorized flow is either a
+/// `PreAuthorizedCodeInvalid` or `InvalidTransactionCode` error.
 ///
-/// In the pre-authorized-code flow, an `invalid_grant` response at the token endpoint can only mean the code is no
-/// longer valid: the session is missing (cleaned up), expired (e.g. because the maximum `tx_code` attempt count was
-/// reached) or already used. No PKCE / client_id / scope / redirect_uri check that also yields `invalid_grant` applies
-/// to this grant type, so the translation is unambiguous and lets the wallet render a dedicated "QR code no longer
-/// valid" screen (without the issuer having to return a non-standard, non-spec-compliant error code).
+/// Within the context of OpenID4VCI 1.1, in the pre-authorized-code flow, an `invalid_grant` response at the token
+/// endpoint can only mean the code is no longer valid: the session is missing (cleaned up), expired (e.g. because the
+/// maximum `tx_code` attempt count was reached) or already used. No PKCE / client_id / scope / redirect_uri check that
+/// also yields `invalid_grant` applies to this grant type, so the meaning of this error response is guaranteed to be
+/// that the Pre-Authorized Credential Offer is no longer valid.
 ///
-/// The authorization-code flow is deliberately left untranslated: there `invalid_grant` is *also* returned for
-/// PKCE verification, client_id mismatch, scope and redirect_uri failures, so it is not a reliable "code no longer
-/// valid" signal. And the genuine "no longer valid" case — the session expiring or being consumed between the
+/// If an issuer strictly adheres to OpenID4VCI 1.0 however, the `invalid_grant` error code could also indicate that the
+/// `tx_code` submitted in the Token Request is incorrect. For that reason, the UI should not unambiguously inform
+/// the user that the Pre-Authorized Credential Offer is no longer valid when receiving the `PreAuthorizedCodeInvalid`
+/// error.
+///
+/// Note that this function should not be called within the Authorization Code flow: there `invalid_grant` is *also*
+/// returned for PKCE verification, client_id mismatch, scope and redirect_uri failures, so it is not a reliable "code
+/// no longer valid" signal. And the genuine "no longer valid" case — the session expiring or being consumed between the
 /// authorization callback and the subsequent token request — is practically unreachable in the current implementation.
 /// So the generic error handling is used.
-fn map_pre_authorized_token_error(error: WalletIssuanceError, token_request: &VciTokenRequest) -> WalletIssuanceError {
-    let is_pre_authorized = matches!(
-        token_request.oauth_request.grant_type,
-        TokenRequestGrantType::PreAuthorizedCode { .. }
-    );
-
+fn map_pre_authorized_token_error(error: WalletIssuanceError) -> WalletIssuanceError {
     match &error {
-        WalletIssuanceError::VciTokenRequest(response) if is_pre_authorized => match response.error {
-            RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) => WalletIssuanceError::PreAuthorizedCodeExpired,
+        WalletIssuanceError::VciTokenRequest(response) => match response.error {
+            RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) => WalletIssuanceError::PreAuthorizedCodeInvalid,
             RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode) => WalletIssuanceError::InvalidTransactionCode,
             RemoteErrorCode::Known(_) | RemoteErrorCode::Unknown(_) => error,
         },
@@ -796,6 +796,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
             DpopState::generate(),
         )
         .await
+        .map_err(map_pre_authorized_token_error)
     }
 
     #[expect(clippy::too_many_arguments, reason = "internal constructor method")]
@@ -830,8 +831,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                     .await
             },
         )
-        .await
-        .map_err(|error| map_pre_authorized_token_error(error, &token_request))?;
+        .await?;
 
         let offered_configurations = GrantedConfigurations::new_from_token_response(
             credential_configurations,
@@ -1627,7 +1627,6 @@ mod tests {
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::metadata::well_known::WellKnownMetadata;
-    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::token::TokenType;
     use p256::elliptic_curve::Generate;
     use reqwest::Method;
@@ -1730,38 +1729,17 @@ mod tests {
     }
 
     #[test]
-    fn map_pre_authorized_token_error_translates_only_for_pre_authorized_flow() {
-        use oauth::token::AuthorizationCode;
-        let pre_authorized = VciTokenRequest::new_pre_authorized(AuthorizationCode::from("the-code".to_string()), None);
-        let authorization_code = VciTokenRequest::new_authorization_code(
-            AuthorizationCode::from("the-code".to_string()),
-            "https://example.com/redirect".parse().unwrap(),
-            PkceS256CodeVerifier::new("code-verifier".to_string()),
-        );
-
-        // Pre-authorized flow + invalid_grant is unambiguously "code no longer valid".
+    fn map_pre_authorized_token_error_translates_pre_authorized_errors() {
+        // Pre-authorized flow + invalid_grant means that the code is invalid OR the `tx_code` code was incorrect.
         assert_matches!(
-            map_pre_authorized_token_error(invalid_grant_error(), &pre_authorized),
-            WalletIssuanceError::PreAuthorizedCodeExpired
-        );
-
-        // Authorization-code flow: invalid_grant is shared with PKCE / client_id failures, so it must
-        // not be translated.
-        assert_matches!(
-            map_pre_authorized_token_error(invalid_grant_error(), &authorization_code),
-            WalletIssuanceError::VciTokenRequest(_)
+            map_pre_authorized_token_error(invalid_grant_error()),
+            WalletIssuanceError::PreAuthorizedCodeInvalid
         );
 
         // The `invalid_tx_code` error should also be translated only in the Pre-Authorized flow.
         assert_matches!(
-            map_pre_authorized_token_error(invalid_tx_code_error(), &pre_authorized),
+            map_pre_authorized_token_error(invalid_tx_code_error()),
             WalletIssuanceError::InvalidTransactionCode
-        );
-
-        // In the Authorization Code flow `invalid_tx_code` should not be translated.
-        assert_matches!(
-            map_pre_authorized_token_error(invalid_tx_code_error(), &authorization_code),
-            WalletIssuanceError::VciTokenRequest(_)
         );
 
         // Any other error code in the pre-authorized flow is left untouched.
@@ -1771,7 +1749,7 @@ mod tests {
             error_uri: None,
         }));
         assert_matches!(
-            map_pre_authorized_token_error(other, &pre_authorized),
+            map_pre_authorized_token_error(other),
             WalletIssuanceError::VciTokenRequest(_)
         );
     }
@@ -1806,10 +1784,10 @@ mod tests {
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
 
         let mut mock_msg_client = MockVcMessageClient::new();
-        // Fail the token request (the step right after the challenge is resolved and the WIA is issued) with an
-        // unambiguous, recognizable error, so `create()` short-circuits there. This keeps the fixture minimal: only
-        // `request_token` (and `request_challenge`) need to be mocked, without also having to mock the type
-        // metadata fetching, trust anchors, etc. that follow.
+        // Fail the token request (the step right after the challenge is resolved and the WIA is issued) with a
+        // recognizable error, so `create()` short-circuits there. This keeps the fixture minimal: only `request_token`
+        // (and `request_challenge`) need to be mocked, without also having to mock the type metadata fetching, trust
+        // anchors, etc. that follow.
         mock_msg_client
             .expect_request_token()
             .once()
@@ -1844,7 +1822,11 @@ mod tests {
 
         // The failure should occur at the (mocked) token request, confirming that the challenge resolution itself
         // succeeded and did not short-circuit `create()` earlier.
-        assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeExpired);
+        assert_matches!(
+            error,
+            WalletIssuanceError::VciTokenRequest(response)
+                if matches!(response.error, RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant))
+        );
         assert_eq!(*wia_client.received_challenge.borrow(), Some(expected_challenge));
     }
 

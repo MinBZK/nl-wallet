@@ -150,9 +150,9 @@ pub enum WalletIssuanceError {
     #[category(pd)]
     VciTokenRequest(Box<RemoteErrorResponse<VciTokenErrorCode>>),
 
-    #[error("pre-authorized code is no longer valid: it has expired or was already used")]
+    #[error("pre-authorized code is no longer valid or an OpenID4VCI 1.0 issuer received an incorrect \"tx_code\"")]
     #[category(expected)]
-    PreAuthorizedCodeExpired,
+    PreAuthorizedCodeInvalid,
 
     #[error("the provided \"tx_code\" is incorrect")]
     #[category(expected)]
@@ -466,8 +466,10 @@ pub enum CredentialSelection<'a> {
 /// The possible results for starting an issuance flow. This can be one of three situations:
 ///
 /// 1. The flow uses an Authorization Code and the user needs to be redirected to an Authorization URL.
-/// 2. The flow uses a Pre-Authorized Code and the user will need to enter a Transaction Code.
-/// 3. The flow uses a Pre-Authorized Code and the credentials are ready for issuance, once accepted by the user.
+/// 2. The flow uses a Pre-Authorized Code and the user will need to enter a Transaction Code before the Access Token
+///    can be obtained from the Issuer.
+/// 3. The flow uses a Pre-Authorized Code without a Transaction Code and the Access Token has been obtained. The
+///    credentials can be requested from the Issuer once the user initiates this.
 #[derive(Debug)]
 pub enum IssuanceFlow<A, T, I> {
     AuthorizationCode { authorization_session: A },
@@ -476,8 +478,9 @@ pub enum IssuanceFlow<A, T, I> {
 
 /// The possible results for starting a Pre-Authorized issuance flow specifically. This can be one of two situations:
 ///
-/// 1. The user will need to enter a Transaction Code.
-/// 2. The credentials are ready for issuance, once accepted by the user.
+/// 1. The user will need to enter a Transaction Code before the Access Token can be obtained from the Issuer.
+/// 2. The Access Token has been obtained and the credentials can be requested from the Issuer once the user initiates
+///    this.
 #[derive(Debug)]
 pub enum PreAuthorizedIssuanceFlow<T, I> {
     TransactionCode { transaction_code_session: T },
@@ -623,6 +626,13 @@ pub trait TransactionCodeSession {
     fn transaction_code_hints(&self) -> &TransactionCodeHints;
 
     /// Submit the Transaction Code the user provided and send it to the Issuer in a Token Request.
+    ///
+    /// Note that, if the Issuer returns an error, the caller may be able to retry sending the Token Request. When the
+    /// Issuer returns an `invalid_tx_code` error code, this method returns
+    /// `WalletIssuanceError::InvalidTransactionCode` and the user should be able to retry with a different
+    /// `transaction_code`. For other errors, being able to retry the Token Request depends on the Issuer
+    /// implementation. To err on the safe side, it is probably best for the UI to only allow retries in case of the
+    /// `invalid_tx_code` error code.
     async fn submit_transaction_code(
         &self,
         transaction_code: String,

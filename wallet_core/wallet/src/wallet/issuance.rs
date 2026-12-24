@@ -202,7 +202,7 @@ pub enum WalletIssuanceSession<AS, TCS, IS> {
 #[derive(Debug, IsVariant)]
 pub enum SessionState<AS, TCS, IS> {
     AuthorizationStarted { authorization_session: AS },
-    IssuancePreAuthorized { transaction_code_session: TCS },
+    TransactionCodeRequired { transaction_code_session: TCS },
     IssuanceAuthorized { issuance_session: IS },
 }
 
@@ -516,7 +516,7 @@ where
 
                 self.session.replace(Session::Issuance(WalletIssuanceSession::new(
                     None,
-                    SessionState::IssuancePreAuthorized {
+                    SessionState::TransactionCodeRequired {
                         transaction_code_session,
                     },
                 )));
@@ -609,7 +609,7 @@ where
             return Err(IssuanceError::SessionState);
         };
 
-        let Some(SessionState::IssuancePreAuthorized {
+        let Some(SessionState::TransactionCodeRequired {
             transaction_code_session,
         }) = issuance_session.session_state()
         else {
@@ -634,6 +634,13 @@ where
             .map_err(|error| {
                 // Retain the session only if the Issuer reported that the Transaction Code was incorrect, allowing the
                 // user to retry submitting a different code.
+                //
+                // Note that this functionality depends on the Issuer actually returning the `invalid_tx_code` error
+                // code. This code is not part of the OpenID4VCI 1.0 specification and was only added in version 1.1.
+                // Therefore, if the Issuer strictly keeps to version 1.0, the UI will never offer the user the chance
+                // to retry entering a Transaction Code after entering an invalid one. However, if the Issuer adheres to
+                // OpenID4VCI 1.0 yet still allows retries, the user should simply be able to start issuance again from
+                // the Credential Offer, e.g. by re-scanning the QR code.
                 if !matches!(error, WalletIssuanceError::InvalidTransactionCode) {
                     self.session = None;
                 }
@@ -1730,7 +1737,7 @@ mod tests {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             None,
-            SessionState::IssuancePreAuthorized {
+            SessionState::TransactionCodeRequired {
                 transaction_code_session,
             },
         )));
@@ -1796,7 +1803,7 @@ mod tests {
             };
             assert_matches!(
                 issuance_session.session_state(),
-                Some(SessionState::IssuancePreAuthorized { .. })
+                Some(SessionState::TransactionCodeRequired { .. })
             );
         }
 
@@ -1823,7 +1830,7 @@ mod tests {
         transaction_code_session
             .expect_submit_transaction_code_sync()
             .once()
-            .return_once(|_| Err(WalletIssuanceError::PreAuthorizedCodeExpired));
+            .return_once(|_| Err(WalletIssuanceError::PreAuthorizedCodeInvalid));
 
         let mut wallet = setup_mock_wallet_in_pre_authorized_state(transaction_code_session).await;
 
@@ -1836,7 +1843,7 @@ mod tests {
         // longer be present on the `Wallet`.
         assert_matches!(
             error,
-            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeExpired)
+            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeInvalid)
         );
         assert!(wallet.session.is_none());
     }
@@ -2149,7 +2156,7 @@ mod tests {
         };
         assert_matches!(
             issuance_session.session_state(),
-            Some(SessionState::IssuancePreAuthorized { .. })
+            Some(SessionState::TransactionCodeRequired { .. })
         );
         assert_eq!(issuance_session.pid_purpose(), None);
     }

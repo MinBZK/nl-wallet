@@ -78,16 +78,8 @@ impl<A, T, I> IssuanceFlow<A, T, I> {
         Self::AuthorizationCode { authorization_session }
     }
 
-    fn new_pre_authorized_transaction_code(transaction_code_session: T) -> Self {
-        Self::PreAuthorizedCode {
-            flow: PreAuthorizedIssuanceFlow::new_transaction_code(transaction_code_session),
-        }
-    }
-
-    fn new_pre_authorized_issuance(issuance_session: I) -> Self {
-        Self::PreAuthorizedCode {
-            flow: PreAuthorizedIssuanceFlow::new_issuance(issuance_session),
-        }
+    fn new_pre_authorized(flow: PreAuthorizedIssuanceFlow<T, I>) -> Self {
+        Self::PreAuthorizedCode { flow }
     }
 }
 
@@ -218,45 +210,17 @@ where
 
                 IssuanceFlow::new_authorization_code(authorization_session)
             }
-            CredentialOfferFlow::PreAuthorizedCodeTransactionCode {
-                pre_authorized_code,
-                transaction_code_hints,
-                parameters:
-                    PreAuthorizedFlowParameters {
-                        authorization_server,
-                        token_endpoint,
-                        challenge_endpoint,
-                    },
-            } => {
-                let transaction_code_session = HttpTransactionCodeSession::new(
-                    HttpVcMessageClient::new(self.http_client.clone()),
-                    pre_authorized_code,
-                    transaction_code_hints,
-                    credential_configurations,
-                    credential_issuer,
-                    issuer_endpoints,
-                    issuer_registration,
-                    batch_size,
-                    encryption_parameters,
-                    token_endpoint,
-                    challenge_endpoint,
-                    authorization_server,
-                );
-
-                IssuanceFlow::new_pre_authorized_transaction_code(transaction_code_session)
-            }
             CredentialOfferFlow::PreAuthorizedCode {
                 pre_authorized_code,
-                parameters:
-                    PreAuthorizedFlowParameters {
-                        authorization_server,
-                        token_endpoint,
-                        challenge_endpoint,
-                    },
+                transaction_code_hints,
+                authorization_server,
+                token_endpoint,
+                challenge_endpoint,
             } => {
-                let issuance_session = self
-                    .create_issuance_session(
+                let flow = self
+                    .create_pre_authorized_issuance_flow(
                         pre_authorized_code,
+                        transaction_code_hints,
                         credential_configurations,
                         credential_issuer,
                         issuer_endpoints,
@@ -266,11 +230,11 @@ where
                         token_endpoint,
                         challenge_endpoint,
                         wia_client,
-                        &authorization_server,
+                        authorization_server,
                     )
                     .await?;
 
-                IssuanceFlow::new_pre_authorized_issuance(issuance_session)
+                IssuanceFlow::new_pre_authorized(flow)
             }
         };
 
@@ -376,67 +340,32 @@ where
             )
             .await?;
 
-        let issuance_flow = match flow {
-            CredentialOfferFlow::AuthorizationCode { .. } => {
-                return Err(WalletIssuanceError::CredentialOfferNoPreAuthorizedCode);
-            }
-            CredentialOfferFlow::PreAuthorizedCodeTransactionCode {
-                pre_authorized_code,
-                transaction_code_hints,
-                parameters:
-                    PreAuthorizedFlowParameters {
-                        authorization_server,
-                        token_endpoint,
-                        challenge_endpoint,
-                    },
-            } => {
-                let transaction_code_session = HttpTransactionCodeSession::new(
-                    HttpVcMessageClient::new(self.http_client.clone()),
-                    pre_authorized_code,
-                    transaction_code_hints,
-                    credential_configurations,
-                    credential_issuer,
-                    issuer_endpoints,
-                    issuer_registration,
-                    batch_size,
-                    encryption_parameters,
-                    token_endpoint,
-                    challenge_endpoint,
-                    authorization_server,
-                );
-
-                PreAuthorizedIssuanceFlow::new_transaction_code(transaction_code_session)
-            }
-            CredentialOfferFlow::PreAuthorizedCode {
-                pre_authorized_code,
-                parameters:
-                    PreAuthorizedFlowParameters {
-                        authorization_server,
-                        token_endpoint,
-                        challenge_endpoint,
-                    },
-            } => {
-                let issuance_session = self
-                    .create_issuance_session(
-                        pre_authorized_code,
-                        credential_configurations,
-                        credential_issuer,
-                        issuer_endpoints,
-                        issuer_registration,
-                        batch_size,
-                        encryption_parameters,
-                        token_endpoint,
-                        challenge_endpoint,
-                        wia_client,
-                        &authorization_server,
-                    )
-                    .await?;
-
-                PreAuthorizedIssuanceFlow::new_issuance(issuance_session)
-            }
+        let CredentialOfferFlow::PreAuthorizedCode {
+            pre_authorized_code,
+            transaction_code_hints,
+            authorization_server,
+            token_endpoint,
+            challenge_endpoint,
+        } = flow
+        else {
+            return Err(WalletIssuanceError::CredentialOfferNoPreAuthorizedCode);
         };
 
-        Ok(issuance_flow)
+        self.create_pre_authorized_issuance_flow(
+            pre_authorized_code,
+            transaction_code_hints,
+            credential_configurations,
+            credential_issuer,
+            issuer_endpoints,
+            issuer_registration,
+            batch_size,
+            encryption_parameters,
+            token_endpoint,
+            challenge_endpoint,
+            wia_client,
+            authorization_server,
+        )
+        .await
     }
 
     fn restore_authorization_session(
@@ -478,29 +407,10 @@ impl CredentialOfferGrant {
     }
 }
 
-#[derive(Debug)]
-struct PreAuthorizedFlowParameters {
-    authorization_server: IssuerIdentifier,
-    token_endpoint: Url,
-    challenge_endpoint: Option<Url>,
-}
-
-impl From<IssuerAuthorizationServerMetadata> for PreAuthorizedFlowParameters {
-    fn from(value: IssuerAuthorizationServerMetadata) -> Self {
-        Self {
-            authorization_server: value.oauth_metadata.issuer,
-            token_endpoint: value.oauth_metadata.token_endpoint,
-            challenge_endpoint: value.client_attestation_metadata_extension.challenge_endpoint,
-        }
-    }
-}
-
-/// The flow as identified from the Credential Offer, which is one of:
+/// The flow as identified from the Credential Offer, which is either:
 ///
 /// - An Authorization Code flow, which may include `issuer_state` from the Credential Offer.
-/// - A Pre-Authorized Code flow that requires a Transaction Code, which the user should input.
-/// - A Pre-Authorized Code flow without a Transaction Code.
-#[expect(clippy::enum_variant_names)]
+/// - A Pre-Authorized Code flow, which may require a Transaction Code that the user should input.
 #[derive(Debug)]
 enum CredentialOfferFlow {
     AuthorizationCode {
@@ -508,14 +418,12 @@ enum CredentialOfferFlow {
         authorization_server: IssuerIdentifier,
         auth_endpoints: AuthorizationEndpoints,
     },
-    PreAuthorizedCodeTransactionCode {
-        pre_authorized_code: AuthorizationCode,
-        transaction_code_hints: TransactionCodeHints,
-        parameters: PreAuthorizedFlowParameters,
-    },
     PreAuthorizedCode {
         pre_authorized_code: AuthorizationCode,
-        parameters: PreAuthorizedFlowParameters,
+        transaction_code_hints: Option<TransactionCodeHints>,
+        authorization_server: IssuerIdentifier,
+        token_endpoint: Url,
+        challenge_endpoint: Option<Url>,
     },
 }
 
@@ -612,18 +520,13 @@ impl CredentialOfferFlow {
             }
             CredentialOfferGrant::PreAuthorizedCode {
                 pre_authorized_code,
-                transaction_code_hints: Some(transaction_code_hints),
-            } => Self::PreAuthorizedCodeTransactionCode {
-                pre_authorized_code,
                 transaction_code_hints,
-                parameters: oauth_metadata.into(),
-            },
-            CredentialOfferGrant::PreAuthorizedCode {
-                pre_authorized_code,
-                transaction_code_hints: None,
             } => Self::PreAuthorizedCode {
                 pre_authorized_code,
-                parameters: oauth_metadata.into(),
+                transaction_code_hints,
+                authorization_server: oauth_metadata.oauth_metadata.issuer,
+                token_endpoint: oauth_metadata.oauth_metadata.token_endpoint,
+                challenge_endpoint: oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             },
         };
 
@@ -673,7 +576,7 @@ where
                     // and return a specific error. This error in turn allows the UI to show a specific error screen to
                     // the user, instead of a generic one.
                     if error.status().is_some_and(|status| status == StatusCode::NOT_FOUND) {
-                        WalletIssuanceError::PreAuthorizedCodeExpired
+                        WalletIssuanceError::PreAuthorizedCodeInvalid
                     } else {
                         WalletIssuanceError::CredentialOfferHttp(error)
                     }
@@ -1024,9 +927,10 @@ where
     }
 
     #[expect(clippy::too_many_arguments, reason = "internal helper method")]
-    async fn create_issuance_session(
+    async fn create_pre_authorized_issuance_flow(
         &self,
         pre_authorized_code: AuthorizationCode,
+        transaction_code_hints: Option<TransactionCodeHints>,
         credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
         credential_issuer: IssuerIdentifier,
         issuer_endpoints: IssuerEndpoints,
@@ -1036,26 +940,52 @@ where
         token_endpoint: Url,
         challenge_endpoint: Option<Url>,
         wia_client: &impl WiaClient,
-        authorization_server: &IssuerIdentifier,
-    ) -> Result<HttpIssuanceSession, WalletIssuanceError> {
+        authorization_server: IssuerIdentifier,
+    ) -> Result<PreAuthorizedIssuanceFlow<HttpTransactionCodeSession, HttpIssuanceSession>, WalletIssuanceError> {
         let message_client = HttpVcMessageClient::new(self.http_client.clone());
 
-        HttpIssuanceSession::create_pre_authorized_code(
-            message_client,
-            pre_authorized_code,
-            None,
-            credential_configurations,
-            credential_issuer,
-            issuer_endpoints,
-            issuer_registration,
-            batch_size,
-            encryption_parameters,
-            token_endpoint,
-            challenge_endpoint,
-            wia_client,
-            authorization_server,
-        )
-        .await
+        let flow = match transaction_code_hints {
+            Some(transaction_code_hints) => {
+                let transaction_code_session = HttpTransactionCodeSession::new(
+                    message_client,
+                    pre_authorized_code,
+                    transaction_code_hints,
+                    credential_configurations,
+                    credential_issuer,
+                    issuer_endpoints,
+                    issuer_registration,
+                    batch_size,
+                    encryption_parameters,
+                    token_endpoint,
+                    challenge_endpoint,
+                    authorization_server,
+                );
+
+                PreAuthorizedIssuanceFlow::new_transaction_code(transaction_code_session)
+            }
+            None => {
+                let issuance_session = HttpIssuanceSession::create_pre_authorized_code(
+                    message_client,
+                    pre_authorized_code,
+                    None,
+                    credential_configurations,
+                    credential_issuer,
+                    issuer_endpoints,
+                    issuer_registration,
+                    batch_size,
+                    encryption_parameters,
+                    token_endpoint,
+                    challenge_endpoint,
+                    wia_client,
+                    &authorization_server,
+                )
+                .await?;
+
+                PreAuthorizedIssuanceFlow::new_issuance(issuance_session)
+            }
+        };
+
+        Ok(flow)
     }
 }
 
@@ -2172,7 +2102,7 @@ mod test {
             .expect_err("starting issuance should fail");
 
         if status_code == StatusCode::NOT_FOUND {
-            assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeExpired);
+            assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeInvalid);
         } else {
             assert_matches!(error, WalletIssuanceError::CredentialOfferHttp(_));
         }

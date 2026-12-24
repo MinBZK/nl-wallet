@@ -38,7 +38,7 @@ class CoreErrorMapper extends Mapper<String, CoreError> {
       FlutterApiErrorType.wrongIdentity => CoreWrongIdentityError(error.description),
       FlutterApiErrorType.authorizationDenied => CoreAuthorizationDeniedError(error.description),
       FlutterApiErrorType.revoked => _mapAccountRevokedError(error),
-      FlutterApiErrorType.preAuthorizedCodeExpired => CorePreAuthorizedCodeExpired(error.description, data: error.data),
+      FlutterApiErrorType.preAuthorizedCodeInvalid => CorePreAuthorizedCodeExpired(error.description, data: error.data),
     };
   }
 
