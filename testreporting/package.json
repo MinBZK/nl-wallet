@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "generate": "node --disable-warning=ExperimentalWarning --experimental-strip-types generate.ts",
+    "generate": "node generate.ts",
     "fetch-results": "mc cp -r qt/quality-time/allure-results . && mc cp -r qt/quality-time/junit-results .",
     "lint": "eslint",
     "format-check": "prettier --check \"**/*.{js,json,md,mjs,ts}\"",

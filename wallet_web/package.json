@@ -22,7 +22,7 @@
     "lint": "eslint . --fix",
     "format-check": "prettier --check lib/ util/",
     "format": "prettier --write lib/ util/",
-    "extract-style-hash": "node --disable-warning=ExperimentalWarning --experimental-strip-types util/extract-style-hash.ts"
+    "extract-style-hash": "node util/extract-style-hash.ts"
   },
   "dependencies": {
     "axios": "^1.20.0",
