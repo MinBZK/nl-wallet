@@ -2513,7 +2513,7 @@ mod tests {
 
     /// Like [`start_and_accept_err`] but for errors that happen at token request time (inside
     /// `HttpIssuanceSession::create_pre_authorized_code`). The `wia_override` on the stub is used to inject a bad WIA;
-    /// the `wia_client` passed to `create` is a dummy because the stub ignores it.
+    /// the `wia_client` passed to `create_pre_authorized_code` is a dummy because the stub ignores it.
     async fn start_token_request_err(
         message_client: VcMessageClientStub,
         issuer_identifier: IssuerIdentifier,
