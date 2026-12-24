@@ -56,10 +56,6 @@ test-android-platform-support-device:
     # Move the report out of the path the emulator job uses, so that both are present when
     # sonar-android collects the artifacts of both jobs and globs for them.
     - mv "$COVERAGE/androidTest" "$COVERAGE/androidTest-device"
-    - >
-      deploy/bin/store-artifact.sh
-      "$COVERAGE/androidTest-device/debug/connected/cobertura.xml"
-      qt/quality-time/android-device-cobertura.xml
   artifacts:
     name: platform-support-android-device
     when: always
