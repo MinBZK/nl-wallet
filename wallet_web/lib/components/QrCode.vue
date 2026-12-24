@@ -27,7 +27,10 @@ watch(
 
 <template>
   <h2>{{ t("qr_code_title") }}</h2>
-  <code v-if="transactionCode" class="transaction-code" data-testid="transaction_code">{{ transactionCode }}</code>
+  <div v-if="transactionCode" class="transaction-code-container">
+    <p>{{ t("transaction_code_label") }}</p>
+    <code class="transaction-code" data-testid="transaction_code">{{ transactionCode }}</code>
+  </div>
   <div class="qr" data-testid="qr">
     <canvas ref="canvas"></canvas>
     <div role="img" class="logo" aria-label='{{ t("qr_code_label") }}'></div>

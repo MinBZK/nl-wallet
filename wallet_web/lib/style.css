@@ -77,6 +77,13 @@
   letter-spacing: 0.5px;
 }
 
+.modal div.transaction-code-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .modal code.transaction-code {
   font-size: 2rem;
   font-weight: 700;
@@ -241,7 +248,7 @@
 
 .modal.created main:has(div.qr):has(code.transaction-code) {
   gap: 1rem;
-  padding: 1.5rem;
+  padding: 1.5rem 1.5rem 0.75rem;
 }
 
 .modal.created .buttons {

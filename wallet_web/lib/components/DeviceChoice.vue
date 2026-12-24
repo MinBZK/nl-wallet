@@ -17,7 +17,10 @@ const emit = defineEmits<{
 
 <template>
   <h2>{{ t("device_choice_title") }}</h2>
-  <code v-if="transactionCode" class="transaction-code" data-testid="transaction_code">{{ transactionCode }}</code>
+  <div v-if="transactionCode" class="transaction-code-container">
+    <p>{{ t("transaction_code_label") }}</p>
+    <code class="transaction-code" data-testid="transaction_code">{{ transactionCode }}</code>
+  </div>
   <section class="buttons" data-testid="device_choice">
     <a
       role="button"

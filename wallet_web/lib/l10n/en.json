@@ -27,6 +27,7 @@
   "stop": "Stop",
   "success_body": "Close this page and continue in the new opened tab.",
   "success_title": "Success!",
+  "transaction_code_label": "Enter this code when the Wallet asks for it:",
   "wallet_button_text": "Login with NL Wallet",
   "yes_stop": "Yes, stop"
 }
