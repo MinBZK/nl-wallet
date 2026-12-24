@@ -13,10 +13,10 @@
     "serve": "python3 -m http.server -b 127.0.0.1 -d allure-report 8080"
   },
   "dependencies": {
-    "@allurereport/core": "^3.34.1",
-    "@allurereport/plugin-api": "^3.34.1",
-    "@allurereport/reader": "^3.34.1",
-    "@allurereport/reader-api": "^3.34.1",
+    "@allurereport/core": "^3.33.0",
+    "@allurereport/plugin-api": "^3.33.0",
+    "@allurereport/reader": "^3.33.0",
+    "@allurereport/reader-api": "^3.33.0",
     "@types/yauzl": "^2.10.3",
     "yauzl": "^3.4.0"
   },
