@@ -626,6 +626,13 @@ pub trait TransactionCodeSession {
     fn transaction_code_hints(&self) -> &TransactionCodeHints;
 
     /// Submit the Transaction Code the user provided and send it to the Issuer in a Token Request.
+    ///
+    /// Note that, if the Issuer returns an error, the caller may be able to retry sending the Token Request. When the
+    /// Issuer returns an `invalid_tx_code` error code, this method returns
+    /// `WalletIssuanceError::InvalidTransactionCode` and the user should be able to retry with a different
+    /// `transaction_code`. For other errors, being able to retry the Token Request depends on the Issuer
+    /// implementation. To err on the safe side, it is probably best for the UI to only allow retries in case of the
+    /// `invalid_tx_code` error code.
     async fn submit_transaction_code(
         &self,
         transaction_code: String,
