@@ -271,7 +271,7 @@ List<SingleChildWidget> _getUseCaseProviders() {
     RepositoryProvider<ObserveRecentWalletEventsUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<ObserveShowTourBannerUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<ObserveTransferSessionStateUseCase>(create: (c) => Mocks.create()),
-    RepositoryProvider<ObserveVersionStateUsecase>(create: (c) => Mocks.create()),
+    RepositoryProvider<ObserveVersionStateUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<ObserveWalletCardDetailUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<ObserveWalletCardUseCase>(create: (c) => Mocks.create()),
     RepositoryProvider<ObserveWalletCardsUseCase>(create: (c) => Mocks.create()),
@@ -306,16 +306,16 @@ List<SingleChildWidget> _getOtherProviders() {
 
 BannerCubit _createBannerCubitMock(BuildContext context) => BannerCubit(
   context.read<ObserveShowTourBannerUseCase>(),
-  context.read<ObserveVersionStateUsecase>(),
+  context.read<ObserveVersionStateUseCase>(),
   context.read<ObserveDashboardNotificationsUseCase>(),
 );
 
 CheckPermissionUseCase _createCheckPermissionUseCaseMock(BuildContext context) {
-  final usecase = Mocks.create<CheckPermissionUseCase>() as MockCheckPermissionUseCase;
+  final useCase = Mocks.create<CheckPermissionUseCase>() as MockCheckPermissionUseCase;
   when(
-    usecase.invoke(any),
+    useCase.invoke(any),
   ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
-  return usecase;
+  return useCase;
 }
 
 FetchTourVideosUseCase _createFetchTourVideosUseCaseMock(BuildContext context) {
@@ -341,17 +341,17 @@ LanguageRepository _createLanguageRepositoryMock(BuildContext context) {
 }
 
 ObservePushNotificationsSettingUseCase _createObservePushNotificationSettingsUseCaseMock(BuildContext context) {
-  final usecase = Mocks.create<ObservePushNotificationsSettingUseCase>() as MockObservePushNotificationsSettingUseCase;
-  when(usecase.invoke()).thenAnswer((_) => Stream.value(true));
-  return usecase;
+  final useCase = Mocks.create<ObservePushNotificationsSettingUseCase>() as MockObservePushNotificationsSettingUseCase;
+  when(useCase.invoke()).thenAnswer((_) => Stream.value(true));
+  return useCase;
 }
 
 RequestPermissionUseCase _createRequestPermissionUseCaseMock(BuildContext context) {
-  final usecase = Mocks.create<RequestPermissionUseCase>() as MockRequestPermissionUseCase;
+  final useCase = Mocks.create<RequestPermissionUseCase>() as MockRequestPermissionUseCase;
   when(
-    usecase.invoke(any),
+    useCase.invoke(any),
   ).thenAnswer((_) async => const PermissionCheckResult(isGranted: true, isPermanentlyDenied: false));
-  return usecase;
+  return useCase;
 }
 
 WalletRepository _createWalletRepositoryMock(BuildContext context) {

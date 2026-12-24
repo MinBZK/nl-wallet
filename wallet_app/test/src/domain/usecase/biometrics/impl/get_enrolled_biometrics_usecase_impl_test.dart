@@ -13,11 +13,11 @@ void main() {
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
     ).thenAnswer((_) async => [BiometricType.strong, BiometricType.face]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.face);
   });
@@ -27,11 +27,11 @@ void main() {
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
     ).thenAnswer((_) async => [BiometricType.strong, BiometricType.fingerprint]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.fingerprint);
   });
@@ -39,11 +39,11 @@ void main() {
   test('should return some on Android when all biometric types are enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => BiometricType.values);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.some);
   });
@@ -58,12 +58,12 @@ void main() {
         BiometricType.weak,
       ],
     );
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.none);
   });
@@ -71,12 +71,12 @@ void main() {
   test('should return none on Android when no biometrics are enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => []);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.none);
   });
@@ -84,12 +84,12 @@ void main() {
   test('should return some on Android when only strong biometrics are enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.strong]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.android,
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.some);
   });
@@ -97,11 +97,11 @@ void main() {
   test('should return face on iOS when face type biometrics is enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.face]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.iOS,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.face);
   });
@@ -109,11 +109,11 @@ void main() {
   test('should return finger on iOS when fingerprint type biometrics is enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => [BiometricType.fingerprint]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.iOS,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.fingerprint);
   });
@@ -121,11 +121,11 @@ void main() {
   test('should return some on iOS when all biometric types are enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => BiometricType.values);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.iOS,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.some);
   });
@@ -135,11 +135,11 @@ void main() {
     when(
       mockLocalAuthentication.getAvailableBiometrics(),
     ).thenAnswer((_) async => [BiometricType.face, BiometricType.fingerprint]);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.iOS,
     );
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.some);
   });
@@ -147,12 +147,12 @@ void main() {
   test('should return none on iOS when no biometrics are enrolled', () async {
     final mockLocalAuthentication = MockLocalAuthentication();
     when(mockLocalAuthentication.getAvailableBiometrics()).thenAnswer((_) async => []);
-    final usecase = GetEnrolledBiometricsUseCaseImpl(
+    final useCase = GetEnrolledBiometricsUseCaseImpl(
       mockLocalAuthentication,
       TargetPlatform.iOS,
     );
 
-    final result = await usecase.invoke();
+    final result = await useCase.invoke();
 
     expect(result, Biometrics.none);
   });

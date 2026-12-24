@@ -8,18 +8,18 @@ import '../../../../mocks/wallet_mock_data.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late IssuePidForReviewUseCase usecase;
+  late IssuePidForReviewUseCase useCase;
   late MockPidRepository mockRepo;
 
   setUp(() {
     mockRepo = Mocks.create<PidRepository>() as MockPidRepository;
-    usecase = IssuePidForReviewUseCaseImpl(mockRepo);
+    useCase = IssuePidForReviewUseCaseImpl(mockRepo);
   });
 
   test('should return the attributes of the issued pid', () async {
     when(mockRepo.issuePidForReview('123123')).thenAnswer((_) async => [WalletMockData.textDataAttribute]);
 
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isFalse);
     expect(result.value, [WalletMockData.textDataAttribute]);
@@ -28,7 +28,7 @@ void main() {
   test('should return errors from the repository as error result', () async {
     when(mockRepo.issuePidForReview('123123')).thenAnswer((_) async => throw Exception('error'));
 
-    final result = await usecase.invoke('123123');
+    final result = await useCase.invoke('123123');
 
     expect(result.hasError, isTrue);
   });

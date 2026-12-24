@@ -10,11 +10,11 @@ import 'package:wallet/src/wallet_core/error/core_error.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late StartIssuanceUseCaseImpl usecase;
+  late StartIssuanceUseCaseImpl useCase;
   final mockRepo = Mocks.create<IssuanceRepository>() as MockIssuanceRepository;
 
   setUp(() {
-    usecase = StartIssuanceUseCaseImpl(mockRepo);
+    useCase = StartIssuanceUseCaseImpl(mockRepo);
   });
 
   const sampleUri = 'https://example.org/issuance';
@@ -23,7 +23,7 @@ void main() {
     const resultValue = StartIssuanceResult.authorizationRequired('https://auth.url');
     when(mockRepo.startIssuance(sampleUri, isQrCode: true)).thenAnswer((_) async => resultValue);
 
-    final result = await usecase.invoke(sampleUri, type: IssuanceType.disclosureBasedIssuance, isQrCode: true);
+    final result = await useCase.invoke(sampleUri, type: IssuanceType.disclosureBasedIssuance, isQrCode: true);
 
     expect(result.hasError, isFalse);
     expect(result.value, resultValue);
@@ -34,7 +34,7 @@ void main() {
     const resultValue = StartIssuanceResult.authorizationRequired('https://auth.url');
     when(mockRepo.startIssuanceFromOffer(sampleUri, isQrCode: false)).thenAnswer((_) async => resultValue);
 
-    final result = await usecase.invoke(sampleUri, type: IssuanceType.credentialOffer, isQrCode: false);
+    final result = await useCase.invoke(sampleUri, type: IssuanceType.credentialOffer, isQrCode: false);
 
     expect(result.hasError, isFalse);
     expect(result.value, resultValue);
@@ -46,7 +46,7 @@ void main() {
       const CoreGenericError('something went wrong'),
     );
 
-    final result = await usecase.invoke(sampleUri, type: IssuanceType.disclosureBasedIssuance);
+    final result = await useCase.invoke(sampleUri, type: IssuanceType.disclosureBasedIssuance);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('should return an error when type is authorizationCallback', () async {
-    final result = await usecase.invoke(sampleUri, type: IssuanceType.authorizationCallback);
+    final result = await useCase.invoke(sampleUri, type: IssuanceType.authorizationCallback);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<GenericError>());

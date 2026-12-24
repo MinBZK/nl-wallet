@@ -38,16 +38,6 @@ class RecoverPinBackspacePressed extends RecoverPinEvent {}
 
 class RecoverPinClearPressed extends RecoverPinEvent {}
 
-class RecoverPinNewPinConfirmed extends RecoverPinEvent {
-  final String pin;
-  final String authUrl;
-
-  const RecoverPinNewPinConfirmed({required this.pin, required this.authUrl});
-
-  @override
-  List<Object?> get props => [pin, authUrl, ...super.props];
-}
-
 class RecoverPinLaunchDigidUrlFailed extends RecoverPinEvent {
   final ApplicationError error;
 

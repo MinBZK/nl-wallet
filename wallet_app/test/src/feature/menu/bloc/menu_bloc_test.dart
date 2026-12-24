@@ -7,26 +7,26 @@ import 'package:wallet/src/feature/menu/bloc/menu_bloc.dart';
 import '../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
-  late MockLockWalletUseCase lockWalletUsecase;
+  late MockLockWalletUseCase lockWalletUseCase;
   late MockNavigationService navigationService;
 
   setUp(() {
-    lockWalletUsecase = MockLockWalletUseCase();
+    lockWalletUseCase = MockLockWalletUseCase();
     navigationService = MockNavigationService();
   });
 
   blocTest(
     'should have the initial state',
-    build: () => MenuBloc(lockWalletUsecase, navigationService),
+    build: () => MenuBloc(lockWalletUseCase, navigationService),
     verify: (bloc) => expect(bloc.state, const MenuInitial()),
   );
 
   blocTest(
     'should invoke the lock usecase and dashboard navigation request on MenuLockWalletPressed',
-    build: () => MenuBloc(lockWalletUsecase, navigationService),
+    build: () => MenuBloc(lockWalletUseCase, navigationService),
     act: (bloc) => bloc.add(MenuLockWalletPressed()),
     verify: (bloc) {
-      verify(lockWalletUsecase.invoke()).called(1);
+      verify(lockWalletUseCase.invoke()).called(1);
       verify(
         navigationService.handleNavigationRequest(
           NavigationRequest.dashboard(),

@@ -28,14 +28,14 @@ class LocalNotificationService {
   late FlutterLocalNotificationsPlugin _plugin;
   final NavigationService _navigationService;
   final ObserveOsNotificationsUseCase _observeOsNotificationsUseCase;
-  final SetDirectOsNotificationCallbackUsecase _setDirectOsNotificationCallbackUsecase;
+  final SetDirectOsNotificationCallbackUseCase _setDirectOsNotificationCallbackUseCase;
   final ActiveLocaleProvider _activeLocaleProvider;
 
   StreamSubscription? _notificationStreamSubscription;
 
   LocalNotificationService(
     this._observeOsNotificationsUseCase,
-    this._setDirectOsNotificationCallbackUsecase,
+    this._setDirectOsNotificationCallbackUseCase,
     this._activeLocaleProvider,
     this._navigationService, {
     LocalNotificationsPluginProvider? factory,
@@ -58,7 +58,7 @@ class LocalNotificationService {
     _notificationStreamSubscription = _observeOsNotificationsUseCase.invoke().listen(_onNotificationUpdate);
 
     /// Set callback to handle 'direct' os notifications
-    _setDirectOsNotificationCallbackUsecase.invoke(_onDirectNotification);
+    _setDirectOsNotificationCallbackUseCase.invoke(_onDirectNotification);
 
     /// Check if app was launched through notification, and handle accordingly
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();

@@ -17,8 +17,8 @@ part 'manage_notifications_state.dart';
 class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotificationsState> {
   final CheckPermissionUseCase _checkPermissionUseCase;
   final RequestPermissionUseCase _requestPermissionUseCase;
-  final ObservePushNotificationsSettingUseCase _observeShowNotificationsSettingUsecase;
-  final SetPushNotificationsSettingUseCase _setShowNotificationsSettingUsecase;
+  final ObservePushNotificationsSettingUseCase _observeShowNotificationsSettingUseCase;
+  final SetPushNotificationsSettingUseCase _setShowNotificationsSettingUseCase;
   final AppLifecycleService _lifecycleService;
 
   /// Subscription to the app lifecycle stream. Used to cancel the stream when the bloc is closed.
@@ -30,8 +30,8 @@ class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotif
   ManageNotificationsBloc(
     this._checkPermissionUseCase,
     this._requestPermissionUseCase,
-    this._observeShowNotificationsSettingUsecase,
-    this._setShowNotificationsSettingUsecase,
+    this._observeShowNotificationsSettingUseCase,
+    this._setShowNotificationsSettingUseCase,
     this._lifecycleService,
   ) : super(const ManageNotificationsInitial()) {
     on<ManageNotificationsLoadTriggered>(_onRefresh);
@@ -47,11 +47,11 @@ class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotif
 
     /// Check for the case where user was redirected to the settings to grant the permission
     if (event.isRefreshAfterSettingsRedirect && result.isGranted) {
-      await _setShowNotificationsSettingUsecase.invoke(enabled: true);
+      await _setShowNotificationsSettingUseCase.invoke(enabled: true);
     }
 
     /// Emit the current state
-    final enabled = await _observeShowNotificationsSettingUsecase.invoke().first;
+    final enabled = await _observeShowNotificationsSettingUseCase.invoke().first;
     emit(ManageNotificationsLoaded(pushEnabled: enabled && result.isGranted));
   }
 
@@ -62,7 +62,7 @@ class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotif
     final currentlyEnabled = tryCast<ManageNotificationsLoaded>(state)?.pushEnabled ?? false;
     if (currentlyEnabled) {
       // Simply disable the internal setting and update the UI
-      await _setShowNotificationsSettingUsecase.invoke(enabled: false);
+      await _setShowNotificationsSettingUseCase.invoke(enabled: false);
       emit(const ManageNotificationsLoaded(pushEnabled: false));
       return;
     }
@@ -71,7 +71,7 @@ class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotif
     final result = await _checkPermissionUseCase.invoke([.notification]);
     if (result.isGranted) {
       // Permission already granted, update setting & ui
-      await _setShowNotificationsSettingUsecase.invoke(enabled: true);
+      await _setShowNotificationsSettingUseCase.invoke(enabled: true);
       emit(const ManageNotificationsLoaded(pushEnabled: true));
       return;
     }
@@ -86,7 +86,7 @@ class ManageNotificationsBloc extends Bloc<ManageNotificationsEvent, ManageNotif
 
     // Request in-app permission and handle the result
     final requestResult = await _requestPermissionUseCase.invoke([.notification]);
-    await _setShowNotificationsSettingUsecase.invoke(enabled: requestResult.isGranted);
+    await _setShowNotificationsSettingUseCase.invoke(enabled: requestResult.isGranted);
     emit(ManageNotificationsLoaded(pushEnabled: requestResult.isGranted));
   }
 

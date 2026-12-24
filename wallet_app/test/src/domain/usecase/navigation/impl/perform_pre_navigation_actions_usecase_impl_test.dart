@@ -8,20 +8,20 @@ import '../../../../mocks/wallet_mocks.dart';
 void main() {
   late MockSetupMockedWalletUseCase mockSetupMockedWalletUseCase;
 
-  late PerformPreNavigationActionsUseCaseImpl usecase;
+  late PerformPreNavigationActionsUseCaseImpl useCase;
 
   setUp(() {
     mockSetupMockedWalletUseCase = MockSetupMockedWalletUseCase();
-    usecase = PerformPreNavigationActionsUseCaseImpl(mockSetupMockedWalletUseCase);
+    useCase = PerformPreNavigationActionsUseCaseImpl(mockSetupMockedWalletUseCase);
   });
 
   test('should not invoke an extra usecase when no pre navigation actions are requested', () async {
-    await usecase.invoke([]);
+    await useCase.invoke([]);
     verifyZeroInteractions(mockSetupMockedWalletUseCase);
   });
 
   test('should invoke its usecase when the action setupMockedWallet is requested', () async {
-    await usecase.invoke([PreNavigationAction.setupMockedWallet]);
+    await useCase.invoke([PreNavigationAction.setupMockedWallet]);
     verify(mockSetupMockedWalletUseCase.invoke()).called(1);
   });
 }

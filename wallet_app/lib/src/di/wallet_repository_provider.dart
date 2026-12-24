@@ -7,8 +7,6 @@ import 'package:wallet_mock/mock.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../data/repository/biometric/biometric_repository.dart';
 import '../data/repository/biometric/core/core_biometric_repository.dart';
-import '../data/repository/card/data_attribute_repository.dart';
-import '../data/repository/card/impl/data_attribute_repository_impl.dart';
 import '../data/repository/card/impl/wallet_card_repository_impl.dart';
 import '../data/repository/card/wallet_card_repository.dart';
 import '../data/repository/close_proximity/close_proximity_repository.dart';
@@ -69,7 +67,6 @@ class WalletRepositoryProvider extends StatelessWidget {
         RepositoryProvider<WalletCardRepository>(
           create: (context) => WalletCardRepositoryImpl(context.read(), context.read(), context.read()),
         ),
-        RepositoryProvider<DataAttributeRepository>(create: (context) => DataAttributeRepositoryImpl(context.read())),
         RepositoryProvider<DisclosureRepository>(
           create: (context) => CoreDisclosureRepository(
             context.read(),

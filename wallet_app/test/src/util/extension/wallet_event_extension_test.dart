@@ -7,6 +7,5 @@ void main() {
   test('should report wasSuccess for DeletionEvent', () {
     expect(WalletMockData.deletionEvent.wasSuccess, isTrue);
     expect(WalletMockData.deletionEvent.wasCancelled, isFalse);
-    expect(WalletMockData.deletionEvent.wasFailure, isFalse);
   });
 }

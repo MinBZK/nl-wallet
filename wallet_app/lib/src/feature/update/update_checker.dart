@@ -41,7 +41,7 @@ class _UpdateCheckerState extends State<UpdateChecker> {
     /// Note that the stream contains a debounce to make sure the Navigator has a chance to settle. When this is omitted the app can
     /// crash when the initial state triggers a dialog (e.g. [VersionRecommend]) and navigation is requested before
     /// the Navigator is initialized properly (i.e. attached to the [WalletApp] that lives below this widget).
-    observeVersionSubscription = context.read<ObserveVersionStateUsecase>().invoke().listen(_onVersionStateUpdated);
+    observeVersionSubscription = context.read<ObserveVersionStateUseCase>().invoke().listen(_onVersionStateUpdated);
   }
 
   Future<void> _onVersionStateUpdated(VersionState state) async {

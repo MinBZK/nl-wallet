@@ -14,7 +14,7 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   late NotificationRepository mockNotificationRepository;
   late ActiveLocaleProvider mockActiveLocaleProvider;
-  late ObserveOsNotificationsUseCase usecase;
+  late ObserveOsNotificationsUseCase useCase;
 
   setUp(() async {
     mockNotificationRepository = MockNotificationRepository();
@@ -22,7 +22,7 @@ void main() {
 
     when(mockActiveLocaleProvider.activeLocale).thenReturn(const Locale('en'));
 
-    usecase = ObserveOsNotificationsUseCaseImpl(
+    useCase = ObserveOsNotificationsUseCaseImpl(
       mockNotificationRepository,
       mockActiveLocaleProvider,
     );
@@ -62,7 +62,7 @@ void main() {
     ];
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([expectedOsNotifications]),
     );
 
@@ -83,7 +83,7 @@ void main() {
     );
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         [],
       ]),
@@ -104,7 +104,7 @@ void main() {
     );
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         [],
       ]),
@@ -129,7 +129,7 @@ void main() {
     );
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         [],
       ]),

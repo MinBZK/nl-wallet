@@ -18,14 +18,14 @@ void main() {
   late GetEnrolledBiometricsUseCase getEnrolledBiometricsUseCase;
   late SetBiometricsUseCase setBiometricsUseCase;
   late IsBiometricLoginEnabledUseCase isBiometricLoginEnabledUseCase;
-  late RequestBiometricsUseCase requestBiometricsUsecase;
+  late RequestBiometricsUseCase requestBiometricsUseCase;
 
   setUp(() {
     getSupportedBiometricsUseCase = MockGetSupportedBiometricsUseCase();
     getEnrolledBiometricsUseCase = MockGetEnrolledBiometricsUseCase();
     setBiometricsUseCase = MockSetBiometricsUseCase();
     isBiometricLoginEnabledUseCase = MockIsBiometricLoginEnabledUseCase();
-    requestBiometricsUsecase = MockRequestBiometricsUseCase();
+    requestBiometricsUseCase = MockRequestBiometricsUseCase();
   });
 
   blocTest(
@@ -35,7 +35,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     verify: (bloc) => expect(bloc.state, BiometricSettingsInitial()),
   );
@@ -47,7 +47,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) => bloc.add(const BiometricLoadTriggered()),
     expect: () => [const BiometricSettingsLoaded(biometricLoginEnabled: false)],
@@ -68,7 +68,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) => bloc.add(const BiometricLoadTriggered()),
     expect: () => [const BiometricSettingsError()],
@@ -78,7 +78,7 @@ void main() {
     'should emit the BiometricSettingsConfirmPin state when the user enables biometrics',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
@@ -87,7 +87,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
@@ -111,7 +111,7 @@ void main() {
         biometricsEnabled = true;
         return const Result.success(null);
       });
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
@@ -120,7 +120,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
@@ -148,7 +148,7 @@ void main() {
     'should fall back to disabled biometrics after unsuccessful confirmation with pin',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
@@ -157,7 +157,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered()); // Initial load
@@ -180,7 +180,7 @@ void main() {
     'should disable biometrics without entering pin',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => true);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.success),
       );
     },
@@ -189,7 +189,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
@@ -210,7 +210,7 @@ void main() {
     'should emit the locked out state',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.lockedOut),
       );
     },
@@ -219,7 +219,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
@@ -239,7 +239,7 @@ void main() {
     'should emit the setupRequired state when locked out',
     setUp: () {
       when(isBiometricLoginEnabledUseCase.invoke()).thenAnswer((_) async => false);
-      when(requestBiometricsUsecase.invoke()).thenAnswer(
+      when(requestBiometricsUseCase.invoke()).thenAnswer(
         (_) async => const Result.success(BiometricAuthenticationResult.setupRequired),
       );
     },
@@ -248,7 +248,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) async {
       bloc.add(const BiometricLoadTriggered());
@@ -274,7 +274,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) => bloc.add(const BiometricUnlockEnabledWithPin()),
     expect: () => [
@@ -299,7 +299,7 @@ void main() {
       getEnrolledBiometricsUseCase,
       setBiometricsUseCase,
       isBiometricLoginEnabledUseCase,
-      requestBiometricsUsecase,
+      requestBiometricsUseCase,
     ),
     act: (bloc) => bloc.add(const BiometricUnlockEnabledWithPin()),
     expect: () => [

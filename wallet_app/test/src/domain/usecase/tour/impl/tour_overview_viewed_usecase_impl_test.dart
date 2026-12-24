@@ -9,18 +9,18 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   late TourRepository mockTourRepository;
 
-  late TourOverviewViewedUseCase usecase;
+  late TourOverviewViewedUseCase useCase;
 
   setUp(() {
     mockTourRepository = MockTourRepository();
 
-    usecase = TourOverviewViewedUseCaseImpl(
+    useCase = TourOverviewViewedUseCaseImpl(
       mockTourRepository,
     );
   });
 
   test('should call `setShowTourBanner` in repo on invoke', () async {
-    await usecase.invoke();
+    await useCase.invoke();
     verify(mockTourRepository.setShowTourBanner(showTourBanner: false)).called(1);
   });
 }

@@ -22,7 +22,7 @@ part 'wallet_transfer_target_state.dart';
 class WalletTransferTargetBloc extends Bloc<WalletTransferTargetEvent, WalletTransferTargetState> {
   final InitWalletTransferUseCase _initWalletTransferUseCase;
   final ObserveTransferSessionStateUseCase _observeTransferSessionStateUseCase;
-  final CancelWalletTransferUseCase _cancelWalletTransferUsecase;
+  final CancelWalletTransferUseCase _cancelWalletTransferUseCase;
   final SkipWalletTransferUseCase _skipWalletTransferUseCase;
   final ReceiveWalletTransferUseCase _receiveWalletTransferUseCase;
   final AutoLockService _autoLockProvider;
@@ -32,7 +32,7 @@ class WalletTransferTargetBloc extends Bloc<WalletTransferTargetEvent, WalletTra
   WalletTransferTargetBloc(
     this._initWalletTransferUseCase,
     this._observeTransferSessionStateUseCase,
-    this._cancelWalletTransferUsecase,
+    this._cancelWalletTransferUseCase,
     this._skipWalletTransferUseCase,
     this._receiveWalletTransferUseCase,
     this._autoLockProvider,
@@ -121,7 +121,7 @@ class WalletTransferTargetBloc extends Bloc<WalletTransferTargetEvent, WalletTra
     WalletTransferStopRequestedEvent event,
     Emitter<WalletTransferTargetState> emit,
   ) async {
-    final result = await _cancelWalletTransferUsecase.invoke();
+    final result = await _cancelWalletTransferUseCase.invoke();
     // We only want to emit a new state if the wallet is not already in a success/error state
     bool maintainState(WalletTransferTargetState state) => state is WalletTransferSuccess || state is ErrorState;
     await result.process(

@@ -14,10 +14,10 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   final repository = MockDisclosureRepository();
-  late StartDisclosureUseCase usecase;
+  late StartDisclosureUseCase useCase;
 
   setUp(() {
-    usecase = StartDisclosureUseCaseImpl(repository);
+    useCase = StartDisclosureUseCaseImpl(repository);
   });
 
   tearDown(() {
@@ -37,7 +37,7 @@ void main() {
       (_) async => readyToDiscloseResult,
     );
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isFalse);
     expect(result.value, readyToDiscloseResult);
@@ -53,7 +53,7 @@ void main() {
       (_) async => missingAttributesResult,
     );
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isFalse);
     expect(result.value, missingAttributesResult);
@@ -66,7 +66,7 @@ void main() {
         repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
       ).thenAnswer((_) async => throw const CoreDisclosureSourceMismatchError('', isCrossDevice: true));
 
-      final result = await usecase.invoke(const StartDisclosureRequest.qrScan('disclosureUri'));
+      final result = await useCase.invoke(const StartDisclosureRequest.qrScan('disclosureUri'));
 
       expect(result.hasError, isTrue);
       expect(result.error, isA<ExternalScannerError>());
@@ -80,7 +80,7 @@ void main() {
         repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
       ).thenAnswer((_) async => throw const CoreDisclosureSourceMismatchError('', isCrossDevice: false));
 
-      final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+      final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
       expect(result.hasError, isTrue);
       expect(result.error, isA<GenericError>());
@@ -92,7 +92,7 @@ void main() {
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreExpiredSessionError('expired', canRetry: true));
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isTrue);
     expect(
@@ -108,7 +108,7 @@ void main() {
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreExpiredSessionError('expired', canRetry: false));
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isTrue);
     expect(
@@ -124,7 +124,7 @@ void main() {
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreCancelledSessionError('cancelled'));
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<SessionError>().having((error) => error.state, 'state', SessionState.cancelled));
@@ -135,7 +135,7 @@ void main() {
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreNetworkError('server'));
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<NetworkError>());
@@ -146,7 +146,7 @@ void main() {
       repository.startDisclosure(any, isQrCode: anyNamed('isQrCode')),
     ).thenAnswer((_) async => throw const CoreGenericError('generic', data: {'return_url': 'https://example.org'}));
 
-    final result = await usecase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
+    final result = await useCase.invoke(const StartDisclosureRequest.deeplink('disclosureUri'));
 
     expect(result.hasError, isTrue);
     expect(
@@ -172,7 +172,7 @@ void main() {
       (_) async => readyToDiscloseResult,
     );
 
-    final result = await usecase.invoke(const StartDisclosureRequest.closeProximity());
+    final result = await useCase.invoke(const StartDisclosureRequest.closeProximity());
 
     expect(result.hasError, isFalse);
     expect(result.value, readyToDiscloseResult);

@@ -9,12 +9,12 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   late TourRepository mockTourRepository;
 
-  late ObserveShowTourBannerUseCase usecase;
+  late ObserveShowTourBannerUseCase useCase;
 
   setUp(() {
     mockTourRepository = MockTourRepository();
 
-    usecase = ObserveShowTourBannerUseCaseImpl(
+    useCase = ObserveShowTourBannerUseCaseImpl(
       mockTourRepository,
     );
   });
@@ -28,7 +28,7 @@ void main() {
       })(),
     );
 
-    await expectLater(usecase.invoke(), emitsInOrder([true, false]));
+    await expectLater(useCase.invoke(), emitsInOrder([true, false]));
     verify(mockTourRepository.showTourBanner).called(1);
   });
 }

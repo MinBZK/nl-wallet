@@ -19,7 +19,6 @@ class CardDataBloc extends Bloc<CardDataEvent, CardDataState> {
     if (state is! CardDataLoadSuccess) emit(const CardDataLoadInProgress());
     await emit.forEach(
       observeWalletCardUseCase.invoke(event.cardId),
-      // ignore: unnecessary_lambdas, not actually unnecessary due to expected signature
       onData: (data) => CardDataLoadSuccess(data),
       onError: (ex, stack) {
         //Note: when providing onError like this the subscription is not cancelled on errors

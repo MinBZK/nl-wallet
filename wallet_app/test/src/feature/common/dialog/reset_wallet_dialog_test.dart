@@ -40,11 +40,11 @@ void main() {
   });
 
   testWidgets('should invoke ResetWalletUseCase when confirm is pressed in ResetWalletDialog', (tester) async {
-    final ResetWalletUseCase usecase = MockResetWalletUseCase();
+    final ResetWalletUseCase useCase = MockResetWalletUseCase();
     await tester.pumpWidgetWithAppWrapper(
       const ResetWalletDialog(),
       providers: [
-        RepositoryProvider<ResetWalletUseCase>(create: (BuildContext context) => usecase),
+        RepositoryProvider<ResetWalletUseCase>(create: (BuildContext context) => useCase),
       ],
     );
 
@@ -55,15 +55,15 @@ void main() {
 
     await tester.tap(buttonFinder);
 
-    verify(usecase.invoke()).called(1);
+    verify(useCase.invoke()).called(1);
   });
 
   testWidgets('should not invoke ResetWalletUseCase when cancel is pressed in ResetWalletDialog', (tester) async {
-    final ResetWalletUseCase usecase = MockResetWalletUseCase();
+    final ResetWalletUseCase useCase = MockResetWalletUseCase();
     await tester.pumpWidgetWithAppWrapper(
       const ResetWalletDialog(),
       providers: [
-        RepositoryProvider<ResetWalletUseCase>(create: (BuildContext context) => usecase),
+        RepositoryProvider<ResetWalletUseCase>(create: (BuildContext context) => useCase),
       ],
     );
 
@@ -74,7 +74,7 @@ void main() {
 
     await tester.tap(buttonFinder);
 
-    verifyNever(usecase.invoke());
+    verifyNever(useCase.invoke());
   });
 
   group('goldens', () {

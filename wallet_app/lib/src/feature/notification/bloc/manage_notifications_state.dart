@@ -11,10 +11,6 @@ class ManageNotificationsInitial extends ManageNotificationsState {
   const ManageNotificationsInitial();
 }
 
-class ManageNotificationsError extends ManageNotificationsState {
-  const ManageNotificationsError();
-}
-
 class ManageNotificationsLoaded extends ManageNotificationsState {
   final bool pushEnabled;
 

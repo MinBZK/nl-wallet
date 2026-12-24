@@ -8,16 +8,16 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 void main() {
   late MockDemoSettingsStore mockDemoSettingsStore;
 
-  late SetDemoTransferEnabledUseCase usecase;
+  late SetDemoTransferEnabledUseCase useCase;
 
   setUp(() {
     mockDemoSettingsStore = MockDemoSettingsStore();
 
-    usecase = SetDemoTransferEnabledUseCaseImpl(mockDemoSettingsStore);
+    useCase = SetDemoTransferEnabledUseCaseImpl(mockDemoSettingsStore);
   });
 
   test('should persist the value in the store', () async {
-    final result = await usecase.invoke(enabled: true);
+    final result = await useCase.invoke(enabled: true);
 
     expect(result.hasError, isFalse);
     verify(mockDemoSettingsStore.setEnableTransfer(enabled: true)).called(1);
@@ -26,7 +26,7 @@ void main() {
   test('should return an error when the store throws', () async {
     when(mockDemoSettingsStore.setEnableTransfer(enabled: anyNamed('enabled'))).thenThrow(StateError('failed'));
 
-    final result = await usecase.invoke(enabled: false);
+    final result = await useCase.invoke(enabled: false);
 
     expect(result.hasError, isTrue);
   });

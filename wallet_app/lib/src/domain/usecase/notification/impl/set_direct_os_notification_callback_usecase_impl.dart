@@ -5,11 +5,11 @@ import '../../../../util/extension/notification_type_extension.dart';
 import '../../../model/notification/os_notification.dart';
 import '../set_direct_os_notification_callback_usecase.dart';
 
-class SetDirectOsNotificationCallbackUsecaseImpl extends SetDirectOsNotificationCallbackUsecase {
+class SetDirectOsNotificationCallbackUseCaseImpl extends SetDirectOsNotificationCallbackUseCase {
   final NotificationRepository _notificationRepository;
   final ActiveLocaleProvider _activeLocaleProvider;
 
-  SetDirectOsNotificationCallbackUsecaseImpl(this._notificationRepository, this._activeLocaleProvider);
+  SetDirectOsNotificationCallbackUseCaseImpl(this._notificationRepository, this._activeLocaleProvider);
 
   @override
   void invoke(Function(OsNotification) callback) {

@@ -258,7 +258,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<ObserveRecentWalletEventsUseCase>()])
 @GenerateNiceMocks([MockSpec<ObserveShowTourBannerUseCase>()])
 @GenerateNiceMocks([MockSpec<ObserveTransferSessionStateUseCase>()])
-@GenerateNiceMocks([MockSpec<ObserveVersionStateUsecase>()])
+@GenerateNiceMocks([MockSpec<ObserveVersionStateUseCase>()])
 @GenerateNiceMocks([MockSpec<ObserveWalletCardDetailUseCase>()])
 @GenerateNiceMocks([MockSpec<ObserveWalletCardUseCase>()])
 @GenerateNiceMocks([MockSpec<ObserveWalletCardsUseCase>()])
@@ -272,7 +272,7 @@ export 'wallet_mocks.mocks.dart';
 @GenerateNiceMocks([MockSpec<ResetWalletUseCase>()])
 @GenerateNiceMocks([MockSpec<SetBiometricsUseCase>()])
 @GenerateNiceMocks([MockSpec<SetDemoTransferEnabledUseCase>()])
-@GenerateNiceMocks([MockSpec<SetDirectOsNotificationCallbackUsecase>()])
+@GenerateNiceMocks([MockSpec<SetDirectOsNotificationCallbackUseCase>()])
 @GenerateNiceMocks([MockSpec<SetPushNotificationsSettingUseCase>()])
 @GenerateNiceMocks([MockSpec<SetRevocationCodeSavedUseCase>()])
 @GenerateNiceMocks([MockSpec<SetupMockedWalletUseCase>()])
@@ -419,7 +419,7 @@ class Mocks {
     sl.registerFactory<ObserveRecentWalletEventsUseCase>(MockObserveRecentWalletEventsUseCase.new);
     sl.registerFactory<ObserveShowTourBannerUseCase>(MockObserveShowTourBannerUseCase.new);
     sl.registerFactory<ObserveTransferSessionStateUseCase>(MockObserveTransferSessionStateUseCase.new);
-    sl.registerFactory<ObserveVersionStateUsecase>(MockObserveVersionStateUsecase.new);
+    sl.registerFactory<ObserveVersionStateUseCase>(MockObserveVersionStateUseCase.new);
     sl.registerFactory<ObserveWalletCardDetailUseCase>(MockObserveWalletCardDetailUseCase.new);
     sl.registerFactory<ObserveWalletCardUseCase>(MockObserveWalletCardUseCase.new);
     sl.registerFactory<ObserveWalletCardsUseCase>(MockObserveWalletCardsUseCase.new);
@@ -433,7 +433,7 @@ class Mocks {
     sl.registerFactory<ResetWalletUseCase>(MockResetWalletUseCase.new);
     sl.registerFactory<SetBiometricsUseCase>(MockSetBiometricsUseCase.new);
     sl.registerFactory<SetDemoTransferEnabledUseCase>(MockSetDemoTransferEnabledUseCase.new);
-    sl.registerFactory<SetDirectOsNotificationCallbackUsecase>(MockSetDirectOsNotificationCallbackUsecase.new);
+    sl.registerFactory<SetDirectOsNotificationCallbackUseCase>(MockSetDirectOsNotificationCallbackUseCase.new);
     sl.registerFactory<SetPushNotificationsSettingUseCase>(MockSetPushNotificationsSettingUseCase.new);
     sl.registerFactory<SetRevocationCodeSavedUseCase>(MockSetRevocationCodeSavedUseCase.new);
     sl.registerFactory<SetupMockedWalletUseCase>(MockSetupMockedWalletUseCase.new);

@@ -8,20 +8,20 @@ import '../../../../mocks/wallet_mock_data.dart';
 import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
-  late ObserveWalletCardUseCase usecase;
+  late ObserveWalletCardUseCase useCase;
 
   setUp(() {
-    usecase = MockObserveWalletCardUseCase();
+    useCase = MockObserveWalletCardUseCase();
   });
 
   blocTest<CardDataBloc, CardDataState>(
     'should emit loading followed by the requested card',
     setUp: () {
-      when(usecase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
+      when(useCase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
         (_) => Stream.value(WalletMockData.card),
       );
     },
-    build: () => CardDataBloc(usecase),
+    build: () => CardDataBloc(useCase),
     act: (bloc) async => bloc.add(CardDataLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () async => [
       const CardDataLoadInProgress(),
@@ -32,11 +32,11 @@ void main() {
   blocTest<CardDataBloc, CardDataState>(
     "should emit failure when the card can't be loaded",
     setUp: () {
-      when(usecase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
+      when(useCase.invoke(WalletMockData.card.attestationId!)).thenAnswer(
         (_) => Stream.error('no card'),
       );
     },
-    build: () => CardDataBloc(usecase),
+    build: () => CardDataBloc(useCase),
     act: (bloc) async => bloc.add(CardDataLoadTriggered(WalletMockData.card.attestationId!)),
     expect: () async => [const CardDataLoadInProgress(), const CardDataLoadFailure()],
   );

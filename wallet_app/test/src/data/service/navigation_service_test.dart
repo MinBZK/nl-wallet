@@ -34,7 +34,7 @@ void main() {
     context = MockBuildContext();
     when(navigatorState.context).thenAnswer((_) => context);
     when(navigatorKey.currentState).thenReturn(navigatorState);
-    // Usecases
+    // UseCases
     mockCheckNavigationPrerequisitesUseCase = MockCheckNavigationPrerequisitesUseCase();
     mockPerformPreNavigationActionsUseCase = MockPerformPreNavigationActionsUseCase();
     mockGetWalletStateUseCase = MockGetWalletStateUseCase();

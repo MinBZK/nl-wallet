@@ -10,7 +10,7 @@ import '../model/result/application_error.dart';
 import '../model/result/result.dart';
 
 abstract class WalletUseCase {
-  /// Usecase helper method that implements default error handling.
+  /// UseCase helper method that implements default error handling.
   ///
   /// This method catches any thrown exceptions and makes sure they
   /// are exposed as an [ApplicationError]. When more fine-grained error handling

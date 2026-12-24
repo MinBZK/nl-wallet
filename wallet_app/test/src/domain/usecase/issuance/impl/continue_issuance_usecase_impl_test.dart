@@ -10,11 +10,11 @@ import '../../../../mocks/wallet_mock_data.dart';
 import '../../../../mocks/wallet_mocks.dart';
 
 void main() {
-  late ContinueIssuanceUseCase usecase;
+  late ContinueIssuanceUseCase useCase;
   final mockRepo = Mocks.create<IssuanceRepository>() as MockIssuanceRepository;
 
   setUp(() {
-    usecase = ContinueIssuanceUseCaseImpl(mockRepo);
+    useCase = ContinueIssuanceUseCaseImpl(mockRepo);
   });
 
   test('should return the issuer when the repository succeeds', () async {
@@ -22,7 +22,7 @@ void main() {
     final sampleResult = WalletMockData.organization;
     when(mockRepo.continueIssuance(sampleUri)).thenAnswer((_) async => sampleResult);
 
-    final result = await usecase.invoke(sampleUri);
+    final result = await useCase.invoke(sampleUri);
 
     expect(result.hasError, isFalse);
     expect(result.value, sampleResult);
@@ -38,7 +38,7 @@ void main() {
       ),
     );
 
-    final result = await usecase.invoke(sampleUri);
+    final result = await useCase.invoke(sampleUri);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<RedirectUriError>());

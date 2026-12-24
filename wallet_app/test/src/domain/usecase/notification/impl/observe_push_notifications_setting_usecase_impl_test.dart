@@ -8,11 +8,11 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late NotificationRepository mockNotificationRepository;
-  late ObservePushNotificationsSettingUseCase usecase;
+  late ObservePushNotificationsSettingUseCase useCase;
 
   setUp(() {
     mockNotificationRepository = MockNotificationRepository();
-    usecase = ObservePushNotificationsSettingUseCaseImpl(mockNotificationRepository);
+    useCase = ObservePushNotificationsSettingUseCaseImpl(mockNotificationRepository);
   });
 
   test('should return the stream from notification repository', () async {
@@ -26,7 +26,7 @@ void main() {
       })(),
     );
 
-    await expectLater(usecase.invoke(), emitsInOrder([true, false, true]));
+    await expectLater(useCase.invoke(), emitsInOrder([true, false, true]));
     verify(mockNotificationRepository.observePushNotificationsEnabled()).called(1);
     verifyNoMoreInteractions(mockNotificationRepository);
   });

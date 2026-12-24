@@ -15,7 +15,7 @@ part 'splash_state.dart';
 
 class SplashBloc extends Bloc<SplashEvent, SplashState> {
   final GetWalletStateUseCase _getWalletStateUseCase;
-  final GetRevocationCodeSavedUseCase _getRevocationCodeSavedUsecase;
+  final GetRevocationCodeSavedUseCase _getRevocationCodeSavedUseCase;
 
   /// Delay before fetching the WalletState and triggering navigation
   Duration get initDelay {
@@ -23,7 +23,7 @@ class SplashBloc extends Bloc<SplashEvent, SplashState> {
     return skipDelay ? Duration.zero : kDefaultMockDelay;
   }
 
-  SplashBloc(this._getWalletStateUseCase, this._getRevocationCodeSavedUsecase) : super(SplashInitial()) {
+  SplashBloc(this._getWalletStateUseCase, this._getRevocationCodeSavedUseCase) : super(SplashInitial()) {
     on<InitSplashEvent>(_initApp);
   }
 
@@ -57,7 +57,7 @@ class SplashBloc extends Bloc<SplashEvent, SplashState> {
   }
 
   Future<void> _handleEmptyState(Emitter<SplashState> emit) async {
-    final revocationCodeSaved = await _getRevocationCodeSavedUsecase.invoke();
+    final revocationCodeSaved = await _getRevocationCodeSavedUseCase.invoke();
     if (revocationCodeSaved.value ?? false) {
       emit(const SplashLoaded(.pidRetrieval));
     } else {

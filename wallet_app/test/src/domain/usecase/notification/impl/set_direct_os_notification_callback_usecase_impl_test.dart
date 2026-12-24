@@ -12,12 +12,12 @@ import '../../../../mocks/wallet_mocks.dart';
 void main() {
   late MockNotificationRepository notificationRepository;
   late MockActiveLocaleProvider activeLocaleProvider;
-  late SetDirectOsNotificationCallbackUsecaseImpl usecase;
+  late SetDirectOsNotificationCallbackUseCaseImpl useCase;
 
   setUp(() {
     notificationRepository = MockNotificationRepository();
     activeLocaleProvider = MockActiveLocaleProvider();
-    usecase = SetDirectOsNotificationCallbackUsecaseImpl(notificationRepository, activeLocaleProvider);
+    useCase = SetDirectOsNotificationCallbackUseCaseImpl(notificationRepository, activeLocaleProvider);
 
     when(activeLocaleProvider.activeLocale).thenReturn(const Locale('en'));
     when(notificationRepository.arePushNotificationsEnabled()).thenAnswer((_) async => true);
@@ -29,7 +29,7 @@ void main() {
     const id = 123;
 
     OsNotification? capturedNotification;
-    usecase.invoke((notification) {
+    useCase.invoke((notification) {
       capturedNotification = notification;
     });
 
@@ -57,7 +57,7 @@ void main() {
     const id = 123;
 
     OsNotification? capturedNotification;
-    usecase.invoke((notification) {
+    useCase.invoke((notification) {
       capturedNotification = notification;
     });
 

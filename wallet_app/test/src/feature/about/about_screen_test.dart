@@ -15,11 +15,11 @@ import '../../test_util/golden_utils.dart';
 import '../../test_util/test_utils.dart';
 
 void main() {
-  late GetVersionStringUseCase getVersionUsecase;
+  late GetVersionStringUseCase getVersionUseCase;
 
   setUp(() async {
-    getVersionUsecase = MockGetVersionStringUseCase();
-    when(getVersionUsecase.invoke()).thenAnswer((_) async => const Result.success('1.2.3 (123)'));
+    getVersionUseCase = MockGetVersionStringUseCase();
+    when(getVersionUseCase.invoke()).thenAnswer((_) async => const Result.success('1.2.3 (123)'));
   });
 
   group('goldens', () {
@@ -27,7 +27,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen(),
         providers: [
-          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUsecase),
+          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUseCase),
           RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
         ],
       );
@@ -38,7 +38,7 @@ void main() {
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen(),
         providers: [
-          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUsecase),
+          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUseCase),
           RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
         ],
         surfaceSize: iphoneXSizeLandscape,
@@ -51,7 +51,7 @@ void main() {
         const AboutScreen(),
         brightness: Brightness.dark,
         providers: [
-          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUsecase),
+          RepositoryProvider<GetVersionStringUseCase>(create: (c) => getVersionUseCase),
           RepositoryProvider<ConfigurationRepository>(create: (c) => Mocks.create()),
         ],
       );
@@ -64,7 +64,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
-            .withDependency<GetVersionStringUseCase>((context) => getVersionUsecase)
+            .withDependency<GetVersionStringUseCase>((context) => getVersionUseCase)
             .withDependency<ConfigurationRepository>((context) => MockConfigurationRepository()),
       );
 
@@ -79,7 +79,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
-            .withDependency<GetVersionStringUseCase>((context) => getVersionUsecase)
+            .withDependency<GetVersionStringUseCase>((context) => getVersionUseCase)
             .withDependency<ConfigurationRepository>((context) => Mocks.create()),
       );
       await tester.pumpAndSettle();
@@ -103,7 +103,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
-            .withDependency<GetVersionStringUseCase>((context) => getVersionUsecase)
+            .withDependency<GetVersionStringUseCase>((context) => getVersionUseCase)
             .withDependency<ConfigurationRepository>((context) => Mocks.create()),
       );
       await tester.pumpAndSettle();
@@ -136,7 +136,7 @@ void main() {
       final l10n = await TestUtils.englishLocalizations;
       await tester.pumpWidgetWithAppWrapper(
         const AboutScreen()
-            .withDependency<GetVersionStringUseCase>((context) => getVersionUsecase)
+            .withDependency<GetVersionStringUseCase>((context) => getVersionUseCase)
             .withDependency<ConfigurationRepository>((context) => Mocks.create()),
       );
       await tester.pumpAndSettle();

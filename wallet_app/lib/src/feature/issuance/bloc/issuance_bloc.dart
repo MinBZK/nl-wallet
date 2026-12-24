@@ -56,7 +56,6 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     on<IssuanceBackPressed>(_onIssuanceBackPressed);
     on<IssuanceOrganizationApproved>(_onIssuanceOrganizationApproved);
     on<IssuanceIssuerApproved>(_onIssuanceIssuerApproved);
-    on<IssuanceShareRequestedAttributesDeclined>(_onIssuanceShareRequestedAttributesDeclined);
     on<IssuancePinForDisclosureConfirmed>(_onPinConfirmedForDisclosure);
     on<IssuancePinToRetrieveCardsConfirmed>(_onPinConfirmedToRetrieveCards);
     on<IssuanceRetrievedCardsApproved>(_onRetrievedCardsApproved);
@@ -183,11 +182,6 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     emit(IssuanceConfirmIssuer(organization: organization));
   }
 
-  Future<void> _onIssuanceShareRequestedAttributesDeclined(
-    IssuanceShareRequestedAttributesDeclined event,
-    Emitter<IssuanceState> emit,
-  ) async => _stopIssuance(emit);
-
   Future<void> _onPinConfirmedForDisclosure(
     IssuancePinForDisclosureConfirmed event,
     Emitter<IssuanceState> emit,
@@ -233,10 +227,7 @@ class IssuanceBloc extends Bloc<IssuanceEvent, IssuanceState> {
     );
   }
 
-  Future<void> _onIssuanceStopRequested(IssuanceStopRequested event, Emitter<IssuanceState> emit) async =>
-      _stopIssuance(emit);
-
-  Future<void> _stopIssuance(Emitter<IssuanceState> emit) async {
+  Future<void> _onIssuanceStopRequested(IssuanceStopRequested event, Emitter<IssuanceState> emit) async {
     final cancelResult = await _cancelSessionUseCase.invoke();
     await cancelResult.process(
       onSuccess: (returnUrl) => emit(IssuanceStopped(returnUrl: returnUrl)),

@@ -9,20 +9,20 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late MockWalletCardRepository mockRepository;
-  late DeleteWalletCardUseCase usecase;
+  late DeleteWalletCardUseCase useCase;
 
   const attestationId = 'card-123';
 
   setUp(() {
     mockRepository = MockWalletCardRepository();
-    usecase = DeleteWalletCardUseCaseImpl(mockRepository, attestationId);
+    useCase = DeleteWalletCardUseCaseImpl(mockRepository, attestationId);
   });
 
   test('should call delete with correct parameters', () async {
     const pin = '123456';
     when(mockRepository.delete(any, any)).thenAnswer((_) async {});
 
-    await usecase.invoke(pin);
+    await useCase.invoke(pin);
 
     verify(mockRepository.delete(pin, attestationId));
   });
@@ -31,7 +31,7 @@ void main() {
     const pin = '123456';
     when(mockRepository.delete(any, any)).thenAnswer((_) async {});
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.hasError, isFalse);
   });
@@ -42,7 +42,7 @@ void main() {
       const WalletInstructionError.incorrectPin(attemptsLeftInRound: 2, isFinalRound: false),
     );
 
-    final result = await usecase.invoke(pin);
+    final result = await useCase.invoke(pin);
 
     expect(result.hasError, isTrue);
     expect(result.error, isA<CheckPinError>());

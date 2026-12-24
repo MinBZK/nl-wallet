@@ -10,11 +10,11 @@ import '../../../../mocks/wallet_mocks.mocks.dart';
 
 void main() {
   late NotificationRepository mockNotificationRepository;
-  late ObserveDashboardNotificationsUseCase usecase;
+  late ObserveDashboardNotificationsUseCase useCase;
 
   setUp(() {
     mockNotificationRepository = MockNotificationRepository();
-    usecase = ObserveDashboardNotificationsUseCaseImpl(mockNotificationRepository);
+    useCase = ObserveDashboardNotificationsUseCaseImpl(mockNotificationRepository);
   });
 
   test('should return a stream of WalletBanner for dashboard notifications', () async {
@@ -37,7 +37,7 @@ void main() {
     ];
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         expectedBanners,
       ]),
@@ -56,7 +56,7 @@ void main() {
     when(mockNotificationRepository.observeNotifications()).thenAnswer((_) => Stream.value(appNotifications));
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         [],
       ]),
@@ -72,7 +72,7 @@ void main() {
     );
 
     await expectLater(
-      usecase.invoke(),
+      useCase.invoke(),
       emitsInOrder([
         [],
       ]),
