@@ -35,7 +35,7 @@
     <cpe>cpe:/a:root:root</cpe>
   </suppress>
 
-  <suppress until="2027-01-01Z">
+  <suppress until="2027-02-01Z">
     <notes><![CDATA[
     `activesupport` is only used by fastlane, cocoapods and slather during builds, and never gets untrusted input.
     `cocoapods-core` requires `activesupport` < 8, and 7.2 has no fixed release. Also ignored in osv-scanner.toml.
