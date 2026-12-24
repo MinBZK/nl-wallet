@@ -31,8 +31,8 @@ export class GroupedReader implements ResultsReader {
       visitTestResult: (result: RawTestResult, context: ReaderContext) =>
         visitor.visitTestResult(groupTestResult(group, result), context),
       visitTestFixtureResult: visitor.visitTestFixtureResult.bind(visitor),
+      visitQualityGateResult: visitor.visitQualityGateResult.bind(visitor),
       visitAttachmentFile: visitor.visitAttachmentFile.bind(visitor),
-      visitCheckResult: visitor.visitCheckResult.bind(visitor),
       visitMetadata: visitor.visitMetadata.bind(visitor),
       visitGlobals: visitor.visitGlobals.bind(visitor),
       visitMetrics: visitor.visitMetrics.bind(visitor),
