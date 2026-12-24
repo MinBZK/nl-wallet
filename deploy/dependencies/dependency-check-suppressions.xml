@@ -35,13 +35,21 @@
     <cpe>cpe:/a:root:root</cpe>
   </suppress>
 
-  <suppress until="2027-01-01Z">
+  <suppress until="2027-02-01Z">
     <notes><![CDATA[
     `activesupport` is only used by fastlane, cocoapods and slather during builds, and never gets untrusted input.
     `cocoapods-core` requires `activesupport` < 8, and 7.2 has no fixed release. Also ignored in osv-scanner.toml.
     ]]></notes>
     <packageUrl regex="true">^pkg:gem/activesupport@.*$</packageUrl>
     <cve>CVE-2026-126080</cve>
+  </suppress>
+
+  <suppress>
+    <notes><![CDATA[
+    False positive: this CVE is about the PHP library `lcobucci/jwt`, not the Ruby gem `jwt`.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:gem/jwt@.*$</packageUrl>
+    <cve>CVE-2025-45770</cve>
   </suppress>
 
   <suppress until="2027-02-01Z">
@@ -56,10 +64,10 @@
     <cve>CVE-2026-150521</cve>
   </suppress>
 
-  <suppress until="2027-01-01Z">
+  <suppress until="2027-02-01Z">
     <notes><![CDATA[
     `docutils` only processes our own documentation in wallet_docs when Sphinx builds it, and never gets untrusted input.
-    The fix in 0.23.1 is blocked by `sphinx-rtd-theme`, whose latest release (3.1.0) requires `docutils` < 0.23.
+    The fix in 0.23.1 requires upgrading to Sphinx 9 and `myst-parser` 5. Also ignored in osv-scanner.toml.
     ]]></notes>
     <packageUrl regex="true">^pkg:pypi/docutils@.*$</packageUrl>
     <cve>CVE-2026-144963</cve>
