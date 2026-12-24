@@ -53,7 +53,6 @@ publish-test-report:
     - cd testreporting
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
     - pnpm install --frozen-lockfile
-    - pnpm run fetch-history || true
     - pnpm run fetch-results
     - >
       pnpm run generate allure-results/browsertest-{wallet-web,fallback-pages,revocation-portal}.zip
@@ -63,8 +62,6 @@ publish-test-report:
     - zip -j allure-report.zip allure-report-$CI_COMMIT_SHORT_SHA.html
   after_script:
     - deploy/bin/store-artifact.sh testreporting/allure-report.zip qt/quality-time/
-    - gzip testreporting/.allure/history.jsonl
-    - deploy/bin/store-artifact.sh testreporting/.allure/history.jsonl.gz qt/quality-time/allure-history.jsonl.gz
   artifacts:
     name: test-report
     paths:
