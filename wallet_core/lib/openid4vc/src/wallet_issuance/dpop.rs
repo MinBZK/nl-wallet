@@ -286,14 +286,14 @@ pub(super) mod tests {
             ready(if challenge {
                 Ok(Attempt::Challenge("nonce".parse().unwrap()))
             } else {
-                Err(WalletIssuanceError::PreAuthorizedCodeExpired)
+                Err(WalletIssuanceError::PreAuthorizedCodeInvalid)
             })
         })
         .await;
         if challenge {
             assert_matches!(result, Err(WalletIssuanceError::DpopNonceRejected));
         } else {
-            assert_matches!(result, Err(WalletIssuanceError::PreAuthorizedCodeExpired));
+            assert_matches!(result, Err(WalletIssuanceError::PreAuthorizedCodeInvalid));
         }
         assert_eq!(requests, expected_requests);
     }

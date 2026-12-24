@@ -673,7 +673,7 @@ where
                     // and return a specific error. This error in turn allows the UI to show a specific error screen to
                     // the user, instead of a generic one.
                     if error.status().is_some_and(|status| status == StatusCode::NOT_FOUND) {
-                        WalletIssuanceError::PreAuthorizedCodeExpired
+                        WalletIssuanceError::PreAuthorizedCodeInvalid
                     } else {
                         WalletIssuanceError::CredentialOfferHttp(error)
                     }
@@ -2172,7 +2172,7 @@ mod test {
             .expect_err("starting issuance should fail");
 
         if status_code == StatusCode::NOT_FOUND {
-            assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeExpired);
+            assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeInvalid);
         } else {
             assert_matches!(error, WalletIssuanceError::CredentialOfferHttp(_));
         }

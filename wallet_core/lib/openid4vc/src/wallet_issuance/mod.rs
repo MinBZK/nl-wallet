@@ -150,9 +150,9 @@ pub enum WalletIssuanceError {
     #[category(pd)]
     VciTokenRequest(Box<RemoteErrorResponse<VciTokenErrorCode>>),
 
-    #[error("pre-authorized code is no longer valid: it has expired or was already used")]
+    #[error("pre-authorized code is no longer valid or an OpenID4VCI 1.0 issuer received an incorrect \"tx_code\"")]
     #[category(expected)]
-    PreAuthorizedCodeExpired,
+    PreAuthorizedCodeInvalid,
 
     #[error("the provided \"tx_code\" is incorrect")]
     #[category(expected)]

@@ -1830,7 +1830,7 @@ mod tests {
         transaction_code_session
             .expect_submit_transaction_code_sync()
             .once()
-            .return_once(|_| Err(WalletIssuanceError::PreAuthorizedCodeExpired));
+            .return_once(|_| Err(WalletIssuanceError::PreAuthorizedCodeInvalid));
 
         let mut wallet = setup_mock_wallet_in_pre_authorized_state(transaction_code_session).await;
 
@@ -1843,7 +1843,7 @@ mod tests {
         // longer be present on the `Wallet`.
         assert_matches!(
             error,
-            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeExpired)
+            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeInvalid)
         );
         assert!(wallet.session.is_none());
     }
