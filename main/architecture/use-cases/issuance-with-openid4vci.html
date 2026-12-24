@@ -806,19 +806,24 @@ front-channel browser redirect</strong> (where the only way back to the wallet i
 <tr class="row-odd"><td><p>Incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/token</span></code> call</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">invalid_tx_code</span></code> (OpenID4VCI 1.1)</p></td>
-<td><p>Not yet implemented.</p></td>
+<td><p>User is prompted to re-enter the code</p></td>
 </tr>
-<tr class="row-even"><td><p>Issuance session expired mid-issuance</p></td>
+<tr class="row-even"><td><p>Too many incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code> attempts</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/token</span></code> call</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">invalid_grant</span></code> (RFC 6749 §5.2)</p></td>
+<td><p>“QR code no longer valid” screen</p></td>
+</tr>
+<tr class="row-odd"><td><p>Issuance session expired mid-issuance</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/credential</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">invalid_token</span></code> (RFC 6750, 401)</p></td>
 <td><p>“session expired” screen</p></td>
 </tr>
-<tr class="row-odd"><td><p>State-bridge entry expired, within leeway</p></td>
+<tr class="row-even"><td><p>State-bridge entry expired, within leeway</p></td>
 <td><p>browser</p></td>
 <td><p>OAuth <code class="docutils literal notranslate"><span class="pre">invalid_request</span></code> redirect</p></td>
 <td><p>redirect-uri error</p></td>
 </tr>
-<tr class="row-even"><td><p>State-bridge entry deleted (after leeway)</p></td>
+<tr class="row-odd"><td><p>State-bridge entry deleted (after leeway)</p></td>
 <td><p>browser</p></td>
 <td><p>plain-text 400</p></td>
 <td><p><strong>dead-end</strong> — nothing reaches wallet</p></td>
@@ -835,7 +840,7 @@ cleanly.</p></li>
 <li><p><strong>Incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code></strong> (<code class="docutils literal notranslate"><span class="pre">pacf_issuance_server</span></code>). The wallet POSTs the code to
 <code class="docutils literal notranslate"><span class="pre">/token</span></code> with an incorrect <code class="docutils literal notranslate"><span class="pre">tx_code</span></code>, which causes the Wallet to prompt the
 user to retry entering the Transaction Code. Note that this is not yet
-implemented.</p></li>
+implemented in Flutter.</p></li>
 <li><p><strong>Issuance session expired mid-issuance</strong> (both flows). The holder dwells on
 the PIN screen past the inactivity timeout and the session is cleaned up. The
 next <code class="docutils literal notranslate"><span class="pre">/credential</span></code> call presents an access token whose session no longer
