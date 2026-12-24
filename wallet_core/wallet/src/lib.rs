@@ -101,6 +101,8 @@ pub mod configuration {
 
 pub mod openid4vc {
     pub use openid4vc::verifier::SessionType;
+    pub use openid4vc::wallet_issuance::TransactionCodeHints;
+    pub use openid4vc::wallet_issuance::TransactionCodeInputMode;
 }
 
 pub mod utils {

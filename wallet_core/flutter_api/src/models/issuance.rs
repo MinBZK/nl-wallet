@@ -1,9 +1,21 @@
+use std::num::NonZeroU8;
+
 use crate::models::attestation::AttestationPresentation;
 use crate::models::organization::Organization;
 
 pub enum TransactionCodeInputMode {
     Numeric,
     Text,
+}
+
+impl From<wallet::openid4vc::TransactionCodeInputMode> for TransactionCodeInputMode {
+    fn from(value: wallet::openid4vc::TransactionCodeInputMode) -> Self {
+        use wallet::openid4vc::TransactionCodeInputMode::*;
+        match value {
+            Numeric => Self::Numeric,
+            Text => Self::Text,
+        }
+    }
 }
 
 pub enum IssuanceStartResult {
@@ -26,6 +38,12 @@ impl From<wallet::IssuanceStartResult> for IssuanceStartResult {
         use wallet::IssuanceStartResult::*;
         match source {
             AuthorizationUrl(url) => IssuanceStartResult::AuthorizationUrl(url.into()),
+            TransactionCode { issuer, hints } => IssuanceStartResult::TransactionCode {
+                issuer: (*issuer).into(),
+                input_mode: hints.input_mode.into(),
+                length: hints.length.map(NonZeroU8::get),
+                description: hints.description,
+            },
             Authorized { issuer } => IssuanceStartResult::Authorized {
                 issuer: (*issuer).into(),
             },

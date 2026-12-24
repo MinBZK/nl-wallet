@@ -107,13 +107,17 @@ enum FlutterApiErrorType {
     /// Authorization was denied by the user.
     AuthorizationDenied,
 
-    /// A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
-    PreAuthorizedCodeExpired,
+    /// This can be one of two cases:
+    ///
+    /// - A pre-authorized (QR/deeplink) issuance code is no longer valid: it has expired or was already used.
+    /// - The Issuer strictly adheres to OpenID4VCI 1.0 and the submitted `tx_code` is incorrect.
+    ///
+    /// In either case issuance should be cancelled, although the user may be able to start issuance again from the
+    /// Credential Offer.
+    PreAuthorizedCodeInvalid,
 
     /// The Transaction Code the user provided for a Pre-Authorized issuance flow is not correct. The user may be able
     /// to retry entering the code.
-    // TODO (PVW-6576): Return this error during issuance when the Issuer responds with `invalid_tx_code`.
-    #[expect(dead_code)]
     InvalidTransactionCode,
 
     /// Wallet has been revoked.
@@ -307,8 +311,12 @@ impl FlutterApiErrorFields for IssuanceError {
                 FlutterApiErrorType::RedirectUri
             }
 
-            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeExpired) => {
-                FlutterApiErrorType::PreAuthorizedCodeExpired
+            IssuanceError::IssuanceSession(WalletIssuanceError::PreAuthorizedCodeInvalid) => {
+                FlutterApiErrorType::PreAuthorizedCodeInvalid
+            }
+
+            IssuanceError::IssuanceSession(WalletIssuanceError::InvalidTransactionCode) => {
+                FlutterApiErrorType::InvalidTransactionCode
             }
 
             // The credential endpoint rejected the access token with `invalid_token`. On the wire this
@@ -550,7 +558,9 @@ impl FlutterApiErrorFields for DisclosureBasedIssuanceError {
             Self::CheckPreconditions(error) => error.typ(),
             Self::Disclosure(error) => error.typ(),
             Self::Issuance(error) | Self::IssuanceForReview(error) => error.typ(),
-            Self::MissingRedirectUri(_) | Self::UnexpectedScheme(_, _) => FlutterApiErrorType::Issuer,
+            Self::IssuanceRequiresTransactionCode(_) | Self::MissingRedirectUri(_) | Self::UnexpectedScheme(_, _) => {
+                FlutterApiErrorType::Issuer
+            }
         }
     }
 
@@ -559,12 +569,12 @@ impl FlutterApiErrorFields for DisclosureBasedIssuanceError {
             Self::CheckPreconditions(error) => error.data(),
             Self::Disclosure(error) => error.data(),
             Self::Issuance(error) | Self::IssuanceForReview(error) => error.data(),
-            Self::MissingRedirectUri(organization) | Self::UnexpectedScheme(_, organization) => {
-                serde_json::to_value(DisclosureBasedIssuanceErrorData {
-                    organization_name: organization.display_name.clone(),
-                })
-                .unwrap()
-            }
+            Self::IssuanceRequiresTransactionCode(organization)
+            | Self::MissingRedirectUri(organization)
+            | Self::UnexpectedScheme(_, organization) => serde_json::to_value(DisclosureBasedIssuanceErrorData {
+                organization_name: organization.display_name.clone(),
+            })
+            .unwrap(),
         }
     }
 }

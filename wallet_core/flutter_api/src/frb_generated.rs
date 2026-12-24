@@ -610,7 +610,7 @@ fn wire__crate__api__full__continue_issuance_with_redirect_uri_impl(
 }
 fn wire__crate__api__full__continue_issuance_with_transaction_code_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    _transaction_code: impl CstDecode<String>,
+    transaction_code: impl CstDecode<String>,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
@@ -619,12 +619,12 @@ fn wire__crate__api__full__continue_issuance_with_transaction_code_impl(
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let api__transaction_code = _transaction_code.cst_decode();
+            let api_transaction_code = transaction_code.cst_decode();
             move |context| async move {
                 transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
                         let output_ok =
-                            crate::api::full::continue_issuance_with_transaction_code(api__transaction_code).await?;
+                            crate::api::full::continue_issuance_with_transaction_code(api_transaction_code).await?;
                         Ok(output_ok)
                     })()
                     .await,
@@ -7764,9 +7764,9 @@ mod io {
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_wallet_core_wire__crate__api__full__continue_issuance_with_transaction_code(
         port_: i64,
-        _transaction_code: *mut wire_cst_list_prim_u_8_strict,
+        transaction_code: *mut wire_cst_list_prim_u_8_strict,
     ) {
-        wire__crate__api__full__continue_issuance_with_transaction_code_impl(port_, _transaction_code)
+        wire__crate__api__full__continue_issuance_with_transaction_code_impl(port_, transaction_code)
     }
 
     #[unsafe(no_mangle)]

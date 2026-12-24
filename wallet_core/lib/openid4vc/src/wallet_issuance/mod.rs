@@ -6,6 +6,7 @@ pub(crate) mod dpop;
 mod encryption;
 pub mod issuance_session;
 pub mod issuer_registration;
+pub mod transaction_code;
 
 #[cfg(any(test, feature = "test"))]
 pub mod mock;
@@ -149,9 +150,13 @@ pub enum WalletIssuanceError {
     #[category(pd)]
     VciTokenRequest(Box<RemoteErrorResponse<VciTokenErrorCode>>),
 
-    #[error("pre-authorized code is no longer valid: it has expired or was already used")]
+    #[error("pre-authorized code is no longer valid or an OpenID4VCI 1.0 issuer received an incorrect \"tx_code\"")]
     #[category(expected)]
-    PreAuthorizedCodeExpired,
+    PreAuthorizedCodeInvalid,
+
+    #[error("the provided \"tx_code\" is incorrect")]
+    #[category(expected)]
+    InvalidTransactionCode,
 
     #[error("could not retrieve type metadata from issuer: {0:?}")]
     #[category(expected)]
@@ -399,10 +404,6 @@ pub enum WalletIssuanceError {
     #[category(expected)]
     GrantTypeNotSupported(GrantType),
 
-    #[error("a Credential Offer containing a Pre-Authorized code with a Transaction Code is unsupported")]
-    #[category(expected)]
-    CredentialOfferTxCodeUnsupported,
-
     #[error("the Credential Offer did not resolve to using the Authorization Code flow")]
     #[category(expected)]
     CredentialOfferNoAuthorizationCode,
@@ -462,15 +463,34 @@ pub enum CredentialSelection<'a> {
     ByCredentialKind(&'a HashSet<CredentialKindRef<'a>>),
 }
 
+/// The possible results for starting an issuance flow. This can be one of three situations:
+///
+/// 1. The flow uses an Authorization Code and the user needs to be redirected to an Authorization URL.
+/// 2. The flow uses a Pre-Authorized Code and the user will need to enter a Transaction Code before the Access Token
+///    can be obtained from the Issuer.
+/// 3. The flow uses a Pre-Authorized Code without a Transaction Code and the Access Token has been obtained. The
+///    credentials can be requested from the Issuer once the user initiates this.
 #[derive(Debug)]
-pub enum IssuanceFlow<A, I> {
+pub enum IssuanceFlow<A, T, I> {
     AuthorizationCode { authorization_session: A },
-    PreAuthorizedCode { issuance_session: I },
+    PreAuthorizedCode { flow: PreAuthorizedIssuanceFlow<T, I> },
+}
+
+/// The possible results for starting a Pre-Authorized issuance flow specifically. This can be one of two situations:
+///
+/// 1. The user will need to enter a Transaction Code before the Access Token can be obtained from the Issuer.
+/// 2. The Access Token has been obtained and the credentials can be requested from the Issuer once the user initiates
+///    this.
+#[derive(Debug)]
+pub enum PreAuthorizedIssuanceFlow<T, I> {
+    TransactionCode { transaction_code_session: T },
+    Issuance { issuance_session: I },
 }
 
 /// Discovers credential issuer and OAuth authorization server metadata, then starts an issuance flow.
 pub trait IssuanceDiscovery {
     type Authorization: AuthorizationSession<Issuance = Self::Issuance>;
+    type TransactionCode: TransactionCodeSession<Issuance = Self::Issuance>;
     type Issuance: IssuanceSession;
 
     /// Starts a new credential issuance flow by taking the following steps:
@@ -484,6 +504,8 @@ pub trait IssuanceDiscovery {
     ///
     /// - An [`AuthorizationSession`] the caller can use to redirect the user into a web-based OAuth flow, if the
     ///   Credential Offer resolves to an Authorization Code flow.
+    /// - A [`TransactionCodeSession`] that the caller can use to submit a Transaction Code, if the Credential Offer
+    ///   contains a Pre-Authorized Code that requires a Transaction Code.
     /// - An [`IssuanceSession`] that the caller can use to request issued credentials, if the Credential Offer contains
     ///   a Pre-Authorized Code.
     async fn start<'a, W>(
@@ -492,7 +514,7 @@ pub trait IssuanceDiscovery {
         ui_language: LanguageTag,
         client_id: String,
         redirect_uri: Url,
-    ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
+    ) -> Result<IssuanceFlow<Self::Authorization, Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient;
 
@@ -523,13 +545,17 @@ pub trait IssuanceDiscovery {
     ///   `Accept-Language` header.
     /// - Fetch issuer and OAuth metadata.
     ///
-    /// It then returns an [`IssuanceSession`] that the caller can use to request issued credentials. If the Credential
-    /// Offer resolves to an Authorization Code flow, this returns an error.
+    /// It returns either:
+    ///
+    /// - A [`TransactionCodeSession`] that the caller can use to submit a Transaction Code.
+    /// - An [`IssuanceSession`] that the caller can use to request issued credentials.
+    ///
+    /// If the Credential Offer resolves to an Authorization Code flow, this returns an error.
     async fn start_pre_authorized_code_flow<'a, W>(
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
         ui_language: LanguageTag,
-    ) -> Result<Self::Issuance, WalletIssuanceError>
+    ) -> Result<PreAuthorizedIssuanceFlow<Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient;
 
@@ -563,6 +589,53 @@ pub trait AuthorizationSession {
     async fn start_issuance(
         self,
         received_redirect_uri: &Url,
+        wia_client: &impl WiaClient,
+    ) -> Result<Self::Issuance, WalletIssuanceError>;
+}
+
+/// Indicates whether the Transaction Code is restricted to only ASCII digits or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionCodeInputMode {
+    Numeric,
+    Text,
+}
+
+/// Hints to the UI for rendering the screen which asks the user for the Transaction Code. This is taken directly from
+/// the Pre-Authorized Credential Offer.
+#[derive(Debug, Clone)]
+pub struct TransactionCodeHints {
+    pub input_mode: TransactionCodeInputMode,
+
+    /// The OpenID4VCI specification merely mentions that this is "the length of the Transaction Code", without
+    /// specifying the units of this length value. For the sake of interoperability and because it would match most
+    /// closely with the user's perception of a "character", this value should be interpreted as the number of Unicode
+    /// grapheme clusters.
+    pub length: Option<NonZeroU8>,
+
+    /// The description that should indicate to the user how the Transaction Code is to be obtained. Note that this may
+    /// be translated using the contents of the `Accept-Language` header the Wallet sends to the Issuer when fetching
+    /// the Credential Offer.
+    pub description: Option<String>,
+}
+
+/// Represents an in-progress Pre-Authorized Code flow that is awaiting input of a Transaction Code.
+pub trait TransactionCodeSession {
+    type Issuance: IssuanceSession;
+
+    fn issuer_registration(&self) -> &IssuerRegistration;
+    fn transaction_code_hints(&self) -> &TransactionCodeHints;
+
+    /// Submit the Transaction Code the user provided and send it to the Issuer in a Token Request.
+    ///
+    /// Note that, if the Issuer returns an error, the caller may be able to retry sending the Token Request. When the
+    /// Issuer returns an `invalid_tx_code` error code, this method returns
+    /// `WalletIssuanceError::InvalidTransactionCode` and the user should be able to retry with a different
+    /// `transaction_code`. For other errors, being able to retry the Token Request depends on the Issuer
+    /// implementation. To err on the safe side, it is probably best for the UI to only allow retries in case of the
+    /// `invalid_tx_code` error code.
+    async fn submit_transaction_code(
+        &self,
+        transaction_code: String,
         wia_client: &impl WiaClient,
     ) -> Result<Self::Issuance, WalletIssuanceError>;
 }

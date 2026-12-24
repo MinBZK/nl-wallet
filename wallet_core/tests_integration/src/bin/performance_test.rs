@@ -96,7 +96,7 @@ async fn main() {
     let redirect_url = fake_pid_auth(authorization_url, "999991772".into()).await;
 
     let _continue_result = wallet
-        .continue_issuance(redirect_url)
+        .continue_issuance_with_redirect_uri(redirect_url)
         .await
         .expect("Could not continue pid issuance");
 

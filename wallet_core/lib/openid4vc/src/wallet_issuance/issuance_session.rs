@@ -44,8 +44,10 @@ use oauth::errors::RemoteErrorCode;
 use oauth::errors::RemoteErrorResponse;
 use oauth::issuer_identifier::IssuerIdentifier;
 use oauth::issuer_identifier::IssuerUrl;
+use oauth::pkce::PkceS256CodeVerifier;
 use oauth::scope::Scope;
 use oauth::token::AccessToken;
+use oauth::token::AuthorizationCode;
 use p256::ecdsa::SigningKey;
 use reqwest::header::AUTHORIZATION;
 use sd_jwt::error::DecoderError;
@@ -113,7 +115,6 @@ use crate::metadata::issuer_metadata::CredentialMetadata;
 use crate::metadata::issuer_metadata::FormatCredentialMetadata;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
 use crate::nonce::response::NonceResponse;
-use crate::token::TokenRequestGrantType;
 use crate::token::VciTokenRequest;
 use crate::token::VciTokenResponse;
 use crate::wallet_issuance::encryption::CredentialMessageEncryptionParameters;
@@ -163,7 +164,7 @@ pub trait VcMessageClient {
     ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError>;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct HttpVcMessageClient {
     http_client: HttpClient,
 }
@@ -683,38 +684,123 @@ impl OfferedCredential {
     }
 }
 
-/// Detects if an issuance error that occurred during a token request is a PreAuthorizedCodeExpired error.
+/// Detects if an issuance error that occurred during a token request in the Pre-Authorized flow is either a
+/// `PreAuthorizedCodeInvalid` or `InvalidTransactionCode` error.
 ///
-/// In the pre-authorized-code flow, an `invalid_grant` response at the token endpoint can only mean the code is no
-/// longer valid: the session is missing (cleaned up), expired (e.g. because the maximum `tx_code` attempt count was
-/// reached) or already used. No PKCE / client_id / scope / redirect_uri check that also yields `invalid_grant` applies
-/// to this grant type, so the translation is unambiguous and lets the wallet render a dedicated "QR code no longer
-/// valid" screen (without the issuer having to return a non-standard, non-spec-compliant error code).
+/// Within the context of OpenID4VCI 1.1, in the pre-authorized-code flow, an `invalid_grant` response at the token
+/// endpoint can only mean the code is no longer valid: the session is missing (cleaned up), expired (e.g. because the
+/// maximum `tx_code` attempt count was reached) or already used. No PKCE / client_id / scope / redirect_uri check that
+/// also yields `invalid_grant` applies to this grant type, so the meaning of this error response is guaranteed to be
+/// that the Pre-Authorized Credential Offer is no longer valid.
 ///
-/// The authorization-code flow is deliberately left untranslated: there `invalid_grant` is *also* returned for
-/// PKCE verification, client_id mismatch, scope and redirect_uri failures, so it is not a reliable "code no longer
-/// valid" signal. And the genuine "no longer valid" case — the session expiring or being consumed between the
+/// If an issuer strictly adheres to OpenID4VCI 1.0 however, the `invalid_grant` error code could also indicate that the
+/// `tx_code` submitted in the Token Request is incorrect. For that reason, the UI should not unambiguously inform
+/// the user that the Pre-Authorized Credential Offer is no longer valid when receiving the `PreAuthorizedCodeInvalid`
+/// error.
+///
+/// Note that this function should not be called within the Authorization Code flow: there `invalid_grant` is *also*
+/// returned for PKCE verification, client_id mismatch, scope and redirect_uri failures, so it is not a reliable "code
+/// no longer valid" signal. And the genuine "no longer valid" case — the session expiring or being consumed between the
 /// authorization callback and the subsequent token request — is practically unreachable in the current implementation.
 /// So the generic error handling is used.
-fn map_pre_authorized_token_error(error: WalletIssuanceError, token_request: &VciTokenRequest) -> WalletIssuanceError {
-    let is_pre_authorized = matches!(
-        token_request.oauth_request.grant_type,
-        TokenRequestGrantType::PreAuthorizedCode { .. }
-    );
-
+fn map_pre_authorized_token_error(error: WalletIssuanceError) -> WalletIssuanceError {
     match &error {
-        WalletIssuanceError::VciTokenRequest(response)
-            if is_pre_authorized && response.error == RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) =>
-        {
-            WalletIssuanceError::PreAuthorizedCodeExpired
-        }
+        WalletIssuanceError::VciTokenRequest(response) => match response.error {
+            RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant) => WalletIssuanceError::PreAuthorizedCodeInvalid,
+            RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode) => WalletIssuanceError::InvalidTransactionCode,
+            RemoteErrorCode::Known(_) | RemoteErrorCode::Unknown(_) => error,
+        },
         _ => error,
     }
 }
 
 impl<H: VcMessageClient> HttpIssuanceSession<H> {
     #[expect(clippy::too_many_arguments, reason = "constructor method")]
-    pub(crate) async fn create(
+    pub(crate) async fn create_authorization_code(
+        message_client: H,
+        authorization_code: AuthorizationCode,
+        redirect_uri: Url,
+        pkce_code_verifier: PkceS256CodeVerifier,
+        credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
+        credential_issuer: IssuerIdentifier,
+        issuer_endpoints: IssuerEndpoints,
+        issuer_registration: IssuerRegistration,
+        batch_size: NonZeroU8,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
+        token_endpoint: Url,
+        client_auth_challenge: ClientAttestationChallengeMechanism,
+        wia_client: &impl WiaClient,
+        authorization_server: &IssuerIdentifier,
+        dpop: DpopState,
+    ) -> Result<Self, WalletIssuanceError> {
+        // Create the Token Request to be sent to the issuer with the minimal amount of information required. This does
+        // not include either a `scope` or `authorization_details` field, as we have no need to further restrict the
+        // credentials requested at this point.
+        let token_request =
+            VciTokenRequest::new_authorization_code(authorization_code, redirect_uri, pkce_code_verifier);
+
+        Self::create(
+            message_client,
+            credential_configurations,
+            credential_issuer,
+            issuer_endpoints,
+            issuer_registration,
+            batch_size,
+            encryption_parameters,
+            token_endpoint,
+            client_auth_challenge,
+            token_request,
+            wia_client,
+            authorization_server,
+            dpop,
+        )
+        .await
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "constructor method")]
+    pub(crate) async fn create_pre_authorized_code(
+        message_client: H,
+        pre_authorized_code: AuthorizationCode,
+        transaction_code: Option<String>,
+        credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
+        credential_issuer: IssuerIdentifier,
+        issuer_endpoints: IssuerEndpoints,
+        issuer_registration: IssuerRegistration,
+        batch_size: NonZeroU8,
+        encryption_parameters: Option<CredentialMessageEncryptionParameters>,
+        token_endpoint: Url,
+        challenge_endpoint: Option<Url>,
+        wia_client: &impl WiaClient,
+        authorization_server: &IssuerIdentifier,
+    ) -> Result<Self, WalletIssuanceError> {
+        let token_request = VciTokenRequest::new_pre_authorized(pre_authorized_code, transaction_code);
+
+        // In the pre-authorized code flow, no PAR request was sent whose response might have included a
+        // challenge for Attestation-Based Client Authentication. So we can either use the challenge_endpoint,
+        // if the issuer has one, or the issuer does not use WIA PoP challenges so we don't use one.
+        let client_auth_challenge = ClientAttestationChallengeMechanism::new_pre_authorized(challenge_endpoint);
+
+        Self::create(
+            message_client,
+            credential_configurations,
+            credential_issuer,
+            issuer_endpoints,
+            issuer_registration,
+            batch_size,
+            encryption_parameters,
+            token_endpoint,
+            client_auth_challenge,
+            token_request,
+            wia_client,
+            authorization_server,
+            DpopState::generate(),
+        )
+        .await
+        .map_err(map_pre_authorized_token_error)
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "internal constructor method")]
+    async fn create(
         message_client: H,
         credential_configurations: HashMap<CredentialConfigurationId, CredentialConfiguration>,
         credential_issuer: IssuerIdentifier,
@@ -745,8 +831,7 @@ impl<H: VcMessageClient> HttpIssuanceSession<H> {
                     .await
             },
         )
-        .await
-        .map_err(|error| map_pre_authorized_token_error(error, &token_request))?;
+        .await?;
 
         let offered_configurations = GrantedConfigurations::new_from_token_response(
             credential_configurations,
@@ -1542,7 +1627,6 @@ mod tests {
     use oauth::errors::RemoteErrorCode;
     use oauth::issuer_identifier::IssuerIdentifier;
     use oauth::metadata::well_known::WellKnownMetadata;
-    use oauth::pkce::PkceS256CodeVerifier;
     use oauth::token::TokenType;
     use p256::elliptic_curve::Generate;
     use reqwest::Method;
@@ -1588,6 +1672,46 @@ mod tests {
         }
     }
 
+    /// Forward all calls to an Arc-ed `VcMessageClient`, as `MockVcMessageClient` does not implement `Clone`.
+    impl<T> VcMessageClient for Arc<T>
+    where
+        T: VcMessageClient,
+    {
+        async fn request_token(
+            &self,
+            url: Url,
+            token_request: &VciTokenRequest,
+            dpop_header: &Dpop,
+            wia: &WiaDisclosure,
+        ) -> Result<AuthorizationServerResponse<(VciTokenResponse, Option<DpopNonce>)>, WalletIssuanceError> {
+            (**self).request_token(url, token_request, dpop_header, wia).await
+        }
+
+        async fn request_challenge(&self, url: Url) -> Result<Nonce, WalletIssuanceError> {
+            (**self).request_challenge(url).await
+        }
+
+        async fn request_type_metadata(&self, url: Url) -> Result<TypeMetadataDocuments, WalletIssuanceError> {
+            (**self).request_type_metadata(url).await
+        }
+
+        async fn request_nonce(&self, url: Url) -> Result<(NonceResponse, Option<DpopNonce>), WalletIssuanceError> {
+            (**self).request_nonce(url).await
+        }
+
+        async fn request_credential<'a>(
+            &self,
+            url: Url,
+            credential_request: CredentialRequestBody<'a>,
+            dpop_header: &Dpop,
+            access_token: &AccessToken,
+        ) -> Result<Attempt<CredentialResponseBody, DpopNonce>, WalletIssuanceError> {
+            (**self)
+                .request_credential(url, credential_request, dpop_header, access_token)
+                .await
+        }
+    }
+
     fn invalid_grant_error() -> WalletIssuanceError {
         WalletIssuanceError::VciTokenRequest(Box::new(ErrorResponse {
             error: RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant),
@@ -1596,27 +1720,26 @@ mod tests {
         }))
     }
 
+    fn invalid_tx_code_error() -> WalletIssuanceError {
+        WalletIssuanceError::VciTokenRequest(Box::new(ErrorResponse {
+            error: RemoteErrorCode::Known(VciTokenErrorCode::InvalidTxCode),
+            error_description: None,
+            error_uri: None,
+        }))
+    }
+
     #[test]
-    fn map_pre_authorized_token_error_translates_only_pre_authorized_invalid_grant() {
-        use oauth::token::AuthorizationCode;
-        let pre_authorized = VciTokenRequest::new_pre_authorized(AuthorizationCode::from("the-code".to_string()), None);
-        let authorization_code = VciTokenRequest::new_authorization_code(
-            AuthorizationCode::from("the-code".to_string()),
-            "https://example.com/redirect".parse().unwrap(),
-            PkceS256CodeVerifier::new("code-verifier".to_string()),
+    fn map_pre_authorized_token_error_translates_pre_authorized_errors() {
+        // Pre-authorized flow + invalid_grant means that the code is invalid OR the `tx_code` code was incorrect.
+        assert_matches!(
+            map_pre_authorized_token_error(invalid_grant_error()),
+            WalletIssuanceError::PreAuthorizedCodeInvalid
         );
 
-        // Pre-authorized flow + invalid_grant is unambiguously "code no longer valid".
+        // The `invalid_tx_code` error should also be translated only in the Pre-Authorized flow.
         assert_matches!(
-            map_pre_authorized_token_error(invalid_grant_error(), &pre_authorized),
-            WalletIssuanceError::PreAuthorizedCodeExpired
-        );
-
-        // Authorization-code flow: invalid_grant is shared with PKCE / client_id failures, so it must
-        // not be translated.
-        assert_matches!(
-            map_pre_authorized_token_error(invalid_grant_error(), &authorization_code),
-            WalletIssuanceError::VciTokenRequest(_)
+            map_pre_authorized_token_error(invalid_tx_code_error()),
+            WalletIssuanceError::InvalidTransactionCode
         );
 
         // Any other error code in the pre-authorized flow is left untouched.
@@ -1626,7 +1749,7 @@ mod tests {
             error_uri: None,
         }));
         assert_matches!(
-            map_pre_authorized_token_error(other, &pre_authorized),
+            map_pre_authorized_token_error(other),
             WalletIssuanceError::VciTokenRequest(_)
         );
     }
@@ -1661,10 +1784,10 @@ mod tests {
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
 
         let mut mock_msg_client = MockVcMessageClient::new();
-        // Fail the token request (the step right after the challenge is resolved and the WIA is issued) with an
-        // unambiguous, recognizable error, so `create()` short-circuits there. This keeps the fixture minimal: only
-        // `request_token` (and `request_challenge`) need to be mocked, without also having to mock the type
-        // metadata fetching, trust anchors, etc. that follow.
+        // Fail the token request (the step right after the challenge is resolved and the WIA is issued) with a
+        // recognizable error, so `create()` short-circuits there. This keeps the fixture minimal: only `request_token`
+        // (and `request_challenge`) need to be mocked, without also having to mock the type metadata fetching, trust
+        // anchors, etc. that follow.
         mock_msg_client
             .expect_request_token()
             .once()
@@ -1688,7 +1811,7 @@ mod tests {
             None,
             oauth_metadata.oauth_metadata.token_endpoint,
             mechanism,
-            VciTokenRequest::new_mock(),
+            VciTokenRequest::new_pre_authorized("123".to_string().into(), None),
             &wia_client,
             &oauth_metadata.oauth_metadata.issuer,
             DpopState::generate(),
@@ -1699,7 +1822,11 @@ mod tests {
 
         // The failure should occur at the (mocked) token request, confirming that the challenge resolution itself
         // succeeded and did not short-circuit `create()` earlier.
-        assert_matches!(error, WalletIssuanceError::PreAuthorizedCodeExpired);
+        assert_matches!(
+            error,
+            WalletIssuanceError::VciTokenRequest(response)
+                if matches!(response.error, RemoteErrorCode::Known(VciTokenErrorCode::InvalidGrant))
+        );
         assert_eq!(*wia_client.received_challenge.borrow(), Some(expected_challenge));
     }
 
@@ -1778,8 +1905,10 @@ mod tests {
         let oauth_metadata = IssuerAuthorizationServerMetadata::new_mock(issuer_metadata.issuer_identifier().clone());
 
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        HttpIssuanceSession::create(
+        HttpIssuanceSession::create_pre_authorized_code(
             mock_msg_client,
+            "123".to_string().into(),
+            None,
             issuer_metadata.credential_configurations_supported,
             issuer_metadata.credential_issuer,
             issuer_metadata.endpoints,
@@ -1787,16 +1916,9 @@ mod tests {
             batch_size,
             None,
             oauth_metadata.oauth_metadata.token_endpoint,
-            ClientAttestationChallengeMechanism::ChallengeEndpoint(
-                oauth_metadata
-                    .client_attestation_metadata_extension
-                    .challenge_endpoint
-                    .unwrap(),
-            ),
-            VciTokenRequest::new_mock(),
+            oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             &MockWiaClient::new(),
             &oauth_metadata.oauth_metadata.issuer,
-            DpopState::generate(),
         )
         .now_or_never()
         .unwrap()

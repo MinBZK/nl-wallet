@@ -15,6 +15,7 @@ use openid4vc::errors::PostAuthResponseErrorCode;
 use openid4vc::wallet_issuance::CredentialSelection;
 use openid4vc::wallet_issuance::IssuanceDiscovery;
 use openid4vc::wallet_issuance::IssuanceDiscoveryParameters;
+use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
 use openid4vc::wallet_issuance::WalletIssuanceError;
 use platform_support::attested_key::AttestedKeyHolder;
 use tracing::info;
@@ -50,6 +51,13 @@ pub enum DisclosureBasedIssuanceError {
 
     #[error("issuance failed: {0}")]
     Issuance(#[source] IssuanceError),
+
+    #[error(
+        "received Credential Offer indicates that issuance requires a Transaction Code, which is incompatible with \
+         disclosure-based issuance"
+    )]
+    #[category(critical)]
+    IssuanceRequiresTransactionCode(Box<Organization>),
 
     #[error("issuing credentials for review failed: {0}")]
     IssuanceForReview(#[source] IssuanceError),
@@ -147,7 +155,7 @@ where
             Err(err) => Err(err)?,
         };
 
-        let issuance_session = self
+        let pre_authorized_flow = self
             .issuance_discovery
             .start_pre_authorized_code_flow(
                 IssuanceDiscoveryParameters {
@@ -162,11 +170,18 @@ where
             .await
             .map_err(|e| convert_and_enrich_error(e, &organization))?;
 
+        let issuance_session = match pre_authorized_flow {
+            PreAuthorizedIssuanceFlow::Issuance { issuance_session } => issuance_session,
+            PreAuthorizedIssuanceFlow::TransactionCode { .. } => {
+                return Err(DisclosureBasedIssuanceError::IssuanceRequiresTransactionCode(
+                    organization,
+                ));
+            }
+        };
+
         self.session.replace(Session::Issuance(WalletIssuanceSession::new(
             None,
-            SessionState::IssuanceAuthorized {
-                protocol_state: issuance_session,
-            },
+            SessionState::IssuanceAuthorized { issuance_session },
         )));
 
         let attestations = self
@@ -184,8 +199,7 @@ fn convert_and_enrich_error(error: WalletIssuanceError, organization: &Organizat
         WalletIssuanceError::MissingCredentialOfferQuery
         | WalletIssuanceError::CredentialOfferDeserialization(_)
         | WalletIssuanceError::CredentialOfferUnknownGrants(_)
-        | WalletIssuanceError::GrantTypeNotSupported(_)
-        | WalletIssuanceError::CredentialOfferTxCodeUnsupported => {
+        | WalletIssuanceError::GrantTypeNotSupported(_) => {
             DisclosureBasedIssuanceError::Issuance(IssuanceError::IssuerServer {
                 error,
                 organization: Box::new(organization.clone()),
@@ -223,11 +237,13 @@ mod tests {
     use openid4vc::errors::PostAuthResponseErrorCode;
     use openid4vc::errors::RemoteDisclosureErrorResponse;
     use openid4vc::verifier::PostAuthResponseError;
+    use openid4vc::wallet_issuance::PreAuthorizedIssuanceFlow;
     use openid4vc::wallet_issuance::WalletIssuanceError;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
     use openid4vc::wallet_issuance::issuer_registration::IssuerRegistration;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
     use openid4vc::wallet_issuance::mock::MockIssuanceSession;
+    use openid4vc::wallet_issuance::mock::MockTransactionCodeSession;
     use p256::ecdsa::SigningKey;
     use p256::elliptic_curve::Generate;
     use rstest::rstest;
@@ -376,10 +392,11 @@ mod tests {
     }
 
     /// Prepares a registered and unlocked wallet with an active disclosure session of an attestation in
-    /// `requested_format`, for which the verifier redirects to a credential offer of `issuance_session`.
+    /// `requested_format`, for which the verifier redirects to a credential offer that results in
+    /// `pre_authorized_flow`.
     async fn wallet_for_disclosure_based_issuance(
         requested_format: Format,
-        issuance_session: MockIssuanceSession,
+        pre_authorized_flow: PreAuthorizedIssuanceFlow<MockTransactionCodeSession, MockIssuanceSession>,
     ) -> TestWalletMockStorage {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
 
@@ -402,7 +419,7 @@ mod tests {
         wallet
             .issuance_discovery
             .expect_start_pre_authorized_code_flow_sync()
-            .return_once(|_selection| Ok(issuance_session));
+            .return_once(|_selection| Ok(pre_authorized_flow));
 
         wallet
             .mut_storage()
@@ -461,7 +478,11 @@ mod tests {
         let (issuance_session, expected_attestations) =
             mock_issuance_session([(issued_attestation, issued_metadata)], Some(NonZeroU8::MAX));
 
-        let mut wallet = wallet_for_disclosure_based_issuance(requested_format, issuance_session).await;
+        let mut wallet = wallet_for_disclosure_based_issuance(
+            requested_format,
+            PreAuthorizedIssuanceFlow::Issuance { issuance_session },
+        )
+        .await;
 
         // Have the storage contain no attestations that the issued attestation renews.
         wallet
@@ -561,7 +582,11 @@ mod tests {
             .expect_accept()
             .return_once(|_| Err(WalletIssuanceError::PublicKeyMismatch));
 
-        let mut wallet = wallet_for_disclosure_based_issuance(Format::SdJwt, issuance_session).await;
+        let mut wallet = wallet_for_disclosure_based_issuance(
+            Format::SdJwt,
+            PreAuthorizedIssuanceFlow::Issuance { issuance_session },
+        )
+        .await;
 
         let error = wallet
             .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
@@ -574,6 +599,26 @@ mod tests {
         );
 
         // As issuing cannot be retried, the issuance session should be removed.
+        assert!(wallet.session.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_wallet_continue_disclosure_based_issuance_error_requires_transaction_code() {
+        let mut wallet = wallet_for_disclosure_based_issuance(
+            Format::SdJwt,
+            PreAuthorizedIssuanceFlow::TransactionCode {
+                transaction_code_session: MockTransactionCodeSession::new(),
+            },
+        )
+        .await;
+
+        let error = wallet
+            .continue_disclosure_based_issuance(&[0], PIN.clone(), DEFAULT_UI_LANGUAGE.clone())
+            .await
+            .expect_err("continuing disclosure based issuance should have resulted in an error");
+
+        assert_matches!(error, DisclosureBasedIssuanceError::IssuanceRequiresTransactionCode(_));
+
         assert!(wallet.session.is_none());
     }
 }

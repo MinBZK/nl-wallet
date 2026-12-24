@@ -360,7 +360,6 @@ mod tests {
     use openid4vc::disclosure_session::mock::MockDisclosureSession;
     use openid4vc::wallet_issuance::credential::IssuedCredentialMetadata;
     use openid4vc::wallet_issuance::mock::MockAuthorizationSession;
-    use openid4vc::wallet_issuance::mock::MockIssuanceSession;
     use rstest::rstest;
     use uuid::Uuid;
     use wallet_account::messages::errors::AccountRevokedData;
@@ -386,6 +385,7 @@ mod tests {
     use crate::wallet::pin_recovery::PinRecoverySession;
     use crate::wallet::state::CancelSessionError;
     use crate::wallet::state::CheckPreconditionsError;
+    use crate::wallet::test::MockSession;
     use crate::wallet::test::TestWalletMockStorage;
     use crate::wallet::test::WalletDeviceVendor;
     use crate::wallet::test::create_example_pid_sd_jwt;
@@ -544,7 +544,7 @@ mod tests {
     #[tokio::test]
     async fn test_wallet_session(
         #[case] is_locked: bool,
-        #[case] session: Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession>,
+        #[case] session: MockSession,
         #[case] expected_state: WalletState,
     ) {
         // Prepare a registered and unlocked wallet.
@@ -652,7 +652,7 @@ mod tests {
         #[case] change_pin_data: Option<impl Into<ChangePinData>>,
         #[case] transfer_data: Option<TransferData>,
         #[case] pin_recovery_data: Option<PinRecoveryData>,
-        #[case] session: Option<Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession>>,
+        #[case] session: Option<MockSession>,
         #[case] expected_state: WalletState,
     ) {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
@@ -747,7 +747,7 @@ mod tests {
         }
     }
 
-    fn pid_issuance_session() -> Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession> {
+    fn pid_issuance_session() -> MockSession {
         Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::AuthorizationStarted {
@@ -756,7 +756,7 @@ mod tests {
         })
     }
 
-    fn issuance_session() -> Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession> {
+    fn issuance_session() -> MockSession {
         // Create a mock OpenID4VCI session that accepts the PID with a single
         // instance of `MdocCopies`, which contains a single valid `Mdoc`.
         let (sd_jwt, _metadata) = create_example_pid_sd_jwt();
@@ -773,12 +773,12 @@ mod tests {
         Session::Issuance(WalletIssuanceSession::Pid {
             purpose: PidIssuancePurpose::Enrollment,
             session_state: SessionState::IssuanceAuthorized {
-                protocol_state: pid_issuer,
+                issuance_session: pid_issuer,
             },
         })
     }
 
-    fn disclosure_session() -> Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession> {
+    fn disclosure_session() -> MockSession {
         Session::Disclosure(WalletDisclosureSession::new_missing_attributes(
             RedirectUriPurpose::Browser,
             DisclosureType::Regular,
@@ -786,7 +786,7 @@ mod tests {
         ))
     }
 
-    fn pin_recovery_session() -> Session<MockAuthorizationSession, MockIssuanceSession, MockDisclosureSession> {
+    fn pin_recovery_session() -> MockSession {
         Session::PinRecovery(PinRecoverySession::OAuth {
             authorization_session: MockAuthorizationSession::new(),
         })

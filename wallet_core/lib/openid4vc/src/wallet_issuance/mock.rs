@@ -19,6 +19,9 @@ use super::IssuanceDiscoveryParameters;
 use super::IssuanceFlow;
 use super::IssuanceSession;
 use super::IssuerAlgorithms;
+use super::PreAuthorizedIssuanceFlow;
+use super::TransactionCodeHints;
+use super::TransactionCodeSession;
 use super::WalletIssuanceError;
 use super::credential::CredentialWithMetadata;
 use super::issuer_registration::IssuerRegistration;
@@ -51,18 +54,31 @@ mockall::mock! {
         pub fn start_sync<'a>(
             &self,
             selection: CredentialSelection<'a>,
-        ) -> Result<IssuanceFlow<MockAuthorizationSession, MockIssuanceSession>, WalletIssuanceError>;
+        ) -> Result<
+            IssuanceFlow<MockAuthorizationSession, MockTransactionCodeSession, MockIssuanceSession>,
+            WalletIssuanceError
+        >;
 
-        pub fn start_authorization_code_flow_sync<'a>(&self, selection: CredentialSelection<'a>) -> Result<MockAuthorizationSession, WalletIssuanceError>;
+        pub fn start_authorization_code_flow_sync<'a>(
+            &self,
+            selection: CredentialSelection<'a>
+        ) -> Result<MockAuthorizationSession, WalletIssuanceError>;
 
-        pub fn start_pre_authorized_code_flow_sync<'a>(&self, selection: CredentialSelection<'a>) -> Result<MockIssuanceSession, WalletIssuanceError>;
+        pub fn start_pre_authorized_code_flow_sync<'a>(
+            &self,
+            selection: CredentialSelection<'a>
+        ) -> Result<PreAuthorizedIssuanceFlow<MockTransactionCodeSession, MockIssuanceSession>, WalletIssuanceError>;
 
-        pub fn restore_authorization_session_sync(&self, data: MockAuthorizationSessionData) -> MockAuthorizationSession;
+        pub fn restore_authorization_session_sync(
+            &self,
+            data: MockAuthorizationSessionData
+        ) -> MockAuthorizationSession;
     }
 }
 
 impl IssuanceDiscovery for MockIssuanceDiscovery {
     type Authorization = MockAuthorizationSession;
+    type TransactionCode = MockTransactionCodeSession;
     type Issuance = MockIssuanceSession;
 
     async fn start<'a, W>(
@@ -71,7 +87,7 @@ impl IssuanceDiscovery for MockIssuanceDiscovery {
         _ui_language: LanguageTag,
         _client_id: String,
         _redirect_uri: Url,
-    ) -> Result<IssuanceFlow<Self::Authorization, Self::Issuance>, WalletIssuanceError>
+    ) -> Result<IssuanceFlow<Self::Authorization, Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient,
     {
@@ -94,7 +110,7 @@ impl IssuanceDiscovery for MockIssuanceDiscovery {
         &self,
         common_parameters: IssuanceDiscoveryParameters<'a, W>,
         _ui_language: LanguageTag,
-    ) -> Result<Self::Issuance, WalletIssuanceError>
+    ) -> Result<PreAuthorizedIssuanceFlow<Self::TransactionCode, Self::Issuance>, WalletIssuanceError>
     where
         W: WiaClient,
     {
@@ -143,6 +159,39 @@ impl AuthorizationSession for MockAuthorizationSession {
         _wia_client: &impl WiaClient,
     ) -> Result<Self::Issuance, WalletIssuanceError> {
         self.start_issuance_sync()
+    }
+}
+
+mockall::mock! {
+    #[derive(Debug)]
+    pub TransactionCodeSession {
+        pub fn get_issuer_registration(&self) -> &IssuerRegistration;
+        pub fn get_transaction_code_hints(&self) -> &TransactionCodeHints;
+
+        pub fn submit_transaction_code_sync(
+            &self,
+            transaction_code: String
+        ) -> Result<MockIssuanceSession, WalletIssuanceError>;
+    }
+}
+
+impl TransactionCodeSession for MockTransactionCodeSession {
+    type Issuance = MockIssuanceSession;
+
+    fn issuer_registration(&self) -> &IssuerRegistration {
+        self.get_issuer_registration()
+    }
+
+    fn transaction_code_hints(&self) -> &TransactionCodeHints {
+        self.get_transaction_code_hints()
+    }
+
+    async fn submit_transaction_code(
+        &self,
+        transaction_code: String,
+        _wia_client: &impl WiaClient,
+    ) -> Result<Self::Issuance, WalletIssuanceError> {
+        self.submit_transaction_code_sync(transaction_code)
     }
 }
 

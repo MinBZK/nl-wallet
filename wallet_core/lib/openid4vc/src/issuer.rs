@@ -1938,7 +1938,6 @@ mod tests {
     use super::*;
     use crate::cleanup::CLEANUP_INTERVAL;
     use crate::cleanup::start_cleanup_task;
-    use crate::client_auth::ClientAttestationChallengeMechanism;
     use crate::credential::CredentialResponseBody;
     use crate::credential_configurations::CredentialConfigurationFormat;
     use crate::credential_offer::CredentialOfferContainer;
@@ -1971,7 +1970,6 @@ mod tests {
     use crate::wallet_issuance::IssuerAlgorithms;
     use crate::wallet_issuance::WalletIssuanceError;
     use crate::wallet_issuance::authorization::AuthorizationServerResponse;
-    use crate::wallet_issuance::dpop::DpopState;
     use crate::wallet_issuance::issuance_session::CredentialRequestBody;
     use crate::wallet_issuance::issuance_session::HttpIssuanceSession;
     use crate::wallet_issuance::issuance_session::VcMessageClient;
@@ -2480,8 +2478,10 @@ mod tests {
             .pre_authorized_code;
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
         let encryption_parameters = issuer_metadata.select_encryption_parameters().unwrap();
-        let mut session = HttpIssuanceSession::create(
+        let mut session = HttpIssuanceSession::create_pre_authorized_code(
             message_client,
+            code,
+            None,
             credential_configs,
             issuer_metadata.credential_issuer,
             issuer_metadata.endpoints,
@@ -2489,16 +2489,9 @@ mod tests {
             batch_size,
             encryption_parameters,
             oauth_metadata.oauth_metadata.token_endpoint,
-            ClientAttestationChallengeMechanism::ChallengeEndpoint(
-                oauth_metadata
-                    .client_attestation_metadata_extension
-                    .challenge_endpoint
-                    .unwrap(),
-            ),
-            VciTokenRequest::new_pre_authorized(code, None),
+            oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             &MockWiaClient::from_ca(wptl_ca),
             &oauth_metadata.oauth_metadata.issuer,
-            DpopState::generate(),
         )
         .await
         .unwrap();
@@ -2519,8 +2512,8 @@ mod tests {
     }
 
     /// Like [`start_and_accept_err`] but for errors that happen at token request time (inside
-    /// `HttpIssuanceSession::create`). The `wia_override` on the stub is used to inject a bad WIA;
-    /// the `wia_client` passed to `create` is a dummy because the stub ignores it.
+    /// `HttpIssuanceSession::create_pre_authorized_code`). The `wia_override` on the stub is used to inject a bad WIA;
+    /// the `wia_client` passed to `create_pre_authorized_code` is a dummy because the stub ignores it.
     async fn start_token_request_err(
         message_client: VcMessageClientStub,
         issuer_identifier: IssuerIdentifier,
@@ -2563,8 +2556,10 @@ mod tests {
             .collect();
 
         let batch_size = issuer_metadata.batch_size().try_into().unwrap();
-        HttpIssuanceSession::create(
+        HttpIssuanceSession::create_pre_authorized_code(
             message_client,
+            session_token,
+            None,
             credential_configs,
             issuer_metadata.credential_issuer,
             issuer_metadata.endpoints,
@@ -2572,20 +2567,13 @@ mod tests {
             batch_size,
             None,
             oauth_metadata.oauth_metadata.token_endpoint,
-            ClientAttestationChallengeMechanism::ChallengeEndpoint(
-                oauth_metadata
-                    .client_attestation_metadata_extension
-                    .challenge_endpoint
-                    .unwrap(),
-            ),
-            VciTokenRequest::new_pre_authorized(session_token, None),
+            oauth_metadata.client_attestation_metadata_extension.challenge_endpoint,
             wia_client,
             &oauth_metadata.oauth_metadata.issuer,
-            DpopState::generate(),
         )
         .await
         .err()
-        .expect("HttpIssuanceSession::create should have returned an error")
+        .expect("HttpIssuanceSession::create_pre_authorized_code() should have returned an error")
     }
 
     #[tokio::test]

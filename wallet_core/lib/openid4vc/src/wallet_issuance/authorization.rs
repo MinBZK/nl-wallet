@@ -50,7 +50,6 @@ use crate::errors::ParErrorCode;
 use crate::metadata::issuer_metadata::CredentialConfiguration;
 use crate::metadata::issuer_metadata::CredentialConfigurationId;
 use crate::metadata::issuer_metadata::IssuerEndpoints;
-use crate::token::VciTokenRequest;
 
 #[derive(Debug, thiserror::Error, ErrorCategory)]
 #[category(pd)]
@@ -490,14 +489,11 @@ impl AuthorizationSession for HttpAuthorizationSession {
         let authorization_code = self.authorization_code(received_redirect_uri)?;
         let message_client = HttpVcMessageClient::new(self.http_client);
 
-        // Create the Token Request to be sent to the issuer with the minimal amount of information required. This does
-        // not include either a `scope` or `authorization_details` field, as we have no need to further restrict the
-        // credentials requested at this point.
-        let token_request =
-            VciTokenRequest::new_authorization_code(authorization_code, self.redirect_uri, self.pkce_code_verifier);
-
-        HttpIssuanceSession::create(
+        HttpIssuanceSession::create_authorization_code(
             message_client,
+            authorization_code,
+            self.redirect_uri,
+            self.pkce_code_verifier,
             self.credential_configurations,
             self.credential_issuer,
             self.issuer_endpoints,
@@ -506,7 +502,6 @@ impl AuthorizationSession for HttpAuthorizationSession {
             self.encryption_parameters,
             self.token_endpoint,
             self.client_attestation_challenge,
-            token_request,
             wia_client,
             &self.authorization_server,
             self.dpop,

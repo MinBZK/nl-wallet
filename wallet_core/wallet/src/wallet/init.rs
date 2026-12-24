@@ -44,6 +44,7 @@ use super::PersistedPinRecoverySessionData;
 use super::Session;
 use super::Wallet;
 use super::WalletRegistration;
+use super::WalletSession;
 use super::issuance::SessionState;
 use super::issuance::WalletIssuanceSession;
 use super::pin_recovery::PinRecoverySession;
@@ -296,7 +297,7 @@ where
         repositories: WalletRepositories<CR, UR>,
         wallet_clients: WalletClients<APC, CID, DCC, SLC>,
         registration_status: RegistrationStatus,
-        session: Option<Session<CID::Authorization, CID::Issuance, DCC::Session>>,
+        session: Option<WalletSession<CID, DCC>>,
     ) -> Self {
         let registration = match registration_status {
             RegistrationStatus::Unregistered => WalletRegistration::Unregistered,
@@ -426,7 +427,7 @@ where
     async fn fetch_persisted_session(
         storage: &S,
         issuance_discovery: &CID,
-    ) -> Result<Option<Session<CID::Authorization, CID::Issuance, DCC::Session>>, WalletInitError> {
+    ) -> Result<Option<WalletSession<CID, DCC>>, WalletInitError> {
         let issuance_session_data = storage
             .fetch_data::<PersistedIssuanceSessionData<<CID::Authorization as AuthorizationSession>::Persisted>>()
             .await?;
