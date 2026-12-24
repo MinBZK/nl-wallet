@@ -22,11 +22,13 @@ trap clean EXIT
 # Unzip artifact zip into tempdir
 unzip -q -d "$artifact_dir" "$1"
 
-# Create associative array of masters and files
-declare -A masters
+# Create array of goldens and a associative array to map md5 to the indices of that array
+goldens=()
+declare -A md5_indices
 while read -ra line; do
     md5="${line[0]}"
-    masters["$md5"]="${line[@]:1}"
+    md5_indices["$md5"]="${md5_indices["$md5"]:-} ${#goldens[@]}"
+    goldens+=("${line[@]:1}")
 done < <(find "${BASE_DIR}/wallet_app/test/src" -path '*/goldens/*.png' -print0 | xargs -0 md5sum)
 
 # Copy all generated images on pipeline as golden
@@ -35,16 +37,18 @@ while read -ra line; do
     source="${line[@]:1}"
 
     base="${source#"${artifact_dir}/"}"
-    target="${masters["$md5"]:-}"
-    if [[ -z $target ]]; then
-        >&2 echo "Cannot find target for $base"
+    indices="${md5_indices["$md5"]:-}"
+    if [[ -z $indices ]]; then
+        >&2 echo "Cannot find goldens for $base"
         continue
     fi
 
     source="${source%_masterImage.png}_testImage.png"
     if [[ -e $source ]]; then
-        mv "$source" "$target"
+        for index in $indices; do
+            cp -p "$source" "${goldens[$index]}"
+        done
     else
-        >&2 echo "Cannot find source for $base"
+        >&2 echo "Cannot find testImage for $base"
     fi
 done < <(find "$artifact_dir" -type f -name '*_masterImage.png' -print0 | xargs -0 md5sum)

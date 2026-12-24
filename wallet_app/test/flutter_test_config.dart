@@ -237,5 +237,5 @@ void _setupMockitoDummies() {
 /// a configurable tolerance (defaults to 0.5%) when comparing goldens.
 void _setupGoldenFileComparator() {
   final testFilePath = (goldenFileComparator as LocalFileComparator).basedir;
-  goldenFileComparator = GoldenDiffComparator(testFilePath.toString());
+  goldenFileComparator = GoldenDiffComparator(testFilePath);
 }
