@@ -104,7 +104,7 @@ Those users are seeded by
 [`realm.json`](../scripts/devenv/keycloak/import/realm.json), which gives each
 one its own username as password. In CI the passwords come from the
 `nl-wallet-keycloak-passwords` secret instead — see
-[`automation-tests.yml`](../deploy/gitlab/automation-tests.yml).
+[`browsertests.yml`](../deploy/gitlab/browsertests.yml).
 
 Serving the portal locally needs KeyCloak, PostgreSQL and the wallet_provider
 from the devenv, plus the SPA in its own shell. The Vite dev server proxies
