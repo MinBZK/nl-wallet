@@ -466,8 +466,10 @@ pub enum CredentialSelection<'a> {
 /// The possible results for starting an issuance flow. This can be one of three situations:
 ///
 /// 1. The flow uses an Authorization Code and the user needs to be redirected to an Authorization URL.
-/// 2. The flow uses a Pre-Authorized Code and the user will need to enter a Transaction Code.
-/// 3. The flow uses a Pre-Authorized Code and the credentials are ready for issuance, once accepted by the user.
+/// 2. The flow uses a Pre-Authorized Code and the user will need to enter a Transaction Code before the Access Token
+///    can be obtained from the Issuer.
+/// 3. The flow uses a Pre-Authorized Code without a Transaction Code and the Access Token has been obtained. The
+///    credentials can be requested from the Issuer once the user initiates this.
 #[derive(Debug)]
 pub enum IssuanceFlow<A, T, I> {
     AuthorizationCode { authorization_session: A },
@@ -476,8 +478,9 @@ pub enum IssuanceFlow<A, T, I> {
 
 /// The possible results for starting a Pre-Authorized issuance flow specifically. This can be one of two situations:
 ///
-/// 1. The user will need to enter a Transaction Code.
-/// 2. The credentials are ready for issuance, once accepted by the user.
+/// 1. The user will need to enter a Transaction Code before the Access Token can be obtained from the Issuer.
+/// 2. The Access Token has been obtained and the credentials can be requested from the Issuer once the user initiates
+///    this.
 #[derive(Debug)]
 pub enum PreAuthorizedIssuanceFlow<T, I> {
     TransactionCode { transaction_code_session: T },
