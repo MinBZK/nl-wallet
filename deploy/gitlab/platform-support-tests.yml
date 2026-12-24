@@ -15,7 +15,7 @@ test-ios-platform-support-device:
     - deploy/bin/store-artifact.sh fastlane/test_output/platform-support-device.junit
       qt/quality-time/junit-results/ios-device.xml
     - deploy/bin/store-artifact.sh fastlane/test_output/device-coverage/cobertura.xml
-      qt/quality-time/ios-device-cobertura.xml
+      qt/quality-time/coverage/ios-device.xml
   artifacts:
     name: platform-support-ios-device
     when: always
