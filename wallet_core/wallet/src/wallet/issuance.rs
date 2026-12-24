@@ -202,7 +202,7 @@ pub enum WalletIssuanceSession<AS, TCS, IS> {
 #[derive(Debug, IsVariant)]
 pub enum SessionState<AS, TCS, IS> {
     AuthorizationStarted { authorization_session: AS },
-    IssuancePreAuthorized { transaction_code_session: TCS },
+    TransactionCodeRequired { transaction_code_session: TCS },
     IssuanceAuthorized { issuance_session: IS },
 }
 
@@ -516,7 +516,7 @@ where
 
                 self.session.replace(Session::Issuance(WalletIssuanceSession::new(
                     None,
-                    SessionState::IssuancePreAuthorized {
+                    SessionState::TransactionCodeRequired {
                         transaction_code_session,
                     },
                 )));
@@ -609,7 +609,7 @@ where
             return Err(IssuanceError::SessionState);
         };
 
-        let Some(SessionState::IssuancePreAuthorized {
+        let Some(SessionState::TransactionCodeRequired {
             transaction_code_session,
         }) = issuance_session.session_state()
         else {
@@ -1737,7 +1737,7 @@ mod tests {
         let mut wallet = TestWalletMockStorage::new_registered_and_unlocked(WalletDeviceVendor::Apple).await;
         wallet.session = Some(Session::Issuance(WalletIssuanceSession::new(
             None,
-            SessionState::IssuancePreAuthorized {
+            SessionState::TransactionCodeRequired {
                 transaction_code_session,
             },
         )));
@@ -1803,7 +1803,7 @@ mod tests {
             };
             assert_matches!(
                 issuance_session.session_state(),
-                Some(SessionState::IssuancePreAuthorized { .. })
+                Some(SessionState::TransactionCodeRequired { .. })
             );
         }
 
@@ -2156,7 +2156,7 @@ mod tests {
         };
         assert_matches!(
             issuance_session.session_state(),
-            Some(SessionState::IssuancePreAuthorized { .. })
+            Some(SessionState::TransactionCodeRequired { .. })
         );
         assert_eq!(issuance_session.pid_purpose(), None);
     }
