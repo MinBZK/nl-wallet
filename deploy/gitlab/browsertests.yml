@@ -20,6 +20,7 @@ browsertests-format-lint:
       artifacts: true
     - job: deploy-apps-ont
       artifacts: false
+      optional: true
   before_script:
     - cd browsertests
     - pnpm config set registry "${NEXUS_URL}/repository/registry.npmjs.org"
