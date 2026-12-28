@@ -8,7 +8,7 @@ use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::Set;
-use sea_orm::UpdateOne;
+use sea_orm::ValidatedUpdateOne;
 use uuid::Uuid;
 use wallet_provider_domain::model::admin_task::AdminTask;
 use wallet_provider_domain::model::admin_task::CreateAdminTask;
@@ -127,6 +127,8 @@ where
     };
 
     let store_withdraw = admin_task::Entity::update(store_withdraw)
+        .validate()
+        .map_err(PersistenceError::Execution)?
         .filter(admin_task::Column::Status.eq(TaskStatus::Created.to_string()));
     update_one(db, store_withdraw).await
 }
@@ -147,6 +149,8 @@ where
     };
 
     let store_task_review = admin_task::Entity::update(store_task_review)
+        .validate()
+        .map_err(PersistenceError::Execution)?
         .filter(admin_task::Column::Status.eq(TaskStatus::Created.to_string()));
     update_one(db, store_task_review).await
 }
@@ -167,6 +171,8 @@ where
     };
 
     let store_execution_result = admin_task::Entity::update(store_execution_result)
+        .validate()
+        .map_err(PersistenceError::Execution)?
         .filter(admin_task::Column::Status.eq(TaskStatus::Approved.to_string()))
         .filter(admin_task::Column::ExecutedAt.is_null());
     update_one(db, store_execution_result).await
@@ -175,7 +181,7 @@ where
 /// Helper function to update one `AdminTask` and convert the result.
 async fn update_one<S, T>(
     db: &T,
-    update_query: UpdateOne<admin_task::ActiveModel>,
+    update_query: ValidatedUpdateOne<admin_task::ActiveModel>,
 ) -> Result<Option<AdminTask>, PersistenceError>
 where
     S: ConnectionTrait,

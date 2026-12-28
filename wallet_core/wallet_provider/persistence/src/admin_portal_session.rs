@@ -6,6 +6,7 @@ use sea_orm::DbBackend;
 use sea_orm::EntityTrait;
 use sea_orm::QuerySelect;
 use sea_orm::Statement;
+use sea_orm::TransactionSession;
 use sea_orm::TransactionTrait;
 use tracing::info;
 use wallet_provider_domain::model::admin_portal_session::AdminPortalLoginAttempt;
@@ -86,7 +87,7 @@ where
     loop {
         let result = db
             .connection()
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::Postgres,
                 r#"
                 WITH rows_to_delete AS (
@@ -243,7 +244,7 @@ where
     loop {
         let result = db
             .connection()
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::Postgres,
                 r#"
                 WITH rows_to_delete AS (

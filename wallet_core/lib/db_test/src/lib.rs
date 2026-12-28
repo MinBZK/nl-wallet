@@ -18,6 +18,7 @@ use bollard::query_parameters::RemoveContainerOptionsBuilder;
 use rand::RngExt;
 use sea_orm::Database;
 use sea_orm::DatabaseConnection;
+use sea_orm::sqlx::AssertSqlSafe;
 use sea_orm::sqlx::ConnectOptions;
 use sea_orm::sqlx::Connection;
 use sea_orm::sqlx::Encode;
@@ -472,7 +473,7 @@ async fn setup_templates(connection: &mut AsyncDropPgConnection, connect_options
         if !existing.contains(name) {
             connection
                 .as_mut_ref()
-                .execute(query(&format!(r#"CREATE DATABASE "{name}""#)))
+                .execute(query(AssertSqlSafe(format!(r#"CREATE DATABASE "{name}""#))))
                 .await
                 .unwrap_or_else(|e| panic!("Could not create database {}: {}", name, e));
 
@@ -501,7 +502,10 @@ async fn setup_databases(connection: &mut AsyncDropPgConnection, index: u32, cle
             (true, true) => {
                 connection
                     .as_mut_ref()
-                    .execute(query(&format!(r#"DROP DATABASE "{}" WITH (FORCE)"#, indexed_name)))
+                    .execute(query(AssertSqlSafe(format!(
+                        r#"DROP DATABASE "{}" WITH (FORCE)"#,
+                        indexed_name
+                    ))))
                     .await
                     .unwrap_or_else(|e| panic!("Could not drop database {}: {}", indexed_name, e));
                 false
@@ -514,7 +518,9 @@ async fn setup_databases(connection: &mut AsyncDropPgConnection, index: u32, cle
             connection.advisory_lock(name.advisory_lock()).await;
             connection
                 .as_mut_ref()
-                .execute(query(&format!(r#"CREATE DATABASE "{indexed_name}" TEMPLATE "{name}""#)))
+                .execute(query(AssertSqlSafe(format!(
+                    r#"CREATE DATABASE "{indexed_name}" TEMPLATE "{name}""#
+                ))))
                 .await
                 .unwrap_or_else(|e| panic!("Could not create database {}: {}", indexed_name, e));
             connection.advisory_unlock(name.advisory_lock()).await;

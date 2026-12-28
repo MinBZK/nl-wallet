@@ -106,7 +106,7 @@ async fn test_cleanup_retains_recently_expired_within_leeway() {
 
 async fn insert_rows(connection: &DatabaseConnection, prefix: &str, count: i64, expires_at: DateTime<Utc>) {
     connection
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
             r#"
             INSERT INTO state_bridge (bridge_key, entry, expires_at)
@@ -121,7 +121,7 @@ async fn insert_rows(connection: &DatabaseConnection, prefix: &str, count: i64, 
 
 async fn count_rows(connection: &DatabaseConnection) -> usize {
     connection
-        .query_one(Statement::from_string(
+        .query_one_raw(Statement::from_string(
             DbBackend::Postgres,
             r#"SELECT COUNT(*) FROM "state_bridge""#,
         ))

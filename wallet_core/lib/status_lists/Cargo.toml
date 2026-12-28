@@ -57,6 +57,7 @@ sea-orm = { workspace = true, features = [
     "macros",
     "runtime-tokio-rustls",
     "sqlx-postgres",
+    "stream",
     "with-chrono",
     "with-uuid",
 ] }

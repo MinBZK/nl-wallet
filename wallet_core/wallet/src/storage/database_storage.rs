@@ -43,12 +43,14 @@ use sea_orm::ColumnTrait;
 use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
+use sea_orm::ExprTrait;
 use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QueryResult;
 use sea_orm::QuerySelect;
 use sea_orm::Set;
 use sea_orm::StatementBuilder;
+use sea_orm::TransactionSession;
 use sea_orm::TransactionTrait;
 use sea_orm::prelude::Json;
 use sea_orm::sea_query::Alias;
@@ -241,9 +243,7 @@ impl<K> DatabaseStorage<K> {
     where
         S: StatementBuilder,
     {
-        let connection = self.database()?.connection();
-        let query = connection.get_database_backend().build(&query);
-        let query_result = connection.query_one(query).await?;
+        let query_result = self.database()?.connection().query_one(&query).await?;
         Ok(query_result)
     }
 
@@ -252,7 +252,7 @@ impl<K> DatabaseStorage<K> {
         SimpleExpr::Binary(
             Box::new(SimpleExpr::Column(timestamp_column.into_column_ref())),
             BinOper::GreaterThan,
-            Box::new(SimpleExpr::Custom("DATETIME('now', '-31 day')".to_owned())),
+            Box::new(SimpleExpr::Custom("DATETIME('now', '-31 day')".into())),
         )
     }
 
@@ -1514,8 +1514,6 @@ pub mod test_storage {
 #[cfg(test)]
 pub(crate) mod tests {
     use std::assert_matches;
-    use std::ops::Add;
-    use std::ops::Sub;
     use std::sync::LazyLock;
 
     use attestation_data::credential_payload::CredentialPayload;
@@ -3226,8 +3224,8 @@ pub(crate) mod tests {
         assert!(matches!(state, StorageState::Opened));
 
         let issuance_timestamp = Utc::now();
-        let disclosure_timestamp = Utc::now().add(Duration::days(1));
-        let earlier_disclosure_timestamp = Utc::now().sub(Duration::days(32));
+        let disclosure_timestamp = Utc::now() + Duration::days(1);
+        let earlier_disclosure_timestamp = Utc::now() - Duration::days(32);
         let organization = Organization::new_mock();
 
         // No data shared with RP

@@ -25,6 +25,7 @@ use sea_orm::DatabaseConnection;
 use sea_orm::DatabaseTransaction;
 use sea_orm::DbErr;
 use sea_orm::EntityTrait;
+use sea_orm::ExprTrait;
 use sea_orm::IntoActiveModel;
 use sea_orm::JoinType;
 use sea_orm::NotSet;
@@ -39,7 +40,6 @@ use sea_orm::TryInsertResult;
 use sea_orm::sea_query::Expr;
 use sea_orm::sea_query::LockBehavior;
 use sea_orm::sea_query::LockType;
-use sea_orm::sea_query::OnConflict;
 use sea_orm::sea_query::Query;
 use sea_orm::sqlx::types::chrono::NaiveDate;
 use token_status_list::status_list::PackedStatusList;
@@ -648,12 +648,7 @@ where
             next_sequence_no: Set(new_next_sequence_no),
         };
         let list_id = match status_list::Entity::insert(list)
-            .on_conflict(
-                OnConflict::column(status_list::Column::ExternalId)
-                    .do_nothing()
-                    .to_owned(),
-            )
-            .on_empty_do_nothing()
+            .on_conflict_do_nothing_on([status_list::Column::ExternalId])
             .exec(&tx)
             .await?
         {
@@ -1082,12 +1077,7 @@ async fn initialize_attestation_group_id(
         next_sequence_no: Set(0),
     };
     match attestation_group::Entity::insert(insert)
-        .on_conflict(
-            OnConflict::column(attestation_group::Column::Name)
-                .do_nothing()
-                .to_owned(),
-        )
-        .on_empty_do_nothing()
+        .on_conflict_do_nothing_on([attestation_group::Column::Name])
         .exec(connection)
         .await?
     {

@@ -183,7 +183,7 @@ where
                 // allows multiple pods to run concurrent cleanup tasks safely.
                 loop {
                     let result = connection
-                        .execute(Statement::from_sql_and_values(
+                        .execute_raw(Statement::from_sql_and_values(
                             DbBackend::Postgres,
                             r#"
                             WITH rows_to_delete AS (

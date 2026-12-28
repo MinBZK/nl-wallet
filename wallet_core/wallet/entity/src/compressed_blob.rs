@@ -59,7 +59,7 @@ impl CompressedBlob {
 // Implement From traits for SeaORM conversion
 impl From<CompressedBlob> for Value {
     fn from(blob: CompressedBlob) -> Self {
-        Value::Bytes(Some(Box::new(blob.0)))
+        Value::Bytes(Some(blob.0))
     }
 }
 
@@ -79,7 +79,7 @@ impl sea_orm::sea_query::Nullable for CompressedBlob {
 impl sea_orm::sea_query::ValueType for CompressedBlob {
     fn try_from(v: Value) -> Result<Self, sea_orm::sea_query::ValueTypeErr> {
         match v {
-            Value::Bytes(Some(bytes)) => Ok(CompressedBlob::from_compressed((*bytes).clone())),
+            Value::Bytes(Some(bytes)) => Ok(CompressedBlob::from_compressed(bytes)),
             _ => Err(sea_orm::sea_query::ValueTypeErr),
         }
     }

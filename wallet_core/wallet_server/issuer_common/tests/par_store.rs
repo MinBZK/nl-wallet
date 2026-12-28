@@ -62,7 +62,7 @@ async fn insert_rows(
     expires_at: DateTime<chrono::Utc>,
 ) {
     connection
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
             r#"
             INSERT INTO pushed_authorization_request (request_uri, data, expires_at)
@@ -77,7 +77,7 @@ async fn insert_rows(
 
 async fn count_rows(connection: &sea_orm::DatabaseConnection) -> usize {
     connection
-        .query_one(Statement::from_string(
+        .query_one_raw(Statement::from_string(
             DbBackend::Postgres,
             r#"SELECT COUNT(*) FROM "pushed_authorization_request""#,
         ))
