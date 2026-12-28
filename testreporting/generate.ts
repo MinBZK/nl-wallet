@@ -44,4 +44,7 @@ reportHtml = reportHtml.replace(
   /^ *<script async src="https:\/\/www[.]googletagmanager[.]com\/gtag.+? <\/script>/ms,
   "",
 )
+if (reportHtml.includes("googletagmanager.com/gtag")) {
+  throw new Error("Google Analytics could not be stripped from the report")
+}
 writeFileSync(reportFile, reportHtml, "utf8")
