@@ -244,7 +244,7 @@ to install a few additional utilities we use:
 ```shell
 cargo install cargo-edit cargo-expand 'cargo-ndk@^4' cargo-nextest
 cargo install --version 2.12.0 flutter_rust_bridge_codegen
-cargo install --version 1.1.19 sea-orm-cli
+cargo install --version 2.0.4 sea-orm-cli
 cargo install --list
 ```
 

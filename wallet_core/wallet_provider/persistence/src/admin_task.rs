@@ -3,12 +3,13 @@ use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
 use sea_orm::DbErr;
 use sea_orm::EntityTrait;
-use sea_orm::NotSet;
 use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::Set;
 use sea_orm::ValidatedUpdateOne;
+use sea_orm::sea_query::Expr;
+use sea_orm::sea_query::ExprTrait;
 use uuid::Uuid;
 use wallet_provider_domain::model::admin_task::AdminTask;
 use wallet_provider_domain::model::admin_task::CreateAdminTask;
@@ -33,8 +34,6 @@ impl TryFrom<CreateAdminTask> for admin_task::ActiveModel {
             created_by_user_id: Set(task.created_by_user_id),
             created_by_display_name: Set(task.created_by_display_name),
             task_payload: Set(serde_json::to_value(&task.payload).map_err(PersistenceError::TaskParametersConversion)?),
-            // `task_type` is generated from the payload by the database (see migration).
-            task_type: NotSet,
             task_reason: Set(task.task_reason),
             status: Set(TaskStatus::Created.to_string()),
             withdrawal_comment: Set(None),
@@ -220,7 +219,12 @@ where
             Condition::all()
                 .add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
                 .add(admin_task::Column::CreatedByUserId.ne(user_id))
-                .add(admin_task::Column::TaskType.is_in(authorized_task_types.iter().map(ToString::to_string)))
+                // `task_type` is generated from the payload by the database (see migration), and `sea-orm-cli` leaves
+                // generated columns out of the entity.
+                .add(
+                    Expr::col((admin_task::Entity, "task_type"))
+                        .is_in(authorized_task_types.iter().map(ToString::to_string)),
+                )
         }
         TaskListView::AllOpen => Condition::all().add(admin_task::Column::Status.eq(TaskStatus::Created.to_string())),
         TaskListView::AllCompleted => {
@@ -265,7 +269,6 @@ mod tests {
                 .with_timezone(&offset),
             created_by_user_id: "creator-id".into(),
             created_by_display_name: "Creator name".into(),
-            task_type: "revoke_wallet".into(),
             task_payload: json!({"taskType": "revoke_wallet", "taskParameters": {"walletIds": ["wallet-1"]}}),
             task_reason: "task reason".into(),
             status: "approved".into(),
@@ -307,7 +310,6 @@ mod tests {
         );
         assert_eq!(active.created_by_user_id, Set(row.created_by_user_id));
         assert_eq!(active.created_by_display_name, Set(row.created_by_display_name));
-        assert_eq!(active.task_type, NotSet);
         assert_eq!(active.task_payload, Set(row.task_payload));
         assert_eq!(active.task_reason, Set(row.task_reason));
         assert_eq!(active.status, Set("created".to_owned()));
