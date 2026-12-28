@@ -32,7 +32,6 @@ use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::RelationTrait;
-use sea_orm::SelectColumns;
 use sea_orm::Set;
 use sea_orm::SqlErr;
 use sea_orm::TransactionTrait;
@@ -265,9 +264,9 @@ where
 
         let mut stream = status_list::Entity::find()
             .select_only()
-            .select_column(status_list::Column::Id)
-            .select_column(status_list::Column::ExternalId)
-            .select_column(status_list::Column::Size)
+            .column(status_list::Column::Id)
+            .column(status_list::Column::ExternalId)
+            .column(status_list::Column::Size)
             .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
             .into_tuple::<(i64, String, i32)>()
             .stream(&self.connection)
@@ -298,9 +297,9 @@ where
         let batches: Vec<(i64, i64, String, i32)> = attestation_batch::Entity::find()
             .select_only()
             .column(attestation_batch::Column::Id)
-            .select_column(status_list::Column::Id)
-            .select_column(status_list::Column::ExternalId)
-            .select_column(status_list::Column::Size)
+            .column(status_list::Column::Id)
+            .column(status_list::Column::ExternalId)
+            .column(status_list::Column::Size)
             .inner_join(status_list::Entity)
             .filter(
                 attestation_batch::Column::BatchId
@@ -729,7 +728,7 @@ where
         if lists.is_empty() {
             let next_sequence_no = attestation_group::Entity::find_by_id(self.attestation_group_id)
                 .select_only()
-                .select_column(attestation_group::Column::NextSequenceNo)
+                .column(attestation_group::Column::NextSequenceNo)
                 .into_tuple()
                 .one(&self.connection)
                 .await?
@@ -983,7 +982,7 @@ where
                 attestation_batch_list_indices::Relation::AttestationBatch.def(),
             )
             .select_only()
-            .select_column(attestation_batch_list_indices::Column::Indices)
+            .column(attestation_batch_list_indices::Column::Indices)
             .filter(attestation_batch_list_indices::Column::StatusListId.eq(list_id))
             .filter(attestation_batch::Column::IsRevoked.eq(true))
             .into_tuple()
@@ -1106,7 +1105,7 @@ async fn fetch_attestation_group_id(
     attestation_group::Entity::find()
         .filter(attestation_group::Column::Name.eq(attestation_group))
         .select_only()
-        .select_column(attestation_group::Column::Id)
+        .column(attestation_group::Column::Id)
         .into_tuple()
         .one(connection)
         .await
