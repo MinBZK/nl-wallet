@@ -32,12 +32,13 @@ use itertools::Itertools;
 use jwt::DEFAULT_VALIDATION;
 use p256::ecdsa::SigningKey;
 use rstest::rstest;
-use sea_orm::ColumnTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::EntityTrait;
+use sea_orm::JoinType;
 use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
+use sea_orm::RelationTrait;
 use sea_orm::sea_query::Expr;
 use status_lists::ExternalId;
 use status_lists::config::StatusListConfig;
@@ -150,7 +151,7 @@ async fn attestation_group_id(connection: &DatabaseConnection, name: &str) -> i1
     attestation_group::Entity::find()
         .select_only()
         .column(attestation_group::Column::Id)
-        .filter(attestation_group::Column::Name.eq(name))
+        .filter(attestation_group::COLUMN.name.eq(name))
         .into_tuple()
         .one(connection)
         .await
@@ -171,8 +172,8 @@ async fn assert_status_list_items(
     assert_eq!(list.next_sequence_no, next_sequence_no);
 
     let items = status_list_item::Entity::find()
-        .filter(status_list_item::Column::StatusListId.eq(list.id))
-        .order_by_asc(status_list_item::Column::SequenceNo)
+        .filter(status_list_item::COLUMN.status_list_id.eq(list.id))
+        .order_by_asc(status_list_item::COLUMN.sequence_no)
         .all(connection)
         .await
         .unwrap();
@@ -311,8 +312,8 @@ where
 
 async fn fetch_status_list(connection: &DatabaseConnection, type_id: i16) -> Vec<status_list::Model> {
     status_list::Entity::find()
-        .filter(status_list::Column::AttestationGroupId.eq(type_id))
-        .order_by_asc(status_list::Column::NextSequenceNo)
+        .filter(status_list::COLUMN.attestation_group_id.eq(type_id))
+        .order_by_asc(status_list::COLUMN.next_sequence_no)
         .all(connection)
         .await
         .unwrap()
@@ -321,8 +322,8 @@ async fn fetch_status_list(connection: &DatabaseConnection, type_id: i16) -> Vec
 async fn update_availability_of_status_list(connection: &DatabaseConnection, type_id: i16, availability: i32) {
     // Make second list empty
     let result = status_list::Entity::update_many()
-        .col_expr(status_list::Column::Available, Expr::value(availability))
-        .filter(status_list::Column::AttestationGroupId.eq(type_id))
+        .col_expr(status_list::COLUMN.available, Expr::value(availability))
+        .filter(status_list::COLUMN.attestation_group_id.eq(type_id))
         .exec(connection)
         .await
         .unwrap();
@@ -342,9 +343,13 @@ async fn fetch_attestation_batches(
 ) -> Vec<(attestation_batch::Model, Vec<attestation_batch_list_indices::Model>)> {
     let ids = status_lists.iter().map(|list| list.id);
     attestation_batch::Entity::find()
-        .find_with_related(attestation_batch_list_indices::Entity)
-        .filter(attestation_batch_list_indices::Column::StatusListId.is_in(ids))
-        .order_by_asc(attestation_batch_list_indices::Column::StatusListId)
+        .join_rev(
+            JoinType::LeftJoin,
+            attestation_batch_list_indices::Relation::AttestationBatch.def(),
+        )
+        .select_with(attestation_batch_list_indices::Entity)
+        .filter(attestation_batch_list_indices::COLUMN.status_list_id.is_in(ids))
+        .order_by_asc(attestation_batch_list_indices::COLUMN.status_list_id)
         .all(connection)
         .await
         .unwrap()
@@ -363,7 +368,7 @@ async fn test_service_initializes_and_republishes_status_lists() {
 
     // Check if attestation group is correctly created
     let attestation_group = attestation_group::Entity::find()
-        .filter(attestation_group::Column::Name.eq(attestation_group))
+        .filter(attestation_group::COLUMN.name.eq(attestation_group))
         .one(&connection)
         .await
         .unwrap()

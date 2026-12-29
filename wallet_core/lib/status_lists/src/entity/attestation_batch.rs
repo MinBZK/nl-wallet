@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation_batch")]
 pub struct Model {
@@ -11,31 +12,8 @@ pub struct Model {
     pub batch_id: Uuid,
     pub expiration_date: Option<Date>,
     pub is_revoked: bool,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
-    #[sea_orm(has_many = "super::attestation_batch_list_indices::Entity")]
-    AttestationBatchListIndices,
-}
-
-impl Related<super::attestation_batch_list_indices::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationBatchListIndices.def()
-    }
-}
-
-impl Related<super::status_list::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::attestation_batch_list_indices::Relation::StatusList.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(
-            super::attestation_batch_list_indices::Relation::AttestationBatch
-                .def()
-                .rev(),
-        )
-    }
+    #[sea_orm(has_many, via = "attestation_batch_list_indices")]
+    pub status_lists: HasMany<super::status_list::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

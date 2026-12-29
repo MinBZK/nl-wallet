@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation_batch_list_indices")]
 pub struct Model {
@@ -10,38 +11,22 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub status_list_id: i64,
     pub indices: Vec<i32>,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::attestation_batch::Entity",
-        from = "Column::AttestationBatchId",
-        to = "super::attestation_batch::Column::Id",
+        belongs_to,
+        from = "attestation_batch_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    AttestationBatch,
+    pub attestation_batch: BelongsTo<super::attestation_batch::Entity>,
     #[sea_orm(
-        belongs_to = "super::status_list::Entity",
-        from = "Column::StatusListId",
-        to = "super::status_list::Column::Id",
+        belongs_to,
+        from = "status_list_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    StatusList,
-}
-
-impl Related<super::attestation_batch::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationBatch.def()
-    }
-}
-
-impl Related<super::status_list::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::StatusList.def()
-    }
+    pub status_list: BelongsTo<super::status_list::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

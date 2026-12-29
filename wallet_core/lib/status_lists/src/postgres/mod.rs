@@ -20,7 +20,6 @@ use jwt::error::JwtParseError;
 use jwt::error::JwtSignError;
 use measure::measure;
 use rand::seq::SliceRandom;
-use sea_orm::ColumnTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::DatabaseTransaction;
 use sea_orm::DbErr;
@@ -59,6 +58,7 @@ use tokio::task::JoinHandle;
 use url::Url;
 use utils::date_time_seconds::DateTimeSeconds;
 use utils::generator::TimeGenerator;
+use utils::vec_at_least::NonEmptyIterator;
 use utils::vec_at_least::VecNonEmpty;
 use uuid::Uuid;
 
@@ -267,7 +267,7 @@ where
             .column(status_list::Column::Id)
             .column(status_list::Column::ExternalId)
             .column(status_list::Column::Size)
-            .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
+            .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
             .into_tuple::<(i64, String, i32)>()
             .stream(&self.connection)
             .await
@@ -302,9 +302,10 @@ where
             .column(status_list::Column::Size)
             .inner_join(status_list::Entity)
             .filter(
-                attestation_batch::Column::BatchId
+                attestation_batch::COLUMN
+                    .batch_id
                     .is_in(batch_ids)
-                    .and(status_list::Column::AttestationGroupId.eq(self.attestation_group_id)),
+                    .and(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id)),
             )
             .into_tuple()
             .all(&self.connection)
@@ -318,8 +319,8 @@ where
 
         // Update revocation for all batches
         attestation_batch::Entity::update_many()
-            .col_expr(attestation_batch::Column::IsRevoked, Expr::value(true))
-            .filter(attestation_batch::Column::Id.is_in(attestation_batch_ids))
+            .col_expr(attestation_batch::COLUMN.is_revoked, Expr::value(true))
+            .filter(attestation_batch::COLUMN.id.is_in(attestation_batch_ids))
             .exec(&self.connection)
             .await
             .map_err(StatusListServiceError::Db)?;
@@ -444,26 +445,32 @@ where
     async fn fetch_exclusive_available_status_lists_or_create(
         &self,
         copies: usize,
-    ) -> Result<(DatabaseTransaction, Vec<status_list::Model>), StatusListServiceError> {
+    ) -> Result<(DatabaseTransaction, VecNonEmpty<status_list::Model>), StatusListServiceError> {
         let mut tries = IN_FLIGHT_CREATE_TRIES;
         loop {
             // Always restart transaction (e.g. level was set to repeatable read)
             let tx = self.connection.begin().await?;
             let lists = status_list::Entity::find()
-                .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
-                .filter(status_list::Column::Available.gt(0))
+                .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
+                .filter(status_list::COLUMN.available.gt(0))
                 // Use a lock because we use and update availability afterward
                 .lock_exclusive()
                 .all(&tx)
                 .await?;
 
-            // If the `create_threshold` is large enough compared to the requested claim_size and
-            // concurrent requests, this should always be true. If this is false, the
-            // `create_threshold` should be increased.
-            let available: usize = lists.iter().map(|list| list.available as usize).sum();
-            if available >= copies {
-                return Ok((tx, lists));
-            }
+            let max_next_sequence_no = match VecNonEmpty::try_from(lists) {
+                Ok(lists) => {
+                    let available: usize = lists.iter().map(|list| list.available as usize).sum();
+                    // If the `create_threshold` is large enough compared to the requested claim_size and
+                    // concurrent requests, this should always be true. If this is false, the
+                    // `create_threshold` should be increased.
+                    if available >= copies {
+                        return Ok((tx, lists));
+                    }
+                    Some(lists.nonempty_iter().map(|list| list.next_sequence_no).max())
+                }
+                Err(_) => None,
+            };
 
             if tries == IN_FLIGHT_CREATE_TRIES {
                 tracing::warn!(
@@ -476,14 +483,14 @@ where
             }
             tries -= 1;
 
-            let max_next_sequence_no = if let Some(max) = lists.iter().map(|list| list.next_sequence_no).max() {
+            let max_next_sequence_no = if let Some(max) = max_next_sequence_no {
                 max
             } else {
                 status_list::Entity::find()
                     .select_only()
-                    .column_as(status_list::Column::NextSequenceNo.max(), "max_next_sequence_no")
-                    .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
-                    .group_by(status_list::Column::AttestationGroupId)
+                    .column_as(status_list::COLUMN.next_sequence_no.max(), "max_next_sequence_no")
+                    .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
+                    .group_by(status_list::COLUMN.attestation_group_id)
                     .into_tuple::<Option<i64>>()
                     .one(&tx)
                     .await?
@@ -508,18 +515,22 @@ where
     async fn fetch_status_list_items(
         &self,
         tx: &DatabaseTransaction,
-        mut lists: Vec<status_list::Model>,
+        lists: VecNonEmpty<status_list::Model>,
         num_copies: u64,
     ) -> Result<Vec<(status_list::Model, Vec<status_list_item::Model>)>, StatusListServiceError> {
         let start_sequence_no = lists
-            .iter()
+            .nonempty_iter()
             .map(|list| list.next_sequence_no - i64::from(list.available))
             .min();
 
         let items = status_list_item::Entity::find()
-            .filter(status_list_item::Column::AttestationGroupId.eq(self.attestation_group_id))
-            .filter(status_list_item::Column::SequenceNo.gte(start_sequence_no))
-            .order_by_asc(status_list_item::Column::SequenceNo)
+            .filter(
+                status_list_item::COLUMN
+                    .attestation_group_id
+                    .eq(self.attestation_group_id),
+            )
+            .filter(status_list_item::COLUMN.sequence_no.gte(start_sequence_no))
+            .order_by_asc(status_list_item::COLUMN.sequence_no)
             .limit(num_copies)
             .all(tx)
             .await?;
@@ -533,6 +544,7 @@ where
 
         // The items are ordered by sequence_no which implies ordering by list_id in the way they
         // are created by, which means `chunk_by` can be used instead of `into_group_map`.
+        let mut lists = lists.into_inner();
         let mut list_with_items = Vec::with_capacity(lists.len());
         for (list_id, chunk) in &items.into_iter().chunk_by(|item| item.status_list_id) {
             let list = lists.remove(
@@ -552,8 +564,8 @@ where
                 panic!("More list items than available in status list for ID {}", list.id);
             }
             let update_result = status_list::Entity::update_many()
-                .col_expr(status_list::Column::Available, Expr::value(list.available))
-                .filter(status_list::Column::Id.eq(list.id))
+                .col_expr(status_list::COLUMN.available, Expr::value(list.available))
+                .filter(status_list::COLUMN.id.eq(list.id))
                 .exec(tx)
                 .await?;
             if update_result.rows_affected != 1 {
@@ -619,7 +631,7 @@ where
 
         // Get exclusive lock on attestation group
         let mut query =
-            attestation_group::Entity::find().filter(attestation_group::Column::Id.eq(self.attestation_group_id));
+            attestation_group::Entity::find().filter(attestation_group::COLUMN.id.eq(self.attestation_group_id));
         query = match wait_for_lock {
             false => query.lock_with_behavior(LockType::Update, LockBehavior::SkipLocked),
             true => query.lock_exclusive(),
@@ -707,11 +719,11 @@ where
 
         // Fetch all lists that still have list items in the database
         let lists = status_list::Entity::find()
-            .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
+            .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
             .filter(
-                status_list::Column::Id.in_subquery(
+                status_list::COLUMN.id.in_subquery(
                     Query::select()
-                        .expr(Expr::column(status_list_item::Column::StatusListId))
+                        .expr(Expr::column(status_list_item::COLUMN.status_list_id))
                         .from(status_list_item::Entity)
                         .to_owned(),
                 ),
@@ -792,7 +804,7 @@ where
     #[measure(name = "nlwallet_status_list_operations", "service" => "status_lists")]
     async fn delete_status_list_items(connection: DatabaseConnection, id: i64) {
         let result = status_list_item::Entity::delete_many()
-            .filter(status_list_item::Column::StatusListId.eq(id))
+            .filter(status_list_item::COLUMN.status_list_id.eq(id))
             .exec(&connection)
             .await;
 
@@ -851,7 +863,7 @@ where
 
         // Get all lists
         let lists = match status_list::Entity::find()
-            .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
+            .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
             .all(&self.connection)
             .await
         {
@@ -978,8 +990,8 @@ where
             )
             .select_only()
             .column(attestation_batch_list_indices::Column::Indices)
-            .filter(attestation_batch_list_indices::Column::StatusListId.eq(list_id))
-            .filter(attestation_batch::Column::IsRevoked.eq(true))
+            .filter(attestation_batch_list_indices::COLUMN.status_list_id.eq(list_id))
+            .filter(attestation_batch::COLUMN.is_revoked.eq(true))
             .into_tuple()
             .all(&self.connection)
             .await?;
@@ -1093,7 +1105,7 @@ async fn fetch_attestation_group_id(
     attestation_group: &str,
 ) -> Result<Option<i16>, DbErr> {
     attestation_group::Entity::find()
-        .filter(attestation_group::Column::Name.eq(attestation_group))
+        .filter(attestation_group::COLUMN.name.eq(attestation_group))
         .select_only()
         .column(attestation_group::Column::Id)
         .into_tuple()

@@ -20,6 +20,7 @@ fi
 if [[ -z $crate || $crate == 'status_lists' ]]; then
     rm -f "$BASE_DIR/wallet_core/lib/status_lists/src/entity"/*
     sea-orm-cli generate entity \
+        --entity-format dense \
         --database-url "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/issuance_server" \
         --ignore-tables "seaql_migrations,session_state,proof_nonce" \
         --output-dir "$BASE_DIR/wallet_core/lib/status_lists/src/entity"

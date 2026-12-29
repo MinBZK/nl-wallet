@@ -1,5 +1,4 @@
 use derive_more::Constructor;
-use sea_orm::ColumnTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
@@ -35,7 +34,7 @@ impl PostgresRevocationHelper {
         batch_id: Uuid,
     ) -> Result<BatchIsRevoked, RevocationError<StatusListServiceError>> {
         attestation_batch::Entity::find()
-            .filter(attestation_batch::Column::BatchId.eq(batch_id))
+            .filter(attestation_batch::COLUMN.batch_id.eq(batch_id))
             .select_only()
             .column(attestation_batch::Column::BatchId)
             .column(attestation_batch::Column::IsRevoked)
