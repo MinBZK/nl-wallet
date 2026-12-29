@@ -13,9 +13,9 @@ use p256::pkcs8::EncodePublicKey;
 use sea_orm::ActiveModelTrait;
 use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
+use sea_orm::DerivePartialModel;
 use sea_orm::EntityTrait;
 use sea_orm::ExprTrait;
-use sea_orm::FromQueryResult;
 use sea_orm::JoinType;
 use sea_orm::PaginatorTrait;
 use sea_orm::QueryFilter;
@@ -72,7 +72,7 @@ fn recovery_code_is_denied_statement() -> SelectStatement {
         .take()
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "wallet_user::Entity")]
 pub struct WalletUserStateModel {
     pub wallet_id: String,
@@ -80,6 +80,7 @@ pub struct WalletUserStateModel {
     pub revocation_reason: Option<String>,
     pub revocation_date_time: Option<DateTimeWithTimeZone>,
     pub recovery_code: Option<String>,
+    #[sea_orm(from_expr = "Expr::exists(recovery_code_is_denied_statement())")]
     pub recovery_code_is_denied: bool,
 }
 
@@ -105,17 +106,7 @@ where
     T: PersistenceConnection<S>,
 {
     Ok(wallet_user::Entity::find()
-        .select_only()
-        .column(wallet_user::Column::WalletId)
-        .column(wallet_user::Column::State)
-        .column(wallet_user::Column::RevocationReason)
-        .column(wallet_user::Column::RevocationDateTime)
-        .column(wallet_user::Column::RecoveryCode)
-        .expr_as(
-            Expr::exists(recovery_code_is_denied_statement()),
-            "recovery_code_is_denied",
-        )
-        .into_model::<WalletUserStateModel>()
+        .into_partial_model::<WalletUserStateModel>()
         .all(db.connection())
         .await
         .map_err(PersistenceError::Execution)?
@@ -246,25 +237,29 @@ where
     Ok(user_id)
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user::Entity")]
 struct PreviousPinPubkeyModel {
     encrypted_previous_pin_pubkey_sec1: Vec<u8>,
     previous_pin_pubkey_iv: Vec<u8>,
     previous_pin_pubkey_kid: String,
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_instruction_challenge::Entity")]
 struct InstructionChallengeModel {
     instruction_challenge: Vec<u8>,
     expiration_date_time: DateTimeWithTimeZone,
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_apple_attestation::Entity")]
 struct AppleAttestationModel {
     assertion_counter: i64,
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_android_attestation::Entity")]
 struct AndroidAttestationModel {
     // All other columns are nullable, so without this column an absent attestation would be read as one without
     // details.
@@ -276,7 +271,8 @@ struct AndroidAttestationModel {
     os_patch_level: Option<i32>,
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user::Entity")]
 struct WalletUserJoinedModel {
     state: String,
     id: Uuid,
@@ -292,15 +288,16 @@ struct WalletUserJoinedModel {
     #[sea_orm(nested)]
     instruction_challenge: Option<InstructionChallengeModel>,
     instruction_sequence_number: i32,
-    #[sea_orm(nested(prefix = "apple_"))]
+    #[sea_orm(nested)]
     apple_attestation: Option<AppleAttestationModel>,
-    #[sea_orm(nested(prefix = "android_"))]
+    #[sea_orm(nested)]
     android_attestation: Option<AndroidAttestationModel>,
     encrypted_revocation_code: Vec<u8>,
     revocation_code_kid: String,
     revocation_reason: Option<String>,
     revocation_date_time: Option<DateTimeWithTimeZone>,
     recovery_code: Option<String>,
+    #[sea_orm(from_expr = "Expr::exists(recovery_code_is_denied_statement())")]
     recovery_code_is_denied: bool,
 }
 
@@ -310,43 +307,6 @@ where
     T: PersistenceConnection<S>,
 {
     let Some(model) = wallet_user::Entity::find()
-        .select_only()
-        .column(wallet_user::Column::State)
-        .column(wallet_user::Column::Id)
-        .column(wallet_user::Column::WalletId)
-        .column(wallet_user::Column::HwPubkeyDer)
-        .column(wallet_user::Column::EncryptedPinPubkeySec1)
-        .column(wallet_user::Column::PinPubkeyIv)
-        .column(wallet_user::Column::PinPubkeyKid)
-        .column(wallet_user::Column::EncryptedPreviousPinPubkeySec1)
-        .column(wallet_user::Column::PreviousPinPubkeyIv)
-        .column(wallet_user::Column::PreviousPinPubkeyKid)
-        .column(wallet_user::Column::PinEntries)
-        .column(wallet_user::Column::LastUnsuccessfulPin)
-        .column(wallet_user::Column::EncryptedRevocationCode)
-        .column(wallet_user::Column::RevocationCodeKid)
-        .column(wallet_user::Column::RevocationReason)
-        .column(wallet_user::Column::RevocationDateTime)
-        .column(wallet_user::Column::RecoveryCode)
-        .expr_as(
-            Expr::exists(recovery_code_is_denied_statement()),
-            "recovery_code_is_denied",
-        )
-        .column(wallet_user_instruction_challenge::Column::InstructionChallenge)
-        .column(wallet_user_instruction_challenge::Column::ExpirationDateTime)
-        .column(wallet_user::Column::InstructionSequenceNumber)
-        .column_as(
-            wallet_user_apple_attestation::Column::AssertionCounter,
-            "apple_assertion_counter",
-        )
-        .column_as(wallet_user_android_attestation::Column::Id, "android_id")
-        .column_as(wallet_user_android_attestation::Column::Brand, "android_brand")
-        .column_as(wallet_user_android_attestation::Column::Model, "android_model")
-        .column_as(wallet_user_android_attestation::Column::OsVersion, "android_os_version")
-        .column_as(
-            wallet_user_android_attestation::Column::OsPatchLevel,
-            "android_os_patch_level",
-        )
         .join(
             JoinType::LeftJoin,
             wallet_user::Relation::WalletUserInstructionChallenge.def(),
@@ -360,7 +320,7 @@ where
             wallet_user::Relation::WalletUserAndroidAttestation.def(),
         )
         .filter(filter)
-        .into_model::<WalletUserJoinedModel>()
+        .into_partial_model::<WalletUserJoinedModel>()
         .one(db.connection())
         .await
         .map_err(PersistenceError::Execution)?
