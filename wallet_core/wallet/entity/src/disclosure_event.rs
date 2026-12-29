@@ -3,8 +3,6 @@ use chrono::DateTime;
 use chrono::Utc;
 use sea_orm::entity::prelude::*;
 
-use super::disclosure_event_attestation;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum)]
 #[sea_orm(rs_type = "String", db_type = "Text")]
 pub enum EventStatus {
@@ -43,7 +41,7 @@ impl From<EventType> for DisclosureType {
     }
 }
 
-#[sea_orm::compact_model]
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "disclosure_event")]
 pub struct Model {
@@ -54,25 +52,8 @@ pub struct Model {
     pub organization_id: String,
     pub status: EventStatus,
     pub r#type: EventType,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter)]
-pub enum Relation {
-    DisclosureEventAttestation,
-}
-
-impl RelationTrait for Relation {
-    fn def(&self) -> RelationDef {
-        match self {
-            Self::DisclosureEventAttestation => Entity::has_many(disclosure_event_attestation::Entity).into(),
-        }
-    }
-}
-
-impl Related<disclosure_event_attestation::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::DisclosureEventAttestation.def()
-    }
+    #[sea_orm(has_many)]
+    pub disclosure_event_attestations: HasMany<super::disclosure_event_attestation::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}
