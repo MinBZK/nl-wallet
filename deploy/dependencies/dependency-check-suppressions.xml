@@ -68,11 +68,13 @@
     <notes><![CDATA[
     `docutils` only processes our own documentation in wallet_docs when Sphinx builds it, and never gets untrusted input.
     The fix in 0.23.1 requires upgrading to Sphinx 9 and `myst-parser` 5. Also ignored in osv-scanner.toml.
+    CVE-2026-159622 is in the LaTeX writer of `docutils`, which we don't use, and has no fixed release yet (0.23.2).
     ]]></notes>
     <packageUrl regex="true">^pkg:pypi/docutils@.*$</packageUrl>
     <cve>CVE-2026-144963</cve>
     <cve>CVE-2026-144965</cve>
     <cve>CVE-2026-144966</cve>
+    <cve>CVE-2026-159622</cve>
   </suppress>
 
   <suppress>

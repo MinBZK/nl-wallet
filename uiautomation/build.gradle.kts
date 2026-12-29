@@ -44,11 +44,14 @@ dependencies {
     implementation("com.google.zxing:javase:3.5.3")
     implementation("com.upokecenter:cbor:4.5.4")
 
-    // Transitive dependencies of Selenium, upgraded past known vulnerabilities
+    // Transitive dependencies of Selenium, Selenide and REST Assured, upgraded past known vulnerabilities
     implementation(platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
     constraints {
         implementation("com.google.guava:guava:33.8.0-jre") {
             because("Guava before 33.7.2 is affected by CVE-2026-102554")
+        }
+        implementation("org.apache.commons:commons-lang3:3.22.0") {
+            because("Commons Lang before 3.22.0 is affected by CVE-2026-159123, CVE-2026-159125 and CVE-2026-159126")
         }
     }
 }
