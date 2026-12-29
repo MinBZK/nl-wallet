@@ -10,7 +10,7 @@ use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::DerivePartialModel;
 use sea_orm::EntityTrait;
-use sea_orm::FromQueryResult;
+use sea_orm::ExprTrait;
 use sea_orm::ModelTrait;
 use sea_orm::QueryFilter;
 use sea_orm::QuerySelect;
@@ -65,7 +65,7 @@ where
         .map_err(PersistenceError::Execution)
 }
 
-#[derive(FromQueryResult, DerivePartialModel)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "<wallet_user_key::Model as ModelTrait>::Entity")]
 pub struct IsBlockedModel {
     pub is_blocked: bool,

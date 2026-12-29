@@ -155,14 +155,10 @@ mod tests {
             data: None,
         };
         db.connection
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 db.connection.get_database_backend(),
                 "INSERT INTO person (id, name, data) VALUES ($1, $2, $3)",
-                [
-                    me.id.into(),
-                    me.name.clone().into(),
-                    Value::Bytes(me.data.clone().map(Box::new)),
-                ],
+                [me.id.into(), me.name.clone().into(), Value::Bytes(me.data.clone())],
             ))
             .await
             .expect("Could not insert person");
@@ -170,7 +166,7 @@ mod tests {
         // Query our person table for any [Person]s.
         let person_query_results = db
             .connection
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 db.connection.get_database_backend(),
                 "SELECT id, name, data FROM person".to_string(),
             ))

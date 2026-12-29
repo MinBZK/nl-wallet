@@ -4,11 +4,6 @@ effectiveUntil = 2028-01-01
 reason = "False positive due to our own crate named `jwt`"
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2023-0071"
-effectiveUntil = 2027-02-01
-reason = "`rsa` version 0.9 is only listed in `Cargo.lock` as a dependency of `sqlx-mysql`, which we never build because the `mysql` feature of `sqlx` is not enabled."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2025-0141"
 effectiveUntil = 2027-02-01
 reason = "`bincode` is a transitive dependency that is no longer maintained but considered complete and used by `http-cache`. Waiting for `http-cache` to release a new version."
@@ -31,7 +26,7 @@ reason = "`basic-toml` is only used by `askama`'s `config` feature, which we dis
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0459"
 effectiveUntil = 2027-02-01
-reason = "The fix needs `libsqlite3-sys` 0.40 for SQLCipher, which requires upgrading to `sea-orm` 2 and `sqlx` 0.9."
+reason = "The fix needs `libsqlite3-sys` 0.41, as SQLCipher crashes on exit in 0.40. Waiting for `sqlx` to allow this version, see https://github.com/transact-rs/sqlx/pull/4612."
 
 [[IgnoredVulns]]
 id = "GHSA-8474-xrp6-wh69"

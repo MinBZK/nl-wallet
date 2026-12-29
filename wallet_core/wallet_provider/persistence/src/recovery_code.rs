@@ -6,7 +6,6 @@ use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
 use sea_orm::QuerySelect;
-use sea_orm::SelectColumns;
 use sea_orm::Set;
 use sea_orm::prelude::Expr;
 use sea_orm::sea_query::OnConflict;
@@ -86,7 +85,7 @@ where
 {
     recovery_code::Entity::find()
         .select_only()
-        .select_column(recovery_code::Column::IsDenied)
+        .column(recovery_code::Column::IsDenied)
         .filter(recovery_code::Column::RecoveryCode.eq(recovery_code.as_ref()))
         .into_tuple::<bool>()
         .one(db.connection())
@@ -124,7 +123,7 @@ where
 {
     Ok(recovery_code::Entity::find()
         .select_only()
-        .select_column(recovery_code::Column::RecoveryCode)
+        .column(recovery_code::Column::RecoveryCode)
         .filter(recovery_code::Column::IsDenied.eq(true))
         .filter(recovery_code::Column::RecoveryCode.is_in(recovery_codes.iter().map(AsRef::as_ref)))
         .into_tuple::<String>()
@@ -143,7 +142,7 @@ where
 {
     Ok(recovery_code::Entity::find()
         .select_only()
-        .select_column(recovery_code::Column::RecoveryCode)
+        .column(recovery_code::Column::RecoveryCode)
         .filter(recovery_code::Column::IsDenied.eq(true))
         .into_tuple::<String>()
         .all(db.connection())

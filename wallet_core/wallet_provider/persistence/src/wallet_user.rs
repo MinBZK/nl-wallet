@@ -15,6 +15,7 @@ use sea_orm::ColumnTrait;
 use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
+use sea_orm::ExprTrait;
 use sea_orm::FromQueryResult;
 use sea_orm::JoinType;
 use sea_orm::PaginatorTrait;
@@ -583,9 +584,8 @@ where
         )
         .to_owned();
 
-    let conn = db.connection();
-    let builder = conn.get_database_backend();
-    conn.execute(builder.build(&stmt))
+    db.connection()
+        .execute(&stmt)
         .await
         .map_err(PersistenceError::Execution)?;
 
@@ -635,9 +635,8 @@ where
         )
         .to_owned();
 
-    let conn = db.connection();
-    let builder = conn.get_database_backend();
-    conn.execute(builder.build(&stmt))
+    db.connection()
+        .execute(&stmt)
         .await
         .map_err(PersistenceError::Execution)?;
 
@@ -727,15 +726,15 @@ where
         // During and after PIN recovery, the user's previous PIN is never needed anymore.
         fields.push((
             wallet_user::Column::EncryptedPreviousPinPubkeySec1,
-            Expr::col(wallet_user::Column::EncryptedPinPubkeySec1).into(),
+            Expr::col(wallet_user::Column::EncryptedPinPubkeySec1),
         ));
         fields.push((
             wallet_user::Column::PreviousPinPubkeyIv,
-            Expr::col(wallet_user::Column::PinPubkeyIv).into(),
+            Expr::col(wallet_user::Column::PinPubkeyIv),
         ));
         fields.push((
             wallet_user::Column::PreviousPinPubkeyKid,
-            Expr::col(wallet_user::Column::PinPubkeyKid).into(),
+            Expr::col(wallet_user::Column::PinPubkeyKid),
         ));
     }
 
@@ -801,15 +800,15 @@ where
     wallet_user::Entity::update_many()
         .col_expr(
             wallet_user::Column::EncryptedPinPubkeySec1,
-            Expr::col(wallet_user::Column::EncryptedPreviousPinPubkeySec1).into(),
+            Expr::col(wallet_user::Column::EncryptedPreviousPinPubkeySec1),
         )
         .col_expr(
             wallet_user::Column::PinPubkeyIv,
-            Expr::col(wallet_user::Column::PreviousPinPubkeyIv).into(),
+            Expr::col(wallet_user::Column::PreviousPinPubkeyIv),
         )
         .col_expr(
             wallet_user::Column::PinPubkeyKid,
-            Expr::col(wallet_user::Column::PreviousPinPubkeyKid).into(),
+            Expr::col(wallet_user::Column::PreviousPinPubkeyKid),
         )
         .col_expr(wallet_user::Column::EncryptedPreviousPinPubkeySec1, Expr::cust("null"))
         .col_expr(wallet_user::Column::PreviousPinPubkeyIv, Expr::cust("null"))

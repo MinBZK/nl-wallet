@@ -4,7 +4,6 @@ use sea_orm::DatabaseConnection;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
 use sea_orm::QuerySelect;
-use sea_orm::SelectColumns;
 use token_status_list::status_list_service::RevocationError;
 use uuid::Uuid;
 
@@ -38,8 +37,8 @@ impl PostgresRevocationHelper {
         attestation_batch::Entity::find()
             .filter(attestation_batch::Column::BatchId.eq(batch_id))
             .select_only()
-            .select_column(attestation_batch::Column::BatchId)
-            .select_column(attestation_batch::Column::IsRevoked)
+            .column(attestation_batch::Column::BatchId)
+            .column(attestation_batch::Column::IsRevoked)
             .into_tuple()
             .one(&self.connection)
             .await
@@ -53,8 +52,8 @@ impl PostgresRevocationHelper {
     ) -> Result<Vec<BatchIsRevoked>, RevocationError<StatusListServiceError>> {
         Ok(attestation_batch::Entity::find()
             .select_only()
-            .select_column(attestation_batch::Column::BatchId)
-            .select_column(attestation_batch::Column::IsRevoked)
+            .column(attestation_batch::Column::BatchId)
+            .column(attestation_batch::Column::IsRevoked)
             .into_tuple()
             .all(&self.connection)
             .await

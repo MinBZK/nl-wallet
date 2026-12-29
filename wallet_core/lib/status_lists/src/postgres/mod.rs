@@ -25,6 +25,7 @@ use sea_orm::DatabaseConnection;
 use sea_orm::DatabaseTransaction;
 use sea_orm::DbErr;
 use sea_orm::EntityTrait;
+use sea_orm::ExprTrait;
 use sea_orm::IntoActiveModel;
 use sea_orm::JoinType;
 use sea_orm::NotSet;
@@ -32,7 +33,6 @@ use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
 use sea_orm::QuerySelect;
 use sea_orm::RelationTrait;
-use sea_orm::SelectColumns;
 use sea_orm::Set;
 use sea_orm::SqlErr;
 use sea_orm::TransactionTrait;
@@ -40,7 +40,6 @@ use sea_orm::TryInsertResult;
 use sea_orm::sea_query::Expr;
 use sea_orm::sea_query::LockBehavior;
 use sea_orm::sea_query::LockType;
-use sea_orm::sea_query::OnConflict;
 use sea_orm::sea_query::Query;
 use sea_orm::sqlx::types::chrono::NaiveDate;
 use token_status_list::status_list::PackedStatusList;
@@ -265,9 +264,9 @@ where
 
         let mut stream = status_list::Entity::find()
             .select_only()
-            .select_column(status_list::Column::Id)
-            .select_column(status_list::Column::ExternalId)
-            .select_column(status_list::Column::Size)
+            .column(status_list::Column::Id)
+            .column(status_list::Column::ExternalId)
+            .column(status_list::Column::Size)
             .filter(status_list::Column::AttestationGroupId.eq(self.attestation_group_id))
             .into_tuple::<(i64, String, i32)>()
             .stream(&self.connection)
@@ -298,9 +297,9 @@ where
         let batches: Vec<(i64, i64, String, i32)> = attestation_batch::Entity::find()
             .select_only()
             .column(attestation_batch::Column::Id)
-            .select_column(status_list::Column::Id)
-            .select_column(status_list::Column::ExternalId)
-            .select_column(status_list::Column::Size)
+            .column(status_list::Column::Id)
+            .column(status_list::Column::ExternalId)
+            .column(status_list::Column::Size)
             .inner_join(status_list::Entity)
             .filter(
                 attestation_batch::Column::BatchId
@@ -649,12 +648,7 @@ where
             next_sequence_no: Set(new_next_sequence_no),
         };
         let list_id = match status_list::Entity::insert(list)
-            .on_conflict(
-                OnConflict::column(status_list::Column::ExternalId)
-                    .do_nothing()
-                    .to_owned(),
-            )
-            .on_empty_do_nothing()
+            .on_conflict_do_nothing_on([status_list::Column::ExternalId])
             .exec(&tx)
             .await?
         {
@@ -729,7 +723,7 @@ where
         if lists.is_empty() {
             let next_sequence_no = attestation_group::Entity::find_by_id(self.attestation_group_id)
                 .select_only()
-                .select_column(attestation_group::Column::NextSequenceNo)
+                .column(attestation_group::Column::NextSequenceNo)
                 .into_tuple()
                 .one(&self.connection)
                 .await?
@@ -983,7 +977,7 @@ where
                 attestation_batch_list_indices::Relation::AttestationBatch.def(),
             )
             .select_only()
-            .select_column(attestation_batch_list_indices::Column::Indices)
+            .column(attestation_batch_list_indices::Column::Indices)
             .filter(attestation_batch_list_indices::Column::StatusListId.eq(list_id))
             .filter(attestation_batch::Column::IsRevoked.eq(true))
             .into_tuple()
@@ -1083,12 +1077,7 @@ async fn initialize_attestation_group_id(
         next_sequence_no: Set(0),
     };
     match attestation_group::Entity::insert(insert)
-        .on_conflict(
-            OnConflict::column(attestation_group::Column::Name)
-                .do_nothing()
-                .to_owned(),
-        )
-        .on_empty_do_nothing()
+        .on_conflict_do_nothing_on([attestation_group::Column::Name])
         .exec(connection)
         .await?
     {
@@ -1106,7 +1095,7 @@ async fn fetch_attestation_group_id(
     attestation_group::Entity::find()
         .filter(attestation_group::Column::Name.eq(attestation_group))
         .select_only()
-        .select_column(attestation_group::Column::Id)
+        .column(attestation_group::Column::Id)
         .into_tuple()
         .one(connection)
         .await

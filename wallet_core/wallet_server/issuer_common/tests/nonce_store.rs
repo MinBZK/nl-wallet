@@ -23,7 +23,7 @@ async fn test_proof_nonce_store() {
 
     test_nonce_store(store, mock_time, async |_store| {
         database_connection
-            .query_one(Statement::from_string(
+            .query_one_raw(Statement::from_string(
                 DbBackend::Postgres,
                 r#"SELECT COUNT(*) FROM "proof_nonce""#,
             ))

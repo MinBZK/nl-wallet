@@ -25,8 +25,8 @@ impl MigrationTrait for Migration {
                     .col(binary_null(WalletUser::PreviousPinPubkeyIv))
                     // Note: Kid of the previous PIN ciphertext, not a previous Kid
                     .col(string_null(WalletUser::PreviousPinPubkeyKid))
-                    .col(unsigned(WalletUser::InstructionSequenceNumber).default(0))
-                    .col(small_unsigned(WalletUser::PinEntries).default(0))
+                    .col(integer(WalletUser::InstructionSequenceNumber).default(0))
+                    .col(small_integer(WalletUser::PinEntries).default(0))
                     .col(timestamp_with_time_zone_null(WalletUser::LastUnsuccessfulPin))
                     .col(string(WalletUser::State).default("active"))
                     .col(timestamp_with_time_zone(WalletUser::AttestationDateTime))

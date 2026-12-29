@@ -172,7 +172,7 @@ where
                 // replication lag during cleanup, add a small delay between batches here.
                 loop {
                     let result = connection
-                        .execute(Statement::from_sql_and_values(
+                        .execute_raw(Statement::from_sql_and_values(
                             DbBackend::Postgres,
                             r#"
                             WITH rows_to_delete AS (
