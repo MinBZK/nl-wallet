@@ -248,6 +248,36 @@ where
 }
 
 #[derive(FromQueryResult)]
+struct PreviousPinPubkeyModel {
+    encrypted_previous_pin_pubkey_sec1: Vec<u8>,
+    previous_pin_pubkey_iv: Vec<u8>,
+    previous_pin_pubkey_kid: String,
+}
+
+#[derive(FromQueryResult)]
+struct InstructionChallengeModel {
+    instruction_challenge: Vec<u8>,
+    expiration_date_time: DateTimeWithTimeZone,
+}
+
+#[derive(FromQueryResult)]
+struct AppleAttestationModel {
+    assertion_counter: i64,
+}
+
+#[derive(FromQueryResult)]
+struct AndroidAttestationModel {
+    // All other columns are nullable, so without this column an absent attestation would be read as one without
+    // details.
+    #[expect(dead_code, reason = "only used to detect whether the attestation is present")]
+    id: Uuid,
+    brand: Option<String>,
+    model: Option<String>,
+    os_version: Option<i32>,
+    os_patch_level: Option<i32>,
+}
+
+#[derive(FromQueryResult)]
 struct WalletUserJoinedModel {
     state: String,
     id: Uuid,
@@ -256,19 +286,17 @@ struct WalletUserJoinedModel {
     encrypted_pin_pubkey_sec1: Vec<u8>,
     pin_pubkey_iv: Vec<u8>,
     pin_pubkey_kid: String,
-    encrypted_previous_pin_pubkey_sec1: Option<Vec<u8>>,
-    previous_pin_pubkey_iv: Option<Vec<u8>>,
-    previous_pin_pubkey_kid: Option<String>,
+    #[sea_orm(nested)]
+    previous_pin_pubkey: Option<PreviousPinPubkeyModel>,
     pin_entries: i16,
     last_unsuccessful_pin: Option<DateTimeWithTimeZone>,
-    instruction_challenge: Option<Vec<u8>>,
-    instruction_challenge_expiration_date_time: Option<DateTimeWithTimeZone>,
+    #[sea_orm(nested)]
+    instruction_challenge: Option<InstructionChallengeModel>,
     instruction_sequence_number: i32,
-    apple_assertion_counter: Option<i64>,
-    android_brand: Option<String>,
-    android_device: Option<String>,
-    android_os_version: Option<i32>,
-    android_os_patch_level: Option<i32>,
+    #[sea_orm(nested(prefix = "apple_"))]
+    apple_attestation: Option<AppleAttestationModel>,
+    #[sea_orm(nested(prefix = "android_"))]
+    android_attestation: Option<AndroidAttestationModel>,
     encrypted_revocation_code: Vec<u8>,
     revocation_code_kid: String,
     revocation_reason: Option<String>,
@@ -306,17 +334,15 @@ where
             "recovery_code_is_denied",
         )
         .column(wallet_user_instruction_challenge::Column::InstructionChallenge)
-        .column_as(
-            wallet_user_instruction_challenge::Column::ExpirationDateTime,
-            "instruction_challenge_expiration_date_time",
-        )
+        .column(wallet_user_instruction_challenge::Column::ExpirationDateTime)
         .column(wallet_user::Column::InstructionSequenceNumber)
         .column_as(
             wallet_user_apple_attestation::Column::AssertionCounter,
             "apple_assertion_counter",
         )
+        .column_as(wallet_user_android_attestation::Column::Id, "android_id")
         .column_as(wallet_user_android_attestation::Column::Brand, "android_brand")
-        .column_as(wallet_user_android_attestation::Column::Model, "android_device")
+        .column_as(wallet_user_android_attestation::Column::Model, "android_model")
         .column_as(wallet_user_android_attestation::Column::OsVersion, "android_os_version")
         .column_as(
             wallet_user_android_attestation::Column::OsPatchLevel,
@@ -355,49 +381,41 @@ where
         ),
         kid: Kid::try_from(model.pin_pubkey_kid).map_err(PersistenceError::KidConversion)?,
     };
-    let encrypted_previous_pin_pubkey = match (
-        model.encrypted_previous_pin_pubkey_sec1,
-        model.previous_pin_pubkey_iv,
-        model.previous_pin_pubkey_kid,
-    ) {
-        (Some(sec1), Some(iv), Some(kid)) => Some(WithKid {
-            value: Encrypted::new(sec1, InitializationVector(iv)),
-            kid: Kid::try_from(kid).map_err(PersistenceError::KidConversion)?,
-        }),
-        _ => None,
-    };
+    let encrypted_previous_pin_pubkey = model
+        .previous_pin_pubkey
+        .map(|previous| {
+            Ok::<_, PersistenceError>(WithKid {
+                value: Encrypted::new(
+                    previous.encrypted_previous_pin_pubkey_sec1,
+                    InitializationVector(previous.previous_pin_pubkey_iv),
+                ),
+                kid: Kid::try_from(previous.previous_pin_pubkey_kid).map_err(PersistenceError::KidConversion)?,
+            })
+        })
+        .transpose()?;
     let encrypted_revocation_code = WithKid {
         value: SivEncrypted::dangerous_from_storage(model.encrypted_revocation_code),
         kid: Kid::try_from(model.revocation_code_kid).map_err(PersistenceError::KidConversion)?,
     };
-    let instruction_challenge = match (
-        model.instruction_challenge,
-        model.instruction_challenge_expiration_date_time,
-    ) {
-        (Some(instruction_challenge), Some(expiration_date_time)) => Some(InstructionChallenge {
-            bytes: instruction_challenge,
-            expiration_date_time: DateTime::<Utc>::from(expiration_date_time),
-        }),
-        _ => None,
-    };
+    let instruction_challenge = model.instruction_challenge.map(|challenge| InstructionChallenge {
+        bytes: challenge.instruction_challenge,
+        expiration_date_time: DateTime::<Utc>::from(challenge.expiration_date_time),
+    });
 
-    let attestation = match model.apple_assertion_counter {
-        Some(counter) => WalletUserAttestation::Apple {
+    let attestation = match (model.apple_attestation, model.android_attestation) {
+        (Some(apple), None) => WalletUserAttestation::Apple {
             assertion_counter: AssertionCounter::from(
-                u32::try_from(counter).expect("assertion_counter should never be negative"),
+                u32::try_from(apple.assertion_counter).expect("assertion_counter should never be negative"),
             ),
         },
-        // If the JOIN results in an assertion counter of NULL, we can safely assume that this
-        // user has registered using an Android attestation instead. This is enforced by the
-        // CHECK statement on the table.
-        None => {
-            let os_version = model.android_os_version.map(|os_version| {
+        (None, Some(android)) => {
+            let os_version = android.os_version.map(|os_version| {
                 u32::try_from(os_version)
                     .expect("os_version should never be negative")
                     .try_into()
                     .expect("os_version should parse correctly")
             });
-            let os_patch_level = model.android_os_patch_level.map(|os_patch_level| {
+            let os_patch_level = android.os_patch_level.map(|os_patch_level| {
                 u32::try_from(os_patch_level)
                     .expect("os_patch_level should never be negative")
                     .try_into()
@@ -406,13 +424,15 @@ where
 
             WalletUserAttestation::Android {
                 identifiers: AndroidHardwareIdentifiers {
-                    brand: model.android_brand,
-                    model: model.android_device,
+                    brand: android.brand,
+                    model: android.model,
                     os_version,
                     os_patch_level,
                 },
             }
         }
+        // This is enforced by the CHECK statement on the table.
+        _ => panic!("every wallet user should have either an Apple or an Android attestation"),
     };
 
     let revocation_registration = parse_revocation_registration(model.revocation_reason, model.revocation_date_time);
