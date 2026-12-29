@@ -46,6 +46,7 @@ fi
 if [[ -z $crate || $crate == 'audit_log' ]]; then
     rm -f "$BASE_DIR/wallet_core/wallet_provider/audit_log/src/entity"/*
     sea-orm-cli generate entity \
+        --entity-format dense \
         --database-url "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/wallet_provider_audit_log" \
         --ignore-tables "seaql_migrations,attestation_batch,attestation_batch_list_indices,attestation_group,status_list,status_list_item" \
         --output-dir "$BASE_DIR/wallet_core/wallet_provider/audit_log/src/entity"

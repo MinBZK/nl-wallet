@@ -487,7 +487,7 @@ async fn assert_audit_log_entry(
     expected_params: serde_json::Value,
 ) {
     let records = entity::audit_log::Entity::find()
-        .order_by_asc(entity::audit_log::Column::Id)
+        .order_by_asc(entity::audit_log::COLUMN.id)
         .all(connection)
         .await
         .unwrap();
