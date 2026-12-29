@@ -2,6 +2,7 @@ use chrono::DateTime;
 use chrono::Utc;
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::compact_model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "deletion_event")]
 pub struct Model {

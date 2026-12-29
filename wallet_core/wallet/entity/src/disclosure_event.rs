@@ -43,6 +43,7 @@ impl From<EventType> for DisclosureType {
     }
 }
 
+#[sea_orm::compact_model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "disclosure_event")]
 pub struct Model {

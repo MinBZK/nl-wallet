@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::attestation_copy;
 
+#[sea_orm::compact_model]
 #[derive(Debug, Clone, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation")]
 pub struct Model {

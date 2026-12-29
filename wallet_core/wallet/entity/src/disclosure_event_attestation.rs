@@ -3,6 +3,7 @@ use sea_orm::entity::prelude::*;
 use super::attestation;
 use super::disclosure_event;
 
+#[sea_orm::compact_model]
 #[derive(Clone, Debug, Eq, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "disclosure_event_attestation")]
 pub struct Model {

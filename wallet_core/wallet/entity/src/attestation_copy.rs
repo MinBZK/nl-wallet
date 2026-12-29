@@ -4,6 +4,7 @@ use uuid::Uuid;
 use super::attestation;
 use crate::compressed_blob::CompressedBlob;
 
+#[sea_orm::compact_model]
 #[derive(Clone, Debug, Eq, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation_copy")]
 pub struct Model {
