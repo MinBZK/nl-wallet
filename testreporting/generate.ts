@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
 import { AllureReport, readConfig } from "@allurereport/core"
 import { PathResultFile } from "@allurereport/reader-api"
 import { allure2, attachments, junitXml } from "@allurereport/reader"
@@ -31,3 +34,17 @@ for (const arg of process.argv.slice(2)) {
 }
 
 await report.done()
+
+/*
+ * Strip Google Analytics out
+ */
+const reportFile = path.join(config.output, "index.html")
+let reportHtml = readFileSync(reportFile, "utf8")
+reportHtml = reportHtml.replace(
+  /^ *<script async src="https:\/\/www[.]googletagmanager[.]com\/gtag.+? <\/script>/ms,
+  "",
+)
+if (reportHtml.includes("googletagmanager.com/gtag")) {
+  throw new Error("Google Analytics could not be stripped from the report")
+}
+writeFileSync(reportFile, reportHtml, "utf8")
