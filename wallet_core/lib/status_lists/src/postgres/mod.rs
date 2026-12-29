@@ -23,6 +23,7 @@ use rand::seq::SliceRandom;
 use sea_orm::DatabaseConnection;
 use sea_orm::DatabaseTransaction;
 use sea_orm::DbErr;
+use sea_orm::DerivePartialModel;
 use sea_orm::EntityTrait;
 use sea_orm::ExprTrait;
 use sea_orm::IntoActiveModel;
@@ -100,6 +101,24 @@ impl RevokeAll for NoRevokeAll {
     async fn is_revoked_all(&self) -> Result<bool, Self::Error> {
         Ok(false)
     }
+}
+
+/// The columns of a status list that are needed to publish it.
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "status_list::Entity")]
+struct PublishStatusListModel {
+    id: i64,
+    external_id: String,
+    size: i32,
+}
+
+/// An attestation batch, together with one of the status lists that contain its attestations.
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "attestation_batch::Entity")]
+struct AttestationBatchStatusListModel {
+    id: i64,
+    #[sea_orm(nested)]
+    status_list: PublishStatusListModel,
 }
 
 /// StatusListService implementation using Postgres.
@@ -263,19 +282,16 @@ where
             .map_err(|error| StatusListServiceError::RevokeAll(Box::new(error)))?;
 
         let mut stream = status_list::Entity::find()
-            .select_only()
-            .column(status_list::Column::Id)
-            .column(status_list::Column::ExternalId)
-            .column(status_list::Column::Size)
             .filter(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id))
-            .into_tuple::<(i64, String, i32)>()
+            .into_partial_model::<PublishStatusListModel>()
             .stream(&self.connection)
             .await
             .map_err(StatusListServiceError::Db)?
             .map(async |result| match result {
-                Ok((list_id, external_id, size)) => {
-                    let external_id = ExternalId::try_from(external_id).expect("external id from db should be valid");
-                    publisher.publish(list_id, &external_id, size as usize).await
+                Ok(list) => {
+                    let external_id =
+                        ExternalId::try_from(list.external_id).expect("external id from db should be valid");
+                    publisher.publish(list.id, &external_id, list.size as usize).await
                 }
                 Err(error) => Err(StatusListServiceError::Db(error)),
             })
@@ -294,12 +310,7 @@ where
     #[measure(name = "nlwallet_status_list_operations", "service" => "status_lists")]
     async fn revoke_attestation_batches(&self, batch_ids: Vec<Uuid>) -> Result<(), Self::Error> {
         // Find batches and status_lists for this service by batch_ids
-        let batches: Vec<(i64, i64, String, i32)> = attestation_batch::Entity::find()
-            .select_only()
-            .column(attestation_batch::Column::Id)
-            .column(status_list::Column::Id)
-            .column(status_list::Column::ExternalId)
-            .column(status_list::Column::Size)
+        let batches = attestation_batch::Entity::find()
             .inner_join(status_list::Entity)
             .filter(
                 attestation_batch::COLUMN
@@ -307,15 +318,13 @@ where
                     .is_in(batch_ids)
                     .and(status_list::COLUMN.attestation_group_id.eq(self.attestation_group_id)),
             )
-            .into_tuple()
+            .into_partial_model::<AttestationBatchStatusListModel>()
             .all(&self.connection)
             .await
             .map_err(StatusListServiceError::Db)?;
 
-        let (attestation_batch_ids, status_list_info): (Vec<_>, Vec<_>) = batches
-            .into_iter()
-            .map(|(batch_id, status_list_id, external_id, size)| (batch_id, (status_list_id, external_id, size)))
-            .unzip();
+        let (attestation_batch_ids, status_lists): (Vec<_>, Vec<_>) =
+            batches.into_iter().map(|batch| (batch.id, batch.status_list)).unzip();
 
         // Update revocation for all batches
         attestation_batch::Entity::update_many()
@@ -330,13 +339,17 @@ where
             .to_publisher()
             .await
             .map_err(|error| StatusListServiceError::RevokeAll(Box::new(error)))?;
-        try_join_all(status_list_info.into_iter().unique_by(|(id, _, _)| *id).map(
-            |(list_id, external_id, size)| async move {
-                let external_id = ExternalId::try_from(external_id).expect("external id from db should be valid");
-                let size = size.try_into().expect("size should be non-zero");
-                publisher.publish(list_id, &external_id, size).await
-            },
-        ))
+        try_join_all(
+            status_lists
+                .into_iter()
+                .unique_by(|list| list.id)
+                .map(|list| async move {
+                    let external_id =
+                        ExternalId::try_from(list.external_id).expect("external id from db should be valid");
+                    let size = list.size.try_into().expect("size should be non-zero");
+                    publisher.publish(list.id, &external_id, size).await
+                }),
+        )
         .await?;
 
         Ok(())
