@@ -11,6 +11,7 @@ SCRIPTS_DIR="$(cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd -
 if [[ -z $crate || $crate == 'server_utils' ]]; then
     rm -f "$BASE_DIR/wallet_core/wallet_server/server_utils/src/entity"/*
     sea-orm-cli generate entity \
+        --entity-format dense \
         --database-url "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/verification_server" \
         --output-dir "$BASE_DIR/wallet_core/wallet_server/server_utils/src/entity"
     cargo +nightly fmt --manifest-path "$BASE_DIR/wallet_core/wallet_server/server_utils/Cargo.toml"
