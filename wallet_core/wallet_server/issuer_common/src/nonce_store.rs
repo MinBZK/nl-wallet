@@ -11,7 +11,6 @@ use openid4vc::nonce::store::NonceStore;
 use openid4vc::nonce::store::NonceStoreError;
 use sea_orm::ActiveModelTrait;
 use sea_orm::ActiveValue;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::DbBackend;
@@ -139,7 +138,7 @@ where
                 let nonce_count = nonces.len();
 
                 let deleted_nonces = ProofNonce::delete_many()
-                    .filter(proof_nonce::Column::Nonce.is_in(nonces))
+                    .filter(proof_nonce::COLUMN.nonce.is_in(nonces))
                     .exec_with_returning(connection)
                     .await
                     .map_err(ProofNonceStoreError::DbCheckAndDeleteNonces)?;

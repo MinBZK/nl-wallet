@@ -6,7 +6,6 @@ use openid4vc::store::Consumed;
 use openid4vc::store::MemoryStore;
 use openid4vc::store::Store;
 use sea_orm::ActiveModelTrait;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::DbBackend;
@@ -133,7 +132,11 @@ where
         match &self.backend {
             ParStoreBackend::Postgres(connection) => {
                 let deleted = PushedAuthorizationRequest::delete_many()
-                    .filter(pushed_authorization_request::Column::RequestUri.eq(request_uri.as_str()))
+                    .filter(
+                        pushed_authorization_request::COLUMN
+                            .request_uri
+                            .eq(request_uri.as_str()),
+                    )
                     .exec_with_returning(connection)
                     .await
                     .map_err(IssuerParStoreError::DbConsume)?;

@@ -5,7 +5,6 @@ use openid4vc::store::Consumed;
 use openid4vc::store::MemoryStore;
 use openid4vc::store::Store;
 use sea_orm::ActiveModelTrait;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::DbBackend;
@@ -159,7 +158,7 @@ where
         match &self.backend {
             StateBridgeStoreBackend::Postgres(connection) => {
                 let deleted = StateBridge::delete_many()
-                    .filter(state_bridge::Column::BridgeKey.eq(bridge_key.as_str()))
+                    .filter(state_bridge::COLUMN.bridge_key.eq(bridge_key.as_str()))
                     .exec_with_returning(connection)
                     .await
                     .map_err(IssuerStateBridgeStoreError::DbConsume)?;
