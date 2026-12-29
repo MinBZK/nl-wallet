@@ -6,7 +6,6 @@ use hsm::model::wrapped_key::WrappedKey;
 use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::DecodePublicKey;
 use p256::pkcs8::EncodePublicKey;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::DerivePartialModel;
 use sea_orm::EntityTrait;
@@ -81,8 +80,8 @@ where
     let blocked_query_result: Option<IsBlockedModel> = wallet_user_key::Entity::find()
         .select_only()
         .column(wallet_user_key::Column::IsBlocked)
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
-        .filter(wallet_user_key::Column::Identifier.eq(key_identifier))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.identifier.eq(key_identifier))
         .into_partial_model()
         .one(db.connection())
         .await
@@ -95,8 +94,8 @@ fn select_batch_id(wallet_user_id: Uuid, key_identifier: String) -> SelectStatem
     wallet_user_key::Entity::find()
         .select_only()
         .column(wallet_user_key::Column::BatchId)
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
-        .filter(wallet_user_key::Column::Identifier.eq(key_identifier))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.identifier.eq(key_identifier))
         .into_query()
 }
 
@@ -108,9 +107,13 @@ where
     let key_identifier = verifying_key_sha256(&key);
 
     wallet_user_key::Entity::update_many()
-        .col_expr(wallet_user_key::Column::IsBlocked, Expr::value(false))
-        .filter(wallet_user_key::Column::IsBlocked.eq(true))
-        .filter(wallet_user_key::Column::BatchId.in_subquery(select_batch_id(wallet_user_id, key_identifier)))
+        .col_expr(wallet_user_key::COLUMN.is_blocked, Expr::value(false))
+        .filter(wallet_user_key::COLUMN.is_blocked.eq(true))
+        .filter(
+            wallet_user_key::COLUMN
+                .batch_id
+                .in_subquery(select_batch_id(wallet_user_id, key_identifier)),
+        )
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -126,8 +129,12 @@ where
     let key_identifier = verifying_key_sha256(&key);
 
     wallet_user_key::Entity::delete_many()
-        .filter(wallet_user_key::Column::IsBlocked.eq(true))
-        .filter(wallet_user_key::Column::BatchId.in_subquery(select_batch_id(wallet_user_id, key_identifier)))
+        .filter(wallet_user_key::COLUMN.is_blocked.eq(true))
+        .filter(
+            wallet_user_key::COLUMN
+                .batch_id
+                .in_subquery(select_batch_id(wallet_user_id, key_identifier)),
+        )
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -141,8 +148,8 @@ where
     T: PersistenceConnection<S>,
 {
     wallet_user_key::Entity::delete_many()
-        .filter(wallet_user_key::Column::IsBlocked.eq(true))
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.is_blocked.eq(true))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -156,7 +163,7 @@ where
     T: PersistenceConnection<S>,
 {
     wallet_user_key::Entity::delete_many()
-        .filter(wallet_user_key::Column::WalletUserId.is_in(wallet_user_ids))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.is_in(wallet_user_ids))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -171,9 +178,10 @@ where
 {
     wallet_user_key::Entity::delete_many()
         .filter(
-            wallet_user_key::Column::WalletUserId
+            wallet_user_key::COLUMN
+                .wallet_user_id
                 .eq(wallet_user_id)
-                .and(wallet_user_key::Column::Identifier.is_in(key_identifiers)),
+                .and(wallet_user_key::COLUMN.identifier.is_in(key_identifiers)),
         )
         .exec(db.connection())
         .await
@@ -198,9 +206,9 @@ where
         .column(wallet_user_key::Column::EncryptedPrivateKey)
         .column(wallet_user_key::Column::PublicKey)
         .column(wallet_user_key::Column::WrappingKid)
-        .filter(wallet_user_key::Column::Identifier.is_in(identifiers))
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
-        .filter(wallet_user_key::Column::IsBlocked.eq(false))
+        .filter(wallet_user_key::COLUMN.identifier.is_in(identifiers))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.is_blocked.eq(false))
         .into_tuple::<(String, Vec<u8>, Vec<u8>, String)>()
         .all(db.connection())
         .await
@@ -228,8 +236,8 @@ where
     T: PersistenceConnection<S>,
 {
     wallet_user_key::Entity::update_many()
-        .col_expr(wallet_user_key::Column::WalletUserId, Expr::value(to_wallet_user_id))
-        .filter(wallet_user_key::Column::WalletUserId.eq(from_wallet_user_id))
+        .col_expr(wallet_user_key::COLUMN.wallet_user_id, Expr::value(to_wallet_user_id))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(from_wallet_user_id))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;

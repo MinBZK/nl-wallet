@@ -40,6 +40,7 @@ fi
 if [[ -z $crate || $crate == 'wallet_provider' ]]; then
     rm -f "$BASE_DIR/wallet_core/wallet_provider/persistence/src/entity"/*
     sea-orm-cli generate entity \
+        --entity-format dense \
         --database-url "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/wallet_provider" \
         --ignore-tables "seaql_migrations,attestation_batch,attestation_batch_list_indices,attestation_group,status_list,status_list_flag,status_list_item" \
         --output-dir "$BASE_DIR/wallet_core/wallet_provider/persistence/src/entity"

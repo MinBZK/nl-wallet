@@ -1,6 +1,5 @@
 use sea_orm::ActiveModelTrait;
 use sea_orm::ActiveValue::Set;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
@@ -38,7 +37,7 @@ where
     wallet_user_wua::Entity::find()
         .select_only()
         .column(wallet_user_wua::Column::WuaId)
-        .filter(wallet_user_wua::Column::WalletUserId.is_in(wallet_user_ids))
+        .filter(wallet_user_wua::COLUMN.wallet_user_id.is_in(wallet_user_ids))
         .into_tuple()
         .all(db.connection())
         .await

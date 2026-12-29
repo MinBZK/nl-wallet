@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "wallet_transfer")]
 pub struct Model {
@@ -15,26 +16,24 @@ pub struct Model {
     pub state: String,
     pub created: DateTimeWithTimeZone,
     pub encrypted_wallet_data: Option<String>,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::wallet_user::Entity",
-        from = "Column::DestinationWalletUserId",
-        to = "super::wallet_user::Column::Id",
+        belongs_to,
+        relation_enum = "WalletUser2",
+        from = "destination_wallet_user_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    WalletUser2,
+    pub wallet_user_2: BelongsTo<super::wallet_user::Entity>,
     #[sea_orm(
-        belongs_to = "super::wallet_user::Entity",
-        from = "Column::SourceWalletUserId",
-        to = "super::wallet_user::Column::Id",
+        belongs_to,
+        relation_enum = "WalletUser1",
+        from = "source_wallet_user_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    WalletUser1,
+    pub wallet_user_1: BelongsTo<Option<super::wallet_user::Entity>>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

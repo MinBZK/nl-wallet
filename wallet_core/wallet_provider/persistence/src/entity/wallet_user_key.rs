@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "wallet_user_key")]
 pub struct Model {
@@ -18,24 +19,14 @@ pub struct Model {
     pub encrypted_private_key: Vec<u8>,
     pub wrapping_kid: String,
     pub is_blocked: bool,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::wallet_user::Entity",
-        from = "Column::WalletUserId",
-        to = "super::wallet_user::Column::Id",
+        belongs_to,
+        from = "wallet_user_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    WalletUser,
-}
-
-impl Related<super::wallet_user::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUser.def()
-    }
+    pub wallet_user: BelongsTo<super::wallet_user::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

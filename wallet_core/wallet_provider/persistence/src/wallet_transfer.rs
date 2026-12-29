@@ -1,7 +1,6 @@
 use chrono::DateTime;
 use chrono::Utc;
 use sea_orm::ActiveModelTrait;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::JoinType;
@@ -68,7 +67,7 @@ where
         .column(wallet_transfer::Column::State)
         .column(wallet_transfer::Column::EncryptedWalletData)
         .column(wallet_user::Column::RecoveryCode)
-        .filter(wallet_transfer::Column::TransferSessionId.eq(transfer_session_id))
+        .filter(wallet_transfer::COLUMN.transfer_session_id.eq(transfer_session_id))
         .join(JoinType::InnerJoin, wallet_transfer::Relation::WalletUser2.def())
         .into_tuple()
         .one(db.connection())
@@ -112,7 +111,11 @@ where
     wallet_transfer::Entity::find()
         .select_only()
         .column(wallet_transfer::Column::TransferSessionId)
-        .filter(wallet_transfer::Column::DestinationWalletUserId.eq(destination_wallet_user_id))
+        .filter(
+            wallet_transfer::COLUMN
+                .destination_wallet_user_id
+                .eq(destination_wallet_user_id),
+        )
         .into_tuple()
         .one(db.connection())
         .await
@@ -130,10 +133,10 @@ where
 {
     let result = wallet_transfer::Entity::update_many()
         .col_expr(
-            wallet_transfer::Column::State,
+            wallet_transfer::COLUMN.state,
             Expr::value(transfer_session_state.to_string()),
         )
-        .filter(wallet_transfer::Column::TransferSessionId.eq(transer_session_id))
+        .filter(wallet_transfer::COLUMN.transfer_session_id.eq(transer_session_id))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -156,10 +159,10 @@ where
 {
     let result = wallet_transfer::Entity::update_many()
         .col_expr(
-            wallet_transfer::Column::SourceWalletUserId,
+            wallet_transfer::COLUMN.source_wallet_user_id,
             Expr::value(source_wallet_user_id),
         )
-        .filter(wallet_transfer::Column::TransferSessionId.eq(transer_session_id))
+        .filter(wallet_transfer::COLUMN.transfer_session_id.eq(transer_session_id))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -182,10 +185,10 @@ where
 {
     let result = wallet_transfer::Entity::update_many()
         .col_expr(
-            wallet_transfer::Column::EncryptedWalletData,
+            wallet_transfer::COLUMN.encrypted_wallet_data,
             encrypted_wallet_data.map_or(Expr::cust("null"), Expr::value),
         )
-        .filter(wallet_transfer::Column::TransferSessionId.eq(transer_session_id))
+        .filter(wallet_transfer::COLUMN.transfer_session_id.eq(transer_session_id))
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;

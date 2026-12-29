@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use sea_orm::ActiveValue::NotSet;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
@@ -38,8 +37,8 @@ where
 
     recovery_code::Entity::insert_many(models)
         .on_conflict(
-            OnConflict::column(recovery_code::Column::RecoveryCode)
-                .update_column(recovery_code::Column::IsDenied)
+            OnConflict::column(recovery_code::COLUMN.recovery_code)
+                .update_column(recovery_code::COLUMN.is_denied)
                 .to_owned(),
         )
         .exec(db.connection())
@@ -65,9 +64,9 @@ where
 
     let result = recovery_code::Entity::insert(model)
         .on_conflict(
-            OnConflict::column(recovery_code::Column::RecoveryCode)
+            OnConflict::column(recovery_code::COLUMN.recovery_code)
                 // hack to get a lock on the row
-                .update_column(recovery_code::Column::RecoveryCode)
+                .update_column(recovery_code::COLUMN.recovery_code)
                 .to_owned(),
         )
         .exec_with_returning(db.connection())
@@ -86,7 +85,7 @@ where
     recovery_code::Entity::find()
         .select_only()
         .column(recovery_code::Column::IsDenied)
-        .filter(recovery_code::Column::RecoveryCode.eq(recovery_code.as_ref()))
+        .filter(recovery_code::COLUMN.recovery_code.eq(recovery_code.as_ref()))
         .into_tuple::<bool>()
         .one(db.connection())
         .await
@@ -103,9 +102,13 @@ where
     T: PersistenceConnection<S>,
 {
     let result = recovery_code::Entity::update_many()
-        .col_expr(recovery_code::Column::IsDenied, Expr::value(false))
-        .filter(recovery_code::Column::IsDenied.eq(true))
-        .filter(recovery_code::Column::RecoveryCode.is_in(recovery_codes.iter().map(AsRef::as_ref)))
+        .col_expr(recovery_code::COLUMN.is_denied, Expr::value(false))
+        .filter(recovery_code::COLUMN.is_denied.eq(true))
+        .filter(
+            recovery_code::COLUMN
+                .recovery_code
+                .is_in(recovery_codes.iter().map(AsRef::as_ref)),
+        )
         .exec(db.connection())
         .await
         .map_err(PersistenceError::Execution)?;
@@ -124,8 +127,12 @@ where
     Ok(recovery_code::Entity::find()
         .select_only()
         .column(recovery_code::Column::RecoveryCode)
-        .filter(recovery_code::Column::IsDenied.eq(true))
-        .filter(recovery_code::Column::RecoveryCode.is_in(recovery_codes.iter().map(AsRef::as_ref)))
+        .filter(recovery_code::COLUMN.is_denied.eq(true))
+        .filter(
+            recovery_code::COLUMN
+                .recovery_code
+                .is_in(recovery_codes.iter().map(AsRef::as_ref)),
+        )
         .into_tuple::<String>()
         .all(db.connection())
         .await
@@ -143,7 +150,7 @@ where
     Ok(recovery_code::Entity::find()
         .select_only()
         .column(recovery_code::Column::RecoveryCode)
-        .filter(recovery_code::Column::IsDenied.eq(true))
+        .filter(recovery_code::COLUMN.is_denied.eq(true))
         .into_tuple::<String>()
         .all(db.connection())
         .await

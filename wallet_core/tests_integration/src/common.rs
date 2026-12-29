@@ -751,11 +751,10 @@ pub async fn get_all_wallet_ids(connection: &DatabaseConnection) -> Vec<String> 
 }
 
 pub async fn get_wallet_recovery_code(connection: &DatabaseConnection, wallet_id: &str) -> String {
-    use sea_orm::ColumnTrait;
     use sea_orm::QueryFilter;
 
     wallet_user::Entity::find()
-        .filter(wallet_user::Column::WalletId.eq(wallet_id))
+        .filter(wallet_user::COLUMN.wallet_id.eq(wallet_id))
         .one(connection)
         .await
         .unwrap()
