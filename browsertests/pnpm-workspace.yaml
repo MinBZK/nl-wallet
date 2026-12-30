@@ -1,9 +1,11 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - minimatch@11.0.25
 packages:
   - packages/*
 overrides:
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
-  minimatch@<11.0.1: ^11.0.10
+  minimatch@<11.0.25: ^11.0.25

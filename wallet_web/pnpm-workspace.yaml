@@ -1,7 +1,9 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - minimatch@11.0.25
 overrides:
   '@vitest/mocker@>=4.1.11 <4.1.12': 4.1.12
   axios@>=1.0.0 <1.22.0: 1.22.0
@@ -11,8 +13,7 @@ overrides:
   glob@>=13.0.5 <=14.0.5: 14.0.6
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   happy-dom@>=17.0.0 <=21.0.3: 21.0.4
-  minimatch@<11.0.1: ^11.0.10
-  minimatch@>=11.0.6 <=11.0.9: ^11.0.10
+  minimatch@<11.0.25: ^11.0.25
   postcss-selector-parser@>=7.0.0 <7.1.8: 7.1.8
   semver@>=7.0.0 <7.8.6: 7.8.6
   vite@>=8.3.0 <8.3.7: 8.3.7

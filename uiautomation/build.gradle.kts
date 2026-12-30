@@ -53,6 +53,9 @@ dependencies {
         implementation("org.apache.commons:commons-lang3:3.22.0") {
             because("Commons Lang before 3.22.0 is affected by CVE-2026-159123, CVE-2026-159125 and CVE-2026-159126")
         }
+        implementation("org.apache.httpcomponents.client5:httpclient5:5.6.6") {
+            because("HttpClient 5.6 before 5.6.6 is affected by CVE-2026-135460 and CVE-2026-135461")
+        }
     }
 }
 

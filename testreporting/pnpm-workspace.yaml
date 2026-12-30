@@ -1,12 +1,14 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude:
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
+  - minimatch@11.0.25
 overrides:
   axios@>=1.0.0 <1.22.0: 1.22.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   fast-xml-parser@<5.12.1: ^5.12.1
   glob@>=9.0.0 <14.0.6: ^14.0.6
   markdown-it@>=14.1.0 <14.3.3: 14.3.3
-  minimatch@<11.0.10: ^11.0.10
+  minimatch@<11.0.25: ^11.0.25
   semver@>=7.0.0 <7.8.6: 7.8.6
