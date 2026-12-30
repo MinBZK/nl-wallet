@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "wallet_user")]
 pub struct Model {
@@ -36,62 +37,28 @@ pub struct Model {
     pub revocation_reason: Option<String>,
     pub revocation_date_time: Option<DateTimeWithTimeZone>,
     pub recovery_code: Option<String>,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::wallet_user_android_attestation::Entity",
-        from = "Column::AndroidAttestationId",
-        to = "super::wallet_user_android_attestation::Column::Id",
+        belongs_to,
+        from = "android_attestation_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    WalletUserAndroidAttestation,
+    pub wallet_user_android_attestation: BelongsTo<Option<super::wallet_user_android_attestation::Entity>>,
     #[sea_orm(
-        belongs_to = "super::wallet_user_apple_attestation::Entity",
-        from = "Column::AppleAttestationId",
-        to = "super::wallet_user_apple_attestation::Column::Id",
+        belongs_to,
+        from = "apple_attestation_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    WalletUserAppleAttestation,
-    #[sea_orm(has_one = "super::wallet_user_instruction_challenge::Entity")]
-    WalletUserInstructionChallenge,
-    #[sea_orm(has_many = "super::wallet_user_key::Entity")]
-    WalletUserKey,
-    #[sea_orm(has_many = "super::wallet_user_wua::Entity")]
-    WalletUserWua,
-}
-
-impl Related<super::wallet_user_android_attestation::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUserAndroidAttestation.def()
-    }
-}
-
-impl Related<super::wallet_user_apple_attestation::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUserAppleAttestation.def()
-    }
-}
-
-impl Related<super::wallet_user_instruction_challenge::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUserInstructionChallenge.def()
-    }
-}
-
-impl Related<super::wallet_user_key::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUserKey.def()
-    }
-}
-
-impl Related<super::wallet_user_wua::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WalletUserWua.def()
-    }
+    pub wallet_user_apple_attestation: BelongsTo<Option<super::wallet_user_apple_attestation::Entity>>,
+    #[sea_orm(has_one)]
+    pub wallet_user_instruction_challenge: HasOne<super::wallet_user_instruction_challenge::Entity>,
+    #[sea_orm(has_many)]
+    pub wallet_user_keys: HasMany<super::wallet_user_key::Entity>,
+    #[sea_orm(has_many)]
+    pub wallet_user_wuas: HasMany<super::wallet_user_wua::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

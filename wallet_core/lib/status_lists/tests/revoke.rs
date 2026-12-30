@@ -9,7 +9,6 @@ use futures::future::join_all;
 use futures::future::try_join_all;
 use p256::ecdsa::SigningKey;
 use rstest::rstest;
-use sea_orm::ColumnTrait;
 use sea_orm::DatabaseConnection;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
@@ -40,7 +39,7 @@ pub async fn fetch_attestation_batch(
     batch_id: Uuid,
 ) -> Option<attestation_batch::Model> {
     attestation_batch::Entity::find()
-        .filter(attestation_batch::Column::BatchId.eq(batch_id))
+        .filter(attestation_batch::COLUMN.batch_id.eq(batch_id))
         .one(connection)
         .await
         .unwrap()

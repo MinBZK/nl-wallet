@@ -12,7 +12,6 @@ use openid4vc::server_state::SessionStoreError;
 use openid4vc::server_state::SessionStoreTimeouts;
 use openid4vc::server_state::SessionToken;
 use sea_orm::ActiveValue;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectOptions;
 use sea_orm::Database;
 use sea_orm::DatabaseConnection;
@@ -194,20 +193,21 @@ where
                 Box::pin(async move {
                     // Remove all succeeded sessions that are older than the "successful_deletion" timeout.
                     session_state::Entity::delete_many()
-                        .filter(session_state::Column::Type.eq(T::TYPE.to_string()))
-                        .filter(session_state::Column::Status.eq(SessionStatus::Succeeded.to_string()))
-                        .filter(session_state::Column::LastActiveDateTime.lt(succeeded_cutoff))
+                        .filter(session_state::COLUMN.r#type.eq(T::TYPE.to_string()))
+                        .filter(session_state::COLUMN.status.eq(SessionStatus::Succeeded.to_string()))
+                        .filter(session_state::COLUMN.last_active_date_time.lt(succeeded_cutoff))
                         .exec(transaction)
                         .await?;
 
                     // Remove all failed and expired sessions that are older than the "failed_deletion" timeout.
                     session_state::Entity::delete_many()
-                        .filter(session_state::Column::Type.eq(T::TYPE.to_string()))
+                        .filter(session_state::COLUMN.r#type.eq(T::TYPE.to_string()))
                         .filter(
-                            session_state::Column::Status
+                            session_state::COLUMN
+                                .status
                                 .is_in([SessionStatus::Failed.to_string(), SessionStatus::Expired.to_string()]),
                         )
-                        .filter(session_state::Column::LastActiveDateTime.lt(failed_cutoff))
+                        .filter(session_state::COLUMN.last_active_date_time.lt(failed_cutoff))
                         .exec(transaction)
                         .await?;
 
@@ -215,13 +215,13 @@ where
                     // update the last active time and set the status to expired.
                     session_state::Entity::update_many()
                         .col_expr(
-                            session_state::Column::Status,
+                            session_state::COLUMN.status,
                             Expr::value(SessionStatus::Expired.to_string()),
                         )
-                        .col_expr(session_state::Column::LastActiveDateTime, Expr::value(now))
-                        .filter(session_state::Column::Type.eq(T::TYPE.to_string()))
-                        .filter(session_state::Column::Status.eq(SessionStatus::Active.to_string()))
-                        .filter(session_state::Column::LastActiveDateTime.lt(expiry_cutoff))
+                        .col_expr(session_state::COLUMN.last_active_date_time, Expr::value(now))
+                        .filter(session_state::COLUMN.r#type.eq(T::TYPE.to_string()))
+                        .filter(session_state::COLUMN.status.eq(SessionStatus::Active.to_string()))
+                        .filter(session_state::COLUMN.last_active_date_time.lt(expiry_cutoff))
                         .exec(transaction)
                         .await?;
 

@@ -11,12 +11,11 @@ use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::DecodePublicKey;
 use p256::pkcs8::EncodePublicKey;
 use sea_orm::ActiveModelTrait;
-use sea_orm::ColumnTrait;
 use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
+use sea_orm::DerivePartialModel;
 use sea_orm::EntityTrait;
 use sea_orm::ExprTrait;
-use sea_orm::FromQueryResult;
 use sea_orm::JoinType;
 use sea_orm::PaginatorTrait;
 use sea_orm::QueryFilter;
@@ -66,14 +65,14 @@ fn recovery_code_is_denied_statement() -> SelectStatement {
         .column(recovery_code::Column::IsDenied)
         .from(recovery_code::Entity)
         .and_where(
-            Expr::col((recovery_code::Entity, recovery_code::Column::RecoveryCode))
-                .eq(Expr::col((wallet_user::Entity, wallet_user::Column::RecoveryCode))),
+            Expr::col((recovery_code::Entity, recovery_code::COLUMN.recovery_code))
+                .eq(Expr::col((wallet_user::Entity, wallet_user::COLUMN.recovery_code))),
         )
-        .and_where(Expr::col((recovery_code::Entity, recovery_code::Column::IsDenied)).eq(true))
+        .and_where(Expr::col((recovery_code::Entity, recovery_code::COLUMN.is_denied)).eq(true))
         .take()
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "wallet_user::Entity")]
 pub struct WalletUserStateModel {
     pub wallet_id: String,
@@ -81,6 +80,7 @@ pub struct WalletUserStateModel {
     pub revocation_reason: Option<String>,
     pub revocation_date_time: Option<DateTimeWithTimeZone>,
     pub recovery_code: Option<String>,
+    #[sea_orm(from_expr = "Expr::exists(recovery_code_is_denied_statement())")]
     pub recovery_code_is_denied: bool,
 }
 
@@ -106,17 +106,7 @@ where
     T: PersistenceConnection<S>,
 {
     Ok(wallet_user::Entity::find()
-        .select_only()
-        .column(wallet_user::Column::WalletId)
-        .column(wallet_user::Column::State)
-        .column(wallet_user::Column::RevocationReason)
-        .column(wallet_user::Column::RevocationDateTime)
-        .column(wallet_user::Column::RecoveryCode)
-        .expr_as(
-            Expr::exists(recovery_code_is_denied_statement()),
-            "recovery_code_is_denied",
-        )
-        .into_model::<WalletUserStateModel>()
+        .into_partial_model::<WalletUserStateModel>()
         .all(db.connection())
         .await
         .map_err(PersistenceError::Execution)?
@@ -247,7 +237,42 @@ where
     Ok(user_id)
 }
 
-#[derive(FromQueryResult)]
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user::Entity")]
+struct PreviousPinPubkeyModel {
+    encrypted_previous_pin_pubkey_sec1: Vec<u8>,
+    previous_pin_pubkey_iv: Vec<u8>,
+    previous_pin_pubkey_kid: String,
+}
+
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_instruction_challenge::Entity")]
+struct InstructionChallengeModel {
+    instruction_challenge: Vec<u8>,
+    expiration_date_time: DateTimeWithTimeZone,
+}
+
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_apple_attestation::Entity")]
+struct AppleAttestationModel {
+    assertion_counter: i64,
+}
+
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user_android_attestation::Entity")]
+struct AndroidAttestationModel {
+    // All other columns are nullable, so without this column an absent attestation would be read as one without
+    // details.
+    #[expect(dead_code, reason = "only used to detect whether the attestation is present")]
+    id: Uuid,
+    brand: Option<String>,
+    model: Option<String>,
+    os_version: Option<i32>,
+    os_patch_level: Option<i32>,
+}
+
+#[derive(DerivePartialModel)]
+#[sea_orm(entity = "wallet_user::Entity")]
 struct WalletUserJoinedModel {
     state: String,
     id: Uuid,
@@ -256,24 +281,23 @@ struct WalletUserJoinedModel {
     encrypted_pin_pubkey_sec1: Vec<u8>,
     pin_pubkey_iv: Vec<u8>,
     pin_pubkey_kid: String,
-    encrypted_previous_pin_pubkey_sec1: Option<Vec<u8>>,
-    previous_pin_pubkey_iv: Option<Vec<u8>>,
-    previous_pin_pubkey_kid: Option<String>,
+    #[sea_orm(nested)]
+    previous_pin_pubkey: Option<PreviousPinPubkeyModel>,
     pin_entries: i16,
     last_unsuccessful_pin: Option<DateTimeWithTimeZone>,
-    instruction_challenge: Option<Vec<u8>>,
-    instruction_challenge_expiration_date_time: Option<DateTimeWithTimeZone>,
+    #[sea_orm(nested)]
+    instruction_challenge: Option<InstructionChallengeModel>,
     instruction_sequence_number: i32,
-    apple_assertion_counter: Option<i64>,
-    android_brand: Option<String>,
-    android_device: Option<String>,
-    android_os_version: Option<i32>,
-    android_os_patch_level: Option<i32>,
+    #[sea_orm(nested)]
+    apple_attestation: Option<AppleAttestationModel>,
+    #[sea_orm(nested)]
+    android_attestation: Option<AndroidAttestationModel>,
     encrypted_revocation_code: Vec<u8>,
     revocation_code_kid: String,
     revocation_reason: Option<String>,
     revocation_date_time: Option<DateTimeWithTimeZone>,
     recovery_code: Option<String>,
+    #[sea_orm(from_expr = "Expr::exists(recovery_code_is_denied_statement())")]
     recovery_code_is_denied: bool,
 }
 
@@ -283,45 +307,6 @@ where
     T: PersistenceConnection<S>,
 {
     let Some(model) = wallet_user::Entity::find()
-        .select_only()
-        .column(wallet_user::Column::State)
-        .column(wallet_user::Column::Id)
-        .column(wallet_user::Column::WalletId)
-        .column(wallet_user::Column::HwPubkeyDer)
-        .column(wallet_user::Column::EncryptedPinPubkeySec1)
-        .column(wallet_user::Column::PinPubkeyIv)
-        .column(wallet_user::Column::PinPubkeyKid)
-        .column(wallet_user::Column::EncryptedPreviousPinPubkeySec1)
-        .column(wallet_user::Column::PreviousPinPubkeyIv)
-        .column(wallet_user::Column::PreviousPinPubkeyKid)
-        .column(wallet_user::Column::PinEntries)
-        .column(wallet_user::Column::LastUnsuccessfulPin)
-        .column(wallet_user::Column::EncryptedRevocationCode)
-        .column(wallet_user::Column::RevocationCodeKid)
-        .column(wallet_user::Column::RevocationReason)
-        .column(wallet_user::Column::RevocationDateTime)
-        .column(wallet_user::Column::RecoveryCode)
-        .expr_as(
-            Expr::exists(recovery_code_is_denied_statement()),
-            "recovery_code_is_denied",
-        )
-        .column(wallet_user_instruction_challenge::Column::InstructionChallenge)
-        .column_as(
-            wallet_user_instruction_challenge::Column::ExpirationDateTime,
-            "instruction_challenge_expiration_date_time",
-        )
-        .column(wallet_user::Column::InstructionSequenceNumber)
-        .column_as(
-            wallet_user_apple_attestation::Column::AssertionCounter,
-            "apple_assertion_counter",
-        )
-        .column_as(wallet_user_android_attestation::Column::Brand, "android_brand")
-        .column_as(wallet_user_android_attestation::Column::Model, "android_device")
-        .column_as(wallet_user_android_attestation::Column::OsVersion, "android_os_version")
-        .column_as(
-            wallet_user_android_attestation::Column::OsPatchLevel,
-            "android_os_patch_level",
-        )
         .join(
             JoinType::LeftJoin,
             wallet_user::Relation::WalletUserInstructionChallenge.def(),
@@ -335,7 +320,7 @@ where
             wallet_user::Relation::WalletUserAndroidAttestation.def(),
         )
         .filter(filter)
-        .into_model::<WalletUserJoinedModel>()
+        .into_partial_model::<WalletUserJoinedModel>()
         .one(db.connection())
         .await
         .map_err(PersistenceError::Execution)?
@@ -355,49 +340,41 @@ where
         ),
         kid: Kid::try_from(model.pin_pubkey_kid).map_err(PersistenceError::KidConversion)?,
     };
-    let encrypted_previous_pin_pubkey = match (
-        model.encrypted_previous_pin_pubkey_sec1,
-        model.previous_pin_pubkey_iv,
-        model.previous_pin_pubkey_kid,
-    ) {
-        (Some(sec1), Some(iv), Some(kid)) => Some(WithKid {
-            value: Encrypted::new(sec1, InitializationVector(iv)),
-            kid: Kid::try_from(kid).map_err(PersistenceError::KidConversion)?,
-        }),
-        _ => None,
-    };
+    let encrypted_previous_pin_pubkey = model
+        .previous_pin_pubkey
+        .map(|previous| {
+            Ok::<_, PersistenceError>(WithKid {
+                value: Encrypted::new(
+                    previous.encrypted_previous_pin_pubkey_sec1,
+                    InitializationVector(previous.previous_pin_pubkey_iv),
+                ),
+                kid: Kid::try_from(previous.previous_pin_pubkey_kid).map_err(PersistenceError::KidConversion)?,
+            })
+        })
+        .transpose()?;
     let encrypted_revocation_code = WithKid {
         value: SivEncrypted::dangerous_from_storage(model.encrypted_revocation_code),
         kid: Kid::try_from(model.revocation_code_kid).map_err(PersistenceError::KidConversion)?,
     };
-    let instruction_challenge = match (
-        model.instruction_challenge,
-        model.instruction_challenge_expiration_date_time,
-    ) {
-        (Some(instruction_challenge), Some(expiration_date_time)) => Some(InstructionChallenge {
-            bytes: instruction_challenge,
-            expiration_date_time: DateTime::<Utc>::from(expiration_date_time),
-        }),
-        _ => None,
-    };
+    let instruction_challenge = model.instruction_challenge.map(|challenge| InstructionChallenge {
+        bytes: challenge.instruction_challenge,
+        expiration_date_time: DateTime::<Utc>::from(challenge.expiration_date_time),
+    });
 
-    let attestation = match model.apple_assertion_counter {
-        Some(counter) => WalletUserAttestation::Apple {
+    let attestation = match (model.apple_attestation, model.android_attestation) {
+        (Some(apple), None) => WalletUserAttestation::Apple {
             assertion_counter: AssertionCounter::from(
-                u32::try_from(counter).expect("assertion_counter should never be negative"),
+                u32::try_from(apple.assertion_counter).expect("assertion_counter should never be negative"),
             ),
         },
-        // If the JOIN results in an assertion counter of NULL, we can safely assume that this
-        // user has registered using an Android attestation instead. This is enforced by the
-        // CHECK statement on the table.
-        None => {
-            let os_version = model.android_os_version.map(|os_version| {
+        (None, Some(android)) => {
+            let os_version = android.os_version.map(|os_version| {
                 u32::try_from(os_version)
                     .expect("os_version should never be negative")
                     .try_into()
                     .expect("os_version should parse correctly")
             });
-            let os_patch_level = model.android_os_patch_level.map(|os_patch_level| {
+            let os_patch_level = android.os_patch_level.map(|os_patch_level| {
                 u32::try_from(os_patch_level)
                     .expect("os_patch_level should never be negative")
                     .try_into()
@@ -406,13 +383,15 @@ where
 
             WalletUserAttestation::Android {
                 identifiers: AndroidHardwareIdentifiers {
-                    brand: model.android_brand,
-                    model: model.android_device,
+                    brand: android.brand,
+                    model: android.model,
                     os_version,
                     os_patch_level,
                 },
             }
         }
+        // This is enforced by the CHECK statement on the table.
+        _ => panic!("every wallet user should have either an Apple or an Android attestation"),
     };
 
     let revocation_registration = parse_revocation_registration(model.revocation_reason, model.revocation_date_time);
@@ -445,7 +424,7 @@ where
     S: ConnectionTrait,
     T: PersistenceConnection<S>,
 {
-    find_wallet_user_by_condition(db, wallet_user::Column::WalletId.eq(wallet_id.as_ref())).await
+    find_wallet_user_by_condition(db, wallet_user::COLUMN.wallet_id.eq(wallet_id.as_ref())).await
 }
 
 pub async fn find_wallet_user_state_by_wallet_id<S, T>(
@@ -459,7 +438,7 @@ where
     let state = wallet_user::Entity::find()
         .select_only()
         .column(wallet_user::Column::State)
-        .filter(wallet_user::Column::WalletId.eq(wallet_id.as_ref()))
+        .filter(wallet_user::COLUMN.wallet_id.eq(wallet_id.as_ref()))
         .into_tuple::<String>()
         .one(db.connection())
         .await
@@ -488,7 +467,7 @@ where
         .select_only()
         .column(wallet_user::Column::Id)
         .column(wallet_user::Column::WalletId)
-        .filter(wallet_user::Column::WalletId.is_in(wallet_ids))
+        .filter(wallet_user::COLUMN.wallet_id.is_in(wallet_ids))
         .into_tuple::<(Uuid, String)>()
         .all(db.connection())
         .await
@@ -511,8 +490,12 @@ where
     let condition = candidates.iter().fold(Condition::any(), |condition, candidate| {
         condition.add(
             Condition::all()
-                .add(wallet_user::Column::EncryptedRevocationCode.eq(candidate.value.as_ref().to_vec()))
-                .add(wallet_user::Column::RevocationCodeKid.eq(candidate.kid.as_ref())),
+                .add(
+                    wallet_user::COLUMN
+                        .encrypted_revocation_code
+                        .eq(candidate.value.as_ref().to_vec()),
+                )
+                .add(wallet_user::COLUMN.revocation_code_kid.eq(candidate.kid.as_ref())),
         )
     });
 
@@ -532,7 +515,11 @@ where
     wallet_user::Entity::find()
         .select_only()
         .column(wallet_user::Column::Id)
-        .filter(wallet_user::Column::RecoveryCode.is_in(recovery_codes.iter().map(|code| code.as_ref().clone())))
+        .filter(
+            wallet_user::COLUMN
+                .recovery_code
+                .is_in(recovery_codes.iter().map(|code| code.as_ref().clone())),
+        )
         .into_tuple::<Uuid>()
         .all(db.connection())
         .await
@@ -550,7 +537,7 @@ where
     let states = wallet_user::Entity::find()
         .select_only()
         .column(wallet_user::Column::State)
-        .filter(wallet_user::Column::RecoveryCode.eq(recovery_code.as_ref()))
+        .filter(wallet_user::COLUMN.recovery_code.eq(recovery_code.as_ref().as_str()))
         .into_tuple::<String>()
         .all(db.connection())
         .await
@@ -574,11 +561,11 @@ where
     let stmt = Query::delete()
         .from_table(wallet_user_instruction_challenge::Entity)
         .and_where(
-            wallet_user_instruction_challenge::Column::WalletUserId.in_subquery(
+            wallet_user_instruction_challenge::COLUMN.wallet_user_id.in_subquery(
                 Query::select()
                     .column(wallet_user::Column::Id)
                     .from(wallet_user::Entity)
-                    .and_where(Expr::col(wallet_user::Column::WalletId).eq(wallet_id.as_ref()))
+                    .and_where(Expr::col(wallet_user::COLUMN.wallet_id).eq(wallet_id.as_ref()))
                     .to_owned(),
             ),
         )
@@ -620,13 +607,13 @@ where
                 .expr(Expr::value(instruction_challenge.bytes))
                 .expr(Expr::value(instruction_challenge.expiration_date_time))
                 .from(wallet_user::Entity)
-                .and_where(Expr::col(wallet_user::Column::WalletId).eq(wallet_id.as_ref()))
+                .and_where(Expr::col(wallet_user::COLUMN.wallet_id).eq(wallet_id.as_ref()))
                 .to_owned(),
         )
         // this only occurs if the number of selected values do not match the number of columns
         .expect("number of columns should match number of values")
         .on_conflict(
-            OnConflict::column(wallet_user_instruction_challenge::Column::WalletUserId)
+            OnConflict::column(wallet_user_instruction_challenge::COLUMN.wallet_user_id)
                 .update_columns([
                     wallet_user_instruction_challenge::Column::InstructionChallenge,
                     wallet_user_instruction_challenge::Column::ExpirationDateTime,
@@ -656,7 +643,7 @@ where
         db,
         wallet_id,
         vec![(
-            wallet_user::Column::InstructionSequenceNumber,
+            wallet_user::COLUMN.instruction_sequence_number,
             Expr::value(instruction_sequence_number),
         )],
     )
@@ -679,7 +666,7 @@ where
         // make sure the pin_entries column doesn't overflow
         Expr::cust_with_exprs(
             "least($1, $2)",
-            vec![Expr::col(wallet_user::Column::PinEntries).add(1), Expr::value(u8::MAX)],
+            vec![Expr::col(wallet_user::COLUMN.pin_entries).add(1), Expr::value(u8::MAX)],
         ),
         Some(datetime),
         is_blocked,
@@ -726,15 +713,15 @@ where
         // During and after PIN recovery, the user's previous PIN is never needed anymore.
         fields.push((
             wallet_user::Column::EncryptedPreviousPinPubkeySec1,
-            Expr::col(wallet_user::Column::EncryptedPinPubkeySec1),
+            Expr::col(wallet_user::COLUMN.encrypted_pin_pubkey_sec1),
         ));
         fields.push((
             wallet_user::Column::PreviousPinPubkeyIv,
-            Expr::col(wallet_user::Column::PinPubkeyIv),
+            Expr::col(wallet_user::COLUMN.pin_pubkey_iv),
         ));
         fields.push((
             wallet_user::Column::PreviousPinPubkeyKid,
-            Expr::col(wallet_user::Column::PinPubkeyKid),
+            Expr::col(wallet_user::COLUMN.pin_pubkey_kid),
         ));
     }
 
@@ -777,14 +764,18 @@ where
     T: PersistenceConnection<S>,
 {
     wallet_user::Entity::update_many()
-        .col_expr(wallet_user::Column::EncryptedPreviousPinPubkeySec1, Expr::cust("null"))
-        .col_expr(wallet_user::Column::PreviousPinPubkeyIv, Expr::cust("null"))
-        .col_expr(wallet_user::Column::PreviousPinPubkeyKid, Expr::cust("null"))
+        .col_expr(
+            wallet_user::COLUMN.encrypted_previous_pin_pubkey_sec1,
+            Expr::cust("null"),
+        )
+        .col_expr(wallet_user::COLUMN.previous_pin_pubkey_iv, Expr::cust("null"))
+        .col_expr(wallet_user::COLUMN.previous_pin_pubkey_kid, Expr::cust("null"))
         .filter(
-            wallet_user::Column::WalletId
+            wallet_user::COLUMN
+                .wallet_id
                 .eq(wallet_id.as_ref())
-                .and(wallet_user::Column::EncryptedPreviousPinPubkeySec1.is_not_null())
-                .and(wallet_user::Column::PreviousPinPubkeyIv.is_not_null()),
+                .and(wallet_user::COLUMN.encrypted_previous_pin_pubkey_sec1.is_not_null())
+                .and(wallet_user::COLUMN.previous_pin_pubkey_iv.is_not_null()),
         )
         .exec(db.connection())
         .await
@@ -799,25 +790,29 @@ where
 {
     wallet_user::Entity::update_many()
         .col_expr(
-            wallet_user::Column::EncryptedPinPubkeySec1,
-            Expr::col(wallet_user::Column::EncryptedPreviousPinPubkeySec1),
+            wallet_user::COLUMN.encrypted_pin_pubkey_sec1,
+            Expr::col(wallet_user::COLUMN.encrypted_previous_pin_pubkey_sec1),
         )
         .col_expr(
-            wallet_user::Column::PinPubkeyIv,
-            Expr::col(wallet_user::Column::PreviousPinPubkeyIv),
+            wallet_user::COLUMN.pin_pubkey_iv,
+            Expr::col(wallet_user::COLUMN.previous_pin_pubkey_iv),
         )
         .col_expr(
-            wallet_user::Column::PinPubkeyKid,
-            Expr::col(wallet_user::Column::PreviousPinPubkeyKid),
+            wallet_user::COLUMN.pin_pubkey_kid,
+            Expr::col(wallet_user::COLUMN.previous_pin_pubkey_kid),
         )
-        .col_expr(wallet_user::Column::EncryptedPreviousPinPubkeySec1, Expr::cust("null"))
-        .col_expr(wallet_user::Column::PreviousPinPubkeyIv, Expr::cust("null"))
-        .col_expr(wallet_user::Column::PreviousPinPubkeyKid, Expr::cust("null"))
+        .col_expr(
+            wallet_user::COLUMN.encrypted_previous_pin_pubkey_sec1,
+            Expr::cust("null"),
+        )
+        .col_expr(wallet_user::COLUMN.previous_pin_pubkey_iv, Expr::cust("null"))
+        .col_expr(wallet_user::COLUMN.previous_pin_pubkey_kid, Expr::cust("null"))
         .filter(
-            wallet_user::Column::WalletId
+            wallet_user::COLUMN
+                .wallet_id
                 .eq(wallet_id.as_ref())
-                .and(wallet_user::Column::EncryptedPreviousPinPubkeySec1.is_not_null())
-                .and(wallet_user::Column::PreviousPinPubkeyIv.is_not_null()),
+                .and(wallet_user::COLUMN.encrypted_previous_pin_pubkey_sec1.is_not_null())
+                .and(wallet_user::COLUMN.previous_pin_pubkey_iv.is_not_null()),
         )
         .exec(db.connection())
         .await
@@ -839,15 +834,15 @@ where
     let mut query = wallet_user::Entity::update_many();
     if is_blocked {
         query = query.col_expr(
-            wallet_user::Column::State,
+            wallet_user::COLUMN.state,
             Expr::value(WalletUserState::Blocked.to_string()),
         );
     }
 
     query
-        .col_expr(wallet_user::Column::PinEntries, pin_entries)
-        .col_expr(wallet_user::Column::LastUnsuccessfulPin, Expr::value(datetime))
-        .filter(wallet_user::Column::WalletId.eq(wallet_id.as_ref()))
+        .col_expr(wallet_user::COLUMN.pin_entries, pin_entries)
+        .col_expr(wallet_user::COLUMN.last_unsuccessful_pin, Expr::value(datetime))
+        .filter(wallet_user::COLUMN.wallet_id.eq(wallet_id.as_ref()))
         .exec(db.connection())
         .await
         .map(|_| ())
@@ -865,7 +860,7 @@ where
         .fold(wallet_user::Entity::update_many(), |stmt, col_value| {
             stmt.col_expr(col_value.0, col_value.1)
         })
-        .filter(wallet_user::Column::WalletId.eq(wallet_id.as_ref()))
+        .filter(wallet_user::COLUMN.wallet_id.eq(wallet_id.as_ref()))
         .exec(db.connection())
         .await
         .map(|_| ())
@@ -883,15 +878,15 @@ where
 {
     wallet_user_apple_attestation::Entity::update_many()
         .col_expr(
-            wallet_user_apple_attestation::Column::AssertionCounter,
+            wallet_user_apple_attestation::COLUMN.assertion_counter,
             Expr::value(i64::from(*assertion_counter)),
         )
         .filter(
-            wallet_user_apple_attestation::Column::Id.in_subquery(
+            wallet_user_apple_attestation::COLUMN.id.in_subquery(
                 Query::select()
                     .column(wallet_user::Column::AppleAttestationId)
                     .from(wallet_user::Entity)
-                    .and_where(Expr::col(wallet_user::Column::WalletId).eq(wallet_id.as_ref()))
+                    .and_where(Expr::col(wallet_user::COLUMN.wallet_id).eq(wallet_id.as_ref()))
                     .to_owned(),
             ),
         )
@@ -920,11 +915,12 @@ where
     );
 
     let result = wallet_user::Entity::update_many()
-        .col_expr(wallet_user::Column::State, Expr::value(to_state.to_string()))
+        .col_expr(wallet_user::COLUMN.state, Expr::value(to_state.to_string()))
         .filter(
-            wallet_user::Column::Id
+            wallet_user::COLUMN
+                .id
                 .eq(wallet_user_id)
-                .and(wallet_user::Column::State.eq(from_state.to_string())),
+                .and(wallet_user::COLUMN.state.eq(from_state.to_string())),
         )
         .exec(db.connection())
         .await
@@ -944,14 +940,15 @@ where
 {
     let result = wallet_user::Entity::update_many()
         .col_expr(
-            wallet_user::Column::State,
+            wallet_user::COLUMN.state,
             Expr::value(WalletUserState::Active.to_string()),
         )
         .filter(
-            wallet_user::Column::Id
+            wallet_user::COLUMN
+                .id
                 .eq(wallet_user_id)
                 // revocation is irreversible
-                .and(wallet_user::Column::State.ne(WalletUserState::Revoked.to_string())),
+                .and(wallet_user::COLUMN.state.ne(WalletUserState::Revoked.to_string())),
         )
         .exec(db.connection())
         .await
@@ -971,13 +968,14 @@ where
 {
     let result = wallet_user::Entity::update_many()
         .col_expr(
-            wallet_user::Column::RecoveryCode,
+            wallet_user::COLUMN.recovery_code,
             Expr::value(recovery_code.to_string()),
         )
         .filter(
-            wallet_user::Column::WalletId
+            wallet_user::COLUMN
+                .wallet_id
                 .eq(wallet_id.as_ref())
-                .and(wallet_user::Column::RecoveryCode.is_null()),
+                .and(wallet_user::COLUMN.recovery_code.is_null()),
         )
         .exec(db.connection())
         .await
@@ -995,17 +993,19 @@ where
     S: ConnectionTrait,
     T: PersistenceConnection<S>,
 {
-    let count: u64 =
-        wallet_user::Entity::find()
-            .filter(wallet_user::Column::RecoveryCode.eq(recovery_code.as_ref()).and(
-                wallet_user::Column::State.is_not_in([
+    let count: u64 = wallet_user::Entity::find()
+        .filter(
+            wallet_user::COLUMN
+                .recovery_code
+                .eq(recovery_code.as_ref().as_str())
+                .and(wallet_user::COLUMN.state.is_not_in([
                     WalletUserState::Transferred.to_string(),
                     WalletUserState::Revoked.to_string(),
-                ]),
-            ))
-            .count(db.connection())
-            .await
-            .map_err(PersistenceError::Execution)?;
+                ])),
+        )
+        .count(db.connection())
+        .await
+        .map_err(PersistenceError::Execution)?;
 
     Ok(count > 1)
 }
@@ -1022,23 +1022,24 @@ where
 {
     let result = wallet_user::Entity::update_many()
         .col_expr(
-            wallet_user::Column::State,
+            wallet_user::COLUMN.state,
             Expr::value(WalletUserState::Revoked.to_string()),
         )
         .col_expr(
-            wallet_user::Column::RevocationReason,
+            wallet_user::COLUMN.revocation_reason,
             Expr::value(revocation_reason.to_string()),
         )
         .col_expr(
-            wallet_user::Column::RevocationDateTime,
+            wallet_user::COLUMN.revocation_date_time,
             Expr::value(revocation_date_time),
         )
         .filter(
-            wallet_user::Column::Id
+            wallet_user::COLUMN
+                .id
                 .is_in(wallet_user_ids)
-                .and(wallet_user::Column::State.ne(WalletUserState::Revoked.to_string()))
-                .and(wallet_user::Column::RevocationReason.is_null())
-                .and(wallet_user::Column::RevocationDateTime.is_null()),
+                .and(wallet_user::COLUMN.state.ne(WalletUserState::Revoked.to_string()))
+                .and(wallet_user::COLUMN.revocation_reason.is_null())
+                .and(wallet_user::COLUMN.revocation_date_time.is_null()),
         )
         .exec(db.connection())
         .await

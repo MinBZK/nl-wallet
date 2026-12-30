@@ -2,6 +2,7 @@
 
 use sea_orm::entity::prelude::*;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "status_list")]
 pub struct Model {
@@ -13,41 +14,16 @@ pub struct Model {
     pub available: i32,
     pub size: i32,
     pub next_sequence_no: i64,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
-    #[sea_orm(has_many = "super::attestation_batch_list_indices::Entity")]
-    AttestationBatchListIndices,
     #[sea_orm(
-        belongs_to = "super::attestation_group::Entity",
-        from = "Column::AttestationGroupId",
-        to = "super::attestation_group::Column::Id",
+        belongs_to,
+        from = "attestation_group_id",
+        to = "id",
         on_update = "NoAction",
         on_delete = "NoAction"
     )]
-    AttestationGroup,
-}
-
-impl Related<super::attestation_batch_list_indices::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationBatchListIndices.def()
-    }
-}
-
-impl Related<super::attestation_group::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationGroup.def()
-    }
-}
-
-impl Related<super::attestation_batch::Entity> for Entity {
-    fn to() -> RelationDef {
-        super::attestation_batch_list_indices::Relation::AttestationBatch.def()
-    }
-    fn via() -> Option<RelationDef> {
-        Some(super::attestation_batch_list_indices::Relation::StatusList.def().rev())
-    }
+    pub attestation_group: BelongsTo<super::attestation_group::Entity>,
+    #[sea_orm(has_many, via = "attestation_batch_list_indices")]
+    pub attestation_batches: HasMany<super::attestation_batch::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

@@ -77,6 +77,9 @@ scripts/migrate-db.sh         # run DB migrations
 - Each imported symbol on its own import line
 - Custom error enums per unit of fallibility; use `thiserror`
 - Async with Tokio; HTTP servers via Axum; DB via Sea-ORM
+- In Sea-ORM queries, use the typed `entity::COLUMN.name`, which checks the type of compared values. Only use
+  `entity::Column::Name` where Sea-ORM does not accept the former: in select lists (`column()`, `column_as()`) and in
+  lists that combine columns of different types
 - Prefer returning iterators over heap allocated values
 - In `thiserror` enum variants, use `#[source]` instead of `#[from]`
 - Prefer native `async fn` in traits; use `async_trait` only when object-safety/dyn compatibility is required

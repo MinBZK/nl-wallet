@@ -12,7 +12,6 @@ use chrono::Utc;
 use db_test::DbSetup;
 use db_test::connection_from_url;
 use rstest::rstest;
-use sea_orm::ColumnTrait;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
 use sea_orm::QueryOrder;
@@ -89,8 +88,8 @@ async fn test_audit(#[values(true, false)] is_success: bool) {
     // Verify the audit records in the database
     let connection = connection_from_url(db_setup.audit_log_url()).await;
     let audit_records = entity::audit_log::Entity::find()
-        .filter(entity::audit_log::Column::CorrelationId.eq(correlation_id))
-        .order_by_asc(entity::audit_log::Column::Id)
+        .filter(entity::audit_log::COLUMN.correlation_id.eq(correlation_id))
+        .order_by_asc(entity::audit_log::COLUMN.id)
         .all(&connection)
         .await
         .expect("Failed to query audit records");
@@ -132,8 +131,8 @@ async fn test_audit_records_user_id_when_present() {
 
     let connection = connection_from_url(db_setup.audit_log_url()).await;
     let audit_records = entity::audit_log::Entity::find()
-        .filter(entity::audit_log::Column::CorrelationId.eq(correlation_id))
-        .order_by_asc(entity::audit_log::Column::Id)
+        .filter(entity::audit_log::COLUMN.correlation_id.eq(correlation_id))
+        .order_by_asc(entity::audit_log::COLUMN.id)
         .all(&connection)
         .await
         .expect("Failed to query audit records");

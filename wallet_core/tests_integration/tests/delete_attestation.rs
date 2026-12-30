@@ -2,7 +2,6 @@ use attestation_types::credential_format::Format;
 use db_test::DbSetup;
 use hsm::test::HsmSetup;
 use openid4vc::issuable_document::IssuableDocument;
-use sea_orm::ColumnTrait;
 use sea_orm::EntityTrait;
 use sea_orm::PaginatorTrait;
 use sea_orm::QueryFilter;
@@ -52,7 +51,7 @@ async fn test_delete_attestation_ok() {
         let wallet_ids = get_all_wallet_ids(&wp_db_connection).await;
         let wallet_id = wallet_ids.first().expect("should have one registered wallet");
         wallet_user::Entity::find()
-            .filter(wallet_user::Column::WalletId.eq(wallet_id.as_str()))
+            .filter(wallet_user::COLUMN.wallet_id.eq(wallet_id.as_str()))
             .one(&wp_db_connection)
             .await
             .unwrap()
@@ -62,7 +61,7 @@ async fn test_delete_attestation_ok() {
 
     // Count all private keys stored in the WP for this wallet user now that it only has a PID.
     let keys_before_degree_issuance = wallet_user_key::Entity::find()
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
         .count(&wp_db_connection)
         .await
         .unwrap();
@@ -100,7 +99,7 @@ async fn test_delete_attestation_ok() {
 
     // The degree's private keys should have been removed from the WP database.
     let keys_after_degree_deletion = wallet_user_key::Entity::find()
-        .filter(wallet_user_key::Column::WalletUserId.eq(wallet_user_id))
+        .filter(wallet_user_key::COLUMN.wallet_user_id.eq(wallet_user_id))
         .count(&wp_db_connection)
         .await
         .unwrap();

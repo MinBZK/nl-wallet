@@ -3,7 +3,6 @@ use chrono::Utc;
 use crypto::utils::random_bytes;
 use crypto::utils::random_string;
 use db_test::DbSetup;
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::ExprTrait;
@@ -29,7 +28,7 @@ where
     T: PersistenceConnection<S>,
 {
     wallet_user::Entity::find()
-        .filter(wallet_user::Column::Id.eq(id))
+        .filter(wallet_user::COLUMN.id.eq(id))
         .one(db.connection())
         .await
         .expect("Could not fetch wallet user")
@@ -78,11 +77,11 @@ where
         ])
         .from(wallet_user_instruction_challenge::Entity)
         .and_where(
-            wallet_user_instruction_challenge::Column::WalletUserId.in_subquery(
+            wallet_user_instruction_challenge::COLUMN.wallet_user_id.in_subquery(
                 Query::select()
                     .column(wallet_user::Column::Id)
                     .from(wallet_user::Entity)
-                    .and_where(Expr::col(wallet_user::Column::WalletId).eq(wallet_id.as_ref()))
+                    .and_where(Expr::col(wallet_user::COLUMN.wallet_id).eq(wallet_id.as_ref()))
                     .to_owned(),
             ),
         )

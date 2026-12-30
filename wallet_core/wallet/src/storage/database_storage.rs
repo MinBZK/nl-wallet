@@ -168,7 +168,7 @@ fn condition_for_credential_kind(credential_kind: CredentialKind, type_match: At
             Query::select()
                 .column(Asterisk)
                 .from_function(
-                    Func::cust("json_each").arg(attestation::Column::ExtendedTypes.into_expr()),
+                    Func::cust("json_each").arg(attestation::COLUMN.extended_types.into_expr()),
                     "extended_attestation_type",
                 )
                 .and_where(Expr::col(("extended_attestation_type", "value")).eq(attestation_type.clone()))
@@ -179,12 +179,14 @@ fn condition_for_credential_kind(credential_kind: CredentialKind, type_match: At
 
     // Either the `attestation_type` column or, if included, one of the extended types should match.
     let attestation_type_condition = Condition::any()
-        .add(attestation::Column::AttestationType.eq(attestation_type))
+        .add(attestation::COLUMN.attestation_type.eq(attestation_type))
         .add_option(extended_type_condition);
 
-    Condition::all()
-        .add(attestation_type_condition)
-        .add(attestation::Column::AttestationFormat.eq(AttestationFormat::from(format)))
+    Condition::all().add(attestation_type_condition).add(
+        attestation::COLUMN
+            .attestation_format
+            .eq(AttestationFormat::from(format)),
+    )
 }
 
 /// Returns the condition that matches the stored attestations of any of the requested [`CredentialKind`]s. An empty set
@@ -281,12 +283,12 @@ impl<K> DatabaseStorage<K> {
             .column(attestation::Column::Metadata)
             .column(attestation::Column::IssuerRegistration)
             .expr_as(
-                Func::cust("json_group_array").arg(Expr::col(attestation_copy::Column::RevocationStatus)),
+                Func::cust("json_group_array").arg(Expr::col(attestation_copy::COLUMN.revocation_status)),
                 "revocation_statuses",
             )
             .column_as(attestation_copy::Column::DisclosureCount.min(), "disclosure_count")
-            .group_by(attestation_copy::Column::AttestationId)
-            .order_by(attestation_copy::Column::Id, Order::Asc);
+            .group_by(attestation_copy::COLUMN.attestation_id)
+            .order_by(attestation_copy::COLUMN.id, Order::Asc);
 
         let select = match condition {
             Some(condition) => select.filter(condition),
@@ -667,8 +669,8 @@ where
         let tx = self.database()?.connection().begin().await?;
         for (key, json) in destination_keyed_data {
             keyed_data::Entity::update_many()
-                .col_expr(keyed_data::Column::Data, Expr::value(json))
-                .filter(keyed_data::Column::Key.eq(key))
+                .col_expr(keyed_data::COLUMN.data, Expr::value(json))
+                .filter(keyed_data::COLUMN.key.eq(key))
                 .exec(&tx)
                 .await?;
         }
@@ -734,8 +736,8 @@ where
         };
         keyed_data::Entity::insert(model)
             .on_conflict(
-                OnConflict::column(keyed_data::Column::Key)
-                    .update_column(keyed_data::Column::Data)
+                OnConflict::column(keyed_data::COLUMN.key)
+                    .update_column(keyed_data::COLUMN.data)
                     .to_owned(),
             )
             .exec(database.connection())
@@ -879,12 +881,12 @@ where
                     attestation_type: Set(credential.contents.attestation_type),
                     ..Default::default()
                 })
-                .filter(attestation::Column::Id.eq(attestation_id))
+                .filter(attestation::COLUMN.id.eq(attestation_id))
                 .exec(&transaction)
                 .await?;
 
             attestation_copy::Entity::delete_many()
-                .filter(attestation_copy::Column::AttestationId.eq(attestation_id))
+                .filter(attestation_copy::COLUMN.attestation_id.eq(attestation_id))
                 .exec(&transaction)
                 .await?;
 
@@ -908,10 +910,10 @@ where
     async fn increment_attestation_copies_usage_count(&mut self, attestation_copy_ids: Vec<Uuid>) -> StorageResult<()> {
         attestation_copy::Entity::update_many()
             .col_expr(
-                attestation_copy::Column::DisclosureCount,
-                Expr::col(attestation_copy::Column::DisclosureCount).add(1),
+                attestation_copy::COLUMN.disclosure_count,
+                Expr::col(attestation_copy::COLUMN.disclosure_count).add(1),
             )
-            .filter(attestation_copy::Column::Id.is_in(attestation_copy_ids))
+            .filter(attestation_copy::COLUMN.id.is_in(attestation_copy_ids))
             .exec(self.database()?.connection())
             .await?;
 
@@ -985,23 +987,26 @@ where
             Some(
                 Condition::all()
                     .add(
-                        attestation_copy::Column::RevocationStatus
+                        attestation_copy::COLUMN
+                            .revocation_status
                             .is_in([
                                 RevocationStatus::Valid.to_string(),
                                 RevocationStatus::Undetermined.to_string(),
                                 RevocationStatus::Revoked.to_string(),
                             ])
-                            .or(attestation_copy::Column::RevocationStatus.is_null()),
+                            .or(attestation_copy::COLUMN.revocation_status.is_null()),
                     )
                     .add(
-                        attestation::Column::NotBefore
+                        attestation::COLUMN
+                            .not_before
                             .is_null()
-                            .or(attestation::Column::NotBefore.lte(now)),
+                            .or(attestation::COLUMN.not_before.lte(now)),
                     )
                     .add(
-                        attestation::Column::Expiration
+                        attestation::COLUMN
+                            .expiration
                             .is_null()
-                            .or(attestation::Column::Expiration.gt(now)),
+                            .or(attestation::COLUMN.expiration.gt(now)),
                     )
                     .into_condition(),
             ),
@@ -1069,17 +1074,17 @@ where
         let fetch_issuance_events = issuance_event::Entity::find()
             .inner_join(issuance_event_attestation::Entity)
             .select_also(issuance_event_attestation::Entity)
-            .order_by_desc(issuance_event::Column::Timestamp)
+            .order_by_desc(issuance_event::COLUMN.timestamp)
             .all(connection);
 
         let fetch_disclosure_events = disclosure_event::Entity::find()
             .left_join(disclosure_event_attestation::Entity)
             .select_also(disclosure_event_attestation::Entity)
-            .order_by_desc(disclosure_event::Column::Timestamp)
+            .order_by_desc(disclosure_event::COLUMN.timestamp)
             .all(connection);
 
         let fetch_deletion_events = deletion_event::Entity::find()
-            .order_by_desc(deletion_event::Column::Timestamp)
+            .order_by_desc(deletion_event::COLUMN.timestamp)
             .all(connection);
 
         let (issuance_events, disclosure_events, deletion_events) =
@@ -1101,20 +1106,20 @@ where
         let fetch_issuance_events = issuance_event::Entity::find()
             .inner_join(issuance_event_attestation::Entity)
             .select_also(issuance_event_attestation::Entity)
-            .filter(Self::newer_than_31_days(issuance_event::Column::Timestamp))
-            .order_by_desc(issuance_event::Column::Timestamp)
+            .filter(Self::newer_than_31_days(issuance_event::COLUMN.timestamp))
+            .order_by_desc(issuance_event::COLUMN.timestamp)
             .all(connection);
 
         let fetch_disclosure_events = disclosure_event::Entity::find()
             .left_join(disclosure_event_attestation::Entity)
             .select_also(disclosure_event_attestation::Entity)
-            .filter(Self::newer_than_31_days(disclosure_event::Column::Timestamp))
-            .order_by_desc(disclosure_event::Column::Timestamp)
+            .filter(Self::newer_than_31_days(disclosure_event::COLUMN.timestamp))
+            .order_by_desc(disclosure_event::COLUMN.timestamp)
             .all(connection);
 
         let fetch_deletion_events = deletion_event::Entity::find()
-            .order_by_desc(deletion_event::Column::Timestamp)
-            .filter(Self::newer_than_31_days(deletion_event::Column::Timestamp))
+            .order_by_desc(deletion_event::COLUMN.timestamp)
+            .filter(Self::newer_than_31_days(deletion_event::COLUMN.timestamp))
             .all(connection);
 
         let (issuance_events, disclosure_events, deletion_events) =
@@ -1136,15 +1141,15 @@ where
         let fetch_issuance_events = issuance_event::Entity::find()
             .inner_join(issuance_event_attestation::Entity)
             .select_also(issuance_event_attestation::Entity)
-            .filter(issuance_event_attestation::Column::AttestationId.eq(attestation_id))
-            .order_by_desc(issuance_event::Column::Timestamp)
+            .filter(issuance_event_attestation::COLUMN.attestation_id.eq(attestation_id))
+            .order_by_desc(issuance_event::COLUMN.timestamp)
             .all(connection);
 
         let fetch_disclosure_events = disclosure_event::Entity::find()
             .left_join(disclosure_event_attestation::Entity)
             .select_also(disclosure_event_attestation::Entity)
-            .filter(disclosure_event_attestation::Column::AttestationId.eq(attestation_id))
-            .order_by_desc(disclosure_event::Column::Timestamp)
+            .filter(disclosure_event_attestation::COLUMN.attestation_id.eq(attestation_id))
+            .order_by_desc(disclosure_event::COLUMN.timestamp)
             .all(connection);
 
         let (issuance_events, disclosure_events) = try_join!(fetch_issuance_events, fetch_disclosure_events)?;
@@ -1163,17 +1168,21 @@ where
 
     async fn did_share_data_with_relying_party(&self, organization: &Organization) -> StorageResult<bool> {
         let select_statement = Query::select()
-            .column((disclosure_event::Entity, disclosure_event::Column::Id))
+            .column((disclosure_event::Entity, disclosure_event::COLUMN.id))
             .from(disclosure_event_attestation::Entity)
             .inner_join(
                 disclosure_event::Entity,
-                Expr::col((disclosure_event::Entity, disclosure_event::Column::Id)).eq(Expr::col((
+                Expr::col((disclosure_event::Entity, disclosure_event::COLUMN.id)).eq(Expr::col((
                     disclosure_event_attestation::Entity,
-                    disclosure_event_attestation::Column::DisclosureEventId,
+                    disclosure_event_attestation::COLUMN.disclosure_event_id,
                 ))),
             )
-            .and_where(Expr::col(disclosure_event::Column::OrganizationId).eq(organization.identifier.clone()))
-            .and_where(Expr::col(disclosure_event::Column::Status).eq(EventStatus::Success))
+            .and_where(
+                disclosure_event::COLUMN
+                    .organization_id
+                    .eq(organization.identifier.clone()),
+            )
+            .and_where(disclosure_event::COLUMN.status.eq(EventStatus::Success))
             .limit(1)
             .take();
 
@@ -1206,23 +1215,29 @@ where
             .column(attestation_copy::Column::StatusListUrl)
             .column(attestation_copy::Column::StatusListIndex)
             .filter(
-                attestation_copy::Column::StatusListUrl
+                attestation_copy::COLUMN
+                    .status_list_url
                     .is_not_null()
-                    .and(attestation_copy::Column::StatusListIndex.is_not_null())
+                    .and(attestation_copy::COLUMN.status_list_index.is_not_null())
                     .and(
-                        attestation_copy::Column::RevocationStatus
+                        attestation_copy::COLUMN
+                            .revocation_status
                             .is_null()
-                            .or(attestation_copy::Column::RevocationStatus.ne(RevocationStatus::Revoked.to_string())),
+                            .or(attestation_copy::COLUMN
+                                .revocation_status
+                                .ne(RevocationStatus::Revoked.to_string())),
                     )
                     .and(
-                        attestation::Column::NotBefore
+                        attestation::COLUMN
+                            .not_before
                             .is_null()
-                            .or(attestation::Column::NotBefore.lte(now)),
+                            .or(attestation::COLUMN.not_before.lte(now)),
                     )
                     .and(
-                        attestation::Column::Expiration
+                        attestation::COLUMN
+                            .expiration
                             .is_null()
-                            .or(attestation::Column::Expiration.gt(now)),
+                            .or(attestation::COLUMN.expiration.gt(now)),
                     ),
             )
             .into_model::<revocation_info::RevocationInfo>();
@@ -1251,8 +1266,8 @@ where
         // UPDATE attestation_copy SET revocation_status = ? WHERE id IN (?, ?, ...)
         for (status, ids) in updates_by_status {
             attestation_copy::Entity::update_many()
-                .col_expr(attestation_copy::Column::RevocationStatus, Expr::value(status))
-                .filter(attestation_copy::Column::Id.is_in(ids))
+                .col_expr(attestation_copy::COLUMN.revocation_status, Expr::value(status))
+                .filter(attestation_copy::COLUMN.id.is_in(ids))
                 .exec(&tx)
                 .await?;
         }
@@ -1282,7 +1297,7 @@ where
         let key_identifiers = attestation_copy::Entity::find()
             .select_only()
             .column(attestation_copy::Column::KeyIdentifier)
-            .filter(attestation_copy::Column::AttestationId.eq(attestation_id))
+            .filter(attestation_copy::COLUMN.attestation_id.eq(attestation_id))
             .into_tuple()
             .all(connection)
             .await?;
@@ -1299,8 +1314,8 @@ where
         let Some(attestation_presentation) = issuance_event_attestation::Entity::find()
             .select_only()
             .column(issuance_event_attestation::Column::AttestationPresentation)
-            .filter(issuance_event_attestation::Column::AttestationId.eq(attestation_id))
-            .order_by_desc(issuance_event_attestation::Column::Id)
+            .filter(issuance_event_attestation::COLUMN.attestation_id.eq(attestation_id))
+            .order_by_desc(issuance_event_attestation::COLUMN.id)
             .into_tuple::<serde_json::Value>()
             .one(&tx)
             .await?
@@ -1322,7 +1337,7 @@ where
         .await?;
 
         attestation_copy::Entity::delete_many()
-            .filter(attestation_copy::Column::AttestationId.eq(attestation_id))
+            .filter(attestation_copy::COLUMN.attestation_id.eq(attestation_id))
             .exec(&tx)
             .await?;
 

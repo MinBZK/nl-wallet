@@ -1,9 +1,9 @@
 use sea_orm::entity::prelude::*;
 use uuid::Uuid;
 
-use super::attestation;
 use crate::compressed_blob::CompressedBlob;
 
+#[sea_orm::model]
 #[derive(Clone, Debug, Eq, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation_copy")]
 pub struct Model {
@@ -16,27 +16,8 @@ pub struct Model {
     pub status_list_index: Option<u32>,
     pub revocation_status: Option<String>,
     pub attestation: CompressedBlob,
-}
-
-#[derive(Copy, Clone, Debug, EnumIter)]
-pub enum Relation {
-    AttestationType,
-}
-
-impl RelationTrait for Relation {
-    fn def(&self) -> RelationDef {
-        match self {
-            Self::AttestationType => Entity::belongs_to(attestation::Entity)
-                .from(Column::AttestationId)
-                .to(attestation::Column::Id)
-                .into(),
-        }
-    }
-}
-impl Related<attestation::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationType.def()
-    }
+    #[sea_orm(belongs_to, from = "attestation_id", to = "id")]
+    pub parent_attestation: BelongsTo<super::attestation::Entity>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

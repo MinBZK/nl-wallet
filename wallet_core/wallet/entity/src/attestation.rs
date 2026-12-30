@@ -11,8 +11,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::attestation_copy;
-
+#[sea_orm::model]
 #[derive(Debug, Clone, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "attestation")]
 pub struct Model {
@@ -27,6 +26,8 @@ pub struct Model {
     pub extended_types: ExtendedTypesModel,
     pub metadata: AttestationMetadataModel,
     pub issuer_registration: Json,
+    #[sea_orm(has_many)]
+    pub attestation_copies: HasMany<super::attestation_copy::Entity>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum)]
@@ -79,25 +80,6 @@ impl From<IssuedCredentialMetadata> for AttestationMetadataModel {
                 Self::CredentialMetadata(credential_metadata)
             }
         }
-    }
-}
-
-#[derive(Copy, Clone, Debug, EnumIter)]
-pub enum Relation {
-    AttestationCopy,
-}
-
-impl RelationTrait for Relation {
-    fn def(&self) -> RelationDef {
-        match self {
-            Self::AttestationCopy => Entity::has_many(attestation_copy::Entity).into(),
-        }
-    }
-}
-
-impl Related<attestation_copy::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AttestationCopy.def()
     }
 }
 

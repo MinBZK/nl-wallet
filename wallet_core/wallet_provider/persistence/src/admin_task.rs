@@ -1,4 +1,3 @@
-use sea_orm::ColumnTrait;
 use sea_orm::Condition;
 use sea_orm::ConnectionTrait;
 use sea_orm::DbErr;
@@ -128,7 +127,7 @@ where
     let store_withdraw = admin_task::Entity::update(store_withdraw)
         .validate()
         .map_err(PersistenceError::Execution)?
-        .filter(admin_task::Column::Status.eq(TaskStatus::Created.to_string()));
+        .filter(admin_task::COLUMN.status.eq(TaskStatus::Created.to_string()));
     update_one(db, store_withdraw).await
 }
 
@@ -150,7 +149,7 @@ where
     let store_task_review = admin_task::Entity::update(store_task_review)
         .validate()
         .map_err(PersistenceError::Execution)?
-        .filter(admin_task::Column::Status.eq(TaskStatus::Created.to_string()));
+        .filter(admin_task::COLUMN.status.eq(TaskStatus::Created.to_string()));
     update_one(db, store_task_review).await
 }
 
@@ -172,8 +171,8 @@ where
     let store_execution_result = admin_task::Entity::update(store_execution_result)
         .validate()
         .map_err(PersistenceError::Execution)?
-        .filter(admin_task::Column::Status.eq(TaskStatus::Approved.to_string()))
-        .filter(admin_task::Column::ExecutedAt.is_null());
+        .filter(admin_task::COLUMN.status.eq(TaskStatus::Approved.to_string()))
+        .filter(admin_task::COLUMN.executed_at.is_null());
     update_one(db, store_execution_result).await
 }
 
@@ -200,14 +199,18 @@ where
 {
     let condition = match view {
         TaskListView::Open { user_id } => Condition::all()
-            .add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
-            .add(admin_task::Column::CreatedByUserId.eq(user_id)),
+            .add(admin_task::COLUMN.status.eq(TaskStatus::Created.to_string()))
+            .add(admin_task::COLUMN.created_by_user_id.eq(user_id)),
         TaskListView::History { user_id } => Condition::all()
-            .add(admin_task::Column::Status.is_in(TaskStatus::COMPLETED.map(ToString::to_string)))
+            .add(
+                admin_task::COLUMN
+                    .status
+                    .is_in(TaskStatus::COMPLETED.map(ToString::to_string)),
+            )
             .add(
                 Condition::any()
-                    .add(admin_task::Column::CreatedByUserId.eq(&user_id))
-                    .add(admin_task::Column::ReviewedByUserId.eq(&user_id)),
+                    .add(admin_task::COLUMN.created_by_user_id.eq(&user_id))
+                    .add(admin_task::COLUMN.reviewed_by_user_id.eq(user_id.as_str())),
             ),
         TaskListView::Reviewable {
             user_id,
@@ -217,8 +220,8 @@ where
                 return Ok(vec![]);
             }
             Condition::all()
-                .add(admin_task::Column::Status.eq(TaskStatus::Created.to_string()))
-                .add(admin_task::Column::CreatedByUserId.ne(user_id))
+                .add(admin_task::COLUMN.status.eq(TaskStatus::Created.to_string()))
+                .add(admin_task::COLUMN.created_by_user_id.ne(user_id))
                 // `task_type` is generated from the payload by the database (see migration), and `sea-orm-cli` leaves
                 // generated columns out of the entity.
                 .add(
@@ -226,14 +229,16 @@ where
                         .is_in(authorized_task_types.iter().map(ToString::to_string)),
                 )
         }
-        TaskListView::AllOpen => Condition::all().add(admin_task::Column::Status.eq(TaskStatus::Created.to_string())),
-        TaskListView::AllCompleted => {
-            Condition::all().add(admin_task::Column::Status.is_in(TaskStatus::COMPLETED.map(ToString::to_string)))
-        }
+        TaskListView::AllOpen => Condition::all().add(admin_task::COLUMN.status.eq(TaskStatus::Created.to_string())),
+        TaskListView::AllCompleted => Condition::all().add(
+            admin_task::COLUMN
+                .status
+                .is_in(TaskStatus::COMPLETED.map(ToString::to_string)),
+        ),
     };
     let tasks = admin_task::Entity::find()
         .filter(condition)
-        .order_by_asc(admin_task::Column::CreatedAt)
+        .order_by_asc(admin_task::COLUMN.created_at)
         .all(db.connection())
         .await
         .map_err(PersistenceError::Execution)?

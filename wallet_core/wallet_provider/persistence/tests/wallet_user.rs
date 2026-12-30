@@ -14,6 +14,8 @@ use hsm::model::encrypted::Encrypted;
 use hsm::model::encrypted::SivEncrypted;
 use p256::ecdsa::VerifyingKey;
 use p256::pkcs8::EncodePublicKey;
+use sea_orm::EntityTrait;
+use sea_orm::Set;
 use uuid::Uuid;
 use wallet_account::messages::errors::RevocationReason;
 use wallet_provider_domain::model::QueryResult;
@@ -27,8 +29,10 @@ use wallet_provider_domain::repository::Committable;
 use wallet_provider_domain::repository::PersistenceError;
 use wallet_provider_domain::repository::TransactionStarter;
 use wallet_provider_domain::repository::WalletUserRepository;
+use wallet_provider_persistence::PersistenceConnection;
 use wallet_provider_persistence::database::Db;
 use wallet_provider_persistence::entity::wallet_user;
+use wallet_provider_persistence::entity::wallet_user_android_attestation;
 use wallet_provider_persistence::repositories::Repositories;
 use wallet_provider_persistence::test::WalletDeviceVendor;
 use wallet_provider_persistence::test::create_wallet_user_with_random_keys;
@@ -374,6 +378,17 @@ async fn do_change_pin(
     assert_eq!(after.pin_pubkey_iv, new_pin.value.clone().iv.0);
     assert_eq!(&after.pin_pubkey_kid, new_pin.kid.as_ref());
 
+    let previous_pin = find_wallet_user_by_wallet_id(&db, &wallet_id)
+        .await
+        .unwrap()
+        .unwrap_found()
+        .encrypted_previous_pin_pubkey
+        .expect("wallet user should have a previous PIN public key");
+
+    assert_eq!(previous_pin.value.data, before.encrypted_pin_pubkey_sec1);
+    assert_eq!(previous_pin.value.iv.0, before.pin_pubkey_iv);
+    assert_eq!(previous_pin.kid.as_ref(), before.pin_pubkey_kid);
+
     (db, wallet_user_id, wallet_id, new_pin, before, after)
 }
 
@@ -393,6 +408,13 @@ async fn test_change_pin_and_commit() {
     assert_eq!(after_commit.encrypted_pin_pubkey_sec1, new_pin.value.clone().data);
     assert_eq!(after_commit.pin_pubkey_iv, new_pin.value.iv.0);
     assert_eq!(after_commit.pin_pubkey_kid, new_pin.kid.into_inner());
+
+    let wallet_user = find_wallet_user_by_wallet_id(&db, &wallet_id)
+        .await
+        .unwrap()
+        .unwrap_found();
+
+    assert!(wallet_user.encrypted_previous_pin_pubkey.is_none());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -498,6 +520,41 @@ async fn test_create_wallet_user_android_attestations() {
                 year: 2026,
                 month: 1,
             }
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn test_find_android_wallet_user_without_hardware_identifiers() {
+    let db_setup = DbSetup::create().await;
+    let (db, _, wallet_id, _) = common::create_test_user(&db_setup, WalletDeviceVendor::Google).await;
+
+    wallet_user_android_attestation::Entity::update_many()
+        .set(wallet_user_android_attestation::ActiveModel {
+            brand: Set(None),
+            model: Set(None),
+            os_version: Set(None),
+            os_patch_level: Set(None),
+            ..Default::default()
+        })
+        .exec(db.connection())
+        .await
+        .unwrap();
+
+    let wallet_user = find_wallet_user_by_wallet_id(&db, &wallet_id)
+        .await
+        .unwrap()
+        .unwrap_found();
+
+    assert_matches!(
+        wallet_user.attestation,
+        WalletUserAttestation::Android {
+            identifiers: AndroidHardwareIdentifiers {
+                brand: None,
+                model: None,
+                os_version: None,
+                os_patch_level: None,
+            }
+        }
     );
 }
 

@@ -1,4 +1,3 @@
-use sea_orm::ColumnTrait;
 use sea_orm::ConnectionTrait;
 use sea_orm::EntityTrait;
 use sea_orm::QueryFilter;
@@ -38,7 +37,7 @@ where
     Ok(wallet_flag::Entity::find()
         .select_only()
         .column(wallet_flag::Column::Value)
-        .filter(wallet_flag::Column::Name.eq(name.to_string()))
+        .filter(wallet_flag::COLUMN.name.eq(name.to_string()))
         .into_tuple::<bool>()
         .one(db.connection())
         .await
@@ -57,8 +56,8 @@ where
     };
     wallet_flag::Entity::insert(model)
         .on_conflict(
-            OnConflict::column(wallet_flag::Column::Name)
-                .update_column(wallet_flag::Column::Value)
+            OnConflict::column(wallet_flag::COLUMN.name)
+                .update_column(wallet_flag::COLUMN.value)
                 .to_owned(),
         )
         .exec(db.connection())
